@@ -634,8 +634,7 @@ def api_photo_export_report():
             lines += [f"### {k}", "", "```json", preview, "```", ""]
     if isinstance(search_results, list) and search_results:
         lines += ["## Web search", "", "```json", json.dumps(search_results, ensure_ascii=False, indent=2)[:4000], "```", ""]
-    return jsonify({"success": True, "report": "
-".join(lines)})
+    return jsonify({"success": True, "report": "\n".join(lines)})
 
 
 # AI/VLM endpoints в текущем проекте не реализованы — отдаём JSON, чтобы фронт не падал на HTML.
