@@ -233,6 +233,55 @@ def domain_workspace_module_assets(filename):
     return send_from_directory(_DOMAIN_WORKSPACE_FRONTEND_DIR, filename)
 
 
+
+@app.route("/api/email/domain-analysis", methods=["POST"])
+def api_email_domain_analysis():
+    """Read public DNS records for the domain of an authorized email address."""
+    data = request.get_json(silent=True) or {}
+    email = str(data.get("email") or "").strip()
+    if data.get("authorized") is not True:
+        return jsonify({"success": False, "error": "Требуется подтверждение права на проверку адреса."}), 403
+    if not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+", email):
+        return jsonify({"success": False, "error": "Некорректный email."}), 400
+    domain = email.rsplit("@", 1)[1].lower().rstrip(".")
+    def query_dns(name, record_type):
+        response = requests.get(
+            "https://cloudflare-dns.com/dns-query",
+            params={"name": name, "type": record_type},
+            headers={"accept": "application/dns-json", "User-Agent": "OSINT-Panel-DNS/1.0"},
+            timeout=8,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        answers = payload.get("Answer") or []
+        return [str(item.get("data") or "").strip().strip('"') for item in answers if item.get("data")]
+    records = {}
+    errors = {}
+    queries = {"A": (domain, "A"), "AAAA": (domain, "AAAA"), "MX": (domain, "MX"), "TXT": (domain, "TXT"), "DMARC": ("_dmarc." + domain, "TXT")}
+    for key, (name, kind) in queries.items():
+        try:
+            records[key] = query_dns(name, kind)
+        except Exception as exc:
+            records[key] = []
+            errors[key] = f"{type(exc).__name__}: {exc}"
+    txt_records = records.get("TXT", [])
+    spf = next((item for item in txt_records if item.lower().startswith("v=spf1")), None)
+    dmarc = next((item for item in records.get("DMARC", []) if item.lower().startswith("v=dmarc1")), None)
+    mx_hosts = []
+    for item in records.get("MX", []):
+        parts = item.split()
+        if len(parts) >= 2:
+            mx_hosts.append({"priority": parts[0], "host": parts[-1].rstrip(".")})
+    return jsonify({
+        "success": True, "email": email, "domain": domain,
+        "records": records, "mx_hosts": mx_hosts,
+        "security": {"spf": spf, "dmarc": dmarc},
+        "errors": errors,
+        "source": "Cloudflare DNS-over-HTTPS",
+        "observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    })
+
+
 @app.route("/api/exif", methods=["POST"])
 def api_photo_exif():
     """
