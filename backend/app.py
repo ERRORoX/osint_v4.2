@@ -891,7 +891,7 @@ def tool_css_bundle(tool_id: str):
             tool_id=tool_id,
         )
     except OSError as e:
-        return Response(f"/* bundle error: {e} */\\n", status=500, mimetype="text/css; charset=utf-8")
+        return Response(f"/* bundle error: {e} */\n", status=500, mimetype="text/css; charset=utf-8")
     return Response(
         body,
         mimetype="text/css; charset=utf-8",
