@@ -883,7 +883,7 @@ def api_host_os():
 def tool_css_bundle(tool_id: str):
     """Один CSS на вкладку: общая база + стили инструмента (без цепочки link в HTML)."""
     if tool_id not in BUNDLE_TOOL_IDS:
-        return Response("/* unknown tool bundle */\\n", status=404, mimetype="text/css; charset=utf-8")
+        return Response("/* unknown tool bundle */\n", status=404, mimetype="text/css; charset=utf-8")
     try:
         body = build_tool_css_bundle(
             static_root=app.static_folder,
