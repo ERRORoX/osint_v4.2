@@ -1,6 +1,7 @@
 """Isolated contract tests for Google OSINT; no external network calls."""
 import sys
 import unittest
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -32,10 +33,33 @@ class GoogleOsintModuleTests(unittest.TestCase):
             "authorized": True,
             "run_holehe": False,
             "run_h8mail": False,
+            "run_emailrep": False,
         })
         self.assertFalse(result["success"])
         self.assertIn("включите", result.get("error", "").lower())
 
+
+    @patch("requests.get")
+    def test_emailrep_runs_without_api_key(self, mock_get):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {
+            "reputation": "high",
+            "suspicious": False,
+            "references": 2,
+            "details": {"blacklisted": False, "disposable": False},
+        }
+        mock_get.return_value = response
+        result = self.tool.run({
+            "email": "user@example.com",
+            "authorized": True,
+            "run_holehe": False,
+            "run_h8mail": False,
+            "run_emailrep": True,
+        })
+        self.assertTrue(result["results"]["emailrep"]["success"])
+        self.assertIn("reputation", result["results"]["emailrep"]["output"])
+        mock_get.assert_called_once()
 
 if __name__ == "__main__":
     unittest.main()
