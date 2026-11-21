@@ -2,9 +2,9 @@
   "schema_version": 1,
   "id": "google-osint",
   "name": "Google OSINT",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "category": "identity",
-  "description": "Объединённый legacy-адаптер Holehe/h8mail.",
+  "description": "Email Intelligence: Holehe, h8mail, EmailRep и DNS-анализ.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
@@ -20,13 +20,16 @@
     "optional": [
       "Holehe",
       "h8mail",
-      "API keys for supported providers"
+      "EmailRep public endpoint (no key); optional provider API keys for h8mail"
     ]
   },
   "capabilities": [
     "email-osint",
     "public-registration-check",
-    "breach-source-lookup"
+    "breach-source-lookup",
+    "email-reputation",
+    "domain-dns-analysis",
+    "graph-evidence-export"
   ],
   "legacy_paths": [
     "backend/tools/tool_google_osint.py",
