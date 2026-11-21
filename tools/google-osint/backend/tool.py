@@ -10,6 +10,8 @@ from typing import Any
 import importlib.util
 from pathlib import Path
 
+import requests
+
 from tools.base import ToolBase
 
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$")
@@ -45,6 +47,7 @@ class ToolGoogleOsint(ToolBase):
         email = (params.get("email") or "").strip()
         run_holehe = bool(params.get("run_holehe", True))
         run_h8mail = bool(params.get("run_h8mail", True))
+        run_emailrep = bool(params.get("run_emailrep", True))
 
         if not _EMAIL_RE.fullmatch(email):
             return {"success": False, "error": "Укажите корректный email-адрес."}
@@ -53,7 +56,7 @@ class ToolGoogleOsint(ToolBase):
                 "success": False,
                 "error": "Подтвердите, что это ваш адрес или у вас есть разрешение на проверку.",
             }
-        if not run_holehe and not run_h8mail:
+        if not run_holehe and not run_h8mail and not run_emailrep:
             return {"success": False, "error": "Включите хотя бы один источник проверки."}
 
         ToolHolehe = _load_helper_class("holehe.py", "ToolHolehe", "_osint_google_holehe")
@@ -66,6 +69,7 @@ class ToolGoogleOsint(ToolBase):
         results: dict[str, dict[str, Any]] = {
             "holehe": {"success": False, "status": "skipped", "output": "Проверка отключена.", "stats": {"duration_ms": 0}},
             "h8mail": {"success": False, "status": "skipped", "output": "Проверка отключена.", "stats": {"duration_ms": 0}, "keys_present": keys_present},
+            "emailrep": {"success": False, "status": "skipped", "output": "Проверка отключена.", "stats": {"duration_ms": 0}},
         }
 
         def run_one(kind: str):
@@ -73,8 +77,34 @@ class ToolGoogleOsint(ToolBase):
             try:
                 if kind == "holehe":
                     result = ToolHolehe().run({"email": email, "only_used": True})
-                else:
+                elif kind == "h8mail":
                     result = ToolH8mail().run({"email": email, "skip_defaults": False})
+                else:
+                    response = requests.get(
+                        "https://emailrep.io/" + requests.utils.quote(email, safe=""),
+                        headers={"User-Agent": "OSINT-Panel-Email-Intelligence/1.0", "Accept": "application/json"},
+                        timeout=12,
+                    )
+                    response.raise_for_status()
+                    payload = response.json()
+                    if not isinstance(payload, dict) or payload.get("error"):
+                        raise RuntimeError(str(payload.get("error") or "EmailRep вернул некорректный ответ"))
+                    details = payload.get("details") if isinstance(payload.get("details"), dict) else {}
+                    safe_data = {
+                        "reputation": payload.get("reputation"),
+                        "suspicious": payload.get("suspicious"),
+                        "references": payload.get("references"),
+                        "blacklisted": details.get("blacklisted"),
+                        "malicious_activity": details.get("malicious_activity"),
+                        "credentials_leaked": details.get("credentials_leaked"),
+                        "data_breach": details.get("data_breach"),
+                        "domain_exists": details.get("domain_exists"),
+                        "domain_reputation": details.get("domain_reputation"),
+                        "disposable": details.get("disposable"),
+                        "spam": details.get("spam"),
+                        "free_provider": details.get("free_provider"),
+                    }
+                    result = {"success": True, "output": __import__("json").dumps(safe_data, ensure_ascii=False, indent=2)}
                 ok = bool(result.get("success"))
                 output = (result.get("output") or result.get("error") or "").strip()
                 payload = {
@@ -100,8 +130,8 @@ class ToolGoogleOsint(ToolBase):
                     payload["keys_present"] = keys_present
                 return kind, payload
 
-        jobs = [name for name, enabled in (("holehe", run_holehe), ("h8mail", run_h8mail)) if enabled]
-        with ThreadPoolExecutor(max_workers=min(2, len(jobs))) as pool:
+        jobs = [name for name, enabled in (("holehe", run_holehe), ("h8mail", run_h8mail), ("emailrep", run_emailrep)) if enabled]
+        with ThreadPoolExecutor(max_workers=min(3, len(jobs))) as pool:
             futures = [pool.submit(run_one, name) for name in jobs]
             for future in as_completed(futures):
                 name, payload = future.result()
