@@ -172,8 +172,16 @@ export function initPanel(container) {
     const nodes = [];
     const edges = [];
     const now = data.observed_at;
-    const emailId = "email:" + data.email.toLowerCase();
-    const domainId = "domain:" + data.domain;
+    const makeGraphId = (type, value) => {
+      let hash = 2166136261;
+      for (const char of String(value).toLowerCase()) {
+        hash ^= char.charCodeAt(0);
+        hash = Math.imul(hash, 16777619);
+      }
+      return type + ":" + (hash >>> 0).toString(36);
+    };
+    const emailId = makeGraphId("email", data.email);
+    const domainId = makeGraphId("domain", data.domain);
     const provenance = { source: data.source, tool_id: "google-osint", observed_at: now, evidence: "Публичные DNS-записи домена; не подтверждают принадлежность email конкретному человеку.", confidence: 0.95 };
     nodes.push({ id: emailId, type: "email", label: data.email, details: "Адрес, указанный пользователем для проверки.", provenance });
     nodes.push({ id: domainId, type: "domain", label: data.domain, details: [
@@ -183,11 +191,11 @@ export function initPanel(container) {
     edges.push({ source: emailId, target: domainId, label: "домен адреса", provenance });
     const addRelated = (type, label, details, relation, id) => {
       if (!label) return;
-      const nodeId = id || type + ":" + label.toLowerCase();
+      const nodeId = id || makeGraphId(type, label);
       nodes.push({ id: nodeId, type, label, details: details || "", provenance });
       edges.push({ source: domainId, target: nodeId, label: relation, provenance });
     };
-    (data.mx_hosts || []).forEach(mx => addRelated("domain", mx.host, "Приоритет MX: " + mx.priority, "MX", "domain:" + mx.host));
+    (data.mx_hosts || []).forEach(mx => addRelated("domain", mx.host, "Приоритет MX: " + mx.priority, "MX", makeGraphId("domain", mx.host)));
     (data.records?.A || []).forEach(ip => addRelated("ip", ip, "A-запись домена", "A"));
     (data.records?.AAAA || []).forEach(ip => addRelated("ip", ip, "AAAA-запись домена", "AAAA"));
     try {
