@@ -1,14 +1,19 @@
 """
-Объединённый инструмент: проверка email через Holehe и h8mail.
-Один ввод email — результаты всех проверок в одной панели.
+Объединённый инструмент проверки собственного или разрешённого email.
+Запускает Holehe и h8mail только после явного подтверждения полномочий.
 """
 import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
-
 import importlib.util
 from pathlib import Path
+
+from tools.base import ToolBase
+
+_EMAIL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$")
+
 
 def _load_helper_class(filename: str, class_name: str, module_name: str):
     helper_path = Path(__file__).resolve().parent / filename
@@ -23,9 +28,6 @@ def _load_helper_class(filename: str, class_name: str, module_name: str):
     return helper_class
 
 
-from tools.base import ToolBase
-
-
 class ToolGoogleOsint(ToolBase):
     @property
     def tool_id(self) -> str:
@@ -37,64 +39,84 @@ class ToolGoogleOsint(ToolBase):
 
     @property
     def description(self) -> str:
-        return "Проверка email: регистрации на сайтах (Holehe) и утечки (h8mail). Один ввод — оба отчёта в одной панели."
+        return "Проверка собственного или разрешённого email через подключённые публичные сервисы."
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         email = (params.get("email") or "").strip()
         run_holehe = bool(params.get("run_holehe", True))
         run_h8mail = bool(params.get("run_h8mail", True))
 
-        if not email or "@" not in email:
-            return {"success": False, "error": "Укажите email."}
+        if not _EMAIL_RE.fullmatch(email):
+            return {"success": False, "error": "Укажите корректный email-адрес."}
+        if params.get("authorized") is not True:
+            return {
+                "success": False,
+                "error": "Подтвердите, что это ваш адрес или у вас есть разрешение на проверку.",
+            }
         if not run_holehe and not run_h8mail:
-            return {"success": False, "error": "Включите хотя бы один инструмент (Holehe или h8mail)."}
+            return {"success": False, "error": "Включите хотя бы один источник проверки."}
 
         ToolHolehe = _load_helper_class("holehe.py", "ToolHolehe", "_osint_google_holehe")
         ToolH8mail = _load_helper_class("h8mail.py", "ToolH8mail", "_osint_google_h8mail")
 
-        # Определяем наличие API ключей для h8mail, чтобы подсказать в UI.
         hunter_key = (os.environ.get("TH_HUNTER_KEY") or os.environ.get("H8MAIL_HUNTER_KEY") or "").strip()
         hibp_key = (os.environ.get("H8MAIL_HIBP") or "").strip()
-        h8mail_keys_present = bool(hunter_key or hibp_key)
+        keys_present = bool(hunter_key or hibp_key)
 
         results: dict[str, dict[str, Any]] = {
-            "holehe": {"success": False, "output": "(пропущен)", "stats": {"duration_ms": 0}},
-            "h8mail": {"success": False, "output": "(пропущен)", "stats": {"duration_ms": 0}, "keys_present": h8mail_keys_present},
+            "holehe": {"success": False, "status": "skipped", "output": "Проверка отключена.", "stats": {"duration_ms": 0}},
+            "h8mail": {"success": False, "status": "skipped", "output": "Проверка отключена.", "stats": {"duration_ms": 0}, "keys_present": keys_present},
         }
 
-        def _run_one(kind: str) -> tuple[str, dict[str, Any]]:
-            t0 = time.perf_counter()
-            if kind == "holehe":
-                r = ToolHolehe().run({"email": email, "only_used": True})
-            else:
-                r = ToolH8mail().run({"email": email, "skip_defaults": False})
-            elapsed = int((time.perf_counter() - t0) * 1000)
-            out = (r.get("output") or r.get("error") or "").strip()
-            payload = {
-                "success": bool(r.get("success", False)),
-                "output": out,
-                "stats": {"duration_ms": elapsed, "returncode": r.get("returncode")},
-            }
-            if kind == "h8mail":
-                payload["keys_present"] = h8mail_keys_present
-            return kind, payload
+        def run_one(kind: str):
+            started = time.perf_counter()
+            try:
+                if kind == "holehe":
+                    result = ToolHolehe().run({"email": email, "only_used": True})
+                else:
+                    result = ToolH8mail().run({"email": email, "skip_defaults": False})
+                ok = bool(result.get("success"))
+                output = (result.get("output") or result.get("error") or "").strip()
+                payload = {
+                    "success": ok,
+                    "status": "completed" if ok else "error",
+                    "output": output or ("Проверка завершена без текстового вывода." if ok else "Источник вернул ошибку без подробностей."),
+                    "stats": {
+                        "duration_ms": int((time.perf_counter() - started) * 1000),
+                        "returncode": result.get("returncode"),
+                    },
+                }
+                if kind == "h8mail":
+                    payload["keys_present"] = keys_present
+                return kind, payload
+            except Exception as exc:
+                payload = {
+                    "success": False,
+                    "status": "error",
+                    "output": f"{type(exc).__name__}: {exc}",
+                    "stats": {"duration_ms": int((time.perf_counter() - started) * 1000)},
+                }
+                if kind == "h8mail":
+                    payload["keys_present"] = keys_present
+                return kind, payload
 
-        to_run = []
-        if run_holehe:
-            to_run.append("holehe")
-        if run_h8mail:
-            to_run.append("h8mail")
+        jobs = [name for name, enabled in (("holehe", run_holehe), ("h8mail", run_h8mail)) if enabled]
+        with ThreadPoolExecutor(max_workers=min(2, len(jobs))) as pool:
+            futures = [pool.submit(run_one, name) for name in jobs]
+            for future in as_completed(futures):
+                name, payload = future.result()
+                results[name] = payload
 
-        # Параллельный запуск: Holehe и h8mail независимы.
-        if to_run:
-            with ThreadPoolExecutor(max_workers=min(2, len(to_run))) as ex:
-                futs = [ex.submit(_run_one, k) for k in to_run]
-                for f in as_completed(futs):
-                    k, payload = f.result()
-                    results[k] = payload
-
-        any_ok = any(results[k].get("success") for k in results.keys())
+        completed = [r for r in results.values() if r.get("status") == "completed"]
+        errors = [r for r in results.values() if r.get("status") == "error"]
         return {
-            "success": any_ok,
+            "success": bool(completed),
+            "partial": bool(completed and errors),
+            "email": email,
             "results": results,
+            "summary": {
+                "completed": len(completed),
+                "errors": len(errors),
+                "skipped": sum(1 for r in results.values() if r.get("status") == "skipped"),
+            },
         }
