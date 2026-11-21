@@ -67,15 +67,19 @@ cd OSINT
 
 ### Шаг 2 — установить зависимости и запустить панель
 
-В Kali Linux / Debian можно выполнить установку одной командой:
+В Kali Linux сначала установи системные компоненты и создай виртуальное окружение:
 
 ```bash
-bash install.sh
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip git
+python3 -m venv venv
 source venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 python run.py
 ```
 
-Установщик создаёт виртуальное окружение, устанавливает Python-зависимости и проверяет основные модули. Дополнительные системные утилиты устанавливаются по запросу: `bash install.sh --with-optional`. Подробности — в [руководстве по установке](docs/INSTALLATION_RU.md).
+Подробности и установка дополнительных системных утилит — в [руководстве по установке](docs/INSTALLATION_RU.md).
 
 При следующих запусках перейди в каталог проекта, активируй окружение командой `source venv/bin/activate` и выполни `python run.py`.
 
