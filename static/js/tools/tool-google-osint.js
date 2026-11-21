@@ -115,6 +115,11 @@ export function initPanel(container) {
         </div>
         <div id="go-terminal" class="tool-terminal" role="log" aria-live="polite">Ожидание запуска проверки…</div>
       </section>
+
+      <section class="tool-view-section tool-view-section--domain" id="go-domain-section" hidden>
+        <div class="go-section-head"><h2 class="tool-view-section__title">АНАЛИЗ ДОМЕНА И DNS</h2><button type="button" class="btn btn-secondary" id="go-domain-graph" disabled>ДОБАВИТЬ В ГРАФ</button></div>
+        <div id="go-domain-results" class="tool-google-osint-results"></div>
+      </section>
       <section class="tool-view-section tool-view-section--results">
         <h2 class="tool-view-section__title">РЕЗУЛЬТАТЫ ПО ИСТОЧНИКАМ</h2>
         <div id="go-results" class="tool-google-osint-results tool-results-overview"></div>
@@ -133,6 +138,74 @@ export function initPanel(container) {
   const exportBtn = form.querySelector("#btn-go-export");
   const clearBtn = form.querySelector("#btn-go-clear");
   let lastReport = null;
+  let lastDomainAnalysis = null;
+  const domainSection = container.querySelector("#go-domain-section");
+  const domainResults = container.querySelector("#go-domain-results");
+  const domainGraphBtn = container.querySelector("#go-domain-graph");
+
+  function renderDomainAnalysis(data) {
+    domainResults.replaceChildren();
+    const box = make("div", "go-summary");
+    box.append(make("strong", "", "Домен: " + data.domain));
+    box.append(make("p", "go-summary__hint", "Источник: " + data.source + " · " + data.observed_at));
+    const rows = [
+      ["A", data.records?.A || []], ["AAAA", data.records?.AAAA || []],
+      ["MX", (data.mx_hosts || []).map(x => x.priority + " " + x.host)],
+      ["SPF", data.security?.spf ? [data.security.spf] : []],
+      ["DMARC", data.security?.dmarc ? [data.security.dmarc] : []]
+    ];
+    rows.forEach(([label, values]) => {
+      const row = make("div", "go-source-status " + (values.length ? "completed" : "skipped"));
+      row.append(make("strong", "", label), make("span", "go-source-status__state", values.length ? values.join(" · ") : "Запись не найдена"));
+      domainResults.append(row);
+    });
+    if (Object.keys(data.errors || {}).length) {
+      const warning = make("p", "go-summary__hint", "Некоторые DNS-запросы завершились ошибкой: " + Object.keys(data.errors).join(", "));
+      domainResults.append(warning);
+    }
+    domainResults.prepend(box);
+  }
+
+  domainGraphBtn.addEventListener("click", async () => {
+    if (!lastDomainAnalysis) return;
+    const data = lastDomainAnalysis;
+    const nodes = [];
+    const edges = [];
+    const now = data.observed_at;
+    const emailId = "email:" + data.email.toLowerCase();
+    const domainId = "domain:" + data.domain;
+    const provenance = { source: data.source, tool_id: "google-osint", observed_at: now, evidence: "Публичные DNS-записи домена; не подтверждают принадлежность email конкретному человеку.", confidence: 0.95 };
+    nodes.push({ id: emailId, type: "email", label: data.email, details: "Адрес, указанный пользователем для проверки.", provenance });
+    nodes.push({ id: domainId, type: "domain", label: data.domain, details: [
+      data.security?.spf ? "SPF: " + data.security.spf : "SPF: запись не найдена",
+      data.security?.dmarc ? "DMARC: " + data.security.dmarc : "DMARC: запись не найдена"
+    ].join("\\n"), provenance });
+    edges.push({ source: emailId, target: domainId, label: "домен адреса", provenance });
+    const addRelated = (type, label, details, relation, id) => {
+      if (!label) return;
+      const nodeId = id || type + ":" + label.toLowerCase();
+      nodes.push({ id: nodeId, type, label, details: details || "", provenance });
+      edges.push({ source: domainId, target: nodeId, label: relation, provenance });
+    };
+    (data.mx_hosts || []).forEach(mx => addRelated("domain", mx.host, "Приоритет MX: " + mx.priority, "MX", "domain:" + mx.host));
+    (data.records?.A || []).forEach(ip => addRelated("ip", ip, "A-запись домена", "A"));
+    (data.records?.AAAA || []).forEach(ip => addRelated("ip", ip, "AAAA-запись домена", "AAAA"));
+    try {
+      const response = await fetch("/api/graph/merge", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nodes, edges })
+      });
+      const result = await response.json();
+      if (!response.ok || result.error) throw new Error(result.error || "Не удалось обновить граф.");
+      domainGraphBtn.textContent = "ДОБАВЛЕНО В ГРАФ";
+      domainGraphBtn.disabled = true;
+      const note = make("p", "go-summary__hint", "Добавлено узлов: " + nodes.length + "; связей: " + edges.length + ". Откройте Investigation Workspace → Graph 2.0.");
+      domainResults.append(note);
+    } catch (error) {
+      domainResults.append(make("p", "go-summary__hint is-error", error.message || "Ошибка добавления в граф."));
+    }
+  });
+
 
   const validateEmail = () => {
     const email = emailInput.value.trim();
@@ -219,6 +292,25 @@ export function initPanel(container) {
       ].join("\n");
 
       renderSummary(resultsEl, email, results, summary, seconds);
+      lastDomainAnalysis = null;
+      domainSection.hidden = false;
+      domainGraphBtn.disabled = true;
+      domainGraphBtn.textContent = "ДОБАВИТЬ В ГРАФ";
+      domainResults.replaceChildren(make("p", "go-summary__hint", "Запрос публичных DNS-записей домена…"));
+      try {
+        const dnsResponse = await fetch("/api/email/domain-analysis", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, authorized: true })
+        });
+        const dnsData = await dnsResponse.json();
+        if (!dnsResponse.ok || !dnsData.success) throw new Error(dnsData.error || "DNS-анализ недоступен.");
+        lastDomainAnalysis = dnsData;
+        renderDomainAnalysis(dnsData);
+        domainGraphBtn.disabled = false;
+      } catch (dnsError) {
+        domainResults.replaceChildren(make("p", "go-summary__hint is-error", dnsError.message || "Не удалось получить DNS-записи."));
+        domainGraphBtn.disabled = true;
+      }
       const cards = [
         { id: "holehe", title: "Holehe", output: results.holehe?.output || "Источник не запускался.", success: results.holehe?.success },
         { id: "h8mail", title: "h8mail", output: results.h8mail?.output || "Источник не запускался.", success: results.h8mail?.success },
