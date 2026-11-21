@@ -1,4 +1,4 @@
-"""Isolated contract tests for Google OSINT."""
+"""Isolated contract tests for Google OSINT; no external network calls."""
 import sys
 import unittest
 from pathlib import Path
@@ -17,12 +17,22 @@ class GoogleOsintModuleTests(unittest.TestCase):
         self.assertEqual(self.tool.tool_id, "google-osint")
 
     def test_rejects_invalid_email_before_loading_helpers(self):
-        result = self.tool.run({"email": "not-an-email"})
+        result = self.tool.run({"email": "not-an-email", "authorized": True})
         self.assertFalse(result["success"])
         self.assertIn("email", result.get("error", "").lower())
 
-    def test_requires_at_least_one_helper(self):
-        result = self.tool.run({"email": "user@example.com", "run_holehe": False, "run_h8mail": False})
+    def test_requires_explicit_authorization(self):
+        result = self.tool.run({"email": "user@example.com"})
+        self.assertFalse(result["success"])
+        self.assertIn("разрешение", result.get("error", "").lower())
+
+    def test_requires_at_least_one_helper_after_authorization(self):
+        result = self.tool.run({
+            "email": "user@example.com",
+            "authorized": True,
+            "run_holehe": False,
+            "run_h8mail": False,
+        })
         self.assertFalse(result["success"])
         self.assertIn("включите", result.get("error", "").lower())
 
