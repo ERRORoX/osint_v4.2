@@ -4,6 +4,7 @@
 import io
 import json
 import os
+import re
 import platform
 import shutil
 import sys
