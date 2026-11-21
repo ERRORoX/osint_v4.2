@@ -42,6 +42,7 @@ function renderSummary(root, email, results, summary, wallSeconds) {
   [
     ["holehe", "Holehe · публичные сигналы регистрации"],
     ["h8mail", "h8mail · доступные источники экспозиции"],
+    ["emailrep", "EmailRep · репутация адреса"],
   ].forEach(([key, label]) => {
     const result = results?.[key] || {};
     const item = make("div", "go-source-status " + (result.status || "unknown"));
@@ -96,6 +97,7 @@ export function initPanel(container) {
           <div class="go-options">
             <label class="grabcam-feature-check"><input type="checkbox" name="run_holehe" id="go-run-holehe" checked> Holehe</label>
             <label class="grabcam-feature-check"><input type="checkbox" name="run_h8mail" id="go-run-h8mail" checked> h8mail</label>
+            <label class="grabcam-feature-check"><input type="checkbox" name="run_emailrep" id="go-run-emailrep" checked> EmailRep <small>(бесплатный публичный сервис)</small></label>
           </div>
           <label class="go-consent" for="go-authorized">
             <input type="checkbox" id="go-authorized" required>
@@ -245,6 +247,7 @@ export function initPanel(container) {
     const email = emailInput.value.trim();
     const run_holehe = form.querySelector("#go-run-holehe").checked;
     const run_h8mail = form.querySelector("#go-run-h8mail").checked;
+    const run_emailrep = form.querySelector("#go-run-emailrep").checked;
 
     if (!validateEmail()) {
       statusEl.textContent = "Введите корректный email.";
@@ -258,7 +261,7 @@ export function initPanel(container) {
       consent.focus();
       return;
     }
-    if (!run_holehe && !run_h8mail) {
+    if (!run_holehe && !run_h8mail && !run_emailrep) {
       statusEl.textContent = "Выберите хотя бы один источник.";
       statusEl.className = "tool-cli-status error";
       return;
@@ -276,7 +279,7 @@ export function initPanel(container) {
 
     try {
       const started = performance.now();
-      const data = await apiRun(TOOL_ID, { email, run_holehe, run_h8mail, authorized: true });
+      const data = await apiRun(TOOL_ID, { email, run_holehe, run_h8mail, run_emailrep, authorized: true });
       const seconds = (performance.now() - started) / 1000;
       if (data.error) throw new Error(data.error);
 
@@ -297,6 +300,9 @@ export function initPanel(container) {
         "",
         "========== H8MAIL ==========",
         results.h8mail?.output || "Источник не запускался.",
+        "",
+        "========== EMAILREP ==========",
+        results.emailrep?.output || "Источник не запускался.",
       ].join("\n");
 
       renderSummary(resultsEl, email, results, summary, seconds);
@@ -322,6 +328,7 @@ export function initPanel(container) {
       const cards = [
         { id: "holehe", title: "Holehe", output: results.holehe?.output || "Источник не запускался.", success: results.holehe?.success },
         { id: "h8mail", title: "h8mail", output: results.h8mail?.output || "Источник не запускался.", success: results.h8mail?.success },
+        { id: "emailrep", title: "EmailRep · репутация", output: results.emailrep?.output || "Источник не запускался.", success: results.emailrep?.success },
       ];
       renderResultsCards(resultsEl.querySelector(".go-cards"), cards);
       lastReport = { email, data };
