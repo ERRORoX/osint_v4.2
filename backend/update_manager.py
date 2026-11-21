@@ -87,10 +87,31 @@ def check_update() -> dict:
             raise
 
     current = _saved_version()
+    behind = 0
+    if current and current != latest:
+        # ZIP-установка не имеет git history: считаем коммиты через GitHub Compare API.
+        try:
+            comparison = requests.get(
+                "{}/repos/{}/{}/compare/{}...{}".format(GITHUB_API, OWNER, REPOSITORY, current, latest),
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "OSINT-Panel-Updater"},
+                timeout=20,
+            )
+            comparison.raise_for_status()
+            payload = comparison.json()
+            if payload.get("status") == "ahead":
+                behind = int(payload.get("ahead_by") or 0)
+            elif payload.get("status") == "identical":
+                behind = 0
+            elif payload.get("status") == "behind":
+                behind = 0
+            else:
+                behind = max(1, int(payload.get("ahead_by") or 0))
+        except (requests.RequestException, ValueError, TypeError):
+            behind = 1
     return {
         "current": current[:12] if current else "не определена",
         "latest": latest[:12], "available": not current or current != latest,
-        "commits_behind": None, "branch": BRANCH,
+        "commits_behind": behind, "branch": BRANCH,
         "current_branch": None, "channel": "development",
         "stable_releases": False, "installation_type": "zip",
     }
