@@ -480,7 +480,7 @@ function showInitNotice(message){
 const GRAPH_STORAGE_KEY="osint-panel-graph-data-v1";
 const GRAPH_TYPES=["person","domain","ip","email","organization","phone"];
 const GRAPH_TYPE_LABELS={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон"};
-let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null;
+let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null,graphChainRunning=false;
 function graphReadLocal(){try{const value=JSON.parse(localStorage.getItem(GRAPH_STORAGE_KEY)||"null");return value&&Array.isArray(value.nodes)&&Array.isArray(value.edges)?value:null;}catch{return null;}}
 function graphValidate(value){
  if(!value||!Array.isArray(value.nodes)||!Array.isArray(value.edges))throw new Error("Ожидаются массивы nodes и edges.");
@@ -560,6 +560,8 @@ function graphExtractEntities(output,seed){
 }
 async function graphRunChain(node){
  if(!node||!["domain","ip","email","person"].includes(node.type))return;
+ if(graphChainRunning){const currentStatus=document.getElementById("graph-import-status");if(currentStatus)currentStatus.textContent="Автоцепочка уже выполняется. Дождитесь её завершения.";return;}
+ graphChainRunning=true;
  const status=document.getElementById("graph-import-status"),menu=document.getElementById("graph-context-menu"),badge=document.getElementById("graph-data-mode");
  if(menu)menu.hidden=true;
  const queue=node.type==="domain"?[
@@ -569,7 +571,7 @@ async function graphRunChain(node){
   {id:"theharvester",label:"Поиск публичных email",params:{domain:node.label}}
  ]:node.type==="ip"?[
   {id:"ip-rdap",label:"RDAP",params:{ip:node.label}}
- ]:(GRAPH_TRANSFORMS[node.type]||[]).slice(0,4).map(item=>({id:item.id,label:item.label,params:item.params(node.label)}));
+ ]:(node.type==="email"?[{id:"google-osint",label:"Репутация email",params:{email:node.label,authorized:true,run_holehe:false,run_h8mail:false,run_emailrep:true}}]:(GRAPH_TRANSFORMS[node.type]||[]).slice(0,4).map(item=>({id:item.id,label:item.label,params:item.params(node.label)})));
  const collected=new Map(),relations=new Map(),errors=[];
  const addResult=(entity,sourceLabel,toolId)=>{
   const key=entity.type+":"+entity.label.toLowerCase();
@@ -601,6 +603,19 @@ async function graphRunChain(node){
     graphExtractEntities(output,ip).forEach(entity=>addResult(entity,"RDAP","ip-rdap"));
    }catch(error){errors.push("RDAP "+ip.label+": "+(error.message||"ошибка"));}
   }
+  if(node.type==="email"){
+   if(status)status.textContent="Автоцепочка: анализ DNS домена email…";
+   try{
+    const dnsResponse=await fetch(API+"/email/domain-analysis",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({email:node.label,authorized:true})});
+    const dns=await dnsResponse.json().catch(()=>({}));
+    if(!dnsResponse.ok||!dns.success)throw new Error(dns.error||"DNS-анализ недоступен");
+    const domain=dns.domain;
+    addResult({id:graphStableId("domain:"+domain.toLowerCase()),type:"domain",label:domain,relation:"домен email",details:["DNS: "+(dns.source||"публичный DNS"),dns.security?.spf?"SPF: "+dns.security.spf:"SPF не найден",dns.security?.dmarc?"DMARC: "+dns.security.dmarc:"DMARC не найден"].join("\n")},"DNS Intelligence","email-domain-analysis");
+    (dns.mx_hosts||[]).forEach(mx=>addResult({id:graphStableId("domain:"+mx.host.toLowerCase()),type:"domain",label:mx.host,relation:"MX-сервер",details:"Приоритет MX: "+mx.priority},"DNS Intelligence","email-domain-analysis"));
+    (dns.records?.A||[]).forEach(ip=>addResult({id:graphStableId("ip:"+ip),type:"ip",label:ip,relation:"A-запись",details:"IP-адрес домена email"},"DNS Intelligence","email-domain-analysis"));
+    (dns.records?.AAAA||[]).forEach(ip=>addResult({id:graphStableId("ip:"+ip),type:"ip",label:ip,relation:"AAAA-запись",details:"IPv6-адрес домена email"},"DNS Intelligence","email-domain-analysis"));
+   }catch(error){errors.push("DNS: "+(error.message||"ошибка"));}
+  }
  }
  const nodes=discovered.map((item,index)=>({id:item.id,type:item.type,label:item.label,details:item.details||"Результат автоматической OSINT-цепочки",x:node.x+150+(index%3)*125,y:node.y+100+Math.floor(index/3)*85,provenance:item.provenance}));
  const edges=discovered.map(item=>({source:node.id,target:item.id,label:relations.get(item.type+":"+item.label.toLowerCase())||"обнаружено",provenance:{source:"Автоматическая OSINT-цепочка",tool_id:item.provenance.tool_id,observed_at:new Date().toISOString(),evidence:item.provenance.evidence}}));
@@ -608,13 +623,24 @@ async function graphRunChain(node){
   const response=await fetch(API+"/graph/merge",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({nodes,edges})});
   const saved=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(saved.error||"Не удалось сохранить результаты.");
-  graphData=graphValidate(saved);graphSelected=node.id;graphSelectedIds=new Set([node.id,...discovered.map(item=>item.id)]);
-  graphRender();graphSelect(node.id);graphFocusNode(node.id);
+  graphData=graphValidate(saved);
+  const root=graphData.nodes.find(item=>item.id===node.id);
+  const addedIds=new Set(discovered.map(item=>item.id));
+  const related=graphData.nodes.filter(item=>addedIds.has(item.id));
+  const radius=Math.max(190,Math.min(430,125+related.length*13));
+  related.forEach((item,index)=>{const angle=(Math.PI*2*index/Math.max(1,related.length))-Math.PI/2;item.x=root.x+Math.cos(angle)*radius;item.y=root.y+Math.sin(angle)*radius;});
+  const positioned=await fetch(API+"/graph",{method:"PUT",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({nodes:graphData.nodes,edges:graphData.edges})});
+  const positionedData=await positioned.json().catch(()=>({}));
+  if(!positioned.ok)throw new Error(positionedData.error||"Не удалось сохранить расположение графа.");
+  graphData=graphValidate(positionedData);graphSelected=node.id;graphSelectedIds=new Set([node.id,...discovered.map(item=>item.id)]);
+  graphRender();graphFitView();graphSelect(node.id);graphFocusNode(node.id);
   if(badge)badge.textContent="СОХРАНЕНО";
-  if(status)status.textContent="Автоцепочка завершена: "+nodes.length+" объектов, "+edges.length+" связей."+(errors.length?" Ошибки: "+errors.join("; "):"");
+  if(status)status.textContent=discovered.length?"Автоцепочка завершена: "+nodes.length+" объектов, "+edges.length+" связей."+(errors.length?" Ошибки: "+errors.join("; "):""):"Автоцепочка завершена, но источники не вернули новых публичных сущностей."+(errors.length?" Ошибки: "+errors.join("; "):"");
  }catch(error){if(status)status.textContent="Автоцепочка: "+(error.message||"ошибка сохранения");}
+ finally{graphChainRunning=false;}
 }
 async function graphRunTransform(node,toolId){
+ if(graphChainRunning){const status=document.getElementById("graph-import-status");if(status)status.textContent="Дождитесь завершения автоцепочки.";return;}
  const transform=(GRAPH_TRANSFORMS[node.type]||[]).find(item=>item.id===toolId);
  if(!transform)return;
  const menu=document.getElementById("graph-context-menu"),status=document.getElementById("graph-import-status"),badge=document.getElementById("graph-data-mode");
