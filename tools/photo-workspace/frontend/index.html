@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="/css/proba-theme.css" />
     <link rel="stylesheet" href="/css/unified-workstation.css?v=4.5.0" />
     <link rel="stylesheet" href="/css/panel-42-dashboard.css?v=4.2.1" />
-    <link rel="stylesheet" href="./css/photo.css?v=1.6.0" />
+    <link rel="stylesheet" href="./css/photo.css?v=1.7.0" />
 </head>
 <body>
     <div class="osint-bg cyber-grid" aria-hidden="true">
@@ -137,6 +137,10 @@
         <div class="upload-section">
           <div class="upload-inner" id="uploadArea"></div>
         </div>
+        <section class="photo-location-panel" id="photoLocationPanel" aria-labelledby="photoLocationTitle" hidden>
+          <div class="photo-location-heading"><div><h2 id="photoLocationTitle">Геолокация изображения</h2><p>GPS из EXIF и оценённое местоположение — карта в верхней части рабочей области</p></div><span class="photo-location-status" id="photoLocationStatus">Ожидание координат</span></div>
+          <div class="photo-location-grid" id="photoLocationMaps"></div>
+        </section>
         <section class="photo-compare-panel" aria-labelledby="photoCompareTitle">
           <div class="photo-compare-heading">
             <div><h2 id="photoCompareTitle">Сравнение коллекции</h2><p>Локальная галерея, поиск точных копий и визуально похожих изображений</p></div>
