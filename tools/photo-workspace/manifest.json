@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "photo-workspace",
   "name": "Photo Workspace",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "category": "photo",
   "description": "Рабочая область анализа изображений: EXIF/GPS, хэши, офлайн OCR и QR, локальное сравнение, Image Forensics и граф связей с экспортом.",
   "status": "integrated",
@@ -42,7 +42,10 @@
     "visual-similarity-fingerprint",
     "photo-intelligence-graph",
     "evidence-provenance",
-    "photo-results-json-export"
+    "photo-results-json-export",
+    "photo-tool-availability-indicators",
+    "ocr-language-selection",
+    "photo-tool-error-reporting"
   ],
   "legacy_paths": [
     "static/photo/index.html",
