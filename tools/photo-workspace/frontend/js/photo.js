@@ -637,6 +637,51 @@ async function rerunTool(id) {
   else if (VLM_EP[id]) await runVlmTool(id, VLM_EP[id]);
 }
 
+
+/* ── Explicit image forensics ── */
+async function runPhotoForensics() {
+  if (!imgB64) { alert("Для анализа загрузите файл изображения, а не только URL."); return; }
+  const button = document.getElementById("photoForensicsRun");
+  const area = document.getElementById("photoForensicsResults");
+  if (button) { button.disabled = true; button.textContent = "Анализ…"; }
+  if (area) area.innerHTML = '<p class="photo-compare-loading">Вычисляю ELA, каналы, шумовой остаток и HEX…</p>';
+  try {
+    const response = await fetch(API + "/api/tools/photo-search/run", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image_base64: imgB64, forensics: true })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || "Ошибка анализа");
+    renderPhotoForensics(data);
+  } catch (error) {
+    if (area) area.innerHTML = '<p class="photo-compare-error">' + esc(error.message) + '</p>';
+  } finally {
+    if (button) { button.disabled = !imgB64; button.textContent = "Запустить анализ"; }
+  }
+}
+
+function renderPhotoForensics(data) {
+  const area = document.getElementById("photoForensicsResults");
+  if (!area) return;
+  const channelCards = ["red", "green", "blue"].map(name => {
+    const item = data.channels?.[name] || {};
+    const bars = (data.histograms?.[name] || []).map((value, index) =>
+      '<span title="Bin ' + index + ': ' + value + '%" style="height:' + Math.max(2, Math.min(100, value)) + '%"></span>'
+    ).join("");
+    return '<article class="photo-forensic-card"><h3>' + name.toUpperCase() + '</h3><div class="photo-channel-histogram">' + bars + '</div><p>Среднее: ' + Number(item.mean || 0).toFixed(2) + ' · σ: ' + Number(item.stddev || 0).toFixed(2) + '</p><small>Диапазон: ' + Number(item.min || 0) + '–' + Number(item.max || 0) + '</small></article>';
+  }).join("");
+  const ela = data.ela || {};
+  const elaBlock = ela.available
+    ? '<article class="photo-forensic-card photo-ela-card"><h3>ELA — Error Level Analysis</h3><img src="' + esc(ela.preview) + '" alt="Визуализация ELA"><p>Средняя разница: ' + Number(ela.stats?.mean_difference || 0).toFixed(3) + ' · усиление: ' + Number(ela.stats?.amplification || 0).toFixed(2) + '×</p><small>Не является доказательством редактирования.</small></article>'
+    : '<article class="photo-forensic-card"><h3>ELA</h3><p>Недоступен: исходный файл не JPEG. Остальные проверки выполнены.</p></article>';
+  const residual = data.high_frequency_residual || {}, hex = data.hex || {};
+  area.innerHTML = '<div class="photo-forensics-summary"><strong>' + esc(data.image?.format || "IMAGE") + '</strong> · ' + Number(data.image?.width || 0) + ' × ' + Number(data.image?.height || 0) + ' px · ' + Number(hex.total_bytes || 0).toLocaleString() + ' bytes</div>' +
+    '<div class="photo-forensic-grid">' + elaBlock + channelCards +
+    '<article class="photo-forensic-card"><h3>Шумовой остаток</h3><p>Среднее значение: ' + Number(residual.mean || 0).toFixed(3) + '</p><small>Диапазон: ' + (residual.range || []).join("–") + '</small><p>Высокочастотная разница с Gaussian Blur radius 2.</p></article></div>' +
+    '<article class="photo-forensic-card photo-hex-card"><h3>HEX preview · первые ' + Number(hex.bytes_analyzed || 0) + ' байт</h3><pre>' + esc(hex.preview || "") + '</pre></article>' +
+    '<p class="photo-forensics-warning">' + esc(data.interpretation || "Результаты являются индикаторами и требуют экспертной интерпретации.") + '</p>';
+}
+
 /* ── Local collection comparison ── */
 let collectionPreviewUrls = [];
 let collectionThreshold = 10;
@@ -762,6 +807,10 @@ function render() {
   destroyPhotoLeafletMaps(); /* MapLibre + маркеры */
   renderHeader();
   renderUpload();
+  const forensicButton = document.getElementById("photoForensicsRun");
+  if (forensicButton) forensicButton.disabled = !imgB64;
+  const forensicHint = document.getElementById("photoForensicsHint");
+  if (forensicHint) forensicHint.textContent = imgB64 ? "Файл загружен. Нажмите «Запустить анализ», чтобы начать обработку." : "Загрузите изображение в основную рабочую область. Анализ запускается только по вашему действию.";
   renderMain();
   queueMicrotask(() => initPhotoCyberMaps());
   renderCollectionCompare();
