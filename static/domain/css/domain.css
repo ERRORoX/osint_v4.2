@@ -486,3 +486,32 @@
 .domain-standalone .spinner{animation:spin 0.8s linear infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
 
+
+
+/* Брендинг раздела в левой части общей шапки */
+.domain-standalone .domain-brand{
+  display:flex;align-items:center;gap:11px;flex:0 0 250px;min-width:0;
+  color:#eaf2ff;text-decoration:none;
+}
+.domain-standalone .domain-brand-mark{
+  width:38px;height:38px;display:grid;place-items:center;flex:none;
+  border:1px solid rgba(45,132,255,.32);border-radius:11px;
+  background:rgba(16,101,255,.10);color:#69aaff;font-size:22px;
+}
+.domain-standalone .domain-brand-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.domain-standalone .domain-brand-copy strong{
+  color:#eaf2ff;font-size:13px;font-weight:850;letter-spacing:.12em;line-height:1.1
+}
+.domain-standalone .domain-brand-copy small{
+  color:#83b8ff;font-size:9px;font-weight:800;letter-spacing:.13em;line-height:1.2
+}
+.domain-standalone .domain-brand-copy>span{
+  color:#7187a8;font-size:9px;line-height:1.3;white-space:nowrap
+}
+@media(max-width:900px){
+  .domain-standalone .domain-brand{flex-basis:205px}
+  .domain-standalone .domain-brand-copy>span{display:none}
+}
+@media(max-width:680px){
+  .domain-standalone .domain-brand{display:none}
+}
