@@ -107,22 +107,25 @@ export function getToolCardSummary(id, d) {
   }
 }
 
-const ADDR_LABELS = {
-  road: 'Улица', house_number: 'Дом', suburb: 'Район', city: 'Город', town: 'Город',
-  village: 'Населённый пункт', state: 'Регион', country: 'Страна', postcode: 'Индекс',
-};
+const ADDR_FIELDS = [
+  ['road', 'Улица'], ['house_number', 'Дом'], ['suburb', 'Район'],
+  ['city_district', 'Городской район'], ['city', 'Город'], ['town', 'Город'],
+  ['village', 'Населённый пункт'], ['state', 'Регион'], ['country', 'Страна'],
+  ['postcode', 'Индекс'],
+];
 
 function formatAddressRows(addr) {
   if (!addr || typeof addr !== 'object') return '';
-  const rows = Object.entries(ADDR_LABELS).map(([key, label]) => {
-    const v = addr[key];
-    if (!v) return '';
-    return `<div class="exif-addr-row"><dt>${esc(label)}</dt><dd>${esc(v)}</dd></div>`;
+  const seen = new Set();
+  const rows = ADDR_FIELDS.map(([key, label]) => {
+    const value = addr[key];
+    if (!value || seen.has(String(value))) return '';
+    seen.add(String(value));
+    return `<div class="geo-address-field"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
   }).filter(Boolean).join('');
-  return rows ? `<dl class="exif-addr-dl">${rows}</dl>` : '';
+  return rows ? `<dl class="geo-address-grid">${rows}</dl>` : '';
 }
 
-/** Блок карты как в GeoHunter/static/photo/js/photo.js → renderExifGpsMapBlock */
 function renderLocationMapBlock(gps) {
   const coords = parseGpsCoords(gps);
   if (!coords) return '';
@@ -132,60 +135,53 @@ function renderLocationMapBlock(gps) {
   const mapId = getExifMapContainerId();
   const gMaps = gps.googleMapsUrl || `https://www.google.com/maps?q=${lat},${lon}`;
   const yMaps = gps.yandexMapsUrl || `https://yandex.ru/maps/?pt=${lon},${lat}&z=15&l=map`;
-  const osm =
-    gps.openStreetMapUrl ||
-    `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}`;
-  return `<div class="gps-box gps-box-map-slot">
-    <div class="gps-coord-row"><span class="gps-coord-key">WGS84</span><span class="gps-coord-val">${lat6}, ${lon6}</span></div>
-    <div class="gps-links">
-      <a href="${esc(gMaps)}" target="_blank" rel="noopener">${IC.ext} Google</a>
+  const osm = gps.openStreetMapUrl || `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}`;
+  return `<div class="gps-box gps-box-map-slot geo-location-map-card">
+    <div class="geo-location-map-heading"><span class="gps-coord-key">GEOINT / WGS84</span><span class="geo-location-map-status">GPS координаты</span></div>
+    <div class="gps-map photo-cyber-map photo-map--exif" aria-label="Карта местоположения"><div id="${mapId}" class="photo-leaflet-root"></div></div>
+    <div class="geo-map-toolbar">
+      <span class="gps-coord-val">${lat6}, ${lon6}</span>
+      <button type="button" class="upload-toggle" data-gh="copy-text" data-copy="${lat6}, ${lon6}">Копировать</button>
+      <button type="button" class="upload-toggle" data-gh="open-full-map" data-lat="${lat}" data-lon="${lon}">На весь экран</button>
+    </div>
+    <div class="gps-links geo-map-links">
+      <a href="${esc(gMaps)}" target="_blank" rel="noopener">${IC.ext} Google Maps</a>
       <a href="${esc(yMaps)}" target="_blank" rel="noopener">${IC.ext} Яндекс</a>
-      <a href="${esc(osm)}" target="_blank" rel="noopener">${IC.ext} OSM</a>
-    </div>
-    <div class="gps-map photo-cyber-map photo-map--exif" aria-label="Карта">
-      <div id="${mapId}" class="photo-leaflet-root"></div>
-    </div>
-    <div class="tag-list location-map-actions">
-      <button type="button" class="upload-toggle" data-gh="open-full-map" data-lat="${lat}" data-lon="${lon}">Карта на весь экран</button>
+      <a href="${esc(osm)}" target="_blank" rel="noopener">${IC.ext} OpenStreetMap</a>
     </div>
   </div>`;
 }
 
 function renderLocationAddressCol(gps) {
   const coords = parseGpsCoords(gps);
-  if (!coords) {
-    const hint = gps?.note ? esc(String(gps.note)) : 'Числовые координаты в EXIF не найдены';
-    const hasAddr = gps?.display_name || (gps?.address && Object.keys(gps.address).length);
-    if (hasAddr) {
-      return `<div class="gps-box gps-box--col">
-        <div class="gps-address"><p class="gps-address-title">Место (без координат для карты)</p>
-        ${gps.display_name ? `<p class="gps-address-text">${esc(gps.display_name)}</p>` : ''}
-        ${formatAddressRows(gps.address)}
-        <p class="gps-geocode-miss">${hint}</p></div></div>`;
-    }
+  const addr = gps?.address || {};
+  const fullAddress = gps?.display_name || gps?.offline_location || '';
+  const hasAddr = !!(fullAddress || Object.values(addr).some(Boolean));
+  const source = gps?.source || gps?.geocoder || '';
+  const sourceLabel = /nominatim|openstreetmap|osm/i.test(String(source)) ? 'OpenStreetMap / Nominatim' :
+    source ? String(source) : 'Обратное геокодирование';
+  const status = coords ? 'Координаты получены' : 'Координаты отсутствуют';
+  const addressRows = formatAddressRows(addr);
+  const lat = coords?.lat;
+  const lon = coords?.lon;
+  const links = coords ? `<div class="geo-address-actions">
+    <button type="button" class="upload-toggle" data-gh="copy-text" data-copy="${lat.toFixed(6)}, ${lon.toFixed(6)}">Копировать координаты</button>
+    <button type="button" class="upload-toggle" data-gh="copy-text" data-copy="${esc(fullAddress)}">Копировать адрес</button>
+  </div>` : '';
+  if (!hasAddr && !coords) {
+    const hint = gps?.note ? esc(String(gps.note)) : 'В EXIF не обнаружены GPS-координаты';
     return `<div class="no-gps">${IC.info}<span>${hint}</span></div>`;
   }
-  const { lat, lon } = coords;
-  let h = `<div class="gps-box gps-box--col">
-    <div class="gps-address">
-      <p class="gps-address-title">Адрес</p>`;
-  if (gps.display_name) h += `<p class="gps-address-text">${esc(gps.display_name)}</p>`;
-  else if (!gps.address) h += `<p class="gps-geocode-miss">Адрес не загружен (нужен интернет).</p>`;
-  if (gps.offline_location && !gps.display_name) {
-    h += `<p class="gps-address-text">${esc(gps.offline_location)} (офлайн)</p>`;
-  }
-  h += formatAddressRows(gps.address);
-  h += `</div>
-    <div class="gps-coord-row">
-      <span class="gps-coord-key">Координаты</span>
-      <span class="gps-coord-val">${lat.toFixed(6)}, ${lon.toFixed(6)}</span>
+  return `<section class="gps-box gps-box--col geo-address-card">
+    <div class="geo-address-card-head">
+      <div><p class="gps-address-title">Определённое местоположение</p><span class="geo-address-source">${esc(sourceLabel)}</span></div>
+      <span class="geo-address-state">${status}</span>
     </div>
-    <div class="gps-links">
-      <a href="https://www.google.com/maps?q=${lat},${lon}" target="_blank" rel="noopener">${IC.ext} Google</a>
-      <a href="https://yandex.ru/maps/?pt=${lon},${lat}&z=15&l=map" target="_blank" rel="noopener">${IC.ext} Яндекс</a>
-    </div>
-  </div>`;
-  return h;
+    ${fullAddress ? `<div class="geo-address-primary">${esc(fullAddress)}</div>` : ''}
+    ${addressRows || (!fullAddress ? '<p class="gps-geocode-miss">Адрес не получен. Доступны только координаты.</p>' : '')}
+    ${gps?.note ? `<p class="gps-geocode-miss">${esc(String(gps.note))}</p>` : ''}
+    ${links}
+  </section>`;
 }
 
 function renderExifMetadataCol(d) {
