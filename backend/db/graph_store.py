@@ -237,6 +237,14 @@ def delete_investigation(investigation_id):
                 "DELETE FROM investigation_evidence WHERE investigation_id = ?",
                 (investigation_id,),
             )
+        findings_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'intelligence_findings'"
+        ).fetchone()
+        if findings_table:
+            conn.execute(
+                "DELETE FROM intelligence_findings WHERE investigation_id = ?",
+                (investigation_id,),
+            )
         conn.execute("DELETE FROM investigations WHERE id = ?", (investigation_id,))
         active_id = _active_investigation_id(conn)
         if active_id == investigation_id:
