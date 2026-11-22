@@ -137,6 +137,9 @@ def list_findings(investigation_id, module_id=None, category=None, query=None, l
     params.append(limit)
     with get_db() as conn:
         _ensure(conn)
+        exists = conn.execute("SELECT id FROM investigations WHERE id = ?", (investigation_id,)).fetchone()
+        if not exists:
+            raise ValueError("Расследование не найдено.")
         rows = conn.execute(
             "SELECT * FROM intelligence_findings WHERE " + " AND ".join(clauses) +
             " ORDER BY created_at DESC LIMIT ?", params
