@@ -146,23 +146,51 @@ function readRecent(){
   return Array.isArray(items)?items.filter(item=>item&&typeof item.title==="string"&&typeof item.path==="string"&&item.path.startsWith("/")&&!item.path.startsWith("//")).slice(0,5):[];
  }catch(_){return[];}
 }
+function recentPageTitle(path){
+ const clean=String(path||"/").replace(/\/+$/,"")||"/";
+ const card=HUB_CARDS.find(item=>String(item.href||"").replace(/\/+$/,"")===clean);
+ if(card)return card.title;
+ const aliases={
+  "/modules/domain-workspace":"Анализ доменов",
+  "/modules/photo-workspace":"GeoHunter",
+  "/modules/intelligence-center":"Центр разведки",
+  "/modules/google-osint":"Email OSINT",
+  "/modules/ai-agent":"ИИ-помощник",
+  "/p/ai-agent":"ИИ-помощник"
+ };
+ if(aliases[clean])return aliases[clean];
+ const module=loadedNavigation.find(item=>String(item.href||"").replace(/\/+$/,"")===clean);
+ if(module)return displayToolName(module.name,module.id);
+ const last=clean.split("/").filter(Boolean).pop()||"Главная";
+ return last.replace(/[-_]+/g," ").replace(/\b\w/g,char=>char.toLocaleUpperCase("ru"));
+}
 function renderActivity(){
  const host=document.getElementById("hub-activity");if(!host)return;
  const items=readRecent();
- if(!items.length){host.innerHTML='<div class="activity-empty">Здесь появятся недавно открытые разделы.</div>';return;}
+ const count=document.getElementById("hub-activity-count");
+ if(count)count.textContent=items.length+" / 5";
+ const clear=document.getElementById("hub-activity-clear");
+ if(clear)clear.disabled=!items.length;
+ if(!items.length){host.innerHTML='<div class="activity-empty">Пока нет посещённых разделов.</div>';return;}
  host.innerHTML=items.map(item=>{
   const age=Math.max(0,Date.now()-(Number(item.at)||Date.now()));
   const time=age<60000?"только что":age<3600000?Math.floor(age/60000)+" мин назад":new Date(Number(item.at)||Date.now()).toLocaleDateString("ru-RU",{day:"2-digit",month:"short"});
-  return '<a class="activity-item" href="'+escapeHtml(item.path)+'"><span class="activity-symbol">◷</span><span class="activity-copy"><strong>'+escapeHtml(item.title)+'</strong><small>'+time+'</small></span><b>→</b></a>';
+  const title=recentPageTitle(item.path);
+  return '<a class="activity-item" href="'+escapeHtml(item.path)+'"><span class="activity-symbol">◷</span><span class="activity-copy"><strong>'+escapeHtml(title)+'</strong><small>'+time+'</small></span><b>→</b></a>';
  }).join("");
 }
 function wireActivity(){
  renderActivity();
  document.addEventListener("click",event=>{
+  if(event.target.closest("#hub-activity-clear")){
+   try{localStorage.removeItem(RECENT_KEY);}catch(_){}
+   renderActivity();
+   return;
+  }
   const anchor=event.target.closest("a[href]");if(!anchor)return;
   let target;try{target=new URL(anchor.href,location.origin);}catch(_){return;}
   if(target.origin!==location.origin||!target.pathname.startsWith("/")||target.pathname===location.pathname||target.hash&&!target.pathname)return;
-  const title=(anchor.textContent||"").replace(/\s+/g," ").trim()||target.pathname;
+  const title=recentPageTitle(target.pathname);
   try{
    const next=[{title,path:target.pathname,at:Date.now()},...readRecent().filter(item=>item.path!==target.pathname)].slice(0,5);
    localStorage.setItem(RECENT_KEY,JSON.stringify(next));
