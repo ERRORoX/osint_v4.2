@@ -75,6 +75,27 @@ class PhotoSearchModuleTests(unittest.TestCase):
         self.assertFalse(self.tool.run({"compare_images": [one]})["success"])
         self.assertFalse(self.tool.run({"compare_images": [one, one], "threshold": 99})["success"])
 
+    def test_forensics_returns_channel_statistics_and_hex_preview(self):
+        buffer = io.BytesIO()
+        Image.new("RGB", (32, 24), (120, 80, 40)).save(buffer, format="PNG")
+        encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+        result = self.tool.run({"image_base64": encoded, "forensics": True})
+        self.assertTrue(result["success"], result.get("error"))
+        self.assertEqual(result["mode"], "image_forensics")
+        self.assertEqual(result["image"]["width"], 32)
+        self.assertEqual(len(result["histograms"]["red"]), 16)
+        self.assertIn("preview", result["hex"])
+        self.assertFalse(result["ela"]["available"])
+
+    def test_forensics_generates_ela_for_jpeg(self):
+        buffer = io.BytesIO()
+        Image.new("RGB", (32, 24), (120, 80, 40)).save(buffer, format="JPEG", quality=95)
+        encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+        result = self.tool.run({"image_base64": encoded, "forensics": True})
+        self.assertTrue(result["success"], result.get("error"))
+        self.assertTrue(result["ela"]["available"])
+        self.assertTrue(result["ela"]["preview"].startswith("data:image/png;base64,"))
+
     def test_rejects_invalid_base64(self):
         result = self.tool.run({"image_base64": "%%%not-base64%%%"})
         self.assertFalse(result["success"])
