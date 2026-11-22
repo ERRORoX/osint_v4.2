@@ -80,6 +80,12 @@
             <div class="graph-filter-row" aria-label="Фильтр типов сущностей">
               <label><input type="checkbox" data-graph-filter="person" checked> Люди</label><label><input type="checkbox" data-graph-filter="domain" checked> Домены</label><label><input type="checkbox" data-graph-filter="ip" checked> IP</label><label><input type="checkbox" data-graph-filter="email" checked> Email</label><label><input type="checkbox" data-graph-filter="organization" checked> Организации</label><label><input type="checkbox" data-graph-filter="phone" checked> Телефоны</label>
             </div>
+            <div class="graph-confidence-filter-row" role="group" aria-label="Фильтр достоверности связей">
+              <span>Связи:</span>
+              <label class="confirmed"><input type="checkbox" data-graph-confidence-filter="confirmed" checked> Подтверждённые</label>
+              <label class="probable"><input type="checkbox" data-graph-confidence-filter="probable" checked> Вероятные</label>
+              <label class="unconfirmed"><input type="checkbox" data-graph-confidence-filter="unconfirmed" checked> Неподтверждённые</label>
+            </div>
             <div class="graph-canvas-wrap"><svg id="investigation-graph" class="relationship-graph interactive-relationship-graph" viewBox="0 0 760 420" role="img" aria-label="Интерактивный граф сущностей и связей"><g id="graph-viewport"><g id="graph-edges"></g><g id="graph-nodes"></g></g></svg><div class="graph-empty-state" id="graph-empty-state" hidden>Пока нет сохранённых расследований. Запусти анализ домена — найденные сущности появятся автоматически.</div></div>
             <div class="graph-bottomline"><span id="graph-summary" role="status">Загрузка графа…</span><span>Shift + щелчок — выбрать группу · перетаскивание — переместить узел или группу · колесо — масштаб</span></div>
             <div class="graph-confidence-legend" aria-label="Легенда достоверности связей">
