@@ -33,8 +33,8 @@ def _run_exif_inspector_module(
     params: dict[str, Any],
 ) -> dict[str, Any] | None:
     """Опционально: полный дамп через ExifTool + модуль tools/exif_inspector."""
-    root = Path(__file__).resolve().parents[2]
-    tools_dir = root / "tools"
+    root = Path(__file__).resolve().parents[3]
+    tools_dir = root / "tools" / "geohunter" / "tools"
     t = str(tools_dir)
     if t not in sys.path:
         sys.path.insert(0, t)
