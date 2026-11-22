@@ -14,6 +14,7 @@ const TOOLS = [
   {id:'face',       name:'Анализ лиц',      desc:'Возраст, пол, черты',         cat:'Анализ',        color:'var(--rose)'},
   {id:'threat',     name:'Угрозы',          desc:'Опасные объекты, приватность',cat:'Анализ',        color:'var(--red)'},
   {id:'inventory',  name:'Инвентаризация',  desc:'Все объекты на фото',         cat:'Анализ',        color:'var(--teal)'},
+  {id:'forensics',  name:'Фотофорензика',   desc:'ELA, шумовой остаток, RGB-статистика', cat:'Анализ', color:'var(--violet)'},
 
   {id:'geolocate',  name:'Геолокация',      desc:'Определение места',           cat:'Местоположение', color:'var(--rose)'},
   {id:'exif',       name:'EXIF / GPS',      desc:'Метаданные, координаты',       cat:'Местоположение', color:'var(--sky)'},
@@ -59,6 +60,7 @@ const VLM_EP = {
 const OFFLINE_EP = {
   ocr: '/api/ocr',
   qr: '/api/qr-barcode',
+  forensics: '/api/photo/forensics',
 };
 
 /* ── State ── */
@@ -251,7 +253,7 @@ const IC = {
 };
 
 const TOOL_ICONS = {
-  analysis:IC.camera, deep:IC.radar, face:IC.user, threat:IC.alert, inventory:IC.package,
+  analysis:IC.camera, deep:IC.radar, face:IC.user, threat:IC.alert, inventory:IC.package, forensics:IC.eye,
   geolocate:IC.nav, exif:IC.info, architecture:IC.building, vegetation:IC.tree,
   timestamp:IC.clock, weather:IC.sun,
   ocr:IC.scan, qr:IC.qr, brand:IC.tag,
@@ -858,6 +860,26 @@ function renderContent(id, d) {
 
   if (id==='analysis' && d.analysis) {
     html += `<div class="analysis-text scroll-y">${esc(String(d.analysis))}</div>`;
+  }
+
+  else if (id==='forensics') {
+    const ela = d.ela || {};
+    const residual = d.high_frequency_residual || {};
+    const stats = ela.stats || {};
+    html += `<div class="photo-forensics-grid">
+      <div class="exif-meta-box">
+        <div class="section-label">Формат и размер</div>
+        <div class="meta-row"><span class="meta-key">Формат</span><span class="meta-val">${esc(d.image?.format || '—')}</span></div>
+        <div class="meta-row"><span class="meta-key">Разрешение</span><span class="meta-val">${esc(String(d.image?.width || '—'))} × ${esc(String(d.image?.height || '—'))}</span></div>
+        <div class="meta-row"><span class="meta-key">Средний шумовой остаток</span><span class="meta-val">${esc(String(residual.mean ?? '—'))}</span></div>
+        <div class="meta-row"><span class="meta-key">Диапазон остатка</span><span class="meta-val">${esc(Array.isArray(residual.range) ? residual.range.join('–') : '—')}</span></div>
+        ${stats ? `<div class="meta-row"><span class="meta-key">ELA · средняя разница</span><span class="meta-val">${esc(String(stats.mean_difference ?? '—'))}</span></div>
+        <div class="meta-row"><span class="meta-key">Усиление ELA</span><span class="meta-val">${esc(String(stats.amplification ?? '—'))}×</span></div>` : ''}
+      </div>
+      ${ela.available && ela.preview ? `<div class="exif-meta-box"><div class="section-label">Error Level Analysis</div><img src="${ela.preview}" alt="ELA preview" style="display:block;width:100%;max-height:360px;object-fit:contain;border-radius:8px;background:#080b12"></div>` : `<div class="exif-meta-box"><div class="section-label">ELA</div><p class="meta-val">Недоступен для этого формата. ELA применяется к JPEG.</p></div>`}
+    </div>
+    <p class="photo-forensics-note">${esc(d.interpretation || 'Результаты являются эвристическими индикаторами, а не доказательством редактирования.')}</p>
+    <details class="exif-meta-box"><summary class="section-label">HEX-заголовок файла</summary><pre style="white-space:pre-wrap;word-break:break-all;font-size:10px;color:var(--text3)">${esc(d.hex?.preview || '')}</pre></details>`;
   }
 
   else if (id==='exif') {
