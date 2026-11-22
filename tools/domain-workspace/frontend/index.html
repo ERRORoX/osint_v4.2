@@ -14,6 +14,23 @@
   <link rel="stylesheet" href="/css/unified-workstation.css?v=4.5.0">
   <link rel="stylesheet" href="/css/panel-42-dashboard.css?v=4.2.1">
   <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
+<style>
+/* GeoHunter-style header shared by standalone intelligence workspaces */
+.workspace-geohunter-header{position:relative;z-index:1200;display:flex;align-items:center;gap:18px;width:100%;min-height:102px;padding:14px clamp(18px,2.3vw,32px);background:linear-gradient(180deg,rgba(15,15,18,.98),rgba(10,10,13,.96));border:0;border-bottom:1px solid rgba(255,255,255,.08);box-sizing:border-box}
+.workspace-geohunter-header:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#35e987 0%,#10b981 42%,#0ea5e9 100%);opacity:.82;pointer-events:none}
+.workspace-home{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;color:#55ed91;text-decoration:none;filter:drop-shadow(0 0 8px rgba(53,233,135,.25))}
+.workspace-home svg{width:38px;height:38px}
+.workspace-heading{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+.workspace-heading strong{font:600 clamp(1.2rem,2.5vw,1.55rem)/1.1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.08em;color:#5aee98}
+.workspace-heading strong span{color:#7f8b89}
+.workspace-heading small{font:11px/1.45 ui-monospace,SFMono-Regular,monospace;letter-spacing:.035em;color:#788783}
+.workspace-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:0 0 auto;margin-left:auto;min-width:0}
+.workspace-header-status{display:flex;align-items:center;gap:7px;color:#82958e;font:9px ui-monospace,monospace;letter-spacing:.1em}
+.workspace-header-status i{width:7px;height:7px;border-radius:50%;background:#35e987;box-shadow:0 0 9px rgba(53,233,135,.65)}
+.workspace-geohunter-header .osint-shared-profile{margin-left:0}
+@media(max-width:640px){.workspace-geohunter-header{min-height:84px;padding:12px 14px;gap:10px}.workspace-home{width:34px;height:34px;flex-basis:34px}.workspace-home svg{width:32px;height:32px}.workspace-heading small{font-size:9px}.workspace-header-status{display:none}.workspace-header-actions{gap:6px}}
+@media(max-width:390px){.workspace-heading small{display:none}}
+</style>
 </head>
 <body class="domain-standalone">
   <div class="osint-bg cyber-grid" aria-hidden="true">
@@ -27,31 +44,11 @@
     <div class="particle" style="left:94%;bottom:-5px;--duration:15s;--delay:7.0s"></div>
   </div>
 
-  <header class="topbar domain-topbar">
-    <a class="domain-topbar-brand" href="/" aria-label="OSINT Panel — главная">
-      <span class="domain-brand-mark" aria-hidden="true">◈</span>
-      <span class="domain-brand-copy"><strong>OSINT <b>Panel</b></strong><small>DOMAIN INTELLIGENCE</small></span>
-    </a>
-    <div class="topbar-actions domain-topbar-actions">
-      <span class="domain-run-badges" aria-label="Статус анализа">
-        <span class="badge badge-amber pulse" id="badgeRunning" style="display:none">0 активны</span>
-        <span class="badge badge-done" id="badgeDone" style="display:none">0/5</span>
-      </span>
-      <span class="topbar-indicator" title="Локальная панель"><i></i><span>LOCAL</span></span>
-      <button class="user-button" type="button" id="btn-user-menu" aria-expanded="false" aria-haspopup="true" aria-controls="user-menu">
-        <span class="user-avatar" aria-hidden="true">A</span>
-        <span class="user-meta"><strong>Admin</strong><small>Локальный профиль</small></span>
-        <span class="user-chevron" aria-hidden="true">⌄</span>
-      </button>
-      <div class="user-menu" id="user-menu" hidden>
-        <a href="/p/settings/" class="admin-settings-link" data-tool-id="settings" aria-label="Открыть настройки и API">
-          <span class="admin-settings-icon" aria-hidden="true">⚙</span>
-          <span><strong>Настройки</strong><small>API-ключи и параметры панели</small></span>
-          <span class="admin-settings-arrow" aria-hidden="true">→</span>
-        </a>
-      </div>
-    </div>
-  </header>
+  <header class="workspace-geohunter-header">
+  <a class="workspace-home" href="/" aria-label="На главную"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a>
+  <div class="workspace-heading"><strong><span>DOMAIN</span> <span style="color:#7f8b89">INTELLIGENCE</span></strong><small>WHOIS · DNS · Поддомены · Инфраструктура</small></div>
+  <div class="workspace-header-actions"><span class="domain-run-badges" aria-label="Статус анализа"><span class="badge badge-amber pulse" id="badgeRunning" style="display:none">0 активны</span><span class="badge badge-done" id="badgeDone" style="display:none">0/5</span></span><span class="workspace-header-status"><i></i> LOCAL</span></div>
+ </header>
 
   <div class="app-body osint-body">
     <main class="main osint-main osint-scrollbar">
