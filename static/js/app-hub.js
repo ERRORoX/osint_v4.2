@@ -947,7 +947,15 @@ function graphSelect(id){
  const edgeEvidenceTitle=document.createElement("small");edgeEvidenceTitle.textContent="СВЯЗИ И ИХ ДОКАЗАТЕЛЬСТВА";edgeEvidence.append(edgeEvidenceTitle);
  edges.forEach((edge,index)=>{
   const row=document.createElement("div");row.className="graph-edge-evidence-row";
-  const label=document.createElement("small");label.textContent=edge.label+" · "+(edge.provenance?.source||"источник не указан");
+  const edgeProvenance=edge.provenance&&typeof edge.provenance==="object"?edge.provenance:{};
+  const label=document.createElement("small");label.textContent=edge.label+" · "+(edgeProvenance.source||"источник не указан");
+  const meta=document.createElement("p");meta.className="graph-edge-evidence-meta";
+  const metaParts=[];
+  if(edgeProvenance.tool_id)metaParts.push("Инструмент: "+edgeProvenance.tool_id);
+  if(edgeProvenance.observed_at)metaParts.push("Зафиксировано: "+edgeProvenance.observed_at);
+  if(typeof edgeProvenance.confidence==="number")metaParts.push("Достоверность: "+Math.round(edgeProvenance.confidence*100)+"%");
+  if(edgeProvenance.evidence)metaParts.push("Основание: "+edgeProvenance.evidence);
+  meta.textContent=metaParts.join(" · ")||"Метаданные источника пока не добавлены.";
   const edit=document.createElement("button");edit.type="button";edit.textContent="Изменить";
   edit.addEventListener("click",async()=>{
    const nextLabel=window.prompt("Тип связи:",edge.label||"Связь");if(nextLabel===null)return;
@@ -963,7 +971,7 @@ function graphSelect(id){
     graphData=graphValidate(saved);graphRender();graphSelect(id);
    }catch(error){window.alert(error.message||"Ошибка сохранения связи.");}
   });
-  row.append(label,edit);edgeEvidence.append(row);
+  row.append(label,meta,edit);edgeEvidence.append(row);
  });
  if(edges.length)panel.append(edgeEvidence);
  const actions=document.createElement("div");actions.className="graph-detail-actions";
