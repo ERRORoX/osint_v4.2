@@ -82,7 +82,12 @@ def save_finding(data, investigation_id):
     if confidence is not None and not 0 <= confidence <= 1:
         raise ValueError("confidence должен быть числом от 0 до 1.")
     metadata = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
-    metadata_json = json.dumps(metadata, ensure_ascii=False)[:8000]
+    try:
+        metadata_json = json.dumps(metadata, ensure_ascii=False)
+    except (TypeError, ValueError):
+        raise ValueError("metadata должен содержать только JSON-совместимые значения.")
+    if len(metadata_json) > 8000:
+        raise ValueError("metadata превышает лимит 8000 символов.")
     basis = "\\0".join((module_id, category, value.casefold(), source_url))
     fingerprint = hashlib.sha256(basis.encode("utf-8")).hexdigest()
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -91,6 +96,10 @@ def save_finding(data, investigation_id):
         exists = conn.execute("SELECT id FROM investigations WHERE id = ?", (investigation_id,)).fetchone()
         if not exists:
             raise ValueError("Расследование не найдено.")
+        existing = conn.execute(
+            "SELECT id FROM intelligence_findings WHERE investigation_id = ? AND fingerprint = ?",
+            (investigation_id, fingerprint),
+        ).fetchone()
         conn.execute("""
             INSERT INTO intelligence_findings (
                 id, investigation_id, fingerprint, module_id, category, title, value,
@@ -112,7 +121,7 @@ def save_finding(data, investigation_id):
         ).fetchone()
         result = dict(row)
         result["metadata"] = json.loads(result.pop("metadata_json") or "{}")
-        result["created"] = False
+        result["created"] = existing is None
         return result
 
 
