@@ -218,15 +218,13 @@ export function initPanel(container) {
     ].join("\\n"), provenance });
     edges.push({ source: emailId, target: domainId, label: "домен адреса", provenance });
     const sourceLabels = { holehe: "Holehe", h8mail: "h8mail", emailrep: "EmailRep" };
-    Object.entries(scan.results || {}).forEach(([key, result]) => {
-      if (!result || result.status === "skipped") return;
-      const sourceName = sourceLabels[key] || key;
-      const output = String(result.output || result.error || "Источник не вернул подробностей.");
-      const resultId = makeGraphId("organization", "email-intel:" + scan.email + ":" + key);
-      const sourceProvenance = { ...provenance, source: sourceName, evidence: output.slice(0, 950), confidence: result.status === "completed" ? 0.8 : 0.3 };
-      nodes.push({ id: resultId, type: "organization", label: sourceName + (result.status === "completed" ? " · результат" : " · ошибка"), details: output.slice(0, 1150), provenance: sourceProvenance });
-      edges.push({ source: emailId, target: resultId, label: "результат " + sourceName, provenance: sourceProvenance });
-    });
+    const sourceSummary = Object.entries(scan.results || {})
+      .filter(([, result]) => result && result.status !== "skipped")
+      .map(([key, result]) => {
+        const name = sourceLabels[key] || key;
+        return name + ": " + (result.status || "unknown") + " — " + String(result.output || result.error || "без подробностей").slice(0, 260);
+      }).join("\\n");
+    nodes[0].details = "Email, переданный для проверки.\\n\\nРезультаты инструментов (подробности):\\n" + (sourceSummary || "Источники не вернули результатов.");
     const addRelated = (type, label, details, relation, id) => {
       if (!label) return;
       const nodeId = id || makeGraphId(type, label);
