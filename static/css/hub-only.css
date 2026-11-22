@@ -1377,3 +1377,15 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
  .dashboard-page .graph-composition-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 @media(prefers-reduced-motion:reduce){.dashboard-page .graph-composition-panel *{transition:none!important}}
+
+/* Relationship provenance rows — readable source details */
+.graph-workspace .graph-edge-evidence-meta{
+  grid-column:1 / -1;
+  margin:0;
+  min-width:0;
+  color:#91a9bc;
+  font-size:10px;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+  white-space:normal;
+}
