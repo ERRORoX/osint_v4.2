@@ -738,7 +738,10 @@ function graphContextAction(action,id){
  }
  if(action==="delete"){graphHideContextMenu();document.dispatchEvent(new CustomEvent("graph:delete-node",{detail:{id}}));}
 }
-document.addEventListener("click",event=>{\n const menu=document.getElementById("graph-context-menu");\n if(menu&&!menu.hidden&&!menu.contains(event.target))graphHideContextMenu();\n});
+document.addEventListener("click",event=>{
+ const menu=document.getElementById("graph-context-menu");
+ if(menu&&!menu.hidden&&!menu.contains(event.target))graphHideContextMenu();
+});
 document.addEventListener("keydown",event=>{if(event.key==="Escape")graphHideContextMenu();});
 function graphRender(){
  const svg=document.getElementById("investigation-graph"),nodesLayer=document.getElementById("graph-nodes"),edgesLayer=document.getElementById("graph-edges");if(!svg||!nodesLayer||!edgesLayer)return;
