@@ -1176,7 +1176,8 @@ def api_relationship_graph():
         return jsonify({"error": str(exc)}), 400
 
 
-@app.route("/api/graph/merge", methods=["POST"])
+@app.route("/api/graph/merge", methods=["POST"], strict_slashes=False)
+@app.route("/api/graph/marge", methods=["POST"], strict_slashes=False)
 def api_relationship_graph_merge():
     """Добавить сущности и связи в общий граф, не удаляя предыдущие расследования."""
     data = request.get_json(silent=True) or {}
