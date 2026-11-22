@@ -989,3 +989,133 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .activity-clear-button{padding:5px 8px;border:1px solid rgba(100,143,196,.18);border-radius:6px;background:rgba(7,17,33,.55);color:#8da5c5;font:inherit;font-size:9px;cursor:pointer}
 .activity-clear-button:hover:not(:disabled){border-color:rgba(43,132,255,.45);color:#dce9fb}
 .activity-clear-button:disabled{opacity:.4;cursor:default}
+
+/* System monitor redesign — clearer status hierarchy and diagnostic grouping */
+.dashboard-page .investigation-status{
+  position:relative!important;gap:11px!important;padding:16px!important;
+  border:1px solid #2a3c48!important;border-radius:10px!important;
+  background:linear-gradient(145deg,#111d27 0%,#0e1821 100%)!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.16)!important;
+}
+.dashboard-page .investigation-status .panel-heading{
+  display:flex;align-items:center;gap:8px;min-height:24px;margin:0!important;
+}
+.dashboard-page .investigation-status .panel-heading h2{
+  margin:0;color:#e6edf3!important;font-size:12px!important;font-weight:650!important;letter-spacing:.005em;
+}
+.dashboard-page .investigation-status .heading-dot{
+  width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:#16c7b5!important;
+  box-shadow:0 0 7px rgba(22,199,181,.35)!important;
+}
+.dashboard-page .investigation-status .live-label{
+  margin-left:auto;padding:4px 7px;border:1px solid rgba(22,199,181,.22)!important;
+  border-radius:4px;background:rgba(22,199,181,.07)!important;
+  color:#72d9ce!important;font:600 8px/1 var(--oh-font);letter-spacing:.09em;
+}
+.dashboard-page .investigation-status .system-content{
+  display:grid!important;grid-template-columns:66px minmax(0,1fr)!important;
+  align-items:center;gap:12px!important;padding:5px 0 10px!important;
+}
+.dashboard-page .investigation-status .system-ring{
+  width:62px!important;height:62px!important;min-width:62px;
+  background:conic-gradient(#e6b45c 0 25%,rgba(230,180,92,.12) 25% 100%)!important;
+  border:1px solid rgba(230,180,92,.2);
+}
+.dashboard-page .investigation-status .system-ring:before{
+  inset:5px!important;background:#111d27!important;
+}
+.dashboard-page .investigation-status .system-ring strong{
+  color:#e6b45c!important;font:700 13px/1 var(--oh-font)!important;letter-spacing:.04em;
+}
+.dashboard-page .investigation-status .system-ring small{display:none!important}
+.dashboard-page .investigation-status .system-facts{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:6px!important;width:100%;max-width:none!important;
+}
+.dashboard-page .investigation-status .system-facts div{
+  min-width:0;min-height:37px;display:flex;flex-direction:column!important;
+  align-items:flex-start!important;justify-content:center!important;gap:4px!important;
+  padding:6px 8px!important;border:1px solid rgba(138,154,170,.13)!important;
+  border-radius:6px;background:rgba(7,15,22,.42)!important;font-size:9px!important;
+}
+.dashboard-page .investigation-status .system-facts div span{
+  color:#8293a1!important;font:500 8px/1.2 var(--oh-font)!important;
+}
+.dashboard-page .investigation-status .system-facts div strong{
+  max-width:100%;overflow-wrap:anywhere;text-align:left!important;
+  color:#e2eaf0!important;font:650 10px/1.2 var(--oh-font)!important;
+}
+.dashboard-page .investigation-status #backend-state{color:#45b887!important}
+.dashboard-page .investigation-status #system-disk-free{color:#e6b45c!important}
+.dashboard-page .investigation-status .system-foot{
+  display:flex;align-items:center;gap:7px;margin:0!important;padding:8px 9px!important;
+  border:1px solid rgba(230,180,92,.2)!important;border-left:2px solid #e6b45c!important;
+  border-radius:5px;background:rgba(230,180,92,.055)!important;
+  color:#d9bd89!important;font:500 9px/1.4 var(--oh-font)!important;
+}
+.dashboard-page .investigation-status .system-foot .pulse-line{
+  flex:0 0 5px;width:5px;height:5px;border-radius:50%;background:#e6b45c!important;
+  box-shadow:0 0 6px rgba(230,180,92,.3)!important;
+}
+.dashboard-page .investigation-status .system-monitor-actions{
+  display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;
+  margin:0!important;padding-top:1px;
+}
+.dashboard-page .investigation-status .system-monitor-actions button{
+  min-height:30px;padding:0 11px!important;border:1px solid rgba(22,199,181,.32)!important;
+  border-radius:5px!important;background:rgba(22,199,181,.09)!important;
+  color:#72d9ce!important;font:600 9px/1 var(--oh-font)!important;
+}
+.dashboard-page .investigation-status .system-monitor-actions button:hover{
+  border-color:rgba(22,199,181,.58)!important;background:rgba(22,199,181,.15)!important;
+}
+.dashboard-page .investigation-status .system-monitor-actions span{
+  color:#718391!important;font:400 8px/1.3 var(--oh-font)!important;
+}
+.dashboard-page .investigation-status .system-health-details{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:6px!important;max-height:none!important;height:auto!important;overflow:visible!important;
+  margin:0!important;padding-top:10px;border-top:1px solid rgba(138,154,170,.13);
+}
+.dashboard-page .investigation-status .system-health-row{
+  min-width:0;display:flex;flex-direction:column!important;align-items:flex-start!important;
+  justify-content:center!important;gap:4px!important;min-height:39px;padding:7px 8px!important;
+  border:1px solid rgba(138,154,170,.13)!important;border-radius:6px!important;
+  background:rgba(7,15,22,.38)!important;font:500 8px/1.25 var(--oh-font)!important;
+}
+.dashboard-page .investigation-status .system-health-row span{
+  color:#8293a1!important;font:500 8px/1.2 var(--oh-font)!important;
+}
+.dashboard-page .investigation-status .system-health-row strong{
+  max-width:100%;color:#45b887!important;font:650 9px/1.25 var(--oh-font)!important;
+  text-align:left!important;overflow-wrap:anywhere;
+}
+.dashboard-page .investigation-status .system-health-row.is-warning strong{color:#e6b45c!important}
+.dashboard-page .investigation-status .system-health-row.is-error strong{color:#e06c75!important}
+.dashboard-page .investigation-status .system-health-issue{
+  grid-column:1/-1;gap:4px;padding:9px 10px!important;
+  border:1px solid rgba(230,180,92,.22)!important;border-left:2px solid #e6b45c!important;
+  border-radius:5px;background:rgba(230,180,92,.055)!important;
+  font:500 9px/1.4 var(--oh-font)!important;
+}
+.dashboard-page .investigation-status .system-health-issue strong{
+  color:#e6b45c!important;font:650 9px/1.3 var(--oh-font)!important;
+}
+.dashboard-page .investigation-status .system-health-issue span,
+.dashboard-page .investigation-status .system-health-empty{
+  color:#a5b1ba!important;font:400 8px/1.45 var(--oh-font)!important;
+}
+.dashboard-page .investigation-status .system-health-empty{
+  grid-column:1/-1;padding:8px 9px!important;border:1px solid rgba(138,154,170,.12);
+  border-radius:5px;background:rgba(7,15,22,.3);
+}
+@media(max-width:560px){
+  .dashboard-page .investigation-status{padding:12px!important;gap:9px!important}
+  .dashboard-page .investigation-status .system-content{grid-template-columns:52px minmax(0,1fr)!important;gap:8px!important}
+  .dashboard-page .investigation-status .system-ring{width:48px!important;height:48px!important;min-width:48px}
+  .dashboard-page .investigation-status .system-ring:before{inset:4px!important}
+  .dashboard-page .investigation-status .system-ring strong{font-size:11px!important}
+  .dashboard-page .investigation-status .system-facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .dashboard-page .investigation-status .system-facts div{min-height:34px;padding:5px 6px!important}
+  .dashboard-page .investigation-status .system-health-details{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
