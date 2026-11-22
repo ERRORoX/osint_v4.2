@@ -678,10 +678,10 @@ def get_graph_changes(investigation_id=None):
         new_edges = {_graph_item_key(item, True): item for item in after["graph"].get("edges", [])}
 
         def classify(old_map, new_map):
-            added = [new_map[key] for key in new_map.keys() - old_map.keys()]
-            removed = [old_map[key] for key in old_map.keys() - new_map.keys()]
+            added = [new_map[key] for key in sorted(new_map.keys() - old_map.keys(), key=str)]
+            removed = [old_map[key] for key in sorted(old_map.keys() - new_map.keys(), key=str)]
             changed = []
-            for key in old_map.keys() & new_map.keys():
+            for key in sorted(old_map.keys() & new_map.keys(), key=str):
                 old_item, new_item = old_map[key], new_map[key]
                 if _graph_item_signature(old_item) != _graph_item_signature(new_item):
                     changed.append({"before": old_item, "after": new_item})
