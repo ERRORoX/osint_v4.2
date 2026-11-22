@@ -15,6 +15,7 @@ import {
   rerunTool,
   runExif,
   loadExiftoolFull,
+  runAllTools,
 } from './modules/tool-runners.js';
 import { renderAll, scheduleRender } from './modules/ui-render.js';
 import { isHttpUrl, datetimeLocalToExif } from './modules/utils.js';
@@ -32,7 +33,10 @@ function onFile(file) {
     state.urlMode = false;
     resetAnalysis();
     renderAll();
-    // File selection only prepares the image; each analysis is user-triggered.
+
+    // Start the complete photo-analysis pipeline automatically after the image
+    // has been read. This covers file picker and drag-and-drop uploads.
+    void runAllTools();
   };
   reader.readAsDataURL(file);
 }
