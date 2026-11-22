@@ -559,7 +559,7 @@ function renderDomainSummary({ domain: dmn, indicatorsByTool, wallSeconds }) {
     flags.size === 0
       ? ""
       : ` · предупреждения: ${[...flags]
-          .map((f) => ({ traceback: "traceback", timeout: "timeout", ratelimit: "rate-limit" }[f] || f))
+          .map((f) => ({ traceback: "ошибка инструмента", timeout: "тайм-аут", ratelimit: "ограничение запросов", "source-error": "ошибка внешнего источника" }[f] || f))
           .join(", ")}`;
   const t = typeof wallSeconds === "number" ? wallSeconds : 0;
   const ts = t ? (t >= 10 ? t.toFixed(1) : t.toFixed(2)) : "—";
@@ -580,7 +580,7 @@ function renderDomainSummary({ domain: dmn, indicatorsByTool, wallSeconds }) {
         <button type="button" class="dt-ind-btn" id="btnExportJSON">Экспорт JSON</button>
         <button type="button" class="dt-ind-btn" id="btnExportTXT">Экспорт TXT</button>
       </div>
-      <div class="dt-summary__hint">Сводка считается из реального вывода инструментов (регексы по URL/email/IP/поддоменам).${esc(flagText)}</div>
+      <div class="dt-summary__hint">Сводка содержит уникальные индикаторы; служебные ссылки и контакты из баннеров инструментов исключаются.${esc(flagText)}</div>
     </div>
   `;
 }
