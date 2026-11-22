@@ -8,7 +8,6 @@ import {
   destroyPhotoMaps,
   openFullscreenMap,
   initPhotoCyberMaps,
-  remountShadowMapFromState,
 } from './modules/map.js';
 import {
   setRender,
@@ -18,7 +17,7 @@ import {
   runAllTools,
 } from './modules/tool-runners.js';
 import { renderAll, scheduleRender } from './modules/ui-render.js';
-import { isHttpUrl, datetimeLocalToExif } from './modules/utils.js';
+import { isHttpUrl } from './modules/utils.js';
 
 setRender(scheduleRender);
 
@@ -152,11 +151,6 @@ async function handleGhAction(action, el) {
     case 'exif-filter':
       state.exiftoolFullQuery = el.value || '';
       renderAll();
-      break;
-    case 'shadow-map-toggle':
-      state.shadowMapOpen = !state.shadowMapOpen;
-      renderAll();
-      if (state.shadowMapOpen) remountShadowMapFromState(state.results.shadows);
       break;
     case 'zoom-img':
       window.open(el.src, '_blank');
