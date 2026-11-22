@@ -84,7 +84,7 @@ export function initPanel(container) {
         <div class="go-page-heading">
           <div>
             <h2 class="tool-view-section__title">EMAIL INTELLIGENCE</h2>
-            <p class="tool-cli-desc">Проверка адреса по подключённым источникам. Используйте только собственный email или адрес, на проверку которого у вас есть разрешение.</p>
+            <p class="tool-cli-desc">Проверка адреса по подключённым источникам. Запускайте проверки регистрации и экспозиции только для адресов, которые принадлежат вам или на проверку которых у вас есть разрешение.</p>
           </div>
           <span class="go-version">OSINT / EMAIL</span>
         </div>
@@ -99,10 +99,6 @@ export function initPanel(container) {
             <label class="grabcam-feature-check"><input type="checkbox" name="run_h8mail" id="go-run-h8mail" checked> h8mail</label>
             <label class="grabcam-feature-check"><input type="checkbox" name="run_emailrep" id="go-run-emailrep" checked> EmailRep <small>(бесплатный публичный сервис)</small></label>
           </div>
-          <label class="go-consent" for="go-authorized">
-            <input type="checkbox" id="go-authorized" required>
-            <span>Подтверждаю, что адрес принадлежит мне или у меня есть разрешение на его проверку.</span>
-          </label>
           <div class="tool-form-actions go-actions">
             <button type="submit" class="btn btn-primary" id="btn-go-run">НАЧАТЬ ПРОВЕРКУ</button>
             <button type="button" class="btn btn-secondary" id="btn-go-clear">ОЧИСТИТЬ</button>
@@ -132,7 +128,6 @@ export function initPanel(container) {
   const form = container.querySelector("#form-google-osint");
   const emailInput = form.querySelector("#go-email");
   const emailHint = form.querySelector("#go-email-hint");
-  const consent = form.querySelector("#go-authorized");
   const statusEl = container.querySelector("#go-status");
   const terminalEl = container.querySelector("#go-terminal");
   const resultsEl = container.querySelector("#go-results");
@@ -253,12 +248,6 @@ export function initPanel(container) {
       statusEl.textContent = "Введите корректный email.";
       statusEl.className = "tool-cli-status error";
       emailInput.focus();
-      return;
-    }
-    if (!consent.checked) {
-      statusEl.textContent = "Подтвердите право на проверку этого адреса.";
-      statusEl.className = "tool-cli-status error";
-      consent.focus();
       return;
     }
     if (!run_holehe && !run_h8mail && !run_emailrep) {
