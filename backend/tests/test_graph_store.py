@@ -131,6 +131,48 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 self.assertIn("example.org [A]", provenance["evidence"])
                 self.assertIn("Historical A record", provenance["evidence"])
 
+    def test_edge_evidence_history_tracks_new_observations_and_confidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                nodes = [
+                    {"id": "domain:root", "type": "domain", "label": "example.org"},
+                    {"id": "ip:one", "type": "ip", "label": "203.0.113.10"},
+                ]
+                first = graph_store.merge_graph_data({
+                    "nodes": nodes,
+                    "edges": [{
+                        "source": "domain:root", "target": "ip:one", "label": "DNS A",
+                        "provenance": {
+                            "source": "DNS resolver", "tool_id": "dnsx",
+                            "evidence": "A record observed", "confidence": 0.7,
+                            "observed_at": "2026-11-21T10:00:00+00:00",
+                        },
+                    }],
+                })
+                initial_history = first["edges"][0]["provenance"]["history"]
+                self.assertEqual(len(initial_history), 1)
+                self.assertEqual(initial_history[0]["confidence"], 0.7)
+
+                updated = graph_store.merge_graph_data({
+                    "nodes": nodes,
+                    "edges": [{
+                        "source": "domain:root", "target": "ip:one", "label": "DNS A",
+                        "provenance": {
+                            "source": "Passive DNS", "tool_id": "passive-dns",
+                            "evidence": "Historical record corroborates current result",
+                            "confidence": 0.95,
+                            "observed_at": "2026-11-22T10:00:00+00:00",
+                        },
+                    }],
+                })
+                history = updated["edges"][0]["provenance"]["history"]
+                self.assertEqual(len(history), 2)
+                self.assertEqual(history[0]["tool_id"], "dnsx")
+                self.assertEqual(history[1]["tool_id"], "passive-dns")
+                self.assertEqual(history[1]["confidence"], 0.95)
+                self.assertEqual(updated["edges"][0]["provenance"]["confidence"], 0.95)
+
     def test_preserves_wide_graph_coordinates(self):
         with tempfile.TemporaryDirectory() as directory:
             db_path = str(Path(directory) / "graph.sqlite3")
