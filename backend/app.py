@@ -1292,23 +1292,26 @@ def _save_module_findings(module_id, findings):
                 "metadata": item.get("metadata") or {},
             }, active_id)
             if finding.get("entity_type"):
-                merge_graph_data({
-                    "nodes": [{
-                        "id": f"{finding['entity_type']}:{uuid.uuid4().hex[:24]}",
-                        "type": finding["entity_type"],
-                        "label": finding.get("entity_label") or finding["value"],
-                        "details": finding.get("summary") or finding["title"],
-                        "provenance": {
-                            "source": finding.get("source_name") or module_id,
-                            "tool_id": finding["module_id"],
-                            "source_url": finding.get("source_url"),
-                            "observed_at": finding.get("observed_at"),
-                            "confidence": finding.get("confidence"),
-                            "evidence": finding.get("summary") or finding["title"],
-                        },
-                    }],
-                    "edges": [],
-                }, active_id)
+                try:
+                    merge_graph_data({
+                        "nodes": [{
+                            "id": f"{finding['entity_type']}:{uuid.uuid4().hex[:24]}",
+                            "type": finding["entity_type"],
+                            "label": finding.get("entity_label") or finding["value"],
+                            "details": finding.get("summary") or finding["title"],
+                            "provenance": {
+                                "source": finding.get("source_name") or module_id,
+                                "tool_id": finding["module_id"],
+                                "source_url": finding.get("source_url"),
+                                "observed_at": finding.get("observed_at"),
+                                "confidence": finding.get("confidence"),
+                                "evidence": finding.get("summary") or finding["title"],
+                            },
+                        }],
+                        "edges": [],
+                    }, active_id)
+                except Exception:
+                    app.logger.exception("Could not merge %s finding into relationship graph", module_id)
             saved += 1
         except (TypeError, ValueError) as exc:
             app.logger.warning("Could not save %s intelligence finding: %s", module_id, exc)
@@ -1398,7 +1401,26 @@ def api_tool_run(tool_id):
     data = request.get_json(silent=True) or {}
     result = run_tool(tool_id, data)
     if not result.get("started"):
-        save_run(tool_id, data, result if result.get("success") else None, result.get("error"))
+        history_result = result if result.get("success") else None
+        history_params = data
+        if tool_id == "google-osint" and result.get("success"):
+            source_results = result.get("results") if isinstance(result.get("results"), dict) else {}
+            history_result = {
+                "success": True,
+                "email": str(data.get("email") or ""),
+                "summary": result.get("summary") or {},
+                "results": {
+                    name: {
+                        "success": bool(item.get("success")),
+                        "status": item.get("status"),
+                        "stats": item.get("stats") or {},
+                    }
+                    for name, item in source_results.items() if isinstance(item, dict)
+                },
+                "privacy_note": "В истории сохранены только статусы источников; подробный вывод проверок не копируется.",
+            }
+            history_params = {"email": str(data.get("email") or ""), "authorized": True}
+        save_run(tool_id, history_params, history_result, result.get("error"))
     saved_count = 0
     if result.get("success") and tool_id == "phone-lookup":
         saved_count = _save_module_findings(tool_id, _findings_from_phone_report(result))
