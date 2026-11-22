@@ -2062,7 +2062,13 @@ class _GeoHunterApiRegistrar:
         # intentionally skipped because OSINT Panel serves the page and assets.
         if not rule.startswith("/api/"):
             return lambda view: view
-        return self.flask_app.route("/api/geohunter/" + rule[len("/api/"):], **options)
+        route_path = "/api/geohunter/" + rule[len("/api/"):]
+
+        def register(view):
+            endpoint = options.pop("endpoint", "geohunter_" + view.__name__)
+            return self.flask_app.route(route_path, endpoint=endpoint, **options)(view)
+
+        return register
 
     def errorhandler(self, exception):
         return self.flask_app.errorhandler(exception)
