@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "id": "photo-workspace",
-  "name": "Photo OSINT Workspace",
-  "version": "1.0.0",
+  "name": "GeoHunter",
+  "version": "2.0.0",
   "category": "photo",
-  "description": "Рабочая область фото-OSINT: EXIF/GPS, обратный поиск, OCR/QR, фотофорензика и анализ изображения.",
+  "description": "Полноценная рабочая область GeoHunter для анализа изображений: EXIF/GPS, карта, обратный поиск, OCR/QR, ELA, шум, тени, LSB и обнаружение лиц.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
@@ -13,20 +13,41 @@
     "manifest_readme": "tools/photo-workspace/README.md"
   },
   "dependencies": {
-    "python": ["Pillow"],
+    "python": [
+      "Pillow",
+      "pydantic",
+      "pydantic-settings",
+      "astral",
+      "numpy",
+      "scipy",
+      "reverse-geocoder",
+      "opencv-python-headless",
+      "pytesseract",
+      "pyzbar"
+    ],
     "system": [],
-    "optional": ["ExifTool"]
+    "optional": [
+      "ExifTool",
+      "Tesseract OCR",
+      "ZBar"
+    ]
   },
   "capabilities": [
     "image-upload",
     "exif-metadata",
     "gps-geolocation",
+    "interactive-map",
     "reverse-image-search",
+    "web-search",
     "ocr",
     "qr-barcode-decoding",
     "image-forensics-ela",
-    "lsb-steganography-heuristics",
-    "solar-position-estimation"
+    "noise-analysis",
+    "shadow-analysis",
+    "lsb-steganography",
+    "face-detection",
+    "markdown-export",
+    "json-export"
   ],
   "legacy_paths": [
     "static/photo/index.html",
@@ -34,8 +55,9 @@
     "static/photo/js/photo.js"
   ],
   "notes": [
+    "GeoHunter полностью заменяет прежний Photo Workspace.",
     "Канонический URL: /modules/photo-workspace/.",
-    "Старый URL /photo/ перенаправляет на канонический адрес.",
-    "Frontend использует существующие API ядра и инструмента photo-search; данные изображения обрабатываются только после явного действия пользователя."
+    "Backend API зарегистрирован в основном Flask-приложении и использует префикс /api/geohunter/.",
+    "Анализы запускаются вручную по команде пользователя."
   ]
 }
