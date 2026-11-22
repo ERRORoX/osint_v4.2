@@ -1,9 +1,29 @@
-"""Offline QR/barcode decoder backed by pyzbar and libzbar."""
+"""
+Инструмент: Фото — офлайн QR/штрихкоды (pyzbar).
+
+Требует:
+- pip: pyzbar
+- system: libzbar (zbar) в системе
+"""
+
 from __future__ import annotations
 
+import base64
+import io
 from typing import Any
+
+from PIL import Image
+
 from .base import ToolBase
-from .photo_input import decode_image_payload
+
+
+def _strip_data_url(s: str) -> str:
+    s = (s or "").strip()
+    if s.startswith("data:"):
+        comma = s.find(",")
+        if comma != -1:
+            return s[comma + 1 :]
+    return s
 
 
 class ToolPhotoQR(ToolBase):
@@ -21,36 +41,43 @@ class ToolPhotoQR(ToolBase):
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         try:
-            from pyzbar.pyzbar import decode
-        except Exception as exc:
-            return {"success": False, "error": f"pyzbar/libzbar недоступны: {exc}"}
+            from pyzbar.pyzbar import decode  # noqa: PLC0415
+        except Exception as e:
+            return {"success": False, "error": f"pyzbar/libzbar недоступны: {e}"}
+
+        b64 = _strip_data_url(str(params.get("image_base64") or params.get("imageBase64") or ""))
+        if not b64:
+            return {"success": False, "error": "Передайте image_base64 (data URL или base64)."}
         try:
-            image = decode_image_payload(params.get("image_base64") or params.get("imageBase64"))
-        except ValueError as exc:
-            return {"success": False, "error": str(exc)}
+            raw = base64.b64decode(b64, validate=False)
+        except Exception as e:
+            return {"success": False, "error": f"base64 decode: {e}"}
+
         try:
-            items = decode(image)
-        except Exception as exc:
-            return {"success": False, "error": f"QR decode ошибка: {exc}"}
-        finally:
-            image.close()
+            with Image.open(io.BytesIO(raw)) as img:
+                img.load()
+                if img.mode not in ("RGB", "L"):
+                    img = img.convert("RGB")
+                items = decode(img)
+        except Exception as e:
+            return {"success": False, "error": f"QR decode ошибка: {e}"}
 
         decoded: list[str] = []
         meta: list[dict[str, Any]] = []
-        for item in (items or [])[:100]:
-            value = (item.data or b"").decode("utf-8", errors="replace").strip()
-            if value:
-                decoded.append(value[:4096])
-            rect = getattr(item, "rect", {}) or {}
-            meta.append({
-                "type": str(getattr(item, "type", "") or "")[:40],
-                "data": value[:4096],
-                "rect": {key: int(val) for key, val in dict(rect).items() if key in {"left", "top", "width", "height"}},
-            })
-        return {
-            "success": True,
-            "decoded": decoded,
-            "count": len(decoded),
-            "items": meta,
-            "source": "pyzbar/libzbar (offline)",
-        }
+        for it in items or []:
+            try:
+                s = (it.data or b"").decode("utf-8", errors="replace").strip()
+            except Exception:
+                s = str(it.data)
+            if s:
+                decoded.append(s)
+            meta.append(
+                {
+                    "type": str(getattr(it, "type", "") or ""),
+                    "data": s,
+                    "rect": dict(getattr(it, "rect", {}) or {}),
+                }
+            )
+
+        return {"success": True, "decoded": decoded, "count": len(decoded), "items": meta}
+
