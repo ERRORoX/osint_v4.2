@@ -1696,8 +1696,16 @@ function buildPhotoIntelGraph() {
       forensic.high_frequency_residual?.mean != null ? 'Шумовой остаток: ' + forensic.high_frequency_residual.mean : '',
       forensic.image?.format ? 'Формат: ' + forensic.image.format : ''
     ].filter(Boolean).join(' · ');
-    const n = add('forensics-summary', 'metadata', 'Forensic indicators', summary, 'Image Forensics', 'metadata');
+    const n = add('forensics-summary', 'forensics', 'Forensic indicators', summary, 'Image Forensics', 'forensics');
     edge(root, n, 'локальный анализ');
+    const metrics = [
+      ['ELA', forensic.ela?.available ? 'ELA JPEG доступен' : 'ELA недоступен для этого формата'],
+      ['Шумовой остаток', forensic.high_frequency_residual?.mean],
+      ['Формат', forensic.image?.format],
+      ['Размер изображения', forensic.image?.width && forensic.image?.height ? forensic.image.width + ' × ' + forensic.image.height : ''],
+      ['Размер файла', forensic.image?.bytes]
+    ];
+    metrics.forEach(([key,value]) => { const item=add('forensics-'+key.toLowerCase().replace(/[^a-zа-я0-9]+/gi,'-'),'forensics',key,value,'Image Forensics','forensics'); edge(n,item,'показатель'); });
   }
 
   const collection = collectionCompareResult;
@@ -1707,7 +1715,7 @@ function buildPhotoIntelGraph() {
       const n = add('collection-' + i, 'collection', item.filename || ('Изображение ' + (i + 1)),
         'SHA-256: ' + (item.sha256 || '—') + '\nРазмер: ' + (item.width || '?') + ' × ' + (item.height || '?') + '\nБайт: ' + (item.bytes || '?'),
         'Сравнение коллекции', 'collection');
-      if (n) collectionNodes.set(item.filename, n);
+      if (n) { collectionNodes.set(item.filename, n); edge(root, n, 'элемент коллекции'); }
     });
     (Array.isArray(collection.matches) ? collection.matches : []).forEach(match => {
       const a = collectionNodes.get(match.first_filename), b = collectionNodes.get(match.second_filename);
@@ -1757,7 +1765,8 @@ function renderPhotoIntelGraph() {
     list.forEach((node,index) => {
       const x = columns[type] || 500;
       const y = 58 + (index + 1) * ((graphHeight - 116) / (list.length + 1));
-      positions.set(node.id,{x,y});
+      const saved = photoGraphPositions && photoGraphPositions.get(node.id);
+      positions.set(node.id, saved || {x,y});
     });
   });
   photoGraphPositions = positions;
@@ -1777,7 +1786,7 @@ function renderPhotoIntelGraph() {
       '<text x="'+p.x+'" y="'+(p.y+34)+'" text-anchor="middle">'+esc(node.label.length>27?node.label.slice(0,26)+'…':node.label)+'</text></g>';
   }).join('');
   const pan=photoGraphPan||{x:0,y:0};
-  host.innerHTML='<svg class="photo-graph-svg" viewBox="0 0 '+graphWidth+' '+graphHeight+'" role="img" aria-label="Интерактивный граф технических связей" tabindex="0"><g class="photo-graph-world" transform="translate('+pan.x+' '+pan.y+')">'+edges+nodeSvg+'</g></svg>';
+  host.innerHTML='<svg class="photo-graph-svg" viewBox="0 0 '+graphWidth+' '+graphHeight+'" data-base-view-box="0 0 '+graphWidth+' '+graphHeight+'" role="img' aria-label="Интерактивный граф технических связей" tabindex="0"><g class="photo-graph-world" transform="translate('+pan.x+' '+pan.y+')">'+edges+nodeSvg+'</g></svg>';
   const selected=model.nodes.find(node=>node.id===photoGraphSelected)||model.nodes[0];
   if(selected){
     photoGraphSelected=selected.id;
@@ -1858,7 +1867,7 @@ function setPhotoGraphFilter(value) {
 function applyPhotoGraphZoom() {
   const svg=document.querySelector('.photo-graph-svg');
   if(!svg) return;
-  const base=svg.dataset.baseViewBox;
+  const base=svg.getAttribute('data-base-view-box');
   if(base){const [x,y,w,h]=base.split(' ').map(Number);const nw=w/photoGraphZoom,nh=h/photoGraphZoom;svg.setAttribute('viewBox',(x+(w-nw)/2)+' '+(y+(h-nh)/2)+' '+nw+' '+nh);}
 }
 function changePhotoGraphZoom(direction) {
