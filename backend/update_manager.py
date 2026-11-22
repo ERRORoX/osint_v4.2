@@ -94,13 +94,19 @@ def _saved_version() -> str:
 
 
 def check_update() -> dict:
-    latest = _latest_commit()
+    # Для Git-клона не обращаемся к GitHub API и не используем отдельный
+    # ls-remote: fetch обновляет origin/BRANCH, а SHA читаем локально.
+    # Это убирает зависимость от api.github.com и работает через тот же
+    # транспорт, которым пользователь клонировал репозиторий.
     if (ROOT / ".git").is_dir():
         try:
-            _git("fetch", "--quiet", REMOTE, BRANCH)
+            _git("fetch", "--prune", "--quiet", REMOTE, BRANCH)
             current = _git("rev-parse", "HEAD")
+            latest = _git("rev-parse", "{}/{}".format(REMOTE, BRANCH))
             behind = int(_git("rev-list", "--count", "HEAD..{}/{}".format(REMOTE, BRANCH)))
             branch = _git("branch", "--show-current")
+            if not branch:
+                raise UpdateError("Git-клон находится в состоянии detached HEAD. Переключись на ветку {}.".format(BRANCH))
             return {
                 "current": current[:12], "latest": latest[:12],
                 "available": behind > 0 or current != latest,
@@ -109,9 +115,11 @@ def check_update() -> dict:
                 "stable_releases": False, "installation_type": "git",
             }
         except UpdateError:
-            # Если Git-клон повреждён, не маскируем проблему архивным способом.
+            # Если Git-клон не может обновить origin, не маскируем сетевую ошибку.
             raise
 
+    # Для ZIP-установки оставляем API + git ls-remote как источники SHA.
+    latest = _latest_commit()
     current = _saved_version()
     behind = 0
     if current and current != latest:
