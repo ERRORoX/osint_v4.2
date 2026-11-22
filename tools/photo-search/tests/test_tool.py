@@ -52,7 +52,7 @@ class PhotoSearchModuleTests(unittest.TestCase):
         ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
         chunk = struct.pack(">I", len(ihdr)) + b"IHDR" + ihdr
         chunk += struct.pack(">I", zlib.crc32(b"IHDR" + ihdr) & 0xFFFFFFFF)
-        png_header = b"\\x89PNG\\r\\n\\x1a\\n" + chunk
+        png_header = b"\x89PNG\r\n\x1a\n" + chunk
         encoded = base64.b64encode(png_header).decode("ascii")
         result = self.tool.run({"image_base64": encoded})
         self.assertFalse(result["success"])
