@@ -471,6 +471,26 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn("Не устанавливает личность владельца", (ROOT / "tools" / "phone-lookup" / "README.md").read_text(encoding="utf-8"))
 
 
+    def test_intelligence_center_and_module_findings_collection(self):
+        page = (ROOT / "tools" / "intelligence-center" / "frontend" / "index.html").read_text(encoding="utf-8")
+        script = (ROOT / "tools" / "intelligence-center" / "frontend" / "page.js").read_text(encoding="utf-8")
+        app = (ROOT / "backend" / "app.py").read_text(encoding="utf-8")
+        phone_script = (ROOT / "tools" / "phone-lookup" / "frontend" / "page.js").read_text(encoding="utf-8")
+        person_page = (ROOT / "tools" / "person-intelligence" / "frontend" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="ic-list"', page)
+        self.assertIn('/api/intelligence/findings?limit=500', script)
+        self.assertIn('id="ic-export"', page)
+        self.assertIn('@app.route("/modules/intelligence-center/"', app)
+        self.assertIn('def _save_module_findings(', app)
+        self.assertIn('def _findings_from_phone_report(', app)
+        self.assertIn('def _findings_from_email_report(', app)
+        self.assertIn('saved_to_intelligence', app)
+        self.assertIn('merge_graph_data({', app)
+        self.assertIn('saved_to_intelligence', phone_script)
+        self.assertIn('сохранено в Intelligence Center', person_page)
+        self.assertIn('raw breach output or account lists', app)
+
+
 if __name__ == "__main__":
     unittest.main()
 
