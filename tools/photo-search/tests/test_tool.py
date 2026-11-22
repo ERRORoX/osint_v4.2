@@ -56,9 +56,9 @@ class PhotoSearchModuleTests(unittest.TestCase):
             return struct.pack(">I", len(data)) + payload + struct.pack(">I", zlib.crc32(payload) & 0xFFFFFFFF)
 
         png_header = (
-            b"\\x89PNG\\r\\n\\x1a\\n"
+            b"\x89PNG\r\n\x1a\n"
             + png_chunk(b"IHDR", ihdr)
-            + png_chunk(b"IDAT", zlib.compress(b"\\x00"))
+            + png_chunk(b"IDAT", zlib.compress(b"\x00"))
             + png_chunk(b"IEND", b"")
         )
         encoded = base64.b64encode(png_header).decode("ascii")
