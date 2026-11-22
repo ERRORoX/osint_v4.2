@@ -61,6 +61,10 @@ const OFFLINE_EP = {
   qr: '/api/qr-barcode',
 };
 
+// Реально доступные без AI провайдера операции, запускаемые автоматически.
+const ACTIVE_TOOL_IDS = new Set(['exif', 'ocr', 'qr', 'reverse', 'websearch']);
+const ACTIVE_TOOL_COUNT = ACTIVE_TOOL_IDS.size;
+
 /* ── State ── */
 let imgSrc = null, imgB64 = null, imgUrl = '', urlMode = false;
 /** Имя загруженного файла — уходит в /api/exif как filename (как в онлайн EXIF). */
@@ -637,7 +641,7 @@ async function rerunTool(id) {
    ══════════════════════════════════════ */
 function onFile(f) {
   if (!f.type.startsWith('image/')) { alert('Только изображения'); return; }
-  if (f.size > 10*1024*1024) { alert('Максимум 10 МБ'); return; }
+  if (f.size > 12*1024*1024) { alert('Максимальный размер изображения — 12 МБ'); return; }
   uploadFileName = f.name || null;
   const r = new FileReader();
   r.onload = e => { imgSrc=e.target.result; imgB64=e.target.result; imgUrl=''; render(); setTimeout(runAllParallel, 300); };
@@ -688,7 +692,7 @@ function renderHeader() {
   if (running.size > 0) { br.style.display='inline-flex'; br.textContent=running.size+' активны'; }
   else br.style.display='none';
 
-  if (doneSet.size > 0) { bd.style.display='inline-flex'; bd.textContent=doneSet.size+'/'+TOOLS.length; }
+  if (doneSet.size > 0) { bd.style.display='inline-flex'; bd.textContent=doneSet.size+'/'+ACTIVE_TOOL_COUNT; }
   else bd.style.display='none';
 
   be.style.display = progress > 0 ? 'inline-flex' : 'none';
@@ -714,7 +718,8 @@ function renderUpload() {
           </div>
         ` : `
           <p class="upload-title">Перетащите фото или нажмите для выбора</p>
-          <p class="upload-sub">PNG, JPG, WebP · до 10 МБ · автозапуск всех инструментов</p>
+          <p class="upload-sub">PNG, JPG, WebP · до 12 МБ · автозапуск EXIF, OCR, QR и поиска</p>
+          <p class="upload-sub">AI-анализ отключён. Для EXIF, OCR и QR загрузите файл — URL-режим не передаёт изображение на сервер.</p>
         `}
         <div class="upload-toggles">
           <button class="upload-toggle ${!urlMode?'active':''}" onclick="event.stopPropagation();urlMode=false;render()">Файл</button>
@@ -751,10 +756,10 @@ function renderUpload() {
       </div>
       ${anyRunning ? `
         <div class="progress-wrap">
-          <div class="progress-bar"><div class="progress-fill" style="width:${(progress/TOOLS.length)*100}%"></div></div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${(progress/ACTIVE_TOOL_COUNT)*100}%"></div></div>
           <div class="progress-text">
             <span>${doneSet.size} готово${errSet.size>0?', '+errSet.size+' ошибок':''} · ${running.size} выполняется</span>
-            <span>${Math.round((progress/TOOLS.length)*100)}%</span>
+            <span>${Math.round((progress/ACTIVE_TOOL_COUNT)*100)}%</span>
           </div>
         </div>
       ` : ''}`;
