@@ -1023,10 +1023,7 @@ function renderContent(id, d) {
 
       html += `</div>`; /* exif-meta-box */
       html += `</div>`; /* exif-col */
-      html += `<div class="exif-col">`;
-      html += renderExifAddressBlock(exif);
-      html += `</div>`;
-      html += `</div>`;
+      html += `</div>`; /* exif-side-by-side */
 
       html += renderExifFileBlock(exif);
 
@@ -1354,6 +1351,7 @@ function renderExifGpsMapBlock(exif) {
           <div class="gps-map photo-cyber-map photo-map--exif" aria-label="Карта">
             <div id="photo-leaflet-exif" class="photo-leaflet-root"></div>
           </div>
+          ${renderExifAddressBlock(exif)}
         </div>`;
 }
 
