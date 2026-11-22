@@ -49,11 +49,7 @@
     "markdown-export",
     "json-export"
   ],
-  "legacy_paths": [
-    "static/photo/index.html",
-    "static/photo/css/photo.css",
-    "static/photo/js/photo.js"
-  ],
+  "legacy_paths": [],
   "notes": [
     "GeoHunter полностью заменяет прежний Photo Workspace.",
     "Канонический URL: /modules/photo-workspace/.",
