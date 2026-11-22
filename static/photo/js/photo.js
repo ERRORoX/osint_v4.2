@@ -825,68 +825,38 @@ function renderUpload() {
 
 function renderMain() {
   const el = document.getElementById('mainArea');
-
-  if (!hasImg()) {
-    // Overview
-    el.innerHTML = `<div class="overview-grid">${CATEGORIES.map(cat=>`
-      <div class="overview-card">
-        <div class="overview-card-header">
-          <span class="category-icon">${CAT_ICONS[cat]}</span>
-          <span>${cat}</span>
-          <span class="ov-count">${TOOLS.filter(t=>t.cat===cat).length}</span>
-        </div>
-        ${TOOLS.filter(t=>t.cat===cat).map(t=>`
-          <div class="overview-item">
-            <span class="oi-icon" style="color:${t.color}">${TOOL_ICONS[t.id]}</span>
-            <div><p class="oi-name">${t.name}</p><p class="oi-desc">${t.desc}</p></div>
-          </div>
-        `).join('')}
-      </div>
-    `).join('')}</div>`;
-    return;
-  }
-
-  // Results: центральная карта, основные инструменты и отдельная нижняя форензика.
+  if (!el) return;
   const mapPoints = getPhotoMapPoints();
-  const mapPanel = `<section class="photo-main-map-panel">
-    <div class="photo-main-map-head">
-      <div><span class="photo-main-map-kicker">GEO INTELLIGENCE</span><h2>Карта местоположения</h2>
-      <p>${mapPoints.length ? mapPoints.length+' географических точек из результатов анализа' : 'Карта готова. Запусти EXIF / GPS или геолокацию, чтобы добавить точки.'}</p></div>
-      <span class="photo-map-count">${mapPoints.length} <small>точек</small></span>
-    </div>
-    <div id="photo-main-map" class="photo-main-map-canvas ${mapPoints.length ? '' : 'is-empty'}">
-      ${mapPoints.length ? '' : '<div class="photo-map-empty"><span>⌖</span><strong>Ожидание координат</strong><small>GPS из EXIF и результаты геолокации появятся здесь</small></div>'}
-    </div>
-    ${mapPoints.length ? '<div class="photo-map-legend">'+mapPoints.map(p=>'<div class="photo-map-legend-item"><i class="'+(p.id==='geo'?'geo':'exif')+'"></i><span>'+esc(p.label)+'</span><code>'+p.lat.toFixed(5)+', '+p.lon.toFixed(5)+'</code></div>').join('')+'</div>' : ''}
-  </section>`;
-  el.innerHTML = mapPanel + `<div>${CATEGORIES.map(cat=>{
-    const catTools = TOOLS.filter(t=>t.cat===cat && !['forensics','stego'].includes(t.id));
-    const hasAny = catTools.some(t=>running.has(t.id)||doneSet.has(t.id)||errSet.has(t.id)||results[t.id]);
-    if (!hasAny) return '';
-    const catDone = catTools.filter(t=>doneSet.has(t.id)).length;
-    const catRunning = catTools.filter(t=>running.has(t.id)).length;
-    const catErrors = catTools.filter(t=>errSet.has(t.id)).length;
-
-    return `
-      <div class="category">
-        <div class="category-header">
-          <span class="category-icon">${CAT_ICONS[cat]}</span>
-          <span class="category-name">${cat}</span>
-          ${catRunning>0?`<span style="font-size:9px;color:var(--amber)" class="pulse">${catRunning} выполняется</span>`:''}
-          ${catDone>0?`<span class="category-badge">${catDone}/${catTools.length}</span>`:''}
-          ${catErrors>0?`<span style="font-size:8px;padding:0 4px;border-radius:9999px;border:1px solid rgba(239,68,68,0.2);color:var(--red)">${catErrors}</span>`:''}
-        </div>
-        <div class="tools-grid">
-          ${catTools.map(t=>renderCard(t)).join('')}
-        </div>
-      </div>`;
-  }).join('')}
-    ${['forensics','stego'].some(id=>running.has(id)||doneSet.has(id)||errSet.has(id)||results[id]) ? `
-      <section class="photo-forensics-section">
-        <div class="photo-forensics-heading"><div><span class="photo-forensics-kicker">LOW-LEVEL INSPECTION</span><h2>Фотофорензика и скрытые данные</h2><p>Техническая проверка изображения, следы редактирования и анализ младших битов.</p></div><span class="photo-forensics-count">2 МОДУЛЯ</span></div>
-        <div class="tools-grid">${['forensics','stego'].map(id=>renderCard(TOOLS.find(t=>t.id===id))).join('')}</div>
-      </section>` : ''}
-    </div>`;
+  const toolTile = (id, title, desc, icon, accent) => {
+    const active = !!(running.has(id) || doneSet.has(id) || errSet.has(id));
+    const status = running.has(id) ? 'Выполняется' : doneSet.has(id) ? 'Готово' : errSet.has(id) ? 'Ошибка' : (hasImg() ? 'Готов к запуску' : 'Ожидает фото');
+    const action = hasImg() ? "rerunTool('" + id + "')" : "document.getElementById('fileInput')?.click()";
+    const buttonText = running.has(id) ? 'Анализ…' : doneSet.has(id) ? 'Повторить' : 'Открыть';
+    return '<article class="photo-tool-tile '+(active?'is-active':'')+'" style="--tile-accent:'+accent+'"><div class="photo-tile-top"><span class="photo-tile-icon">'+icon+'</span><span class="photo-tile-more">•••</span></div><h3>'+title+'</h3><p>'+desc+'</p><div class="photo-tile-bottom"><span class="photo-tile-status">'+status+'</span><button type="button" onclick="'+action+'">'+buttonText+' <span>→</span></button></div></article>';
+  };
+  const exif = results.exif || {}, meta = exif.meta || {}, gps = exif.gps || {};
+  const imagePreview = imgSrc ? '<img class="photo-forensic-original" src="'+imgSrc+'" alt="Загруженная фотография"/>' : '<div class="photo-forensic-placeholder"><span>▧</span><strong>Фотография не загружена</strong><small>Загрузите изображение, чтобы начать исследование</small><button type="button" onclick="document.getElementById(\'fileInput\')?.click()">Загрузить фото</button></div>';
+  const exifRows = [
+    ['GPS координаты', Number.isFinite(Number(gps.latitude)) && Number.isFinite(Number(gps.longitude)) ? Number(gps.latitude).toFixed(5)+', '+Number(gps.longitude).toFixed(5) : 'Не обнаружены'],
+    ['Камера', [exif.Make || exif.make, exif.Model || exif.model].filter(Boolean).join(' ') || '—'],
+    ['Дата съёмки', exif.dates?.DateTimeOriginal || exif.dates?.DateTime || '—'],
+    ['Размер', meta.width && meta.height ? meta.width+' × '+meta.height : '—']
+  ];
+  const forensics = results.forensics || {}, elaPreview = forensics.ela?.preview;
+  const mapStatus = mapPoints.length ? mapPoints.length+' географических точек из результатов анализа' : hasImg() ? 'Координаты появятся после анализа EXIF / GPS и геолокации' : 'Загрузите фотографию для извлечения координат';
+  const mapPanel = '<section class="photo-main-map-panel photo-dashboard-map"><div class="photo-main-map-head"><div><span class="photo-main-map-kicker">GEO INTELLIGENCE</span><h2>Местоположение фотографии</h2><p>'+mapStatus+'</p></div><span class="photo-map-count">'+mapPoints.length+'<small> точек</small></span></div><div id="photo-main-map" class="photo-main-map-canvas '+(mapPoints.length?'':'is-empty')+'">'+(mapPoints.length?'':'<div class="photo-map-empty"><span>⌖</span><strong>Ожидание координат</strong><small>EXIF GPS и предполагаемая геолокация будут показаны здесь</small></div>')+'</div>'+(mapPoints.length?'<div class="photo-map-legend">'+mapPoints.map(p=>'<div class="photo-map-legend-item"><i class="'+(p.id==='geo'?'geo':'exif')+'"></i><span>'+esc(p.label)+'</span><code>'+p.lat.toFixed(5)+', '+p.lon.toFixed(5)+'</code></div>').join('')+'</div>':'')+'</section>';
+  const tiles = [
+    toolTile('exif','EXIF Анализ','Извлечение метаданных и GPS из фотографии',IC.scan,'#159cff'),
+    toolTile('ocr','OCR','Распознавание текста на изображении',IC.camera,'#159cff'),
+    toolTile('qr','QR Анализ','Сканирование QR-кодов и штрихкодов',IC.qr,'#8b8cff'),
+    toolTile('reverse','Поиск по фото','Поиск похожих изображений в интернете',IC.search,'#159cff'),
+    toolTile('forensics','Фотофорензика','Анализ целостности и следов редактирования',IC.finger,'#18d77b'),
+    '<article class="photo-tool-tile photo-ai-tile" style="--tile-accent:#00d7bd"><div class="photo-tile-top"><span class="photo-tile-icon">'+IC.radar+'</span><span class="photo-tile-more">•••</span></div><h3>ИИ-Помощник</h3><p>Умный помощник для анализа фотографии</p><div class="photo-tile-bottom"><span class="photo-tile-status">Отдельный инструмент</span><a href="/p/ai-agent/">Открыть <span>→</span></a></div></div></article>'
+  ].join('');
+  const forensicsAction = hasImg() ? "rerunTool('forensics')" : "document.getElementById('fileInput')?.click()";
+  const forensicsPanel = '<section class="photo-forensics-section photo-dashboard-forensics"><div class="photo-forensics-heading"><div><span class="photo-forensics-kicker">LOW-LEVEL INSPECTION</span><h2>Фотофорензика и скрытые данные</h2><p>ELA, LSB-стеганография и технические признаки обработки изображения</p></div><span class="photo-forensics-count">FORENSICS</span></div><div class="photo-forensics-workspace"><div class="photo-forensics-preview">'+imagePreview+'</div><div class="photo-forensics-analysis"><div class="photo-forensics-tabs"><span class="active">ELA</span><span>LSB</span><span>Стеганография</span><span>Гистограмма</span><span>Анализ</span></div><div class="photo-forensics-visual">'+(elaPreview?'<img src="'+elaPreview+'" alt="ELA анализ"/>':'<div class="photo-forensics-placeholder"><span>◈</span><strong>'+(doneSet.has('forensics')?'ELA недоступен для этого формата':'Анализ ELA')+'</strong><small>'+(hasImg()?'Результат появится после завершения фотофорензики':'Загрузите фото и запустите анализ')+'</small></div>')+'</div><div class="photo-forensics-actions"><strong>Анализ ELA</strong><p>'+esc(forensics.interpretation || 'Выявление возможных изменений изображения и аномалий сжатия.')+'</p><button type="button" onclick="'+forensicsAction+'">'+(running.has('forensics')?'Выполняется…':'Запустить анализ')+' →</button></div></div><div class="photo-analysis-results"><h3><span class="photo-result-dot"></span> Результаты анализа</h3>'+exifRows.map(([k,v])=>'<div class="photo-result-row"><span>'+esc(k)+'</span><strong>'+esc(String(v))+'</strong></div>').join('')+'<div class="photo-result-state '+(hasImg()?'found':'')+'">'+(hasImg()?(doneSet.size?doneSet.size+' инструментов обработано':'Анализ запущен'):'Данные появятся после загрузки')+'</div></div></div></section>';
+  const quick = '<aside class="photo-quick-actions"><h3>Быстрые действия</h3><button type="button" onclick="document.getElementById(\'fileInput\')?.click()"><span>⇧</span><b>Загрузить фото<small>JPG, PNG, WEBP · до 10 МБ</small></b></button><button type="button" onclick="exportReport()" '+(doneSet.size+errSet.size?'':'disabled')+'><span>⇩</span><b>Скачать отчёт<small>Markdown / JSON</small></b></button><button type="button" onclick="clearAll()"><span class="danger">⌫</span><b>Очистить данные<small>Сбросить текущий анализ</small></b></button></aside>';
+  el.innerHTML = '<div class="photo-dashboard-heading"><div><span class="photo-dashboard-camera">'+IC.camera+'</span><div><h1>Photo OSINT</h1><p>Анализ фотографий и изображений</p></div></div><div class="photo-dashboard-tagline">Больше, чем просто фото.<br/>Найдите правду в деталях.</div></div>'+mapPanel+'<section class="photo-tools-section"><div class="photo-section-title">'+IC.radar+'<h2>Инструменты анализа</h2><span>'+TOOLS.length+' модулей</span></div><div class="photo-dashboard-tools">'+tiles+'</div></section><div class="photo-dashboard-bottom">'+forensicsPanel+quick+'</div>';
 }
 
 function renderCard(tool) {
