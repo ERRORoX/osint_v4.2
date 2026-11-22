@@ -15,17 +15,6 @@ export function setRender(fn) {
   renderFn = fn;
 }
 
-function pickShadowDate() {
-  const d = state.results.exif?.dates || {};
-  return (
-    state.shadowDate ||
-    d.DateTimeOriginal ||
-    d.DateTime ||
-    d.DateTimeDigitized ||
-    ''
-  );
-}
-
 async function finish(id, promise) {
   markRunning(id);
   renderFn({ light: true, tools: [id] });
