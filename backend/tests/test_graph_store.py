@@ -197,6 +197,32 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     graph_store.create_investigation_note("x" * 5001, first)
 
+    def test_deleting_investigation_removes_only_its_evidence(self):
+        from db import evidence_store
+
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)), \
+                 patch.object(evidence_store, "get_db", lambda: _temporary_connection(db_path)):
+                first = graph_store.list_investigations()["active_id"]
+                second = graph_store.create_investigation("Второе расследование")["id"]
+                evidence_store.create_evidence({
+                    "title": "Материал первого дела",
+                    "url": "https://example.org/first",
+                    "investigation_id": first,
+                })
+                evidence_store.create_evidence({
+                    "title": "Материал второго дела",
+                    "url": "https://example.org/second",
+                    "investigation_id": second,
+                })
+
+                graph_store.delete_investigation(first)
+
+                remaining = evidence_store.list_evidence()["items"]
+                self.assertEqual([item["title"] for item in remaining], ["Материал второго дела"])
+                self.assertEqual(remaining[0]["investigation_id"], second)
+
     def test_accepts_phone_entity_type(self):
         with tempfile.TemporaryDirectory() as directory:
             db_path = str(Path(directory) / "graph.sqlite3")
