@@ -40,6 +40,8 @@ from pathlib import Path
 
 from .tool_anonsms import ToolAnonsms
 from .tool_instagram_bruter import ToolInstagramBruter
+from .tool_photo_ocr import ToolPhotoOCR
+from .tool_photo_qr import ToolPhotoQR
 
 from module_runtime import load_integrated_tools
 
@@ -47,6 +49,8 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _LEGACY_TOOLS: list[ToolBase] = [
     ToolAnonsms(),
     ToolInstagramBruter(),
+    ToolPhotoOCR(),
+    ToolPhotoQR(),
 ]
 _INTEGRATED_TOOLS, _MODULE_RUNTIME_ISSUES = load_integrated_tools(_PROJECT_ROOT)
 _TOOL_BY_ID = {tool.tool_id: tool for tool in _LEGACY_TOOLS}
