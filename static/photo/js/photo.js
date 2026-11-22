@@ -724,18 +724,24 @@ function render() {
 }
 
 function renderHeader() {
+  // В standalone Photo OSINT верхние счётчики не выводятся.
+  // Необязательные элементы могут отсутствовать в DOM — это не должно останавливать запуск.
   const br = document.getElementById('badgeRunning');
   const bd = document.getElementById('badgeDone');
   const be = document.getElementById('btnExport');
   const progress = doneSet.size + errSet.size;
 
-  if (running.size > 0) { br.style.display='inline-flex'; br.textContent=running.size+' активны'; }
-  else br.style.display='none';
+  if (br) {
+    br.style.display = running.size > 0 ? 'inline-flex' : 'none';
+    if (running.size > 0) br.textContent = running.size + ' активны';
+  }
 
-  if (doneSet.size > 0) { bd.style.display='inline-flex'; bd.textContent=doneSet.size+'/'+TOOLS.length; }
-  else bd.style.display='none';
+  if (bd) {
+    bd.style.display = doneSet.size > 0 ? 'inline-flex' : 'none';
+    if (doneSet.size > 0) bd.textContent = doneSet.size + '/' + TOOLS.length;
+  }
 
-  be.style.display = progress > 0 ? 'inline-flex' : 'none';
+  if (be) be.style.display = progress > 0 ? 'inline-flex' : 'none';
 }
 
 function renderUpload() {
