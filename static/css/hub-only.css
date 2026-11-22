@@ -918,3 +918,45 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
  .graph-notes-panel{height:286px;min-height:286px;max-height:286px;width:100%}
 }
 
+
+
+/* Graph layout recovery: keep the detail/evidence area readable at every width. */
+.graph-workspace .graph-detail{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:none!important;
+  box-sizing:border-box!important;
+  overflow:hidden;
+  gap:8px!important;
+}
+.graph-workspace .graph-detail > *{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.graph-workspace .graph-detail p,
+.graph-workspace .graph-detail small,
+.graph-workspace .graph-detail strong{white-space:normal;overflow-wrap:anywhere}
+.graph-workspace .graph-evidence,
+.graph-workspace .graph-neighbor-list{width:100%;min-width:0;box-sizing:border-box}
+.graph-workspace .graph-edge-evidence-row{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto!important;
+  align-items:start!important;
+  gap:8px!important;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.graph-workspace .graph-edge-evidence-row small{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+.graph-workspace .graph-edge-evidence-row button{flex:0 0 auto;white-space:nowrap}
+.graph-workspace .graph-canvas-wrap{width:100%;min-width:0;min-height:360px}
+.graph-workspace .interactive-relationship-graph{display:block;width:100%;height:clamp(360px,52vh,620px);min-width:0}
+.graph-workspace .graph-toolbar,
+.graph-workspace .graph-zoom-controls,
+.graph-workspace .graph-investigation-controls{min-width:0;max-width:100%;flex-wrap:wrap}
+.graph-workspace .graph-investigation-controls button,
+.graph-workspace .graph-zoom-controls button{white-space:nowrap}
+@media(max-width:760px){
+ .graph-workspace .graph-canvas-wrap{min-height:300px}
+ .graph-workspace .interactive-relationship-graph{height:340px}
+ .graph-workspace .graph-edge-evidence-row{grid-template-columns:minmax(0,1fr) auto!important}
+}
