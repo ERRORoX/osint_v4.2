@@ -16,7 +16,7 @@ function make(tag, className, text) {
 }
 
 function statusLabel(result) {
-  return ({ completed: "Завершено", error: "Ошибка", skipped: "Пропущено" })[result?.status] || "Нет данных";
+  return ({ completed: "Завершено", partial: "Частично · есть предупреждение", rate_limited: "Ограничение сервиса (429)", error: "Ошибка", skipped: "Пропущено" })[result?.status] || "Нет данных";
 }
 
 function renderSummary(root, email, results, summary, wallSeconds) {
@@ -28,6 +28,8 @@ function renderSummary(root, email, results, summary, wallSeconds) {
   [
     ["Завершено", summary?.completed ?? 0],
     ["Ошибки", summary?.errors ?? 0],
+    ["Ограничения", summary?.rate_limited ?? 0],
+    ["Частичные", summary?.partial ?? 0],
     ["Пропущено", summary?.skipped ?? 0],
     ["Время", wallSeconds.toFixed(1) + " с"],
   ].forEach(([label, value]) => {
@@ -313,7 +315,7 @@ export function initPanel(container) {
 
       const results = data.results || {};
       statusEl.className = "tool-cli-status email-status " + (data.success ? "" : "error");
-      statusEl.textContent = data.partial ? "Завершено частично: один или несколько источников вернули ошибку." : data.success ? "Проверки завершены." : "Источники не вернули успешный результат.";
+      statusEl.textContent = data.partial ? "Есть частичные результаты или ограничения источников. Смотрите статусы ниже." : data.success ? "Проверки завершены." : "Источники не вернули успешный результат.";
 
       const summary = data.summary || { completed: 0, errors: 0, skipped: 0 };
       terminalEl.textContent = [
@@ -321,6 +323,8 @@ export function initPanel(container) {
         "[+] Время выполнения: " + seconds.toFixed(2) + " с",
         "[+] Завершено: " + summary.completed,
         "[!] Ошибок: " + summary.errors,
+        "[~] Ограничений источников: " + (summary.rate_limited || 0),
+        "[~] Частичных результатов: " + (summary.partial || 0),
         "[-] Пропущено: " + summary.skipped,
         "",
         "========== HOLEHE ==========",
