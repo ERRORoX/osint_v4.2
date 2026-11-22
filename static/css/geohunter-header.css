@@ -125,3 +125,46 @@ header.osint-header.app-header .osint-profile-copy small{display:none!important}
   .workspace-heading small,.module-geohunter-title small,
   header.osint-header.app-header .osint-title p{display:none!important}
 }
+
+/* Homepage tool cards — align category header with the unified OSINT visual system */
+.dashboard-page .hub-card{
+  font-family:var(--oh-font)!important;
+  min-height:150px;padding:15px!important;border-radius:8px!important;
+  border:1px solid rgba(38,52,66,.9)!important;background:#0c141d!important;
+}
+.dashboard-page .hub-card:hover{
+  border-color:rgba(22,199,181,.38)!important;background:#101b25!important;
+}
+.dashboard-page .hub-card-top{
+  display:flex;align-items:center;gap:9px;margin-bottom:12px!important;
+}
+.dashboard-page .hub-card-icon{
+  width:28px;height:28px;flex:0 0 28px;border-radius:6px!important;
+  border:1px solid rgba(22,199,181,.22)!important;background:rgba(22,199,181,.08)!important;
+  color:var(--oh-accent)!important;font-size:14px
+}
+.dashboard-page .hub-card-category{
+  color:var(--oh-accent)!important;font:600 9px/1.2 var(--oh-font)!important;
+  letter-spacing:.075em!important;text-transform:uppercase
+}
+.dashboard-page .hub-card-index{
+  margin-left:auto;color:#718294!important;font:500 10px/1 ui-monospace,monospace!important;
+  letter-spacing:.04em
+}
+.dashboard-page .hub-card-title{
+  margin:0 0 5px!important;color:var(--oh-text)!important;
+  font:600 15px/1.3 var(--oh-font)!important;letter-spacing:0!important
+}
+.dashboard-page .hub-card-desc{
+  margin:0 0 12px!important;color:var(--oh-muted)!important;
+  font:400 11px/1.5 var(--oh-font)!important
+}
+.dashboard-page .hub-card-open{
+  color:var(--oh-accent)!important;font:600 9px/1.2 var(--oh-font)!important;
+  letter-spacing:.045em;text-decoration:none
+}
+.dashboard-page .hub-card-open:hover{text-decoration:underline;text-underline-offset:3px}
+.dashboard-page .hub-fav{
+  border-radius:5px!important;border-color:var(--oh-border)!important;
+  font-family:var(--oh-font)!important
+}
