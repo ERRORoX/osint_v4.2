@@ -806,13 +806,26 @@ document.addEventListener("click",event=>{
  if(menu&&!menu.hidden&&!menu.contains(event.target))graphHideContextMenu();
 });
 document.addEventListener("keydown",event=>{if(event.key==="Escape")graphHideContextMenu();});
+function graphEdgeConfidence(edge){
+ const raw=edge&&edge.provenance?edge.provenance.confidence:undefined;
+ const value=raw===null||raw===undefined||raw===""?NaN:Number(raw);
+ if(!Number.isFinite(value))return{key:"unconfirmed",label:"Неподтверждённая",percent:null};
+ const percent=Math.max(0,Math.min(100,Math.round(value*100)));
+ if(value>=0.9)return{key:"confirmed",label:"Подтверждённая",percent};
+ if(value>=0.65)return{key:"probable",label:"Вероятная",percent};
+ return{key:"unconfirmed",label:"Неподтверждённая",percent};
+}
 function graphRender(){
  const svg=document.getElementById("investigation-graph"),nodesLayer=document.getElementById("graph-nodes"),edgesLayer=document.getElementById("graph-edges");if(!svg||!nodesLayer||!edgesLayer)return;
  nodesLayer.replaceChildren();edgesLayer.replaceChildren();
  const visible=graphVisibleNodes(),visibleIds=new Set(visible.map(node=>node.id));
  graphData.edges.forEach(edge=>{if(!visibleIds.has(edge.source)||!visibleIds.has(edge.target))return;const a=graphData.nodes.find(node=>node.id===edge.source),b=graphData.nodes.find(node=>node.id===edge.target);if(!a||!b)return;
-  const related=graphSelected&&(edge.source===graphSelected||edge.target===graphSelected);graphSvg("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:"graph-edge-line"+(related?" is-related":"")},edgesLayer);
-  if(graphData.edges.length<=35||related){const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;const label=graphSvg("text",{x:mx,y:my-7,class:"graph-edge-label","text-anchor":"middle"},edgesLayer);label.textContent=edge.label;}
+  const related=graphSelected&&(edge.source===graphSelected||edge.target===graphSelected);
+  const confidence=graphEdgeConfidence(edge);
+  const line=graphSvg("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:"graph-edge-line is-"+confidence.key+(related?" is-related":""),"aria-label":edge.label+" · "+confidence.label},edgesLayer);
+  const tooltip=graphSvg("title",{},line);
+  tooltip.textContent=edge.label+" · "+confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%")+(edge.provenance?.source?" · "+edge.provenance.source:"");
+  if(graphData.edges.length<=35||related){const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;const label=graphSvg("text",{x:mx,y:my-7,class:"graph-edge-label is-"+confidence.key,"text-anchor":"middle"},edgesLayer);label.textContent=edge.label;}
  });
  visible.forEach(node=>{
   const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id},nodesLayer);
@@ -949,11 +962,12 @@ function graphSelect(id){
   const row=document.createElement("div");row.className="graph-edge-evidence-row";
   const edgeProvenance=edge.provenance&&typeof edge.provenance==="object"?edge.provenance:{};
   const label=document.createElement("small");label.textContent=edge.label+" · "+(edgeProvenance.source||"источник не указан");
+  const confidence=graphEdgeConfidence(edge);
+  const status=document.createElement("span");status.className="graph-edge-status is-"+confidence.key;status.textContent=confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%");
   const meta=document.createElement("p");meta.className="graph-edge-evidence-meta";
   const metaParts=[];
   if(edgeProvenance.tool_id)metaParts.push("Инструмент: "+edgeProvenance.tool_id);
   if(edgeProvenance.observed_at)metaParts.push("Зафиксировано: "+edgeProvenance.observed_at);
-  if(typeof edgeProvenance.confidence==="number")metaParts.push("Достоверность: "+Math.round(edgeProvenance.confidence*100)+"%");
   if(edgeProvenance.evidence)metaParts.push("Основание: "+edgeProvenance.evidence);
   meta.textContent=metaParts.join(" · ")||"Метаданные источника пока не добавлены.";
   const edit=document.createElement("button");edit.type="button";edit.textContent="Изменить";
@@ -963,7 +977,11 @@ function graphSelect(id){
    const nextSource=window.prompt("Источник связи:",edge.provenance?.source||"");if(nextSource===null)return;
    const nextUrl=window.prompt("URL источника (необязательно):",edge.provenance?.source_url||"");if(nextUrl===null)return;
    const nextEvidence=window.prompt("Основание связи:",edge.provenance?.evidence||"");if(nextEvidence===null)return;
-   const updatedEdges=graphData.edges.map(item=>item===edge?{...item,label:nextLabel.trim(),provenance:{...(item.provenance||{}),source:nextSource.trim(),source_url:nextUrl.trim(),evidence:nextEvidence.trim(),observed_at:new Date().toISOString()}}:item);
+   const currentConfidence=typeof edge.provenance?.confidence==="number"?String(Math.round(edge.provenance.confidence*100)):"";
+   const confidenceText=window.prompt("Оценка доказательств от 0 до 100 (пусто — не оценено):",currentConfidence);if(confidenceText===null)return;
+   const confidence=confidenceText.trim()===""?null:Number(confidenceText);
+   if(confidence!==null&&(!Number.isFinite(confidence)||confidence<0||confidence>100)){window.alert("Оценка должна быть числом от 0 до 100.");return;}
+   const updatedEdges=graphData.edges.map(item=>item===edge?{...item,label:nextLabel.trim(),provenance:{...(item.provenance||{}),source:nextSource.trim(),source_url:nextUrl.trim(),evidence:nextEvidence.trim(),confidence:confidence===null?undefined:confidence/100,observed_at:new Date().toISOString()}}:item);
    try{
     const response=await fetch(API+"/graph",{method:"PUT",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({nodes:graphData.nodes,edges:updatedEdges})});
     const saved=await response.json().catch(()=>({}));
@@ -971,7 +989,7 @@ function graphSelect(id){
     graphData=graphValidate(saved);graphRender();graphSelect(id);
    }catch(error){window.alert(error.message||"Ошибка сохранения связи.");}
   });
-  row.append(label,meta,edit);edgeEvidence.append(row);
+  row.append(label,status,meta,edit);edgeEvidence.append(row);
  });
  if(edges.length)panel.append(edgeEvidence);
  const actions=document.createElement("div");actions.className="graph-detail-actions";
