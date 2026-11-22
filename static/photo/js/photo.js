@@ -9,36 +9,17 @@ const API = window.location.origin;
 const AI_ENABLED = false;
 
 const TOOLS = [
-  {id:'analysis',   name:'AI-анализ',      desc:'Люди, объекты, контекст',     cat:'Анализ',        color:'var(--amber)'},
-  {id:'deep',       name:'Глубокий анализ', desc:'Форензика, AI-генерация',     cat:'Анализ',        color:'var(--orange)'},
-  {id:'face',       name:'Анализ лиц',      desc:'Возраст, пол, черты',         cat:'Анализ',        color:'var(--rose)'},
-  {id:'threat',     name:'Угрозы',          desc:'Опасные объекты, приватность',cat:'Анализ',        color:'var(--red)'},
-  {id:'inventory',  name:'Инвентаризация',  desc:'Все объекты на фото',         cat:'Анализ',        color:'var(--teal)'},
-  {id:'forensics',  name:'Фотофорензика',   desc:'ELA, шумовой остаток, RGB-статистика', cat:'Анализ', color:'var(--violet)'},
-  {id:'stego',      name:'LSB-стеганография', desc:'Младшие биты и статистика скрытых данных', cat:'Анализ', color:'var(--cyan)'},
+  // Реально подключённые обработчики: EXIF, OCR, QR, reverse search и web search.
+  {id:'exif',       name:'EXIF / GPS',       desc:'Метаданные, координаты',       cat:'Местоположение', color:'var(--sky)'},
+  {id:'ocr',        name:'OCR / Текст',      desc:'Распознавание текста на фото', cat:'Текст',          color:'var(--cyan)'},
+  {id:'qr',         name:'QR / Штрихкоды',   desc:'Декодирование кодов',           cat:'Текст',          color:'var(--violet)'},
+  {id:'reverse',    name:'Обратный поиск',   desc:'Поиск изображения в интернете',cat:'Поиск',          color:'var(--violet)'},
+  {id:'websearch',  name:'Веб-поиск',        desc:'Поиск по ключевым словам',      cat:'Поиск',          color:'var(--emerald)'},
 
-  {id:'geolocate',  name:'Геолокация',      desc:'Определение места',           cat:'Местоположение', color:'var(--rose)'},
-  {id:'exif',       name:'EXIF / GPS',      desc:'Метаданные, координаты',       cat:'Местоположение', color:'var(--sky)'},
-  {id:'architecture',name:'Архитектура',    desc:'Стиль, эпоха, регион',        cat:'Местоположение', color:'#a8a29e'},
-  {id:'vegetation', name:'Растительность',  desc:'Растения, климат',            cat:'Местоположение', color:'var(--green)'},
-
-  {id:'timestamp',  name:'Время съёмки',    desc:'Дата и время по признакам',    cat:'Время',         color:'var(--indigo)'},
-  {id:'weather',    name:'Погода',          desc:'Условия, освещение, тени',     cat:'Время',         color:'var(--yellow)'},
-
-  {id:'ocr',        name:'OCR / Текст',     desc:'Текст, email, телефоны',       cat:'Текст',         color:'var(--cyan)'},
-  {id:'qr',         name:'QR / Штрихкоды',  desc:'Декодирование кодов',          cat:'Текст',         color:'var(--violet)'},
-  {id:'brand',      name:'Бренды / Логотипы',desc:'Идентификация брендов',       cat:'Текст',         color:'var(--pink)'},
-
-  {id:'vehicle',    name:'Транспорт',       desc:'Марка, модель, номер',         cat:'Транспорт',     color:'var(--sky)'},
-  {id:'cultural',   name:'Культура / Язык', desc:'Язык, религия, символы',       cat:'Культура',      color:'var(--fuchsia)'},
-
-  {id:'social',     name:'Соцсети',         desc:'Профили и аккаунты',           cat:'Поиск',         color:'var(--pink)'},
-  {id:'reverse',    name:'Обратный поиск',  desc:'Google, Yandex, TinEye',       cat:'Поиск',         color:'var(--violet)'},
-  {id:'websearch',  name:'Веб-поиск',       desc:'Поиск по ключевым словам',     cat:'Поиск',         color:'var(--emerald)'},
 ];
 
 // Фиксированный порядок разделов: карта и геоданные всегда сверху, форензика отдельно внизу.
-const CATEGORIES = ['Местоположение', 'Время', 'Текст', 'Транспорт', 'Культура', 'Поиск', 'Анализ'];
+const CATEGORIES = ['Местоположение', 'Текст', 'Поиск'];
 const CAT_ICONS = {
   'Анализ':'<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
   'Местоположение':'<svg viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>',
