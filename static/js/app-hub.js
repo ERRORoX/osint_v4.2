@@ -317,13 +317,21 @@ async function loadSystemHealth(){
   if(!response.ok||!data.success)throw new Error(data.error||"Сервер вернул ошибку проверки");
   const toolIssues=Array.isArray(data.tools?.issues)?data.tools.issues:[];
   const moduleIssues=Array.isArray(data.modules?.issues)?data.modules.issues:[];
-  const storageWarning=data.storage?.status!=="ok";
-  const issueCount=toolIssues.length+moduleIssues.length+(storageWarning?1:0);
+  const freePct=Number(data.storage?.free_percent);
+  const hasStorageMetric=Number.isFinite(freePct);
+  const storageWarning=data.storage?.status==="warning"||(hasStorageMetric&&freePct<10);
+  const backendIssue=data.backend?.status!=="ok";
+  const issueCount=toolIssues.length+moduleIssues.length+(storageWarning?1:0)+(backendIssue?1:0);
   const healthy=issueCount===0;
+  const reasons=[];
+  if(backendIssue)reasons.push("Backend/API");
+  if(toolIssues.length)reasons.push("зависимости инструментов: "+toolIssues.length);
+  if(moduleIssues.length)reasons.push("ошибки модулей: "+moduleIssues.length);
+  if(storageWarning)reasons.push("свободное место на диске: "+(hasStorageMetric?freePct.toFixed(1)+"%":"ниже нормы"));
   if(state)state.textContent=healthy?"OK":"WARN";
   if(stateLabel)stateLabel.textContent=healthy?"Все проверки пройдены":"Есть замечания";
-  if(backend)backend.textContent="Работает";
-  if(foot)foot.textContent=healthy?"Проверка завершена · критичных проблем нет":"Обнаружены компоненты, требующие внимания";
+  if(backend)backend.textContent=backendIssue?"Проблема":"Работает";
+  if(foot)foot.textContent=healthy?"Проверка завершена · критичных проблем нет":"Причина: "+reasons.join(" · ");
   const ready=Number(data.tools?.ready||0),total=Number(data.tools?.total||0);
   const railTools=document.getElementById("rail-tools");
   const railModules=document.getElementById("rail-modules");
@@ -340,8 +348,7 @@ async function loadSystemHealth(){
   rows.push('<div class="system-health-row '+(data.backend?.status==="ok"?"is-ok":"is-error")+'"><span>Backend / API</span><strong>'+(data.backend?.status==="ok"?"Работает":"Ошибка")+'</strong></div>');
   rows.push('<div class="system-health-row '+(ready===total?"is-ok":"is-warning")+'"><span>Зависимости инструментов</span><strong>'+ready+' из '+total+' готовы</strong></div>');
   rows.push('<div class="system-health-row '+(moduleIssues.length?"is-error":"is-ok")+'"><span>Загрузка модулей</span><strong>'+(moduleIssues.length?"Ошибок: "+moduleIssues.length:"Ошибок загрузки нет")+'</strong></div>');
-  const freePct=Number(data.storage?.free_percent);
-  rows.push('<div class="system-health-row '+(storageWarning?"is-warning":"is-ok")+'"><span>Свободное место</span><strong>'+(Number.isFinite(freePct)?freePct.toFixed(1)+"%":"Нет данных")+'</strong></div>');
+  rows.push('<div class="system-health-row '+(storageWarning?"is-warning":"is-ok")+'"><span>Свободное место</span><strong>'+(hasStorageMetric?freePct.toFixed(1)+"%":"Нет данных")+(storageWarning?" · мало места":"")+'</strong></div>');
   toolIssues.forEach(item=>{
    const missing=[...(item.missing_packages||[]),...(item.missing_binaries||[])];
    rows.push('<div class="system-health-issue"><strong>'+escapeHtml(item.name||item.id)+'</strong><span>Не хватает: '+escapeHtml(missing.join(", ")||"проверьте зависимости")+'</span></div>');
