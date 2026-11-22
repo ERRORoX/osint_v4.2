@@ -137,7 +137,7 @@ function buildReportData() {
       stats: r.stats || null,
     };
   });
-  const indicatorsByTool = tools.map((t) => extractIndicators(domain, t.output));
+  const indicatorsByTool = tools.map((t) => extractIndicators(domain, t.output, t.id));
   const all = { subs: new Set(), ips: new Set(), emails: new Set(), urls: new Set() };
   indicatorsByTool.forEach((x) => {
     x.subs.forEach((v) => all.subs.add(v));
@@ -489,21 +489,48 @@ function wireNextSteps(root) {
   });
 }
 
-function extractIndicators(domain_, text) {
+function extractIndicators(domain_, text, toolId = "") {
   const out = String(text || "");
   const low = out.toLowerCase();
-  const urls = new Set((out.match(/https?:\/\/[^\s<>"']+/gi) || []).map((u) => u.replace(/[),.;]+$/, "")));
-  const emails = new Set((out.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || []).map((e) => e.toLowerCase()));
+
+  // Ссылки на справочные сервисы из блока domain-search не являются
+  // найденными URL целевого сайта.
+  const serviceHosts = new Set([
+    "www.nic.tj", "crt.sh", "dnsdumpster.com", "securitytrails.com",
+    "www.shodan.io", "www.ssllabs.com", "www.virustotal.com"
+  ]);
+  const urls = new Set();
+  if (toolId !== "domain-search") {
+    for (const raw of out.match(/https?:\/\/[^\s<>"']+/gi) || []) {
+      const value = raw.replace(/[),.;]+$/, "");
+      try {
+        const parsed = new URL(value);
+        if (!serviceHosts.has(parsed.hostname.toLowerCase())) urls.add(value);
+      } catch (_) {}
+    }
+  }
+
+  const emails = new Set();
+  for (const raw of out.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || []) {
+    const email = raw.toLowerCase();
+    // Контакт разработчика из баннера theHarvester — не результат разведки.
+    if (email === "cmartorella@edge-security.com") continue;
+    emails.add(email);
+  }
+
   const ips = new Set(out.match(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g) || []);
   const subs = new Set();
   if (domain_) {
-    const re = new RegExp(`\\b([a-z0-9-]+\\.)+${domain_.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")}\\b`, "gi");
-    for (const m of out.match(re) || []) subs.add(m.toLowerCase());
+    const escapedDomain = domain_.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`\\b(?:[a-z0-9-]+\\.)+${escapedDomain}\\b`, "gi");
+    for (const match of out.match(re) || []) subs.add(match.toLowerCase().replace(/\.$/, ""));
   }
+
   const flags = [];
   if (out.includes("Traceback (most recent call last):") || /ModuleNotFoundError|ImportError|SyntaxError/.test(out)) flags.push("traceback");
   if (/timeout|timed out|превышено время ожидания|read timed out/.test(low)) flags.push("timeout");
   if (/429|too many requests|rate limit|blocked|captcha/.test(low)) flags.push("ratelimit");
+  if (/502 server error|bad gateway/.test(low)) flags.push("source-error");
   return { urls, emails, ips, subs, flags };
 }
 
@@ -554,7 +581,7 @@ function renderIndicatorBlock({ title, items, kind }) {
   const q = (filterText || "").trim().toLowerCase();
   const filtered = q ? items.filter((x) => String(x).toLowerCase().includes(q)) : items;
   const list = filtered.slice(0, 60);
-  const more = items.length > list.length ? `<div class="dt-ind-more">и ещё ${items.length - list.length}…</div>` : "";
+  const more = filtered.length > list.length ? `<div class="dt-ind-more">и ещё ${filtered.length - list.length}…</div>` : "";
   const copyAll = filtered.length ? `<button type="button" class="dt-ind-btn" data-dt-copy="${esc(filtered.join("\n"))}">Скопировать всё</button>` : "";
   const hint =
     kind === "subs"
@@ -855,8 +882,8 @@ function renderMain() {
   }
 
   const toolResults = TOOLS.filter((t) => results[t.id] && selectedTools.has(t.id))
-    .map((t) => ({ toolId: t.id, output: results[t.id]?.output || "", flags: extractIndicators(domain, results[t.id]?.output || "").flags }));
-  const indicatorsByTool = toolResults.map((r) => extractIndicators(domain, r.output));
+    .map((t) => ({ toolId: t.id, output: results[t.id]?.output || "", flags: extractIndicators(domain, results[t.id]?.output || "", t.id).flags }));
+  const indicatorsByTool = toolResults.map((r) => extractIndicators(domain, r.output, r.toolId));
 
   const summaryHtml = renderDomainSummary({ domain, indicatorsByTool, wallSeconds: lastWallSeconds || 0 });
   const indicatorsHtml = renderIndicatorsOverview({ domain, indicatorsByTool });
@@ -1024,8 +1051,8 @@ function renderContent(tool, d) {
 
   h += renderToolParsedTables(tool, d);
 
-  const ind = extractIndicators(domain, d.output);
-  if (ind.subs.size) h += `<div class="section-label" style="color:var(--violet)">${IC.net} Поддомены</div>${renderTags(ind.subs, "tag-violet")}`;
+  const ind = extractIndicators(domain, d.output, tool.id);
+  if (ind.subs.size && tool.id !== "subfinder") h += `<div class="section-label" style="color:var(--violet)">${IC.net} Поддомены</div>${renderTags(ind.subs, "tag-violet")}`;
   if (ind.ips.size) h += `<div class="section-label" style="color:var(--sky)">${IC.pin} IP адреса</div>${renderTags(ind.ips, "tag-sky")}`;
   if (ind.emails.size) h += `<div class="section-label" style="color:var(--amber)">${IC.mail} Emails</div>${renderTags(ind.emails, "tag-amber")}`;
   if (ind.urls.size) h += `<div class="section-label" style="color:var(--emerald)">${IC.db} URL</div>${renderTags(ind.urls, "tag-emerald")}`;
