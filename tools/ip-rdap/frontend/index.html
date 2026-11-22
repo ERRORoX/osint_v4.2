@@ -14,23 +14,7 @@
 .iprdap-graph{margin-top:14px;padding:14px 16px;border:1px solid rgba(89,184,245,.15);border-radius:12px;background:rgba(18,39,55,.45);color:#9fb3c7;font-size:.82rem;line-height:1.5}.iprdap-graph strong{color:#c5e8ff}.iprdap-note{margin:18px 0 0;font-size:.78rem!important;color:#7f91a5!important;line-height:1.6}
 @media(max-width:560px){.iprdap-wrap{width:calc(100% - 20px);margin:14px auto 34px;padding:18px}.iprdap-form{display:grid}.iprdap-form input,.iprdap-form button{width:100%;min-width:0}.iprdap-result{padding:15px;font-size:.8rem}}
 </style>  <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
-<style>
-/* GeoHunter-style header shared by standalone intelligence workspaces */
-.workspace-geohunter-header{position:relative;z-index:1200;display:flex;align-items:center;gap:18px;width:100%;min-height:102px;padding:14px clamp(18px,2.3vw,32px);background:linear-gradient(180deg,rgba(15,15,18,.98),rgba(10,10,13,.96));border:0;border-bottom:1px solid rgba(255,255,255,.08);box-sizing:border-box}
-.workspace-geohunter-header:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#35e987 0%,#10b981 42%,#0ea5e9 100%);opacity:.82;pointer-events:none}
-.workspace-home{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;color:#55ed91;text-decoration:none;filter:drop-shadow(0 0 8px rgba(53,233,135,.25))}
-.workspace-home svg{width:38px;height:38px}
-.workspace-heading{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
-.workspace-heading strong{font:600 clamp(1.2rem,2.5vw,1.55rem)/1.1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.08em;color:#5aee98}
-.workspace-heading strong span{color:#7f8b89}
-.workspace-heading small{font:11px/1.45 ui-monospace,SFMono-Regular,monospace;letter-spacing:.035em;color:#788783}
-.workspace-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:0 0 auto;margin-left:auto;min-width:0}
-.workspace-header-status{display:flex;align-items:center;gap:7px;color:#82958e;font:9px ui-monospace,monospace;letter-spacing:.1em}
-.workspace-header-status i{width:7px;height:7px;border-radius:50%;background:#35e987;box-shadow:0 0 9px rgba(53,233,135,.65)}
-.workspace-geohunter-header .osint-shared-profile{margin-left:0}
-@media(max-width:640px){.workspace-geohunter-header{min-height:84px;padding:12px 14px;gap:10px}.workspace-home{width:34px;height:34px;flex-basis:34px}.workspace-home svg{width:32px;height:32px}.workspace-heading small{font-size:9px}.workspace-header-status{display:none}.workspace-header-actions{gap:6px}}
-@media(max-width:390px){.workspace-heading small{display:none}}
-</style>
+<link rel="stylesheet" href="/css/geohunter-header.css?v=1.0.0">
 <style>
 /* Compact GeoHunter header scale */
 .workspace-geohunter-header,.module-geohunter-header{min-height:76px;padding:9px clamp(16px,2vw,26px);gap:14px}
@@ -55,7 +39,7 @@
 <header class="workspace-geohunter-header">
   <a class="workspace-home" href="/" aria-label="На главную"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a>
   <div class="workspace-heading"><strong><span>IP</span> <span style="color:#7f8b89">/ RDAP</span></strong><small>Пассивная информация о публичных IP · Сеть · Организация · Регистрация</small></div>
-  <div class="workspace-header-actions app-header-right"><span class="workspace-header-status"><i></i> LOCAL</span></div>
+  <div class="workspace-header-actions app-header-right"></div>
  </header>
 <main class="main osint-main"><section class="iprdap-wrap" aria-labelledby="iprdap-title">
 <span class="iprdap-kicker">NETWORK INTELLIGENCE / RDAP</span><h2 id="iprdap-title">IP <span>Registry</span></h2>
