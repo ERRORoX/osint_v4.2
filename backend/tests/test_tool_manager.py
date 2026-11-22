@@ -53,7 +53,7 @@ class ToolManagerTests(unittest.TestCase):
             photo = next(row for row in rows if row["id"] == "photo-workspace")
             self.assertEqual(photo["missing_packages"], ["pytesseract", "pyzbar"])
             self.assertEqual(photo["missing_binaries"], ["libzbar"])
-            self.assertEqual(photo["missing_system_packages"], ["libzbar0"])
+            self.assertEqual(photo["missing_system_packages"], ["tesseract-ocr", "libzbar0"])
 
     def test_settings_api_exposes_managed_install(self):
         from pathlib import Path
