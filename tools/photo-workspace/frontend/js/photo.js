@@ -638,37 +638,51 @@ async function rerunTool(id) {
 }
 
 /* ── Local collection comparison ── */
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("Не удалось прочитать файл: " + file.name));
-    reader.readAsDataURL(file);
-  });
+let collectionPreviewUrls = [];
+let collectionThreshold = 10;
+
+function updatePhotoThreshold(value) {
+  collectionThreshold = Math.max(0, Math.min(32, Number(value) || 0));
+  const label = document.getElementById("photoCompareThresholdValue");
+  if (label) label.textContent = collectionThreshold + " / 32";
+}
+
+function clearCollectionPreviewUrls() {
+  collectionPreviewUrls.forEach(url => { try { URL.revokeObjectURL(url); } catch (_) {} });
+  collectionPreviewUrls = [];
 }
 
 async function compareSelectedImages(fileList) {
-  const files = Array.from(fileList || []);
-  if (files.length < 2) { alert("Выберите минимум 2 изображения."); return; }
+  const files = Array.from(fileList || []).filter(file => file && file.type && file.type.startsWith("image/"));
+  if (files.length < 2) { alert("В выбранном наборе должно быть минимум 2 изображения."); return; }
   if (files.length > 20) { alert("За один запуск можно сравнить не более 20 изображений."); return; }
-  if (files.some(file => !file.type.startsWith("image/"))) { alert("В наборе есть файл, который не является изображением."); return; }
   if (files.some(file => file.size > 12 * 1024 * 1024)) { alert("Размер каждого файла не должен превышать 12 МБ."); return; }
   if (files.reduce((sum, file) => sum + file.size, 0) > 48 * 1024 * 1024) { alert("Общий размер набора не должен превышать 48 МБ."); return; }
+
+  clearCollectionPreviewUrls();
+  collectionPreviewUrls = files.map(file => URL.createObjectURL(file));
+  const previews = files.map((file, index) => ({ name: file.name, size: file.size, url: collectionPreviewUrls[index] }));
   const area = document.getElementById("photoCompareResults");
-  if (area) area.innerHTML = '<p class="photo-compare-loading">Считаю хэши и сравниваю изображения локально…</p>';
+  if (area) area.innerHTML = '<p class="photo-compare-loading">Подготавливаю изображения и считаю хэши…</p>';
   try {
     const images = await Promise.all(files.map(async file => ({ filename: file.name, image_base64: await readFileAsDataUrl(file) })));
     const response = await fetch(API + "/api/tools/photo-search/run", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ compare_images: images, threshold: 10 })
+      body: JSON.stringify({ compare_images: images, threshold: collectionThreshold })
     });
     const data = await response.json();
     if (!response.ok || !data.success) throw new Error(data.error || "Ошибка сравнения");
-    collectionCompareResult = data;
+    collectionCompareResult = { ...data, previews };
   } catch (error) {
-    collectionCompareResult = { error: error.message };
+    collectionCompareResult = { error: error.message, previews };
   }
   renderCollectionCompare();
+}
+
+function formatPhotoBytes(bytes) {
+  if (!Number.isFinite(Number(bytes))) return "—";
+  const n = Number(bytes);
+  return n < 1024 * 1024 ? (n / 1024).toFixed(0) + " KB" : (n / (1024 * 1024)).toFixed(2) + " MB";
 }
 
 function renderCollectionCompare() {
@@ -676,8 +690,17 @@ function renderCollectionCompare() {
   if (!area) return;
   const data = collectionCompareResult;
   if (!data) { area.innerHTML = ""; return; }
-  if (data.error) { area.innerHTML = '<p class="photo-compare-error">' + esc(data.error) + '</p>'; return; }
+  const previews = Array.isArray(data.previews) ? data.previews : [];
+  const gallery = previews.length ? '<div class="photo-gallery-grid">' + previews.map((item, index) =>
+    '<article class="photo-gallery-card"><img loading="lazy" src="' + esc(item.url) + '" alt="' + esc(item.name) + '"><div class="photo-gallery-info"><strong>' + esc(item.name) + '</strong><span>' + formatPhotoBytes(item.size) + ' · #' + (index + 1) + '</span></div></article>'
+  ).join("") + '</div>' : '';
+  if (data.error) { area.innerHTML = gallery + '<p class="photo-compare-error">' + esc(data.error) + '</p>'; return; }
+
+  const records = Array.isArray(data.images) ? data.images : [];
   const matches = Array.isArray(data.matches) ? data.matches : [];
+  const inventory = records.length ? '<div class="photo-inventory"><h3>Состав коллекции</h3><div class="photo-inventory-list">' + records.map((item, index) =>
+    '<div class="photo-inventory-row"><span class="photo-inventory-index">' + (index + 1) + '</span><div class="photo-inventory-name"><strong>' + esc(item.filename) + '</strong><small>' + Number(item.width || 0) + ' × ' + Number(item.height || 0) + ' px · ' + formatPhotoBytes(item.bytes) + '</small></div><code title="' + esc(item.sha256 || '') + '">' + esc(String(item.sha256 || '').slice(0, 16)) + '…</code></div>'
+  ).join("") + '</div></div>' : '';
   const cards = matches.length ? matches.map(match => {
     const exact = match.type === "exact";
     return '<article class="photo-match-card"><div class="photo-match-type">' +
@@ -687,10 +710,12 @@ function renderCollectionCompare() {
       (exact ? "SHA-256 совпадает" : "Сходство pHash: " + match.similarity_percent + "% · расстояние " + match.phash_distance + "/64") +
       '</div></article>';
   }).join("") : '<p class="photo-compare-empty">Совпадений по выбранному порогу не найдено.</p>';
-  area.innerHTML = '<div class="photo-compare-summary"><strong>' + data.compared +
-    '</strong> файлов проверено · <strong>' + data.exact_match_count +
-    '</strong> точных копий · <strong>' + data.visual_match_count +
-    '</strong> визуальных совпадений</div>' + cards +
+  area.innerHTML = gallery +
+    '<div class="photo-compare-summary"><strong>' + Number(data.compared || 0) +
+    '</strong> файлов проверено · <strong>' + Number(data.exact_match_count || 0) +
+    '</strong> точных копий · <strong>' + Number(data.visual_match_count || 0) +
+    '</strong> визуальных совпадений</div>' + inventory +
+    '<div class="photo-match-section"><h3>Найденные совпадения</h3><div class="photo-match-grid">' + cards + '</div></div>' +
     '<p class="photo-compare-privacy">' + esc(data.privacy || "Обработка выполнена локально.") + '</p>';
 }
 
