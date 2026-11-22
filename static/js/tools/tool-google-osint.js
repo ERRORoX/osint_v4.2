@@ -136,6 +136,7 @@ export function initPanel(container) {
   const clearBtn = form.querySelector("#btn-go-clear");
   let lastReport = null;
   let lastDomainAnalysis = null;
+  let lastEmailAnalysis = null;
   const domainSection = container.querySelector("#go-domain-section");
   const domainResults = container.querySelector("#go-domain-results");
   const domainGraphBtn = container.querySelector("#go-domain-graph");
@@ -164,8 +165,9 @@ export function initPanel(container) {
   }
 
   domainGraphBtn.addEventListener("click", async () => {
-    if (!lastDomainAnalysis) return;
-    const data = lastDomainAnalysis;
+    if (!lastEmailAnalysis) return;
+    const scan = lastEmailAnalysis;
+    const data = lastDomainAnalysis || { email: scan.email, domain: scan.email.split("@").pop(), records: {}, mx_hosts: [], security: {}, source: "Email Intelligence", observed_at: new Date().toISOString() };
     const nodes = [];
     const edges = [];
     const now = data.observed_at;
@@ -186,6 +188,16 @@ export function initPanel(container) {
       data.security?.dmarc ? "DMARC: " + data.security.dmarc : "DMARC: запись не найдена"
     ].join("\\n"), provenance });
     edges.push({ source: emailId, target: domainId, label: "домен адреса", provenance });
+    const sourceLabels = { holehe: "Holehe", h8mail: "h8mail", emailrep: "EmailRep" };
+    Object.entries(scan.results || {}).forEach(([key, result]) => {
+      if (!result || result.status === "skipped") return;
+      const sourceName = sourceLabels[key] || key;
+      const output = String(result.output || result.error || "Источник не вернул подробностей.");
+      const resultId = makeGraphId("organization", "email-intel:" + scan.email + ":" + key);
+      const sourceProvenance = { ...provenance, source: sourceName, evidence: output.slice(0, 950), confidence: result.status === "completed" ? 0.8 : 0.3 };
+      nodes.push({ id: resultId, type: "organization", label: sourceName + (result.status === "completed" ? " · результат" : " · ошибка"), details: output.slice(0, 1150), provenance: sourceProvenance });
+      edges.push({ source: emailId, target: resultId, label: "результат " + sourceName, provenance: sourceProvenance });
+    });
     const addRelated = (type, label, details, relation, id) => {
       if (!label) return;
       const nodeId = id || makeGraphId(type, label);
@@ -296,6 +308,7 @@ export function initPanel(container) {
 
       renderSummary(resultsEl, email, results, summary, seconds);
       lastDomainAnalysis = null;
+      lastEmailAnalysis = { email, results };
       domainSection.hidden = false;
       domainGraphBtn.disabled = true;
       domainGraphBtn.textContent = "ДОБАВИТЬ В ГРАФ";
@@ -313,8 +326,10 @@ export function initPanel(container) {
         domainGraphBtn.textContent = "ДОБАВЛЯЕМ В ГРАФ…";
         domainGraphBtn.click();
       } catch (dnsError) {
-        domainResults.replaceChildren(make("p", "go-summary__hint is-error", dnsError.message || "Не удалось получить DNS-записи."));
-        domainGraphBtn.disabled = true;
+        domainResults.replaceChildren(make("p", "go-summary__hint is-error", (dnsError.message || "Не удалось получить DNS-записи.") + " Основные результаты Email Intelligence всё равно будут добавлены в граф."));
+        domainGraphBtn.disabled = false;
+        domainGraphBtn.textContent = "ДОБАВИТЬ РЕЗУЛЬТАТЫ В ГРАФ";
+        domainGraphBtn.click();
       }
       const cards = [
         { id: "holehe", title: "Holehe", output: results.holehe?.output || "Источник не запускался.", success: results.holehe?.success },
