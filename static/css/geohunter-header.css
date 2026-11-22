@@ -304,3 +304,31 @@ header.osint-header.app-header .osint-profile-copy small{display:none!important}
   .dashboard-page .investigation-actions .primary-action,
   .dashboard-page .investigation-actions .secondary-action{min-height:34px!important;padding-inline:11px!important}
 }
+
+/* Final hero polish — restrained OSINT command-center palette, v1.2.5 */
+.dashboard-page .investigation-intro{
+  border-color:#263744!important;
+  background:linear-gradient(112deg,#0d1721 0%,#0a121a 100%)!important;
+}
+.dashboard-page .investigation-kicker{
+  color:#82919e!important;font-size:8px!important;letter-spacing:.085em!important;
+}
+.dashboard-page .investigation-intro h1{color:#e3eaf0!important}
+.dashboard-page .investigation-intro h1 span{color:#16c7b5!important}
+.dashboard-page .investigation-intro>p{color:#9aa9b7!important}
+.dashboard-page .investigation-actions .primary-action{
+  background:rgba(22,199,181,.11)!important;border-color:rgba(22,199,181,.38)!important;color:#72e0d4!important;
+}
+.dashboard-page .investigation-actions .secondary-action{
+  background:rgba(255,255,255,.02)!important;border-color:#2b3a47!important;color:#b1bfca!important;
+}
+.dashboard-page .hero-meta{
+  border-top-color:rgba(132,147,163,.16)!important;color:#82919e!important;
+}
+.dashboard-page .hero-meta>span+span{
+  border-left-color:rgba(132,147,163,.2)!important;
+}
+.dashboard-page .hero-meta>span:last-child b{
+  border-color:rgba(22,199,181,.2)!important;background:rgba(22,199,181,.06)!important;
+  color:#a8dcd5!important;
+}
