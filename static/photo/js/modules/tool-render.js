@@ -220,7 +220,7 @@ function renderLocationAddressCol(gps) {
       <div><p class="gps-address-title">🌐 Определённое местоположение</p><span class="geo-address-source">🔎 Источник: ${esc(sourceLabel)}</span></div>
       <span class="geo-address-state">${status}</span>
     </div>
-    ${fullAddress ? `<div class="geo-address-primary">${esc(fullAddress)}</div>` : ''}
+    ${fullAddress ? `<div class="geo-address-primary"><span class="geo-address-primary-label">📍 Полный адрес</span><span>${esc(fullAddress)}</span><button type="button" class="upload-toggle geo-copy-full-address" data-gh="copy-text" data-copy="${esc(fullAddress)}" aria-label="Скопировать полный адрес">⧉ Копировать</button></div>` : ''}
     ${addressRows || (!fullAddress ? '<p class="gps-geocode-miss">Адрес не получен. Доступны только координаты.</p>' : '')}
     ${gps?.note ? `<p class="gps-geocode-miss">${esc(String(gps.note))}</p>` : ''}
     ${links}
