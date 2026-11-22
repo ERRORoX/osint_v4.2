@@ -1,0 +1,29 @@
+/* Shared dashboard header — same visual system as the home page. */
+:root{--dash-line:rgba(91,145,220,.19);--dash-line-strong:rgba(42,121,255,.38);--dash-text:#eaf2ff;--dash-green:#16d99a;--dash-shadow:0 14px 38px rgba(0,0,0,.28)}
+.topbar{position:sticky;top:0;z-index:1200;min-height:76px;display:flex;align-items:center;gap:22px;padding:12px clamp(18px,2.3vw,34px);border-bottom:1px solid var(--dash-line);background:rgba(5,11,23,.96);backdrop-filter:blur(18px)}
+.global-search{height:44px;max-width:780px;flex:1;display:flex;align-items:center;gap:12px;padding:0 13px;border:1px solid rgba(105,145,199,.24);border-radius:12px;background:#080f1e;box-shadow:inset 0 1px 0 rgba(255,255,255,.025)}
+.global-search:focus-within{border-color:rgba(45,132,255,.7);box-shadow:0 0 0 3px rgba(27,111,255,.1)}
+.global-search svg{width:19px;height:19px;flex:none;fill:none;stroke:#75a9ed;stroke-width:2;stroke-linecap:round}
+.global-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#eaf2ff;font-size:12px}
+.global-search input::placeholder{color:#7085a6}.global-search kbd{padding:4px 7px;border:1px solid #253957;border-radius:6px;color:#8197b8;font-size:10px;white-space:nowrap}
+.topbar-actions{position:relative;display:flex;align-items:center;gap:14px;margin-left:auto}
+.topbar-indicator{display:flex;align-items:center;gap:7px;color:#8ba5c8;font-size:9px;letter-spacing:.1em}.topbar-indicator i{width:7px;height:7px;border-radius:50%;background:var(--dash-green);box-shadow:0 0 10px rgba(22,217,154,.65)}
+.topbar-update-wrap{position:relative;display:flex;align-items:center;gap:8px}
+.topbar-update{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid rgba(48,132,255,.34);border-radius:9px;background:rgba(16,101,255,.13);color:#9bc8ff;font:inherit;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.topbar-update:hover{border-color:#348dff;background:rgba(16,101,255,.22);color:#fff}
+.topbar-update-wrap .update-status{max-width:190px;color:#91a8bd;font-size:9px;line-height:1.3}
+.user-button{display:flex;align-items:center;gap:9px;padding:3px 5px;border:0;background:transparent;color:var(--dash-text);text-align:left;cursor:pointer}
+.user-avatar{width:35px;height:35px;display:grid;place-items:center;border:1px solid rgba(71,145,255,.45);border-radius:50%;background:linear-gradient(145deg,#173e76,#0c1a34);color:#d8eaff;font-weight:700}
+.user-meta{display:flex;flex-direction:column;gap:3px}.user-meta strong{font-size:11px}.user-meta small{font-size:9px;color:#7f94b4}.user-chevron{color:#7791b5}
+.user-menu{position:absolute;right:0;top:48px;z-index:1300;min-width:238px;padding:6px;border:1px solid var(--dash-line-strong);border-radius:10px;background:#0a172b;box-shadow:var(--dash-shadow)}
+.user-menu[hidden]{display:none!important}
+.user-menu .admin-settings-link{display:grid;grid-template-columns:28px minmax(0,1fr) 14px;align-items:center;gap:9px;padding:10px;border:1px solid transparent;border-radius:7px;color:#d8e7fc;font-size:12px;text-decoration:none}
+.user-menu .admin-settings-link:hover{border-color:rgba(65,139,255,.24);background:rgba(24,67,120,.38)}
+.admin-settings-icon{width:28px;height:28px;display:grid;place-items:center;border:1px solid rgba(65,139,255,.28);border-radius:8px;background:rgba(24,76,143,.2);color:#8dbbff;font-size:15px}
+.admin-settings-link span:nth-child(2){display:flex;flex-direction:column;gap:3px;min-width:0}
+.admin-settings-link strong{font-size:11px;color:#e4efff}.admin-settings-link small{font-size:9px;color:#8199b9;white-space:normal}.admin-settings-arrow{color:#7096c8;font-size:13px}
+.mobile-brand{display:none;color:#eaf2ff;text-decoration:none;white-space:nowrap;font-size:12px;font-weight:850;letter-spacing:.045em}
+.mobile-brand>span:last-child{padding:3px 6px;border-radius:5px;background:#0e55c8;color:#fff;font-size:10px}.mobile-brand-icon{color:#398eff;font-size:18px}
+#btn-user-menu{position:relative;z-index:1301;cursor:pointer;pointer-events:auto}
+@media(max-width:680px){.topbar{display:flex;flex-wrap:wrap;gap:9px;padding:10px 13px}.mobile-brand{display:inline-flex;align-items:center;gap:6px}.global-search{order:3;flex:1 1 100%;max-width:none}.topbar-actions{margin-left:auto}.topbar-update{min-height:32px;padding:0 9px;font-size:10px}.topbar-indicator{display:none}}
+@media(max-width:420px){.user-meta small{display:none}.topbar-actions{gap:8px}.user-avatar{width:31px;height:31px}}
