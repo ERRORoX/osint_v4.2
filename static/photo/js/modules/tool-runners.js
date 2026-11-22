@@ -51,7 +51,7 @@ export async function runExif() {
   }
   return finish(
     'exif',
-    postJson('/api/exif', {
+    postJson('/api/geohunter/exif', {
       imageBase64: state.imgB64,
       exiftool: !!state.exifAdvanced,
       ...(state.uploadFileName ? { filename: state.uploadFileName } : {}),
@@ -66,7 +66,7 @@ export async function loadExiftoolFull() {
   state.exiftoolFullErr = '';
   renderFn({ tools: ['exif'] });
   try {
-    const d = await postJson('/api/exif/exiftool/json', {
+    const d = await postJson('/api/geohunter/exif/exiftool/json', {
       imageBase64: state.imgB64,
       exiftool: true,
       ...(state.uploadFileName ? { filename: state.uploadFileName } : {}),
