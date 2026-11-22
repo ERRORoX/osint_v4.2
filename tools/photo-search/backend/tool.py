@@ -22,6 +22,10 @@ from PIL import ExifTags, Image, TiffImagePlugin
 from tools.base import ToolBase
 
 
+MAX_IMAGE_BYTES = 12 * 1024 * 1024
+MAX_IMAGE_PIXELS = 40_000_000
+
+
 def _run_exif_inspector_module(
     raw: bytes,
     filename: str | None,
@@ -338,20 +342,35 @@ class ToolPhotoSearch(ToolBase):
             b64 = _strip_data_url(str(params.get("image_base64") or ""))
             if not b64:
                 return {"success": False, "error": "Загрузите изображение (image_base64)."}
-            raw = base64.b64decode(b64, validate=False)
-            if len(raw) > 12 * 1024 * 1024:
-                return {"success": False, "error": "Файл слишком большой (лимит 12MB)."}
+            # Проверяем размер закодированных данных до выделения памяти под декодированный файл.
+            if len(b64) > ((MAX_IMAGE_BYTES + 2) // 3) * 4 + 8:
+                return {"success": False, "error": "Файл слишком большой (лимит 12 MB)."}
+            try:
+                raw = base64.b64decode(b64, validate=True)
+            except (ValueError, base64.binascii.Error):
+                return {"success": False, "error": "Некорректные данные Base64."}
+            if not raw:
+                return {"success": False, "error": "Файл пустой."}
+            if len(raw) > MAX_IMAGE_BYTES:
+                return {"success": False, "error": "Файл слишком большой (лимит 12 MB)."}
 
-            filename = (params.get("filename") or "").strip() or None
+            filename = str(params.get("filename") or "").strip()[:255] or None
             mime_magic = _mime_from_magic(raw)
+            if not mime_magic.startswith("image/"):
+                return {"success": False, "error": "Формат файла не поддерживается или сигнатура изображения не распознана."}
             h = _hashes(raw)
             crc = _crc32_hex(raw)
             entropy = _shannon_entropy(raw)
 
             with Image.open(io.BytesIO(raw)) as img:
+                w, hh = img.size
+                if w <= 0 or hh <= 0 or (w * hh) > MAX_IMAGE_PIXELS:
+                    return {
+                        "success": False,
+                        "error": "Слишком большое разрешение изображения (лимит 40 мегапикселей).",
+                    }
                 img.load()
                 fmt = (img.format or "").upper()
-                w, hh = img.size
                 mode = img.mode
 
                 try:
