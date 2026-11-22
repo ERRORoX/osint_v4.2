@@ -85,6 +85,15 @@ class ToolGoogleOsint(ToolBase):
                         headers={"User-Agent": "OSINT-Panel-Email-Intelligence/1.0", "Accept": "application/json"},
                         timeout=12,
                     )
+                    if response.status_code == 429:
+                        retry_after = response.headers.get("Retry-After")
+                        wait_hint = f" Повторите не раньше чем через {retry_after} сек." if retry_after and retry_after.isdigit() else " Повторите позже; автоматические повторы отключены, чтобы не усиливать ограничение."
+                        return kind, {
+                            "success": False,
+                            "status": "rate_limited",
+                            "output": "EmailRep временно ограничил частоту запросов (HTTP 429)." + wait_hint,
+                            "stats": {"duration_ms": int((time.perf_counter() - started) * 1000), "http_status": 429},
+                        }
                     response.raise_for_status()
                     payload = response.json()
                     if not isinstance(payload, dict) or payload.get("error"):
@@ -139,14 +148,16 @@ class ToolGoogleOsint(ToolBase):
 
         completed = [r for r in results.values() if r.get("status") == "completed"]
         errors = [r for r in results.values() if r.get("status") == "error"]
+        limited = [r for r in results.values() if r.get("status") == "rate_limited"]
         return {
             "success": bool(completed),
-            "partial": bool(completed and errors),
+            "partial": bool((completed and (errors or limited)) or limited),
             "email": email,
             "results": results,
             "summary": {
                 "completed": len(completed),
                 "errors": len(errors),
+                "rate_limited": len(limited),
                 "skipped": sum(1 for r in results.values() if r.get("status") == "skipped"),
             },
         }
