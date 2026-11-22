@@ -366,9 +366,8 @@ def _node_identity(node):
     kind = str(node.get("type") or "").strip().lower()
     label = str(node.get("label") or "").strip().casefold()
     if kind == "domain":
+        # A www host is a distinct DNS name; do not collapse it into its parent.
         label = label.rstrip(".")
-        if label.startswith("www."):
-            label = label[4:]
     elif kind == "email":
         label = label.strip()
     return kind, label
