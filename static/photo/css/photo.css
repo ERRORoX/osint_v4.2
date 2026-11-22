@@ -560,3 +560,17 @@ html:has(.photo-shell) body {
 .shadow-caveat li{margin:3px 0}
 .shadow-caveat p{margin:7px 0 0}
 @media(max-width:560px){.shadow-auto-summary{grid-template-columns:1fr 1fr}.shadow-auto-stat:last-child{grid-column:1/-1}.shadow-candidate-top{align-items:flex-start;flex-direction:column}.shadow-candidate-top span{text-align:left}}
+
+
+/* GeoHunter header Admin shortcut */
+.gh-admin-link{
+  display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:4px 10px;
+  border:1px solid rgba(0,255,136,.24);border-radius:8px;background:rgba(0,255,136,.055);
+  color:#d9ffe9!important;text-decoration:none!important;font:600 11px/1.2 inherit;
+  letter-spacing:.04em;white-space:nowrap;transition:background .18s,border-color .18s,transform .18s;
+}
+.gh-admin-link:hover{background:rgba(0,255,136,.12);border-color:rgba(0,255,136,.52);transform:translateY(-1px)}
+.gh-admin-avatar{display:grid;place-items:center;width:23px;height:23px;border:1px solid rgba(0,255,136,.38);border-radius:6px;background:rgba(0,255,136,.1);color:#00ff88;font-size:11px;font-weight:800}
+.gh-admin-label{color:inherit}
+.gh-admin-chevron{color:#00ff88;font-size:12px}
+@media(max-width:560px){.gh-admin-link{gap:5px;min-height:32px;padding:3px 7px}.gh-admin-label{font-size:10px}}
