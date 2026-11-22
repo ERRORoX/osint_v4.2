@@ -213,10 +213,6 @@ async function handleGhAction(action, el) {
   }
 }
 
-function scheduleShadowRerun() {
-  // Parameter edits do not trigger analysis; use the tool's Run/Retry control.
-}
-
 function bindEvents() {
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-gh]');
@@ -232,17 +228,6 @@ function bindEvents() {
 
   document.addEventListener('change', (e) => {
     if (e.target.id === 'fileInput' && e.target.files?.[0]) onFile(e.target.files[0]);
-    const sp = e.target.dataset?.shadowParam;
-    if (sp === 'h') {
-      state.shadowParams.objectHeight = parseFloat(e.target.value) || 1;
-      scheduleShadowRerun();
-    } else if (sp === 'l') {
-      state.shadowParams.shadowLength = parseFloat(e.target.value) || 1.5;
-      scheduleShadowRerun();
-    } else if (sp === 'dt') {
-      state.shadowDate = datetimeLocalToExif(e.target.value);
-      scheduleShadowRerun();
-    }
   });
 
   document.addEventListener('input', (e) => {
