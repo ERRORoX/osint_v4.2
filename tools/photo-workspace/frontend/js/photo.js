@@ -71,6 +71,7 @@ let imgSrc = null, imgB64 = null, imgUrl = '', urlMode = false;
 let uploadFileName = null;
 let running = new Set(), doneSet = new Set(), errSet = new Set(), collapsedSet = new Set();
 let results = {}, searchResults = [], reverseLinks = null;
+let collectionCompareResult = null;
 
 // EXIF: расширенный режим (ExifTool); геокод адреса по GPS — всегда (Nominatim), отдельная кнопка не нужна
 let exifAdvanced = true;
@@ -636,6 +637,63 @@ async function rerunTool(id) {
   else if (VLM_EP[id]) await runVlmTool(id, VLM_EP[id]);
 }
 
+/* ── Local collection comparison ── */
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Не удалось прочитать файл: " + file.name));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function compareSelectedImages(fileList) {
+  const files = Array.from(fileList || []);
+  if (files.length < 2) { alert("Выберите минимум 2 изображения."); return; }
+  if (files.length > 20) { alert("За один запуск можно сравнить не более 20 изображений."); return; }
+  if (files.some(file => !file.type.startsWith("image/"))) { alert("В наборе есть файл, который не является изображением."); return; }
+  if (files.some(file => file.size > 12 * 1024 * 1024)) { alert("Размер каждого файла не должен превышать 12 МБ."); return; }
+  if (files.reduce((sum, file) => sum + file.size, 0) > 48 * 1024 * 1024) { alert("Общий размер набора не должен превышать 48 МБ."); return; }
+  const area = document.getElementById("photoCompareResults");
+  if (area) area.innerHTML = '<p class="photo-compare-loading">Считаю хэши и сравниваю изображения локально…</p>';
+  try {
+    const images = await Promise.all(files.map(async file => ({ filename: file.name, image_base64: await readFileAsDataUrl(file) })));
+    const response = await fetch(API + "/api/tools/photo-search/run", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ compare_images: images, threshold: 10 })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || "Ошибка сравнения");
+    collectionCompareResult = data;
+  } catch (error) {
+    collectionCompareResult = { error: error.message };
+  }
+  renderCollectionCompare();
+}
+
+function renderCollectionCompare() {
+  const area = document.getElementById("photoCompareResults");
+  if (!area) return;
+  const data = collectionCompareResult;
+  if (!data) { area.innerHTML = ""; return; }
+  if (data.error) { area.innerHTML = '<p class="photo-compare-error">' + esc(data.error) + '</p>'; return; }
+  const matches = Array.isArray(data.matches) ? data.matches : [];
+  const cards = matches.length ? matches.map(match => {
+    const exact = match.type === "exact";
+    return '<article class="photo-match-card"><div class="photo-match-type">' +
+      (exact ? "Точная копия" : "Визуальное сходство") +
+      '</div><div class="photo-match-files"><span>' + esc(match.first_filename) +
+      '</span><span>' + esc(match.second_filename) + '</span></div><div class="photo-match-score">' +
+      (exact ? "SHA-256 совпадает" : "Сходство pHash: " + match.similarity_percent + "% · расстояние " + match.phash_distance + "/64") +
+      '</div></article>';
+  }).join("") : '<p class="photo-compare-empty">Совпадений по выбранному порогу не найдено.</p>';
+  area.innerHTML = '<div class="photo-compare-summary"><strong>' + data.compared +
+    '</strong> файлов проверено · <strong>' + data.exact_match_count +
+    '</strong> точных копий · <strong>' + data.visual_match_count +
+    '</strong> визуальных совпадений</div>' + cards +
+    '<p class="photo-compare-privacy">' + esc(data.privacy || "Обработка выполнена локально.") + '</p>';
+}
+
 /* ══════════════════════════════════════
    FILE HANDLING
    ══════════════════════════════════════ */
@@ -681,6 +739,7 @@ function render() {
   renderUpload();
   renderMain();
   queueMicrotask(() => initPhotoCyberMaps());
+  renderCollectionCompare();
 }
 
 function renderHeader() {
