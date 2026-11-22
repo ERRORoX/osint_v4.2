@@ -276,6 +276,19 @@ def api_email_domain_analysis():
     })
 
 
+@app.route("/api/photo/forensics", methods=["POST"])
+def api_photo_forensics():
+    """Офлайн ELA и анализ высокочастотного остатка для загруженного изображения."""
+    data = request.get_json(silent=True) or {}
+    image_b64 = data.get("imageBase64") or data.get("image_base64") or ""
+    if not image_b64:
+        return jsonify({"success": False, "error": "Загрузите файл изображения для ELA/Noise анализа."}), 400
+    result = run_tool("photo-search", {"image_base64": image_b64, "forensics": True})
+    if not result.get("success"):
+        return jsonify({"success": False, "error": result.get("error") or "Ошибка фотофорензики."}), 400
+    return jsonify(result)
+
+
 @app.route("/api/exif", methods=["POST"])
 def api_photo_exif():
     """
