@@ -442,15 +442,17 @@ def _merge_provenance(existing, incoming):
             merged[key] = new[key]
 
     history = list(old.get("history") or [])[-50:]
+    signature = lambda item: tuple((key, item.get(key)) for key in ("observed_at", "source", "tool_id", "evidence", "source_url", "confidence"))
     if not history:
         previous = _provenance_snapshot(old)
         if previous:
             history.append(previous)
+    for entry in new.get("history", []) if isinstance(new.get("history"), list) else []:
+        if isinstance(entry, dict) and (not history or signature(history[-1]) != signature(entry)):
+            history.append(entry)
     latest = _provenance_snapshot(new)
-    if latest:
-        signature = lambda item: tuple((key, item.get(key)) for key in ("observed_at", "source", "tool_id", "evidence", "source_url", "confidence"))
-        if not history or signature(history[-1]) != signature(latest):
-            history.append(latest)
+    if latest and (not history or signature(history[-1]) != signature(latest)):
+        history.append(latest)
     if history:
         merged["history"] = history[-50:]
     return merged
