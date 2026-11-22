@@ -214,10 +214,14 @@ export function initPanel(container) {
     const domainId = makeGraphId("domain", data.domain);
     const provenance = { source: data.source, tool_id: "google-osint", observed_at: now, evidence: "Публичные DNS-записи домена; не подтверждают принадлежность email конкретному человеку.", confidence: 0.95 };
     nodes.push({ id: emailId, type: "email", label: data.email, details: "Адрес, указанный пользователем для проверки.", provenance });
-    nodes.push({ id: domainId, type: "domain", label: data.domain, details: [
+    const dnsDetails = [
       data.security?.spf ? "SPF: " + data.security.spf : "SPF: запись не найдена",
-      data.security?.dmarc ? "DMARC: " + data.security.dmarc : "DMARC: запись не найдена"
-    ].join("\\n"), provenance });
+      data.security?.dmarc ? "DMARC: " + data.security.dmarc : "DMARC: запись не найдена",
+      "MX-серверы: " + ((data.mx_hosts || []).map(x => x.host + " (приоритет " + x.priority + ")").join(", ") || "не обнаружены"),
+      "A: " + ((data.records?.A || []).join(", ") || "нет записей"),
+      "AAAA: " + ((data.records?.AAAA || []).join(", ") || "нет записей")
+    ].join("\\n");
+    nodes.push({ id: domainId, type: "domain", label: data.domain, details: dnsDetails + "\\n\\nПримечание: MX и IP — инфраструктура домена, а не найденные аккаунты или личности.", provenance });
     edges.push({ source: emailId, target: domainId, label: "домен адреса", provenance });
     const sourceLabels = { holehe: "Holehe", h8mail: "h8mail", emailrep: "EmailRep" };
     const sourceSummary = Object.entries(scan.results || {})
@@ -227,15 +231,8 @@ export function initPanel(container) {
         return name + ": " + (result.status || "unknown") + " — " + String(result.output || result.error || "без подробностей").slice(0, 260);
       }).join("\\n");
     nodes[0].details = "Email, переданный для проверки.\\n\\nРезультаты инструментов (подробности):\\n" + (sourceSummary || "Источники не вернули результатов.");
-    const addRelated = (type, label, details, relation, id) => {
-      if (!label) return;
-      const nodeId = id || makeGraphId(type, label);
-      nodes.push({ id: nodeId, type, label, details: details || "", provenance });
-      edges.push({ source: domainId, target: nodeId, label: relation, provenance });
-    };
-    (data.mx_hosts || []).forEach(mx => addRelated("domain", mx.host, "Приоритет MX: " + mx.priority, "MX", makeGraphId("domain", mx.host)));
-    (data.records?.A || []).forEach(ip => addRelated("ip", ip, "A-запись домена", "A"));
-    (data.records?.AAAA || []).forEach(ip => addRelated("ip", ip, "AAAA-запись домена", "AAAA"));
+    // Keep the entity graph focused: DNS infrastructure remains in the domain node details.
+    // MX hosts and IPs are not separate identities and should not overwhelm the relationship graph.
     try {
       const response = await fetch("/api/graph/merge", {
         method: "POST", headers: { "Content-Type": "application/json" },
