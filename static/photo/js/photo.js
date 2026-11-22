@@ -72,6 +72,7 @@ let uploadFileName = null;
 let running = new Set(), doneSet = new Set(), errSet = new Set(), collapsedSet = new Set();
 let results = {}, searchResults = [], reverseLinks = null;
 let photoSunResult = null;
+let photoSunInput = { datetime: '', utc_offset_hours: 0 };
 
 // EXIF: расширенный режим (ExifTool); геокод адреса по GPS — всегда (Nominatim), отдельная кнопка не нужна
 let exifAdvanced = true;
@@ -603,7 +604,7 @@ async function runWebSearch(analysisText) {
 async function runAllParallel() {
   if (!hasImg()) return;
   // Reset
-  results={}; searchResults=[]; reverseLinks=null;
+  results={}; searchResults=[]; reverseLinks=null; photoSunResult=null; photoSunInput={ datetime: '', utc_offset_hours: 0 };
   running=new Set(); doneSet=new Set(); errSet=new Set(); collapsedSet=new Set();
   render();
 
@@ -862,6 +863,8 @@ function renderCard(tool) {
 function renderPhotoSunBlock(exif) {
   const gps = exif && exif.gps ? exif.gps : null;
   const dateValue = primaryExifDateTime(exif && exif.dates ? exif.dates : {}) || '';
+  const inputDate = photoSunInput.datetime || dateValue;
+  const inputOffset = Number(photoSunInput.utc_offset_hours || 0);
   const result = photoSunResult;
   const coords = gps && Number.isFinite(Number(gps.latitude)) && Number.isFinite(Number(gps.longitude));
   let resultHtml = '';
@@ -879,9 +882,9 @@ function renderPhotoSunBlock(exif) {
     + (coords
       ? '<div class="meta-row"><span class="meta-key">GPS</span><span class="meta-val">' + esc(String(gps.latitude)) + ', ' + esc(String(gps.longitude)) + '</span></div>'
         + '<label class="meta-key" for="photoSunDatetime" style="display:block;margin-top:10px">Дата и время EXIF</label>'
-        + '<input id="photoSunDatetime" class="exiftool-search-input" style="width:100%;margin-top:5px" value="' + esc(dateValue) + '" placeholder="ГГГГ:ММ:ДД ЧЧ:ММ:СС">'
+        + '<input id="photoSunDatetime" class="exiftool-search-input" style="width:100%;margin-top:5px" value="' + esc(inputDate) + '" placeholder="ГГГГ:ММ:ДД ЧЧ:ММ:СС">'
         + '<label class="meta-key" for="photoSunOffset" style="display:block;margin-top:9px">Часовой пояс снимка · UTC-смещение</label>'
-        + '<input id="photoSunOffset" class="exiftool-search-input" type="number" min="-14" max="14" step="0.25" value="0" style="width:100%;margin-top:5px">'
+        + '<input id="photoSunOffset" class="exiftool-search-input" type="number" min="-14" max="14" step="0.25" value="' + esc(String(inputOffset)) + '" style="width:100%;margin-top:5px">'
         + '<button class="upload-toggle" style="margin-top:9px" onclick="runPhotoSunPosition()">Рассчитать положение солнца</button>' + resultHtml
       : '<p style="font-size:11px;color:var(--text4)">Для расчёта нужны GPS-координаты из EXIF. В этом файле они не обнаружены.</p>')
     + '</div>';
@@ -891,6 +894,7 @@ async function runPhotoSunPosition() {
   const gps = (results.exif && results.exif.gps) || {};
   const datetime = document.getElementById('photoSunDatetime')?.value || '';
   const offset = Number(document.getElementById('photoSunOffset')?.value || 0);
+  photoSunInput = { datetime, utc_offset_hours: offset };
   photoSunResult = null;
   render();
   try {
