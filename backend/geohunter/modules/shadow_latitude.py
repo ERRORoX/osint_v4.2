@@ -76,12 +76,25 @@ def compute_shadow_latitude_data(
             ],
         }
 
+    match_count = len(line_coords)
+    if match_count >= 50:
+        locus_quality = "Широкая линия совпадений"
+    elif match_count >= 15:
+        locus_quality = "Умеренное количество совпадений"
+    elif match_count:
+        locus_quality = "Ограниченные совпадения"
+    else:
+        locus_quality = "Совпадений не найдено"
+
     return {
         "elevation": round(target_el, 2),
         "tolerance_deg": tolerance_deg,
         "latitude_summary": _format_latitude_summary(matched_lats),
         "latitude_min": min(matched_lats) if matched_lats else None,
         "latitude_max": max(matched_lats) if matched_lats else None,
-        "match_points": len(line_coords),
+        "match_points": match_count,
+        "locus_quality": locus_quality,
+        "shadow_ratio": round(l / h, 4),
+        "angle_method": "atan(object_height / shadow_length)",
         "geojson": geojson,
     }
