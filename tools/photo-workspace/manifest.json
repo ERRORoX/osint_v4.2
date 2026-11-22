@@ -19,8 +19,8 @@
       "pyzbar"
     ],
     "system": [
-      "tesseract-ocr (для OCR)",
-      "libzbar (для QR/штрихкодов)"
+      "tesseract",
+      "libzbar"
     ],
     "optional": [
       "ExifTool",
