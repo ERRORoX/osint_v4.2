@@ -47,3 +47,75 @@
 @media(max-width:390px){
   .workspace-heading small,.module-geohunter-title small{display:none}
 }
+
+/* Legacy OSINT workspace headers — compact shared treatment */
+header.osint-header.app-header{
+  min-height:0!important;height:auto!important;position:sticky!important;top:0;z-index:1200;
+  background:linear-gradient(180deg,rgba(15,15,18,.98),rgba(10,10,13,.96))!important;
+  border:0!important;border-bottom:1px solid rgba(255,255,255,.08)!important;
+  box-shadow:none!important
+}
+header.osint-header.app-header:after{
+  content:"";display:block;position:absolute;left:0;right:0;bottom:0;height:2px;
+  background:linear-gradient(90deg,#35e987 0%,#10b981 42%,#0ea5e9 100%);opacity:.82;pointer-events:none
+}
+header.osint-header.app-header .osint-header-inner{
+  min-height:66px!important;height:auto!important;padding:8px clamp(12px,2vw,24px)!important;
+  gap:12px!important;max-width:none!important;box-sizing:border-box
+}
+header.osint-header.app-header .osint-logo svg{width:29px!important;height:29px!important}
+header.osint-header.app-header .osint-title{min-width:0!important;flex:1 1 auto!important}
+header.osint-header.app-header .osint-title h1,
+header.osint-header.app-header .osint-title h1 a{
+  margin:0!important;font:600 16px/1.15 ui-monospace,SFMono-Regular,monospace!important;
+  letter-spacing:.035em!important
+}
+header.osint-header.app-header .osint-title p{
+  margin:3px 0 0!important;color:#788783!important;font:9px/1.3 ui-monospace,SFMono-Regular,monospace!important;
+  max-width:60ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+header.osint-header.app-header .app-header-right{
+  display:flex;align-items:center;justify-content:flex-end;gap:8px!important;
+  flex:0 0 auto;margin-left:auto;min-width:0
+}
+header.osint-header.app-header .app-header-system{display:none!important}
+header.osint-header.app-header .osint-profile-trigger{
+  min-height:36px;padding:4px 8px 4px 5px;gap:7px;border-radius:8px
+}
+header.osint-header.app-header .osint-profile-avatar{width:27px;height:27px;flex-basis:27px;border-radius:7px}
+header.osint-header.app-header .osint-profile-copy small{display:none}
+@media(max-width:640px){
+  header.osint-header.app-header .osint-header-inner{min-height:60px!important;padding:7px 11px!important;gap:8px!important}
+  header.osint-header.app-header .osint-logo svg{width:26px!important;height:26px!important}
+  header.osint-header.app-header .osint-title h1,
+  header.osint-header.app-header .osint-title h1 a{font-size:14px!important}
+  header.osint-header.app-header .osint-title p{font-size:8px!important;max-width:34ch}
+}
+@media(max-width:390px){header.osint-header.app-header .osint-title p{display:none!important}}
+
+/* Dashboard and domain topbars */
+.topbar{
+  min-height:64px!important;padding:7px clamp(12px,2vw,24px)!important;gap:12px!important;
+  background:rgba(10,12,16,.97)!important;border-bottom:1px solid rgba(255,255,255,.09)!important;
+  box-shadow:none!important;backdrop-filter:blur(16px)
+}
+.topbar:after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:2px;
+  background:linear-gradient(90deg,#35e987 0%,#10b981 42%,#0ea5e9 100%);opacity:.82;pointer-events:none
+}
+.topbar-actions{gap:8px!important}
+.topbar-indicator{display:none!important}
+.topbar-update{min-height:32px!important;padding:0 9px!important;font-size:10px!important}
+.topbar .user-button,.topbar .osint-profile-trigger{min-height:36px}
+.topbar .osint-shared-profile{margin-left:0}
+.dashboard-page .topbar .mobile-brand{
+  display:inline-flex;align-items:center;gap:7px;margin-right:auto;
+  color:#dce7e2;text-decoration:none;font:600 13px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.06em
+}
+.dashboard-page .topbar .mobile-brand-icon{color:#55ed91}
+.dashboard-page .topbar .mobile-brand>span:last-child{font-size:9px;padding:3px 5px}
+@media(max-width:680px){
+  .topbar{min-height:58px!important;padding:7px 10px!important;gap:8px!important}
+  .topbar-actions{gap:6px!important}
+  .topbar-update{min-height:30px!important}
+}
