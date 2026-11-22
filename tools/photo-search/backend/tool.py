@@ -354,6 +354,99 @@ def _collect_extra_meta(img: Image.Image, raw: bytes) -> dict[str, Any]:
     }
 
 
+def _hamming_distance(hash_a: str, hash_b: str) -> int:
+    """Return bit distance between two compatible hexadecimal perceptual hashes."""
+    try:
+        prefix_a, value_a = hash_a.split("_", 1)
+        prefix_b, value_b = hash_b.split("_", 1)
+        if prefix_a != prefix_b or len(value_a) != len(value_b):
+            raise ValueError("Несовместимые perceptual hash.")
+        return (int(value_a, 16) ^ int(value_b, 16)).bit_count()
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("Некорректный perceptual hash.") from exc
+
+
+def _compare_image_collection(items: Any, threshold: Any = 10) -> dict[str, Any]:
+    """Compare a bounded collection locally; no network access is performed."""
+    if not isinstance(items, list) or len(items) < 2:
+        return {"success": False, "error": "Для сравнения загрузите минимум 2 изображения."}
+    if len(items) > 20:
+        return {"success": False, "error": "За один запуск можно сравнить не более 20 изображений."}
+    try:
+        distance_limit = int(threshold)
+    except (TypeError, ValueError):
+        return {"success": False, "error": "Порог сходства должен быть числом от 0 до 32."}
+    if distance_limit < 0 or distance_limit > 32:
+        return {"success": False, "error": "Порог сходства должен быть числом от 0 до 32."}
+
+    records: list[dict[str, Any]] = []
+    total_bytes = 0
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            return {"success": False, "error": f"Элемент {index + 1}: неверный формат."}
+        encoded = _strip_data_url(str(item.get("image_base64") or ""))
+        if not encoded or len(encoded) > ((MAX_IMAGE_BYTES + 2) // 3) * 4 + 8:
+            return {"success": False, "error": f"Изображение {index + 1}: пустое или превышает лимит 12 MB."}
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except (ValueError, base64.binascii.Error):
+            return {"success": False, "error": f"Изображение {index + 1}: некорректный Base64."}
+        if not raw or len(raw) > MAX_IMAGE_BYTES:
+            return {"success": False, "error": f"Изображение {index + 1}: пустой файл или превышен лимит 12 MB."}
+        total_bytes += len(raw)
+        if total_bytes > 48 * 1024 * 1024:
+            return {"success": False, "error": "Общий размер коллекции превышает 48 MB."}
+        if not _mime_from_magic(raw).startswith("image/"):
+            return {"success": False, "error": f"Изображение {index + 1}: формат не распознан."}
+        try:
+            with Image.open(io.BytesIO(raw)) as image:
+                width, height = image.size
+                if width <= 0 or height <= 0 or width * height > MAX_IMAGE_PIXELS:
+                    return {"success": False, "error": f"Изображение {index + 1}: превышен лимит 40 мегапикселей."}
+                image.load()
+                perceptual_hash = _phash(image, 8)
+        except Exception as exc:
+            return {"success": False, "error": f"Изображение {index + 1}: не удалось прочитать файл ({exc})."}
+        records.append({
+            "index": index,
+            "filename": str(item.get("filename") or f"image_{index + 1}")[:255],
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "phash": perceptual_hash,
+            "width": width,
+            "height": height,
+            "bytes": len(raw),
+        })
+
+    matches: list[dict[str, Any]] = []
+    for left in range(len(records)):
+        for right in range(left + 1, len(records)):
+            a, b = records[left], records[right]
+            distance = _hamming_distance(a["phash"], b["phash"])
+            exact = a["sha256"] == b["sha256"]
+            if exact or distance <= distance_limit:
+                matches.append({
+                    "first": a["index"],
+                    "second": b["index"],
+                    "first_filename": a["filename"],
+                    "second_filename": b["filename"],
+                    "type": "exact" if exact else "visual",
+                    "phash_distance": distance,
+                    "similarity_percent": round((1 - distance / 64) * 100, 1),
+                })
+
+    return {
+        "success": True,
+        "mode": "local_collection_compare",
+        "compared": len(records),
+        "threshold": distance_limit,
+        "images": records,
+        "matches": matches,
+        "exact_match_count": sum(match["type"] == "exact" for match in matches),
+        "visual_match_count": sum(match["type"] == "visual" for match in matches),
+        "privacy": "Сравнение выполнено локально; изображения не отправлялись сторонним сервисам.",
+    }
+
+
 class ToolPhotoSearch(ToolBase):
     @property
     def tool_id(self) -> str:
@@ -369,6 +462,8 @@ class ToolPhotoSearch(ToolBase):
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         try:
+            if "compare_images" in params:
+                return _compare_image_collection(params.get("compare_images"), params.get("threshold", 10))
             b64 = _strip_data_url(str(params.get("image_base64") or ""))
             if not b64:
                 return {"success": False, "error": "Загрузите изображение (image_base64)."}
