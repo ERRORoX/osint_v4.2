@@ -196,13 +196,17 @@ def photo_page_no_slash():
 
 @app.route("/photo/")
 def photo_page():
-    """Compatibility URL for the canonical Photo Workspace module."""
-    return redirect("/modules/photo-workspace/", code=302)
+    """Автономная страница Фото: static/photo/index.html."""
+    base = os.path.join(app.static_folder, "photo")
+    index_path = os.path.join(base, "index.html")
+    if not os.path.isfile(index_path):
+        return jsonify({"error": "Страница не найдена", "page": "photo"}), 404
+    return send_from_directory(base, "index.html")
 
 
 @app.route("/modules/photo-workspace/", methods=["GET"])
 def photo_workspace_module_page():
-    """Serve the canonical Photo Workspace frontend."""
+    """Serve the Photo Workspace frontend (optional direct module URL)."""
     return send_from_directory(_PHOTO_WORKSPACE_FRONTEND_DIR, "index.html")
 
 
