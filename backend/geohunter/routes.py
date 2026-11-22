@@ -9,7 +9,7 @@ import math
 from datetime import datetime
 from typing import Any
 import requests
-from flask import jsonify, redirect, request, Response, send_file, send_from_directory
+from flask import jsonify, request, Response, send_file
 from PIL import Image
 
 from .config import settings
@@ -49,24 +49,6 @@ def register_routes(app) -> None:
     @app.errorhandler(ProcessingError)
     def handle_processing_error(e):
         return jsonify({"success": False, "error": e.message}), e.status_code
-
-    @app.route("/")
-    def root():
-        return redirect("/geohunter/photo/", code=302)
-
-    @app.route("/photo")
-    def photo_page_no_slash():
-        return redirect("/photo/", code=302)
-
-    @app.route("/photo/")
-    def photo_page():
-        base = app.static_folder
-        if not base:
-            return jsonify({"error": "Static folder not configured"}), 500
-        index_path = f"{base}/photo/index.html"
-        if not index_path:
-            return jsonify({"error": "Страница не найдена", "page": "photo"}), 404
-        return send_from_directory(f"{base}/photo", "index.html")
 
     @app.route("/api/exif", methods=["POST"])
     def api_photo_exif():
@@ -442,10 +424,3 @@ def register_routes(app) -> None:
             )
         except OSError as e:
             return jsonify({"error": str(e)}), 500
-
-    @app.route("/<path:path>")
-    def static_files(path):
-        pl = path.lower()
-        if pl.endswith((".py", ".pyc", ".pyo")):
-            return jsonify({"error": "Not found"}), 404
-        return send_from_directory(app.static_folder, path)
