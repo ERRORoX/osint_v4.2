@@ -71,6 +71,7 @@ let imgSrc = null, imgB64 = null, imgUrl = '', urlMode = false;
 let uploadFileName = null;
 let running = new Set(), doneSet = new Set(), errSet = new Set(), collapsedSet = new Set();
 let results = {}, searchResults = [], reverseLinks = null;
+let photoSunResult = null;
 
 // EXIF: расширенный режим (ExifTool); геокод адреса по GPS — всегда (Nominatim), отдельная кнопка не нужна
 let exifAdvanced = true;
@@ -651,6 +652,7 @@ function onFile(f) {
 function clearAll() {
   imgSrc=null; imgB64=null; imgUrl='';
   uploadFileName=null;
+  photoSunResult=null;
   results={}; searchResults=[]; reverseLinks=null;
   running=new Set(); doneSet=new Set(); errSet=new Set(); collapsedSet=new Set();
   render();
@@ -857,6 +859,55 @@ function renderCard(tool) {
 /* ══════════════════════════════════════
    RENDER CONTENT BY TOOL
    ══════════════════════════════════════ */
+function renderPhotoSunBlock(exif) {
+  const gps = exif && exif.gps ? exif.gps : null;
+  const dateValue = primaryExifDateTime(exif && exif.dates ? exif.dates : {}) || '';
+  const result = photoSunResult;
+  const coords = gps && Number.isFinite(Number(gps.latitude)) && Number.isFinite(Number(gps.longitude));
+  let resultHtml = '';
+  if (result && result.success) {
+    resultHtml = '<div class="meta-row"><span class="meta-key">Азимут солнца</span><span class="meta-val">' + esc(String(result.solar.azimuth_deg)) + '°</span></div>'
+      + '<div class="meta-row"><span class="meta-key">Высота солнца</span><span class="meta-val">' + esc(String(result.solar.elevation_deg)) + '°</span></div>'
+      + '<div class="meta-row"><span class="meta-key">Направление тени</span><span class="meta-val">' + esc(String(result.solar.shadow_direction_deg)) + '°</span></div>'
+      + '<div class="meta-row"><span class="meta-key">Длина тени / высота объекта</span><span class="meta-val">' + (result.solar.shadow_length_per_height == null ? 'Солнце ниже горизонта' : esc(String(result.solar.shadow_length_per_height))) + '</span></div>'
+      + '<div class="meta-row"><span class="meta-key">Время UTC</span><span class="meta-val">' + esc(result.input.utc_datetime) + '</span></div>'
+      + '<p style="font-size:10px;color:var(--text4);margin-top:8px">' + esc(result.warning || '') + '</p>';
+  } else if (result && result.error) {
+    resultHtml = '<p class="error-text">' + esc(result.error) + '</p>';
+  }
+  return '<div class="exif-meta-box" style="margin-top:12px"><div class="section-label">Положение солнца и направление тени</div>'
+    + (coords
+      ? '<div class="meta-row"><span class="meta-key">GPS</span><span class="meta-val">' + esc(String(gps.latitude)) + ', ' + esc(String(gps.longitude)) + '</span></div>'
+        + '<label class="meta-key" for="photoSunDatetime" style="display:block;margin-top:10px">Дата и время EXIF</label>'
+        + '<input id="photoSunDatetime" class="exiftool-search-input" style="width:100%;margin-top:5px" value="' + esc(dateValue) + '" placeholder="ГГГГ:ММ:ДД ЧЧ:ММ:СС">'
+        + '<label class="meta-key" for="photoSunOffset" style="display:block;margin-top:9px">Часовой пояс снимка · UTC-смещение</label>'
+        + '<input id="photoSunOffset" class="exiftool-search-input" type="number" min="-14" max="14" step="0.25" value="0" style="width:100%;margin-top:5px">'
+        + '<button class="upload-toggle" style="margin-top:9px" onclick="runPhotoSunPosition()">Рассчитать положение солнца</button>' + resultHtml
+      : '<p style="font-size:11px;color:var(--text4)">Для расчёта нужны GPS-координаты из EXIF. В этом файле они не обнаружены.</p>')
+    + '</div>';
+}
+
+async function runPhotoSunPosition() {
+  const gps = (results.exif && results.exif.gps) || {};
+  const datetime = document.getElementById('photoSunDatetime')?.value || '';
+  const offset = Number(document.getElementById('photoSunOffset')?.value || 0);
+  photoSunResult = null;
+  render();
+  try {
+    const response = await fetch(API + '/api/photo/sun-position', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ latitude: gps.latitude, longitude: gps.longitude, datetime, utc_offset_hours: offset }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || 'Ошибка расчёта положения солнца.');
+    photoSunResult = data;
+  } catch (error) {
+    photoSunResult = { error: error.message || String(error) };
+  }
+  render();
+}
+
 function renderContent(id, d) {
   let html = '<div class="tool-content" style="margin-top:0">';
 
@@ -958,6 +1009,7 @@ function renderContent(id, d) {
       html += renderExifFileBlock(exif);
 
       html += renderExiftoolFullBlock();
+      html += renderPhotoSunBlock(exif);
 
       if (exif.exiftool && (exif.exiftool.error || exif.exiftool.skipped)) {
         html += `<div class="section-label" style="color:var(--text3);margin-top:10px">ExifTool</div>`;
