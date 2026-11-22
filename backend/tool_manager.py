@@ -5,6 +5,7 @@ system binaries are installed with the host OS package manager; privileged
 operations use sudo -n first and pkexec as a desktop-authenticated fallback.
 """
 import importlib.metadata
+import ctypes.util
 import json
 import os
 import re
@@ -25,6 +26,7 @@ SYSTEM = {
     "domain-search": ["whois"],
     "subfinder": ["subfinder"],
     "dnsx": ["dnsx"],
+    "photo-workspace": ["tesseract", "libzbar"],
 }
 PACKAGE_NAMES = {
     "whois": {"apt": "whois", "dnf": "whois", "pacman": "whois", "zypper": "whois", "apk": "whois"},
@@ -33,6 +35,7 @@ PACKAGE_NAMES = {
     "nmap": {"apt": "nmap", "dnf": "nmap", "pacman": "nmap", "zypper": "nmap", "apk": "nmap"},
     "exiftool": {"apt": "libimage-exiftool-perl", "dnf": "perl-Image-ExifTool", "pacman": "perl-image-exiftool", "zypper": "perl-Image-ExifTool", "apk": "perl-image-exiftool"},
     "tesseract": {"apt": "tesseract-ocr", "dnf": "tesseract", "pacman": "tesseract", "zypper": "tesseract-ocr", "apk": "tesseract-ocr"},
+    "libzbar": {"apt": "libzbar0", "dnf": "zbar", "pacman": "zbar", "zypper": "libzbar0", "apk": "zbar"},
     "ffmpeg": {"apt": "ffmpeg", "dnf": "ffmpeg", "pacman": "ffmpeg", "zypper": "ffmpeg", "apk": "ffmpeg"},
     "git": {"apt": "git", "dnf": "git", "pacman": "git", "zypper": "git", "apk": "git"},
     "curl": {"apt": "curl", "dnf": "curl", "pacman": "curl", "zypper": "curl", "apk": "curl"},
@@ -81,14 +84,19 @@ def inspect_tools():
         if manifest.get("enabled") is False or manifest.get("status") not in {"integrated", "legacy"}:
             continue
         entrypoints = manifest.get("entrypoints") or {}
-        if not entrypoints.get("backend_adapter"):
+        # Frontend-only workspaces can still own runtime dependencies.
+        if not entrypoints.get("backend_adapter") and not entrypoints.get("page_url"):
             continue
         tool_id = path.parent.name
         deps = manifest.get("dependencies") or {}
         packages = list(dict.fromkeys([str(x) for x in (deps.get("python") or []) + EXTRA.get(tool_id, [])]))
         missing = [p for p in packages if p.lower().replace("_", "-") not in installed]
         declared_system = list(dict.fromkeys([str(x).strip().lower() for x in (deps.get("system") or []) if str(x).strip()] + SYSTEM.get(tool_id, [])))
-        missing_bins = [b for b in declared_system if not shutil.which(b)]
+        missing_bins = []
+        for binary in declared_system:
+            available = bool(ctypes.util.find_library("zbar")) if binary == "libzbar" else bool(shutil.which(binary))
+            if not available:
+                missing_bins.append(binary)
         manager, _, _ = _package_manager()
         package_names = _system_packages(manifest, tool_id)
         rows.append({
