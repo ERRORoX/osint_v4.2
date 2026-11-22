@@ -16,7 +16,6 @@ from .config import settings
 from .exceptions import ValidationError, ProcessingError
 from .modules.reverse_search import build_reverse_response
 from .modules.search_queries import build_queries, build_search_results
-from .modules.shadow_latitude import compute_shadow_latitude_data
 from .services import (
     compute_sun_position,
     exif_has_metadata,
@@ -370,43 +369,38 @@ def register_routes(app) -> None:
 
     @app.route("/api/forensics/shadow-solve", methods=["POST"])
     def api_photo_shadow_solve():
-        from .modules.exif_datetime import parse_exif_datetime
-
+        """Полностью автоматический офлайн-анализ вероятных теней на изображении."""
         data = request.get_json(silent=True) or {}
-        try:
-            h = float(data.get("objectHeight", data.get("object_height", 1)))
-            l = float(data.get("shadowLength", data.get("shadow_length", 1.5)))
-        except (TypeError, ValueError):
-            return jsonify({"success": False, "error": "Некорректные размеры объекта или тени."}), 200
-
-        dt_str = (data.get("dt") or data.get("date") or "").strip()
-        if not dt_str:
-            return jsonify({
-                "success": False,
-                "error": "Нет даты съёмки в EXIF. Сделайте фото камерой с датой или укажите дату вручную.",
-            }), 200
-
-        dt = parse_exif_datetime(dt_str)
-        if not dt:
-            return jsonify({
-                "success": False,
-                "error": f"Не удалось разобрать дату: {dt_str[:40]}",
-            }), 200
+        image_b64 = data.get("imageBase64") or data.get("image_base64") or ""
+        if not image_b64:
+            return jsonify({"success": False, "error": "Не передано изображение."}), 200
 
         try:
-            result = compute_shadow_latitude_data(h, l, dt)
-        except ImportError as e:
-            return jsonify({"success": False, "error": str(e)}), 200
+            from .modules.shadow_cv import analyze_shadow_image
+            result = analyze_shadow_image(image_b64)
+            if not result.get("success"):
+                return jsonify(result), 200
+
+            exif_data = data.get("exif") if isinstance(data.get("exif"), dict) else {}
+            gps = exif_data.get("gps") if isinstance(exif_data.get("gps"), dict) else None
+            dates = exif_data.get("dates") if isinstance(exif_data.get("dates"), dict) else None
+            sun = compute_sun_position(gps, dates) if gps and dates else None
+            result["sun"] = sun
+            result["exif"] = {
+                "gps_available": bool(gps and gps.get("latitude") is not None and gps.get("longitude") is not None),
+                "datetime": (
+                    (dates.get("DateTimeOriginal") or dates.get("DateTime") or dates.get("DateTimeDigitized"))
+                    if dates else None
+                ),
+            }
+            if not gps:
+                result["metadata_note"] = "GPS в EXIF не найден: положение Солнца для конкретной точки не рассчитано."
+            elif not dates:
+                result["metadata_note"] = "Дата съёмки в EXIF не найдена: положение Солнца не рассчитано."
+            return jsonify(result)
         except Exception as e:
-            logger.error("Shadow solve: %s", e)
+            logger.exception("Automatic shadow analysis failed")
             return jsonify({"success": False, "error": str(e)}), 200
-
-        return jsonify({
-            "success": True,
-            "objectHeight": h,
-            "shadowLength": l,
-            **result,
-        })
 
     @app.route("/api/ui/host-os")
     def api_host_os():
