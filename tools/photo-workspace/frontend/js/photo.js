@@ -73,6 +73,7 @@ let running = new Set(), doneSet = new Set(), errSet = new Set(), collapsedSet =
 let results = {}, searchResults = [], reverseLinks = null;
 let collectionCompareResult = null;
 let photoForensicsData = null;
+let photoOcrLang = 'eng+rus';
 let photoGraphFilter = 'all';
 let photoGraphSelected = null;
 let photoGraphZoom = 1;
@@ -367,7 +368,7 @@ async function runVlmTool(id, endpoint) {
     if (!AI_ENABLED) throw new Error('AI отключён (пока используем офлайн-инструменты).');
     const r = await fetch(API+endpoint, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(imgPayload()) });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error||'Ошибка сервера');
+    if (!r.ok || d.success === false) throw new Error(d.error||'Ошибка сервера');
     results[id] = d; running.delete(id); doneSet.add(id);
   } catch(e) {
     results[id] = {error:e.message}; running.delete(id); errSet.add(id);
@@ -620,7 +621,7 @@ async function runAllParallel() {
   const promises = [];
   for (const t of TOOLS) {
     if (t.id==='exif') promises.push(runExif());
-    else if (OFFLINE_EP[t.id]) promises.push(runOfflineTool(t.id, OFFLINE_EP[t.id]));
+    else if (OFFLINE_EP[t.id]) promises.push(runOfflineTool(t.id, OFFLINE_EP[t.id], t.id === 'ocr' ? { lang: photoOcrLang } : undefined));
     else if (t.id==='reverse') promises.push(runReverse());
     else if (t.id==='websearch') promises.push(runWebSearch(at));
     else if (VLM_EP[t.id]) {
@@ -637,7 +638,7 @@ async function rerunTool(id) {
   delete results[id]; render();
 
   if (id==='exif') await runExif();
-  else if (OFFLINE_EP[id]) await runOfflineTool(id, OFFLINE_EP[id]);
+  else if (OFFLINE_EP[id]) await runOfflineTool(id, OFFLINE_EP[id], id === 'ocr' ? { lang: photoOcrLang } : undefined);
   else if (id==='reverse') await runReverse();
   else if (id==='websearch') await runWebSearch(results.analysis?.analysis);
   else if (VLM_EP[id]) await runVlmTool(id, VLM_EP[id]);
@@ -731,6 +732,11 @@ async function compareSelectedImages(fileList) {
   }
   renderCollectionCompare();
   renderPhotoIntelGraph();
+}
+
+function setPhotoOcrLanguage(value) {
+  photoOcrLang = ['eng+rus','rus','eng'].includes(value) ? value : 'eng+rus';
+  if (hasImg()) rerunTool('ocr');
 }
 
 function formatPhotoBytes(bytes) {
@@ -1076,7 +1082,9 @@ function renderContent(id, d) {
 
   else if (id==='ocr') {
     const ocr = d;
-    if (!ocr?.fullText && !ocr?.emails?.length) html += `<p style="color:var(--text4)">Текст не найден</p>`;
+    html += `<div class="tag-list" style="margin-bottom:8px"><label class="meta-key" for="photoOcrLanguage">Языки OCR</label><select id="photoOcrLanguage" class="photo-ocr-language" onchange="setPhotoOcrLanguage(this.value)"><option value="eng+rus" ${photoOcrLang==='eng+rus'?'selected':''}>Русский + English</option><option value="rus" ${photoOcrLang==='rus'?'selected':''}>Русский</option><option value="eng" ${photoOcrLang==='eng'?'selected':''}>English</option></select></div>`;
+    if (ocr?.error) html += `<p class="error-text">${esc(ocr.error)}</p>`;
+    else if (!ocr?.fullText && !ocr?.emails?.length) html += `<p style="color:var(--text4)">Текст не найден</p>`;
     else {
       if (ocr.fullText) html += `<div class="text-box"><div class="tb-label">Распознанный текст</div><div class="tb-text scroll-y" style="max-height:120px">${esc(ocr.fullText)}</div></div>`;
       const items = [
@@ -1808,3 +1816,4 @@ window.setPhotoGraphFilter = setPhotoGraphFilter;
 window.changePhotoGraphZoom = changePhotoGraphZoom;
 window.resetPhotoGraphView = resetPhotoGraphView;
 window.exportPhotoGraph = exportPhotoGraph;
+window.setPhotoOcrLanguage = setPhotoOcrLanguage;
