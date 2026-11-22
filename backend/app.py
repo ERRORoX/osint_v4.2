@@ -186,18 +186,26 @@ def google_osint_module_assets(filename):
 
 @app.route("/photo")
 def photo_page_no_slash():
-    """Канонический URL страницы Фото со слэшем."""
-    return redirect("/photo/", code=302)
+    """Legacy URL: redirect the old Photo page to its canonical workspace."""
+    return redirect("/modules/photo-workspace/", code=302)
 
 
 @app.route("/photo/")
 def photo_page():
-    """Автономная страница Фото: static/photo/index.html."""
-    base = os.path.join(app.static_folder, "photo")
-    index_path = os.path.join(base, "index.html")
-    if not os.path.isfile(index_path):
-        return jsonify({"error": "Страница не найдена", "page": "photo"}), 404
-    return send_from_directory(base, "index.html")
+    """Legacy URL: redirect the old Photo page to its canonical workspace."""
+    return redirect("/modules/photo-workspace/", code=302)
+
+
+@app.route("/modules/photo-workspace/", methods=["GET"])
+def photo_workspace_module_page():
+    """Serve the existing Photo OSINT frontend as the canonical module."""
+    return send_from_directory(os.path.join(app.static_folder, "photo"), "index.html")
+
+
+@app.route("/modules/photo-workspace/<path:filename>", methods=["GET"])
+def photo_workspace_module_assets(filename):
+    """Serve CSS and JavaScript assets owned by the Photo OSINT frontend."""
+    return send_from_directory(os.path.join(app.static_folder, "photo"), filename)
 
 
 @app.route("/domain")
