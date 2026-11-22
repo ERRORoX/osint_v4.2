@@ -289,6 +289,19 @@ def api_photo_forensics():
     return jsonify(result)
 
 
+@app.route("/api/photo/stego", methods=["POST"])
+def api_photo_stego():
+    """Офлайн-эвристики LSB-стеганографии для загруженного изображения."""
+    data = request.get_json(silent=True) or {}
+    image_b64 = data.get("imageBase64") or data.get("image_base64") or ""
+    if not image_b64:
+        return jsonify({"success": False, "error": "Загрузите файл изображения для LSB-анализа."}), 400
+    result = run_tool("photo-search", {"image_base64": image_b64, "stego": True})
+    if not result.get("success"):
+        return jsonify({"success": False, "error": result.get("error") or "Ошибка LSB-анализа."}), 400
+    return jsonify(result)
+
+
 @app.route("/api/exif", methods=["POST"])
 def api_photo_exif():
     """
