@@ -43,6 +43,7 @@ from datetime import datetime, timezone, timedelta
 from db import init_db, save_run, get_run_history, get_last_successful_run, delete_run, clear_runs
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note)
 from db.evidence_store import list_evidence, create_evidence, update_evidence, delete_evidence
+from db.intelligence_store import list_findings, save_finding, delete_finding
 from tools import get_all_tools, get_tool, run_tool
 from tools.tool_formgrab import add_capture, get_captures, get_grab_page_html, get_or_create_token
 from settings_keys import get_keys_for_api, save_keys_from_api, load_env_into_os
@@ -1018,6 +1019,60 @@ def evidence_center_module_page():
 @app.route("/modules/evidence-center/<path:filename>", methods=["GET"])
 def evidence_center_module_assets(filename):
     return send_from_directory(_EVIDENCE_CENTER_FRONTEND_DIR, filename)
+
+
+@app.route("/api/intelligence/findings", methods=["GET", "POST"])
+def api_intelligence_findings():
+    """Unified findings API, scoped to the active investigation."""
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 404
+    try:
+        if request.method == "GET":
+            return jsonify(list_findings(
+                active_id,
+                module_id=request.args.get("module_id"),
+                category=request.args.get("category"),
+                query=request.args.get("q"),
+                limit=request.args.get("limit", 200),
+            ))
+        data = request.get_json(silent=True) or {}
+        finding = save_finding(data, active_id)
+        graph_result = None
+        entity_type = finding.get("entity_type")
+        if entity_type:
+            node_id = f"{entity_type}:{uuid.uuid4().hex[:24]}"
+            graph_result = merge_graph_data({
+                "nodes": [{
+                    "id": node_id,
+                    "type": entity_type,
+                    "label": finding.get("entity_label") or finding["value"],
+                    "details": finding.get("summary") or finding["title"],
+                    "provenance": {
+                        "source": finding.get("source_name") or finding["module_id"],
+                        "tool_id": finding["module_id"],
+                        "source_url": finding.get("source_url"),
+                        "observed_at": finding.get("observed_at"),
+                        "confidence": finding.get("confidence"),
+                        "evidence": finding.get("summary") or finding["title"],
+                    },
+                }],
+                "edges": [],
+            }, active_id)
+        return jsonify({"finding": finding, "graph": graph_result}), 201
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
+@app.route("/api/intelligence/findings/<finding_id>", methods=["DELETE"])
+def api_intelligence_finding_item(finding_id):
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 404
+    try:
+        return jsonify(delete_finding(finding_id, active_id))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 404
 
 
 @app.route("/api/evidence", methods=["GET", "POST"])
