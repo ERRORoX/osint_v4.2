@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "intelligence-center",
+  "name": "Intelligence Center",
+  "version": "1.0.0",
+  "category": "workspace",
+  "description": "Единое хранилище находок из OSINT-модулей с фильтрами, источниками, оценкой достоверности и экспортом.",
+  "status": "integrated",
+  "enabled": true,
+  "entrypoints": {
+    "page_url": "/modules/intelligence-center/",
+    "frontend": "tools/intelligence-center/frontend/index.html",
+    "manifest_readme": "tools/intelligence-center/README.md"
+  },
+  "dependencies": {
+    "python": [],
+    "system": [],
+    "optional": []
+  },
+  "capabilities": [
+    "investigation-scoped-findings",
+    "cross-module-result-collection",
+    "source-provenance",
+    "finding-deduplication",
+    "relationship-graph-integration",
+    "search-and-filter",
+    "json-export"
+  ]
+}
