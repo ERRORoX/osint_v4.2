@@ -53,11 +53,18 @@
               </svg>
             </button>
           </div>
-          <a class="gh-admin-link" href="/p/settings/" aria-label="Admin — настройки панели" title="Настройки и API">
-            <span class="gh-admin-avatar" aria-hidden="true">A</span>
-            <span class="gh-admin-copy"><strong>Admin</strong><small>Локальный профиль</small></span>
-            <span class="gh-admin-chevron" aria-hidden="true">⌄</span>
-          </a>
+          <div class="photo-admin-menu-wrap">
+            <button class="user-button" type="button" id="btn-user-menu" aria-expanded="false" aria-haspopup="true">
+              <span class="user-avatar">A</span><span class="user-meta"><strong>Admin</strong><small>Локальный профиль</small></span><span class="user-chevron">⌄</span>
+            </button>
+            <div class="user-menu" id="user-menu" hidden>
+              <a href="/p/settings/" class="app-header-user-menu-item admin-settings-link" aria-label="Открыть настройки и API">
+                <span class="admin-settings-icon" aria-hidden="true">⚙</span>
+                <span><strong>Настройки</strong><small>API-ключи и параметры панели</small></span>
+                <span class="admin-settings-arrow" aria-hidden="true">→</span>
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -79,7 +86,7 @@
     </div>
 
     <script defer src="/photo/js/header-env.js"></script>
-    <script defer src="/photo/js/header-ui.js"></script>
+    <script defer src="/js/header-ui.js"></script>
     <script type="module" src="/photo/js/photo-app.js"></script>
 </body>
 </html>
