@@ -153,6 +153,14 @@
           </div>
           <div id="photoCompareResults" class="photo-compare-results" aria-live="polite"></div>
         </section>
+        <section class="photo-forensics-panel" aria-labelledby="photoForensicsTitle">
+          <div class="photo-compare-heading">
+            <div><h2 id="photoForensicsTitle">Image Forensics</h2><p>ELA, цветовые каналы, шумовой остаток и HEX-заголовок</p></div>
+            <button class="btn btn-emerald" id="photoForensicsRun" type="button" onclick="runPhotoForensics()" disabled>Запустить анализ</button>
+          </div>
+          <p class="photo-forensics-hint" id="photoForensicsHint">Загрузите изображение в основную рабочую область. Анализ запускается только по вашему действию.</p>
+          <div id="photoForensicsResults" class="photo-forensics-results" aria-live="polite"></div>
+        </section>
         <main class="main osint-main osint-scrollbar" id="mainArea"></main>
       </div>
           </div>
