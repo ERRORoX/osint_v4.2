@@ -41,6 +41,8 @@ class PhotoSearchModuleTests(unittest.TestCase):
         self.assertEqual(result["meta"]["width"], 16)
         self.assertEqual(result["meta"]["height"], 12)
         self.assertIn("sha256", result["hashes"])
+        self.assertIn("phash", result["perceptual"])
+        self.assertRegex(result["perceptual"]["phash"], r"^phash8_[0-9a-f]{16}$")
 
     def test_rejects_invalid_base64(self):
         result = self.tool.run({"image_base64": "%%%not-base64%%%"})
