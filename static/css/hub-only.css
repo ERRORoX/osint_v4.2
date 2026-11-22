@@ -1423,3 +1423,27 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .graph-workspace .graph-confidence-legend .unconfirmed{color:#e58b92}
 .graph-workspace .graph-confidence-legend .probable i{border-top-style:dashed}
 .graph-workspace .graph-confidence-legend .unconfirmed i{border-top-style:dotted}
+
+/* Confidence filters for relationship graph */
+.graph-workspace .graph-confidence-filter-row{
+ display:flex;flex-wrap:wrap;align-items:center;gap:7px 13px;
+ padding:7px 10px;margin:7px 0;
+ border:1px solid rgba(111,145,165,.16);border-radius:8px;
+ background:rgba(10,19,27,.32);color:#91a9bc;font-size:10px
+}
+.graph-workspace .graph-confidence-filter-row>span{
+ color:#71899b;font-size:9px;font-weight:750;text-transform:uppercase;letter-spacing:.06em
+}
+.graph-workspace .graph-confidence-filter-row label{
+ display:inline-flex;align-items:center;gap:5px;cursor:pointer;
+ color:#a8b8c5;font-size:10px;transition:opacity .15s ease
+}
+.graph-workspace .graph-confidence-filter-row label:has(input:not(:checked)){opacity:.42}
+.graph-workspace .graph-confidence-filter-row input{margin:0;accent-color:#16c7b5}
+.graph-workspace .graph-confidence-filter-row .confirmed{color:#65c99b}
+.graph-workspace .graph-confidence-filter-row .probable{color:#e6b45c}
+.graph-workspace .graph-confidence-filter-row .unconfirmed{color:#e58b92}
+@media(max-width:560px){
+ .graph-workspace .graph-confidence-filter-row{gap:8px 10px}
+ .graph-workspace .graph-confidence-filter-row>span{width:100%}
+}
