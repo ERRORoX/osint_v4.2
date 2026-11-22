@@ -50,9 +50,17 @@ class PhotoSearchModuleTests(unittest.TestCase):
     def test_rejects_image_over_pixel_limit_before_decoding(self):
         width = height = 7000
         ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-        chunk = struct.pack(">I", len(ihdr)) + b"IHDR" + ihdr
-        chunk += struct.pack(">I", zlib.crc32(b"IHDR" + ihdr) & 0xFFFFFFFF)
-        png_header = b"\x89PNG\r\n\x1a\n" + chunk
+
+        def png_chunk(tag, data):
+            payload = tag + data
+            return struct.pack(">I", len(data)) + payload + struct.pack(">I", zlib.crc32(payload) & 0xFFFFFFFF)
+
+        png_header = (
+            b"\\x89PNG\\r\\n\\x1a\\n"
+            + png_chunk(b"IHDR", ihdr)
+            + png_chunk(b"IDAT", zlib.compress(b"\\x00"))
+            + png_chunk(b"IEND", b"")
+        )
         encoded = base64.b64encode(png_header).decode("ascii")
         result = self.tool.run({"image_base64": encoded})
         self.assertFalse(result["success"])
