@@ -1039,9 +1039,12 @@ def api_evidence():
 @app.route("/api/evidence/<item_id>", methods=["PATCH", "DELETE"])
 def api_evidence_item(item_id):
     try:
+        active_id = list_investigations().get("active_id")
+        if not active_id:
+            return jsonify({"error": "Нет активного расследования."}), 404
         if request.method == "PATCH":
-            return jsonify(update_evidence(item_id, request.get_json(silent=True) or {}))
-        return jsonify(delete_evidence(item_id))
+            return jsonify(update_evidence(item_id, request.get_json(silent=True) or {}, active_id))
+        return jsonify(delete_evidence(item_id, active_id))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 404
 
