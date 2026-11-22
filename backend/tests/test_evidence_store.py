@@ -1,0 +1,65 @@
+"""Tests for evidence persistence and investigation scoping."""
+import sqlite3
+import tempfile
+import unittest
+from contextlib import contextmanager
+from pathlib import Path
+from unittest.mock import patch
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+import sys
+sys.path.insert(0, str(BACKEND_DIR))
+
+from db import evidence_store, graph_store
+
+
+@contextmanager
+def _temporary_connection(path):
+    connection = sqlite3.connect(path)
+    connection.row_factory = sqlite3.Row
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+class EvidenceStoreTests(unittest.TestCase):
+    def test_evidence_is_isolated_by_investigation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "evidence.sqlite3")
+            connection_factory = lambda: _temporary_connection(db_path)
+            with patch.object(evidence_store, "get_db", connection_factory), patch.object(graph_store, "get_db", connection_factory):
+                first = graph_store.create_investigation("Первое расследование")
+                second = graph_store.create_investigation("Второе расследование")
+
+                evidence_store.create_evidence({
+                    "title": "Публичная страница 1",
+                    "url": "https://example.org/one",
+                    "investigation_id": first["id"],
+                })
+                evidence_store.create_evidence({
+                    "title": "Публичная страница 2",
+                    "url": "https://example.net/two",
+                    "investigation_id": second["id"],
+                })
+
+                first_items = evidence_store.list_evidence(first["id"])["items"]
+                second_items = evidence_store.list_evidence(second["id"])["items"]
+                self.assertEqual([item["title"] for item in first_items], ["Публичная страница 1"])
+                self.assertEqual([item["title"] for item in second_items], ["Публичная страница 2"])
+                self.assertEqual(evidence_store.list_evidence()["count"], 2)
+
+    def test_rejects_non_http_source_urls(self):
+        with self.assertRaises(ValueError):
+            evidence_store.create_evidence({
+                "title": "Недопустимый источник",
+                "url": "file:///etc/passwd",
+            })
+
+
+if __name__ == "__main__":
+    unittest.main()
