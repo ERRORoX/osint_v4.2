@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "id": "google-osint",
-  "name": "Google OSINT",
+  "name": "Email Intelligence",
   "version": "1.2.0",
   "category": "identity",
-  "description": "Email Intelligence: Holehe, h8mail, EmailRep и DNS-анализ.",
+  "description": "Профессиональный модуль анализа email: публичные сигналы регистрации, репутация адреса и DNS-инфраструктура домена.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
