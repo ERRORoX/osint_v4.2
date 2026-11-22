@@ -941,18 +941,18 @@ function renderContent(id, d) {
 
   else if (id==='stego') {
     const lsb = d.lsb || {};
-    html += \`<div class="photo-forensics-grid">
+    html += `<div class="photo-forensics-grid">
       <div class="exif-meta-box">
         <div class="section-label">Статистика младших битов</div>
-        <div class="meta-row"><span class="meta-key">Энтропия</span><span class="meta-val">\${esc(String(lsb.entropy ?? '—'))} / 1</span></div>
-        <div class="meta-row"><span class="meta-key">Доля единичных битов</span><span class="meta-val">\${esc(String(lsb.ones_ratio ?? '—'))}</span></div>
-        <div class="meta-row"><span class="meta-key">χ² pair score</span><span class="meta-val">\${esc(String(lsb.chi_square_pair_score ?? '—'))}</span></div>
-        <div class="meta-row"><span class="meta-key">Каналы RGB</span><span class="meta-val">\${esc(Array.isArray(lsb.channel_scores) ? lsb.channel_scores.join(' / ') : '—')}</span></div>
+        <div class="meta-row"><span class="meta-key">Энтропия</span><span class="meta-val">${esc(String(lsb.entropy ?? '—'))} / 1</span></div>
+        <div class="meta-row"><span class="meta-key">Доля единичных битов</span><span class="meta-val">${esc(String(lsb.ones_ratio ?? '—'))}</span></div>
+        <div class="meta-row"><span class="meta-key">χ² pair score</span><span class="meta-val">${esc(String(lsb.chi_square_pair_score ?? '—'))}</span></div>
+        <div class="meta-row"><span class="meta-key">Каналы RGB</span><span class="meta-val">${esc(Array.isArray(lsb.channel_scores) ? lsb.channel_scores.join(' / ') : '—')}</span></div>
       </div>
-      \${lsb.visualization ? \`<div class="exif-meta-box"><div class="section-label">Визуализация LSB · RGB</div><img src="\${lsb.visualization}" alt="LSB visualization" style="display:block;width:100%;max-height:360px;object-fit:contain;border-radius:8px;background:#080b12"></div>\` : ''}
+      ${lsb.visualization ? `<div class="exif-meta-box"><div class="section-label">Визуализация LSB · RGB</div><img src="${lsb.visualization}" alt="LSB visualization" style="display:block;width:100%;max-height:360px;object-fit:contain;border-radius:8px;background:#080b12"></div>` : ''}
     </div>
-    \${lsb.text_preview ? \`<div class="exif-meta-box"><div class="section-label">Текстовый фрагмент (эвристика)</div><pre style="white-space:pre-wrap;word-break:break-word;font-size:11px;color:var(--text2)">\${esc(lsb.text_preview)}</pre></div>\` : ''}
-    <p class="photo-forensics-note">\${esc(d.interpretation || '')}</p>\`;
+    ${lsb.text_preview ? `<div class="exif-meta-box"><div class="section-label">Текстовый фрагмент (эвристика)</div><pre style="white-space:pre-wrap;word-break:break-word;font-size:11px;color:var(--text2)">${esc(lsb.text_preview)}</pre></div>` : ''}
+    <p class="photo-forensics-note">${esc(d.interpretation || '')}</p>`;
   }
 
   else if (id==='exif') {
