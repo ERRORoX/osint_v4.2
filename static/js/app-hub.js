@@ -16,7 +16,7 @@ const USERNAME_TOOLS_IDS=["sherlock","maigret","social-analyzer","blackbird"];
 const TAB_ONLY_TOOL_IDS=["photo-search"];
 const HUB_CARDS=[
  {id:"domain-tools",href:"/domain/",title:"Анализ доменов",desc:"WHOIS, DNS, поддомены и открытая инфраструктура.",category:"recon",icon:"◎"},
- {id:"intelligence-center",href:"/modules/intelligence-center/",title:"Intelligence Center",desc:"Единая база находок, фильтры, источники и экспорт по расследованию.",category:"analysis",icon:"⌘"},
+ {id:"intelligence-center",href:"/modules/intelligence-center/",title:"Центр разведки",desc:"Единая база находок, фильтры, источники и экспорт по расследованию.",category:"analysis",icon:"⌘"},
  {id:"ip-rdap",href:"/p/ip-rdap/",title:"IP / RDAP",desc:"Пассивная информация о публичном IP: сеть, организация-владелец, страна и даты регистрации.",category:"recon",icon:"⌁"},
  {id:"username-tools",href:"/username/",title:"Поиск username",desc:"Проверка публичных профилей по имени пользователя.",category:"recon",icon:"＠"},
  {id:"google-osint",href:"/p/google-osint/",title:"Email OSINT",desc:"Публичные сигналы и проверка доступных источников по email.",category:"identity",icon:"✉"},
@@ -37,6 +37,23 @@ async function loadNavigation(){
   return Array.isArray(data.modules)?data.modules:[];
  }catch(_){return [];}
 }
+function displayToolName(name,id){
+ const key=String(name||"").trim().toLocaleLowerCase("en");
+ const moduleId=String(id||"").trim().toLocaleLowerCase("en");
+ const labels={
+  "intelligence center":"Центр разведки",
+  "person intelligence":"Поиск по человеку",
+  "phone number intelligence":"Анализ номера телефона",
+  "phone intelligence":"Анализ номера телефона"
+ };
+ const idLabels={
+  "intelligence-center":"Центр разведки",
+  "person-intelligence":"Поиск по человеку",
+  "phone-number-intelligence":"Анализ номера телефона",
+  "phone-lookup":"Анализ номера телефона"
+ };
+ return labels[key]||idLabels[moduleId]||name||id;
+}
 function applyNavigationModules(items){
  const cardIdMap={"domain-workspace":"domain-tools","username-workspace":"username-tools","photo-workspace":"photo-search"};
  const categoryMap={domain:"recon",network:"recon",identity:"identity",photo:"media",education:"media",utility:"analysis",workspace:"workspace"};
@@ -50,7 +67,7 @@ function applyNavigationModules(items){
    HUB_CARDS.push({
     id:cardId,
     href:module.href,
-    title:module.name||module.id,
+    title:displayToolName(module.name,module.id),
     desc:module.description||"Модуль OSINT Panel.",
     category:categoryMap[module.category]||"workspace",
     icon:"◈"
@@ -89,7 +106,7 @@ function renderNav(tools){
  });
  const known=new Set(groups.flatMap(group=>group.ids));
  const extras=tools.filter(tool=>!known.has(tool.id)&&!["instagram-bruter","anonsms","formgrab","grabcam","history","settings","admin"].includes(tool.id));
- if(extras.length)chunks.push('<div class="sidebar-group"><div class="sidebar-group-label">ДОПОЛНИТЕЛЬНО</div>'+extras.map(tool=>makeLink(tool.id,tool.name,"/p/"+encodeURIComponent(tool.id)+"/", "◈")).join("")+'</div>');
+ if(extras.length)chunks.push('<div class="sidebar-group"><div class="sidebar-group-label">ДОПОЛНИТЕЛЬНО</div>'+extras.map(tool=>makeLink(tool.id,displayToolName(tool.name,tool.id),"/p/"+encodeURIComponent(tool.id)+"/", "◈")).join("")+'</div>');
  nav.innerHTML=chunks.join("");
  nav.querySelectorAll(".tool-link").forEach(link=>{
   const href=new URL(link.href,location.origin);
@@ -676,7 +693,7 @@ async function graphRunTransform(node,toolId){
    const meta=result.metadata;
    extracted.push({
     id:node.id,type:"phone",label:node.label,
-    details:["Источник: Phone Number Intelligence / libphonenumber","Регион: "+(meta.region||"—"),"Тип: "+(meta.number_type||"—"),"Оператор исходного диапазона: "+(meta.carrier||"—"),"Владелец и местоположение абонента не определяются."].join("\n"),
+    details:["Источник: анализ номера телефона / libphonenumber","Регион: "+(meta.region||"—"),"Тип: "+(meta.number_type||"—"),"Оператор исходного диапазона: "+(meta.carrier||"—"),"Владелец и местоположение абонента не определяются."].join("\n"),
     relation:"метаданные номера"
    });
   }
@@ -697,7 +714,7 @@ const GRAPH_TOOL_LINKS={
  email:{label:"TheHarvester",href:"/modules/theharvester/"},
  person:{label:"Sherlock",href:"/modules/sherlock/"},
  organization:{label:"Google OSINT",href:"/modules/google-osint/"},
- phone:{label:"Phone Intelligence",href:"/modules/phone-lookup/"}
+ phone:{label:"Анализ номера телефона",href:"/modules/phone-lookup/"}
 };
 function graphHideContextMenu(){
  const menu=document.getElementById("graph-context-menu");
