@@ -984,3 +984,8 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .admin-assistant-link strong{font-size:10px;color:#e2edff}
 .admin-assistant-link small{font-size:9px;color:#829abb}
 .admin-assistant-link>b{margin-left:auto;color:#579eff}
+
+.activity-heading-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-3px 0 5px;color:#7892b4;font-size:9px}
+.activity-clear-button{padding:5px 8px;border:1px solid rgba(100,143,196,.18);border-radius:6px;background:rgba(7,17,33,.55);color:#8da5c5;font:inherit;font-size:9px;cursor:pointer}
+.activity-clear-button:hover:not(:disabled){border-color:rgba(43,132,255,.45);color:#dce9fb}
+.activity-clear-button:disabled{opacity:.4;cursor:default}
