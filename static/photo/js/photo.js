@@ -37,7 +37,58 @@ const TOOLS = [
   {id:'websearch',  name:'Веб-поиск',       desc:'Поиск по ключевым словам',     cat:'Поиск',         color:'var(--emerald)'},
 ];
 
-const CATEGORIES = [...new Set(TOOLS.map(t=>t.cat))];
+// Порядок категорий по умолчанию: сначала геолокация и карты, форензика — внизу.
+const PHOTO_CATEGORY_DEFAULT_ORDER = ['Местоположение', 'Время', 'Текст', 'Транспорт', 'Культура', 'Поиск', 'Анализ'];
+function loadPhotoCategoryOrder() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('photo-category-order-v1') || 'null');
+    const available = [...new Set(TOOLS.map(t => t.cat))];
+    if (!Array.isArray(saved)) return PHOTO_CATEGORY_DEFAULT_ORDER.filter(x => available.includes(x)).concat(available.filter(x => !PHOTO_CATEGORY_DEFAULT_ORDER.includes(x)));
+    return saved.filter(x => available.includes(x)).concat(available.filter(x => !saved.includes(x)));
+  } catch (_) {
+    return PHOTO_CATEGORY_DEFAULT_ORDER.filter(x => [...new Set(TOOLS.map(t => t.cat))].includes(x));
+  }
+}
+let CATEGORIES = loadPhotoCategoryOrder();
+let draggedPhotoCategory = null;
+
+function photoCategoryDragStart(event, category) {
+  draggedPhotoCategory = category;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', category);
+  }
+  const section = event.currentTarget;
+  if (section) section.classList.add('photo-category-dragging');
+}
+function photoCategoryDragOver(event) {
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+}
+function photoCategoryDrop(event, targetCategory) {
+  event.preventDefault();
+  const source = draggedPhotoCategory || (event.dataTransfer && event.dataTransfer.getData('text/plain'));
+  if (!source || source === targetCategory) return;
+  const from = CATEGORIES.indexOf(source);
+  const to = CATEGORIES.indexOf(targetCategory);
+  if (from < 0 || to < 0) return;
+  CATEGORIES.splice(from, 1);
+  CATEGORIES.splice(to, 0, source);
+  try { localStorage.setItem('photo-category-order-v1', JSON.stringify(CATEGORIES)); } catch (_) {}
+  draggedPhotoCategory = null;
+  renderMain();
+}
+function photoCategoryDragEnd(event) {
+  draggedPhotoCategory = null;
+  document.querySelectorAll('.photo-category-dragging').forEach(el => el.classList.remove('photo-category-dragging'));
+}
+function resetPhotoCategoryOrder() {
+  CATEGORIES = loadPhotoCategoryOrder();
+  try { localStorage.removeItem('photo-category-order-v1'); } catch (_) {}
+  CATEGORIES = PHOTO_CATEGORY_DEFAULT_ORDER.filter(x => [...new Set(TOOLS.map(t => t.cat))].includes(x))
+    .concat([...new Set(TOOLS.map(t => t.cat))].filter(x => !PHOTO_CATEGORY_DEFAULT_ORDER.includes(x)));
+  renderMain();
+}
 const CAT_ICONS = {
   'Анализ':'<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
   'Местоположение':'<svg viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>',
@@ -801,8 +852,13 @@ function renderMain() {
     const catErrors = catTools.filter(t=>errSet.has(t.id)).length;
 
     return `
-      <div class="category">
+      <div class="category photo-category-window" draggable="true"
+        ondragstart="photoCategoryDragStart(event, '${cat}')"
+        ondragover="photoCategoryDragOver(event)"
+        ondrop="photoCategoryDrop(event, '${cat}')"
+        ondragend="photoCategoryDragEnd(event)">
         <div class="category-header">
+          <button class="photo-category-grip" type="button" title="Перетащите раздел, чтобы изменить его положение" aria-label="Переместить раздел" tabindex="-1">⠿</button>
           <span class="category-icon">${CAT_ICONS[cat]}</span>
           <span class="category-name">${cat}</span>
           ${catRunning>0?`<span style="font-size:9px;color:var(--amber)" class="pulse">${catRunning} выполняется</span>`:''}
