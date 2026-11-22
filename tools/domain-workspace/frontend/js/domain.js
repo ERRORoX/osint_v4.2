@@ -865,7 +865,7 @@ async function runAll() {
   graphSyncStatus = "Сохранение найденных связей в постоянную карту…";
   try {
     const synced = await persistReportToGraph(lastReport);
-    graphSyncStatus = "Карта связей обновлена: +" + synced.nodes + " узлов, +" + synced.edges + " связей. Всего узлов: " + synced.totalNodes + ".";
+    graphSyncStatus = "Карта связей обновлена: добавлено +" + synced.nodes + " новых узлов и +" + synced.edges + " новых связей. Всего узлов: " + synced.totalNodes + ".";
   } catch (error) {
     graphSyncStatus = "Не удалось сохранить карту связей: " + (error.message || "ошибка сервера");
   }
@@ -885,7 +885,7 @@ async function rerunTool(id) {
   saveHistoryItem(lastReport);
   try {
     const synced = await persistReportToGraph(lastReport);
-    graphSyncStatus = "Карта связей обновлена: +" + synced.nodes + " узлов, +" + synced.edges + " связей.";
+    graphSyncStatus = "Карта связей обновлена: добавлено +" + synced.nodes + " новых узлов и +" + synced.edges + " новых связей. Всего узлов: " + synced.totalNodes + ".";
   } catch (error) {
     graphSyncStatus = "Не удалось сохранить карту связей: " + (error.message || "ошибка сервера");
   }
