@@ -328,73 +328,118 @@ function buildDomainGraphPayload(rep) {
   const edges = [];
   const nodeIds = new Map();
   const edgeKeys = new Set();
-  const addNode = (type, label, details) => {
+  const observedAt = String(rep?.created_at || nowIso());
+  const makeProvenance = (tools, evidence, confidence = 0.8) => {
+    const unique = [...new Map((tools || []).filter(Boolean).map((tool) => [tool.id || tool.name, tool])).values()];
+    return {
+      source: unique.map((tool) => tool.name || tool.id).filter(Boolean).join(", ") || "Domain Intelligence",
+      tool_id: unique.map((tool) => tool.id).filter(Boolean).join(", "),
+      observed_at: observedAt,
+      evidence: String(evidence || "").slice(0, 1000),
+      confidence,
+    };
+  };
+  const addNode = (type, label, details, provenanceData) => {
     const clean = String(label || "").trim();
     if (!clean) return null;
     const id = graphStableId(type, clean);
     if (!nodeIds.has(id)) {
       nodeIds.set(id, id);
-      nodes.push({ id, type, label: clean.slice(0, 180), details: String(details || "").slice(0, 1200) });
+      nodes.push({
+        id, type, label: clean.slice(0, 180),
+        details: String(details || "").slice(0, 1200),
+        provenance: provenanceData || {},
+      });
     }
     return id;
   };
-  const addEdge = (source, target, label) => {
+  const addEdge = (source, target, label, provenanceData) => {
     if (!source || !target || source === target) return;
     const key = source + "|" + target + "|" + label;
     if (edgeKeys.has(key)) return;
     edgeKeys.add(key);
-    edges.push({ source, target, label });
+    edges.push({ source, target, label, provenance: provenanceData || {} });
   };
 
   const rootDomain = String(rep?.domain || "").trim().toLowerCase();
   if (!rootDomain) return { nodes, edges };
   const successfulTools = (rep.tools || []).filter((tool) => tool && tool.success);
   if (!successfulTools.length) return { nodes, edges };
-  const sourceNames = successfulTools.map((tool) => tool.name || tool.id).filter(Boolean);
-  const provenance = sourceNames.length ? "Источники: " + sourceNames.join(", ") : "Результат анализа домена";
-  const rootId = addNode("domain", rootDomain, provenance);
 
-  const indicators = { subdomains: new Set(), ips: new Set(), emails: new Set() };
+  const sourceNames = successfulTools.map((tool) => tool.name || tool.id).filter(Boolean);
+  const summary = sourceNames.length ? "Источники: " + sourceNames.join(", ") : "Результат анализа домена";
+  const rootId = addNode("domain", rootDomain, summary, makeProvenance(successfulTools, "Целевой домен анализа", 1));
+
+  const indicators = {
+    subdomains: new Map(),
+    ips: new Map(),
+    emails: new Map(),
+  };
   successfulTools.forEach((tool) => {
     const parsed = extractIndicators(rootDomain, tool.output || "", tool.id);
-    parsed.subs.forEach((value) => indicators.subdomains.add(String(value).toLowerCase()));
-    parsed.ips.forEach((value) => indicators.ips.add(String(value)));
-    parsed.emails.forEach((value) => indicators.emails.add(String(value).toLowerCase()));
+    parsed.subs.forEach((value) => {
+      const key = String(value).toLowerCase();
+      if (!indicators.subdomains.has(key)) indicators.subdomains.set(key, []);
+      indicators.subdomains.get(key).push(tool);
+    });
+    parsed.ips.forEach((value) => {
+      const key = String(value);
+      if (!indicators.ips.has(key)) indicators.ips.set(key, []);
+      indicators.ips.get(key).push(tool);
+    });
+    parsed.emails.forEach((value) => {
+      const key = String(value).toLowerCase();
+      if (!indicators.emails.has(key)) indicators.emails.set(key, []);
+      indicators.emails.get(key).push(tool);
+    });
   });
 
   const subdomainIds = new Map();
-  indicators.subdomains.forEach((subdomain) => {
+  indicators.subdomains.forEach((tools, subdomain) => {
     if (subdomain === rootDomain || !subdomain.endsWith("." + rootDomain)) return;
-    const id = addNode("domain", subdomain, "Поддомен обнаружен при анализе " + rootDomain + ". " + provenance);
+    const evidence = "Обнаружен поддомен " + subdomain + " для " + rootDomain;
+    const provenanceData = makeProvenance(tools, evidence, 0.85);
+    const id = addNode("domain", subdomain, evidence + ". " + summary, provenanceData);
     if (id) {
       subdomainIds.set(subdomain, id);
-      addEdge(rootId, id, "поддомен");
+      addEdge(rootId, id, "поддомен", provenanceData);
     }
   });
 
   const ipIds = new Map();
-  indicators.ips.forEach((ip) => {
-    const id = addNode("ip", ip, "IP обнаружен в результатах анализа " + rootDomain + ". " + provenance);
+  indicators.ips.forEach((tools, ip) => {
+    const evidence = "IP " + ip + " извлечён из результатов анализа " + rootDomain;
+    const id = addNode("ip", ip, evidence + ". " + summary, makeProvenance(tools, evidence, 0.7));
     if (id) ipIds.set(ip, id);
   });
 
   const dnsTool = successfulTools.find((tool) => tool.id === "dnsx");
+  const dnsLinkedIps = new Set();
   if (dnsTool) {
     parseDnsxOutput(dnsTool.output || "").forEach((record) => {
       const host = String(record.host || "").toLowerCase().replace(/^\*\./, "");
       const ip = String(record.value || "").trim();
       if (record.type !== "A" || !ipIds.has(ip)) return;
       const hostId = host === rootDomain ? rootId : subdomainIds.get(host);
-      if (hostId) addEdge(hostId, ipIds.get(ip), "DNS A");
+      if (!hostId) return;
+      dnsLinkedIps.add(ip);
+      const evidence = host + " [A] " + ip;
+      addEdge(hostId, ipIds.get(ip), "DNS A", makeProvenance([dnsTool], evidence, 1));
     });
   }
   ipIds.forEach((id, ip) => {
-    if (!edges.some((edge) => edge.target === id)) addEdge(rootId, id, "IP из результатов");
+    if (!dnsLinkedIps.has(ip)) {
+      const tools = indicators.ips.get(ip) || [];
+      const evidence = "IP обнаружен в выводе инструментов; прямая DNS A-запись не подтверждена";
+      addEdge(rootId, id, "IP из результатов", makeProvenance(tools, evidence, 0.55));
+    }
   });
 
-  indicators.emails.forEach((email) => {
-    const id = addNode("email", email, "Email найден в результатах анализа " + rootDomain + ". " + provenance);
-    addEdge(rootId, id, "email найден");
+  indicators.emails.forEach((tools, email) => {
+    const evidence = "Email " + email + " найден в выводе инструментов для " + rootDomain;
+    const provenanceData = makeProvenance(tools, evidence, 0.75);
+    const id = addNode("email", email, evidence + ". " + summary, provenanceData);
+    addEdge(rootId, id, "email найден", provenanceData);
   });
 
   return { nodes, edges };
