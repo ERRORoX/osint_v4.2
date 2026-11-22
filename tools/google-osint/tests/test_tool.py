@@ -40,6 +40,26 @@ class GoogleOsintModuleTests(unittest.TestCase):
 
 
     @patch("requests.get")
+    def test_emailrep_rate_limit_is_reported_separately(self, mock_get):
+        response = Mock()
+        response.status_code = 429
+        response.headers = {"Retry-After": "60"}
+        mock_get.return_value = response
+        result = self.tool.run({
+            "email": "user@example.com",
+            "authorized": True,
+            "run_holehe": False,
+            "run_h8mail": False,
+            "run_emailrep": True,
+        })
+        item = result["results"]["emailrep"]
+        self.assertEqual(item["status"], "rate_limited")
+        self.assertIn("HTTP 429", item["output"])
+        self.assertEqual(result["summary"]["rate_limited"], 1)
+        self.assertTrue(result["partial"])
+        mock_get.assert_called_once()
+
+    @patch("requests.get")
     def test_emailrep_runs_without_api_key(self, mock_get):
         response = Mock()
         response.raise_for_status.return_value = None
