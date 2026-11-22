@@ -559,7 +559,7 @@ function graphExtractEntities(output,seed){
  return [...found.values()].slice(0,120);
 }
 async function graphRunChain(node){
- if(!node||!["domain","ip","email","person"].includes(node.type))return;
+ if(!node||!["domain","ip","email","person","phone"].includes(node.type))return;
  if(graphChainRunning){const currentStatus=document.getElementById("graph-import-status");if(currentStatus)currentStatus.textContent="Автоцепочка уже выполняется. Дождитесь её завершения.";return;}
  graphChainRunning=true;
  const status=document.getElementById("graph-import-status"),menu=document.getElementById("graph-context-menu"),badge=document.getElementById("graph-data-mode");
@@ -693,10 +693,10 @@ function graphShowContextMenu(node,event){
  const title=document.createElement("div");title.className="graph-context-title";title.textContent=node.label;
  menu.append(title);
  const transformList=GRAPH_TRANSFORMS[node.type]||[];
- if(["domain","ip","email","person"].includes(node.type)){const chainButton=document.createElement("button");chainButton.type="button";chainButton.dataset.graphChain="true";chainButton.textContent="Запустить автоцепочку";menu.append(chainButton);}
+ if(["domain","ip","email","person","phone"].includes(node.type)){const chainButton=document.createElement("button");chainButton.type="button";chainButton.dataset.graphChain="true";chainButton.textContent="Запустить автоцепочку";chainButton.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();graphRunChain(node);});menu.append(chainButton);}
  if(transformList.length){
   const heading=document.createElement("div");heading.className="graph-context-section";heading.textContent="TRANSFORMS · OSINT";menu.append(heading);
-  transformList.forEach(item=>{const button=document.createElement("button");button.type="button";button.dataset.transform=item.id;button.textContent=item.label;menu.append(button);});
+  transformList.forEach(item=>{const button=document.createElement("button");button.type="button";button.dataset.transform=item.id;button.textContent=item.label;button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();graphRunTransform(node,item.id);});menu.append(button);});
  }
  const actions=[
   ["focus","Центрировать объект"],
@@ -705,7 +705,7 @@ function graphShowContextMenu(node,event){
   ["delete","Удалить объект"]
  ];
  actions.forEach(([action,label])=>{
-  const button=document.createElement("button");button.type="button";button.dataset.action=action;button.textContent=label;menu.append(button);
+  const button=document.createElement("button");button.type="button";button.dataset.action=action;button.textContent=label;button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();graphContextAction(action,node.id);});menu.append(button);
  });
  const tool=GRAPH_TOOL_LINKS[node.type];
  if(tool){
@@ -738,17 +738,7 @@ function graphContextAction(action,id){
  }
  if(action==="delete"){graphHideContextMenu();document.dispatchEvent(new CustomEvent("graph:delete-node",{detail:{id}}));}
 }
-document.addEventListener("click",event=>{
- const menu=document.getElementById("graph-context-menu");
- if(!menu||menu.hidden)return;
- const chainButton=event.target.closest("[data-graph-chain]");
- if(chainButton&&menu.contains(chainButton)){const node=graphData.nodes.find(item=>item.id===graphSelected);if(node)graphRunChain(node);return;}
- const transformButton=event.target.closest("[data-transform]");
- if(transformButton&&menu.contains(transformButton)){const node=graphData.nodes.find(item=>item.id===graphSelected);if(node)graphRunTransform(node,transformButton.dataset.transform);return;}
- const button=event.target.closest("[data-action]");
- if(button&&menu.contains(button)){graphContextAction(button.dataset.action,graphSelected);return;}
- if(!menu.contains(event.target))graphHideContextMenu();
-});
+document.addEventListener("click",event=>{\n const menu=document.getElementById("graph-context-menu");\n if(menu&&!menu.hidden&&!menu.contains(event.target))graphHideContextMenu();\n});
 document.addEventListener("keydown",event=>{if(event.key==="Escape")graphHideContextMenu();});
 function graphRender(){
  const svg=document.getElementById("investigation-graph"),nodesLayer=document.getElementById("graph-nodes"),edgesLayer=document.getElementById("graph-edges");if(!svg||!nodesLayer||!edgesLayer)return;
