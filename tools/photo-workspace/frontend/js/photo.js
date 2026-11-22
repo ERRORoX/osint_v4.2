@@ -1379,6 +1379,7 @@ function renderExifFileBlock(exif) {
     const p = exif.perceptual;
     if (p.ahash) rows.push(['aHash', p.ahash]);
     if (p.dhash) rows.push(['dHash', p.dhash]);
+    if (p.phash) rows.push(['pHash (DCT)', p.phash]);
   }
   if (fs && fs.entropy_bits_per_byte != null) {
     rows.push(['Энтропия (бит/байт)', String(fs.entropy_bits_per_byte)]);
