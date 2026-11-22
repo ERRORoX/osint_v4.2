@@ -15,6 +15,7 @@ const TOOLS = [
   {id:'threat',     name:'Угрозы',          desc:'Опасные объекты, приватность',cat:'Анализ',        color:'var(--red)'},
   {id:'inventory',  name:'Инвентаризация',  desc:'Все объекты на фото',         cat:'Анализ',        color:'var(--teal)'},
   {id:'forensics',  name:'Фотофорензика',   desc:'ELA, шумовой остаток, RGB-статистика', cat:'Анализ', color:'var(--violet)'},
+  {id:'stego',      name:'LSB-стеганография', desc:'Младшие биты и статистика скрытых данных', cat:'Анализ', color:'var(--cyan)'},
 
   {id:'geolocate',  name:'Геолокация',      desc:'Определение места',           cat:'Местоположение', color:'var(--rose)'},
   {id:'exif',       name:'EXIF / GPS',      desc:'Метаданные, координаты',       cat:'Местоположение', color:'var(--sky)'},
@@ -61,6 +62,7 @@ const OFFLINE_EP = {
   ocr: '/api/ocr',
   qr: '/api/qr-barcode',
   forensics: '/api/photo/forensics',
+  stego: '/api/photo/stego',
 };
 
 /* ── State ── */
@@ -253,7 +255,7 @@ const IC = {
 };
 
 const TOOL_ICONS = {
-  analysis:IC.camera, deep:IC.radar, face:IC.user, threat:IC.alert, inventory:IC.package, forensics:IC.eye,
+  analysis:IC.camera, deep:IC.radar, face:IC.user, threat:IC.alert, inventory:IC.package, forensics:IC.eye, stego:IC.finger,
   geolocate:IC.nav, exif:IC.info, architecture:IC.building, vegetation:IC.tree,
   timestamp:IC.clock, weather:IC.sun,
   ocr:IC.scan, qr:IC.qr, brand:IC.tag,
@@ -880,6 +882,22 @@ function renderContent(id, d) {
     </div>
     <p class="photo-forensics-note">${esc(d.interpretation || 'Результаты являются эвристическими индикаторами, а не доказательством редактирования.')}</p>
     <details class="exif-meta-box"><summary class="section-label">HEX-заголовок файла</summary><pre style="white-space:pre-wrap;word-break:break-all;font-size:10px;color:var(--text3)">${esc(d.hex?.preview || '')}</pre></details>`;
+  }
+
+  else if (id==='stego') {
+    const lsb = d.lsb || {};
+    html += \`<div class="photo-forensics-grid">
+      <div class="exif-meta-box">
+        <div class="section-label">Статистика младших битов</div>
+        <div class="meta-row"><span class="meta-key">Энтропия</span><span class="meta-val">\${esc(String(lsb.entropy ?? '—'))} / 1</span></div>
+        <div class="meta-row"><span class="meta-key">Доля единичных битов</span><span class="meta-val">\${esc(String(lsb.ones_ratio ?? '—'))}</span></div>
+        <div class="meta-row"><span class="meta-key">χ² pair score</span><span class="meta-val">\${esc(String(lsb.chi_square_pair_score ?? '—'))}</span></div>
+        <div class="meta-row"><span class="meta-key">Каналы RGB</span><span class="meta-val">\${esc(Array.isArray(lsb.channel_scores) ? lsb.channel_scores.join(' / ') : '—')}</span></div>
+      </div>
+      \${lsb.visualization ? \`<div class="exif-meta-box"><div class="section-label">Визуализация LSB · RGB</div><img src="\${lsb.visualization}" alt="LSB visualization" style="display:block;width:100%;max-height:360px;object-fit:contain;border-radius:8px;background:#080b12"></div>\` : ''}
+    </div>
+    \${lsb.text_preview ? \`<div class="exif-meta-box"><div class="section-label">Текстовый фрагмент (эвристика)</div><pre style="white-space:pre-wrap;word-break:break-word;font-size:11px;color:var(--text2)">\${esc(lsb.text_preview)}</pre></div>\` : ''}
+    <p class="photo-forensics-note">\${esc(d.interpretation || '')}</p>\`;
   }
 
   else if (id==='exif') {
