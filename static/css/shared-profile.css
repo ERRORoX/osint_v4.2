@@ -1,5 +1,5 @@
 /* Shared Admin profile control — OSINT Panel 4.2 */
-.osint-shared-profile{position:relative;display:inline-flex;align-items:center;flex:0 0 auto;z-index:120}
+.osint-shared-profile{position:relative;display:inline-flex;align-items:center;flex:0 0 auto;margin-left:auto;z-index:120}
 .osint-profile-trigger{display:flex;align-items:center;gap:10px;min-height:42px;padding:5px 11px 5px 6px;border:1px solid rgba(112,151,190,.22);border-radius:10px;background:rgba(13,24,38,.92);color:#e8f1fb;font:inherit;text-align:left;cursor:pointer;transition:border-color .16s ease,background .16s ease}
 .osint-profile-trigger:hover,.osint-profile-trigger[aria-expanded=true]{border-color:rgba(89,184,245,.55);background:#122338}
 .osint-profile-avatar,.osint-profile-menu-avatar{display:grid;place-items:center;width:31px;height:31px;flex:0 0 31px;border:1px solid rgba(89,184,245,.42);border-radius:9px;background:linear-gradient(145deg,#173b5a,#102237);color:#8bd0ff;font-size:13px;font-weight:800}
