@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "photo-workspace",
+  "name": "Photo OSINT Workspace",
+  "version": "1.0.0",
+  "category": "photo",
+  "description": "Рабочая область фото-OSINT: EXIF/GPS, обратный поиск, OCR/QR, фотофорензика и анализ изображения.",
+  "status": "integrated",
+  "enabled": true,
+  "entrypoints": {
+    "page_url": "/modules/photo-workspace/",
+    "frontend": "static/photo/index.html",
+    "manifest_readme": "tools/photo-workspace/README.md"
+  },
+  "dependencies": {
+    "python": ["Pillow"],
+    "system": [],
+    "optional": ["ExifTool"]
+  },
+  "capabilities": [
+    "image-upload",
+    "exif-metadata",
+    "gps-geolocation",
+    "reverse-image-search",
+    "ocr",
+    "qr-barcode-decoding",
+    "image-forensics-ela",
+    "lsb-steganography-heuristics",
+    "solar-position-estimation"
+  ],
+  "legacy_paths": [
+    "static/photo/index.html",
+    "static/photo/css/photo.css",
+    "static/photo/js/photo.js"
+  ],
+  "notes": [
+    "Канонический URL: /modules/photo-workspace/.",
+    "Старый URL /photo/ перенаправляет на канонический адрес.",
+    "Frontend использует существующие API ядра и инструмента photo-search; данные изображения обрабатываются только после явного действия пользователя."
+  ]
+}
