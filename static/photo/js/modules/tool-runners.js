@@ -108,9 +108,8 @@ export async function runOfflineTool(id, endpoint, extraBody = {}) {
   let body = { ...imgPayload(), ...extraBody };
   if (id === 'shadows') {
     body = {
-      objectHeight: state.shadowParams.objectHeight,
-      shadowLength: state.shadowParams.shadowLength,
-      dt: pickShadowDate(),
+      imageBase64: state.imgB64,
+      exif: state.results.exif || null,
     };
   }
   return finish(id, postJson(endpoint, body));
