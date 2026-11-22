@@ -79,49 +79,78 @@ export function initPanel(container) {
   if (container.dataset.inited) return;
   container.dataset.inited = "1";
   container.innerHTML = `
-    <div class="tool-google-osint-page tool-view">
-      <section class="tool-view-section tool-view-section--search">
-        <div class="go-page-heading">
-          <div>
-            <h2 class="tool-view-section__title">EMAIL INTELLIGENCE</h2>
-            <p class="tool-cli-desc">Проверка адреса по подключённым источникам. Запускайте проверки регистрации и экспозиции только для адресов, которые принадлежат вам или на проверку которых у вас есть разрешение.</p>
+    <div class="tool-google-osint-page tool-view email-intel-page">
+      <section class="email-hero" aria-labelledby="email-page-title">
+        <div class="email-hero__identity">
+          <span class="email-hero__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+          </span>
+          <div class="email-hero__copy">
+            <div class="email-eyebrow">IDENTITY INTELLIGENCE <span> / </span> MODULE 04</div>
+            <h1 id="email-page-title">Email Intelligence</h1>
+            <p>Комплексная проверка адреса: публичные сигналы регистрации, репутация и DNS-инфраструктура домена.</p>
           </div>
-          <span class="go-version">OSINT / EMAIL</span>
         </div>
-        <form id="form-google-osint" class="tool-google-osint-form" novalidate>
-          <div class="form-group go-email-field">
-            <label for="go-email">Адрес электронной почты</label>
-            <input type="email" id="go-email" name="email" placeholder="user@example.com" autocomplete="email" spellcheck="false" required>
-            <small id="go-email-hint" class="go-field-hint">Введите полный адрес, например user@example.com.</small>
+        <div class="email-hero__meta"><span class="email-live-dot"></span> ЛОКАЛЬНЫЙ МОДУЛЬ <span class="email-meta-divider"></span> OSINT PANEL</div>
+      </section>
+
+      <section class="email-workspace">
+        <div class="email-section-heading">
+          <div><span class="email-step">01</span><div><h2>Параметры проверки</h2><p>Укажите адрес и выберите источники данных</p></div></div>
+          <span class="email-section-tag">SCAN CONFIGURATION</span>
+        </div>
+        <form id="form-google-osint" class="email-scan-form" novalidate>
+          <div class="email-input-wrap">
+            <label for="go-email">Целевой email</label>
+            <div class="email-input-control">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+              <input type="email" id="go-email" name="email" placeholder="name@example.com" autocomplete="email" spellcheck="false" required>
+              <span class="email-input-suffix">EMAIL</span>
+            </div>
+            <small id="go-email-hint" class="go-field-hint">Введите полный адрес, например name@example.com.</small>
           </div>
-          <div class="go-options">
-            <label class="grabcam-feature-check"><input type="checkbox" name="run_holehe" id="go-run-holehe" checked> Holehe</label>
-            <label class="grabcam-feature-check"><input type="checkbox" name="run_h8mail" id="go-run-h8mail" checked> h8mail</label>
-            <label class="grabcam-feature-check"><input type="checkbox" name="run_emailrep" id="go-run-emailrep" checked> EmailRep <small>(бесплатный публичный сервис)</small></label>
+
+          <div class="email-source-heading"><div><strong>Источники анализа</strong><small>Можно включать и отключать независимо</small></div><span>03 SOURCES</span></div>
+          <div class="go-options email-source-options">
+            <label class="email-source-option" for="go-run-holehe"><span class="email-source-option__mark">H</span><span class="email-source-option__copy"><strong>Holehe</strong><small>Публичные сигналы регистрации</small></span><input type="checkbox" name="run_holehe" id="go-run-holehe" checked><span class="email-source-option__check"></span></label>
+            <label class="email-source-option" for="go-run-h8mail"><span class="email-source-option__mark">8</span><span class="email-source-option__copy"><strong>h8mail</strong><small>Доступные источники экспозиции</small></span><input type="checkbox" name="run_h8mail" id="go-run-h8mail" checked><span class="email-source-option__check"></span></label>
+            <label class="email-source-option" for="go-run-emailrep"><span class="email-source-option__mark">@</span><span class="email-source-option__copy"><strong>EmailRep</strong><small>Репутация адреса</small></span><input type="checkbox" name="run_emailrep" id="go-run-emailrep" checked><span class="email-source-option__check"></span></label>
           </div>
-          <div class="tool-form-actions go-actions">
-            <button type="submit" class="btn btn-primary" id="btn-go-run">НАЧАТЬ ПРОВЕРКУ</button>
-            <button type="button" class="btn btn-secondary" id="btn-go-clear">ОЧИСТИТЬ</button>
-            <button type="button" class="btn btn-secondary" id="btn-go-export" disabled>ЭКСПОРТ JSON</button>
+          <div class="email-form-bottom">
+            <p class="email-privacy-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></svg> Используйте только собственный адрес или адрес, на проверку которого у вас есть разрешение.</p>
+            <div class="go-actions email-actions">
+              <button type="submit" class="btn btn-primary" id="btn-go-run"><span>Запустить анализ</span><span aria-hidden="true">→</span></button>
+              <button type="button" class="btn btn-secondary" id="btn-go-clear">Сбросить</button>
+              <button type="button" class="btn btn-secondary" id="btn-go-export" disabled>Экспорт JSON</button>
+            </div>
           </div>
         </form>
       </section>
-      <section class="tool-view-section tool-view-section--terminal">
-        <div class="go-section-head">
-          <h2 class="tool-view-section__title">ЖУРНАЛ ПРОВЕРКИ</h2>
-          <span id="go-status" class="tool-cli-status" role="status" aria-live="polite"></span>
+
+      <section class="email-workspace email-activity" aria-labelledby="email-activity-title">
+        <div class="email-section-heading">
+          <div><span class="email-step">02</span><div><h2 id="email-activity-title">Ход анализа</h2><p>Состояние выполнения и системные сообщения</p></div></div>
+          <span id="go-status" class="tool-cli-status email-status" role="status" aria-live="polite">ОЖИДАНИЕ</span>
         </div>
-        <div id="go-terminal" class="tool-terminal" role="log" aria-live="polite">Ожидание запуска проверки…</div>
+        <div id="go-terminal" class="tool-terminal email-terminal" role="log" aria-live="polite"><span class="email-terminal-prompt">SYSTEM READY</span>\nОжидание запуска проверки…</div>
       </section>
 
-      <section class="tool-view-section tool-view-section--domain" id="go-domain-section" hidden>
-        <div class="go-section-head"><h2 class="tool-view-section__title">АНАЛИЗ ДОМЕНА И DNS</h2><button type="button" class="btn btn-secondary" id="go-domain-graph" disabled>ДОБАВИТЬ В ГРАФ</button></div>
-        <div id="go-domain-results" class="tool-google-osint-results"></div>
+      <section class="email-workspace email-domain-workspace" id="go-domain-section" hidden>
+        <div class="email-section-heading">
+          <div><span class="email-step">03</span><div><h2>Домен и DNS</h2><p>Инфраструктурные записи доменной части адреса</p></div></div>
+          <button type="button" class="btn btn-secondary" id="go-domain-graph" disabled>Добавить в граф ↗</button>
+        </div>
+        <div id="go-domain-results" class="tool-google-osint-results email-domain-results"></div>
       </section>
-      <section class="tool-view-section tool-view-section--results">
-        <h2 class="tool-view-section__title">РЕЗУЛЬТАТЫ ПО ИСТОЧНИКАМ</h2>
-        <div id="go-results" class="tool-google-osint-results tool-results-overview"></div>
+
+      <section class="email-workspace email-results-workspace">
+        <div class="email-section-heading">
+          <div><span class="email-step">04</span><div><h2>Результаты источников</h2><p>Ответы провайдеров и сводка по выполненным проверкам</p></div></div>
+          <span class="email-section-tag">EVIDENCE OVERVIEW</span>
+        </div>
+        <div id="go-results" class="tool-google-osint-results tool-results-overview email-results"></div>
       </section>
+      <div class="email-footer-note"><span>OSINT PANEL / EMAIL INTELLIGENCE</span><span>Данные из открытых источников · результаты требуют независимой проверки</span></div>
     </div>
   `;
 
