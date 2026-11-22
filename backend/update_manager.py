@@ -322,9 +322,14 @@ def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
             return {"updated": False, "message": result.get("message") or "Установлена последняя версия."}
 
         current_hash = _requirements_hash()
-        if _needs_dependency_install(
-            previous_requirements_hash, current_hash, bool(result.get("requirements_changed"))
-        ):
+        requirements_changed = bool(result.get("requirements_changed"))
+        dependency_fingerprint_changed = bool(
+            previous_requirements_hash and previous_requirements_hash != current_hash
+        )
+        # Для уже работающего Git-клона отсутствие старого fingerprint само по себе
+        # не повод запускать долгий pip install. Устанавливаем пакеты только если
+        # requirements.txt изменился в обновлении или известный fingerprint отличается.
+        if requirements_changed or dependency_fingerprint_changed:
             _install_dependencies(report)
         else:
             report(88, "Зависимости не изменились — установка пропущена")
