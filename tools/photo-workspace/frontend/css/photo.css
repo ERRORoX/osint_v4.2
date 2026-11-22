@@ -490,3 +490,17 @@ body:has(.photo-shell) .main {
 .photo-location-card .gps-links{display:flex;flex-wrap:wrap;gap:12px;margin-top:9px;font-size:11px}
 .photo-location-card .photo-leaflet-root{height:300px;min-height:260px}
 @media(max-width:640px){.photo-location-panel{padding:11px}.photo-location-card .photo-leaflet-root{height:240px;min-height:220px}.photo-location-heading{align-items:flex-start;flex-direction:column}}
+
+/* Image Intelligence Graph — interactive workspace v1.8 */
+.photo-intel-graph{min-height:360px;cursor:grab;touch-action:pan-y}
+.photo-intel-graph:active{cursor:grabbing}
+.photo-graph-svg{display:block;width:100%;min-width:760px;height:clamp(380px,55vh,760px);max-height:none;user-select:none}
+.photo-graph-world{transition:transform .04s linear}
+.photo-graph-node{cursor:grab;touch-action:none}
+.photo-graph-node:active{cursor:grabbing}
+.photo-graph-node text{paint-order:stroke;stroke:rgba(5,8,12,.9);stroke-width:3px;stroke-linejoin:round}
+.photo-graph-edge path{stroke-width:1.7;stroke-dasharray:none;opacity:.68}
+.photo-graph-node.is-selected circle:first-child{stroke-width:3.5;filter:drop-shadow(0 0 8px rgba(16,185,129,.6))}
+.photo-graph-toolbar select{min-width:190px}
+.photo-graph-details{min-height:72px}
+@media(max-width:700px){.photo-intel-graph{min-height:320px}.photo-graph-svg{height:440px;min-width:820px}}
