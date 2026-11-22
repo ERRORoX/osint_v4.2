@@ -597,3 +597,46 @@ html:has(.photo-shell) body {
   .osint-header .gh-admin-link{gap:6px;min-height:34px;padding:4px 7px}
   .osint-header .gh-admin-copy small{display:none}
 }
+
+
+/* Admin dropdown mirrors the main dashboard: click opens the settings menu, not navigation */
+.photo-admin-menu-wrap{position:relative;display:flex;align-items:center;margin-left:2px}
+.photo-admin-menu-wrap .user-button{
+  display:flex;align-items:center;gap:9px;padding:3px 5px;border:0;border-radius:8px;
+  background:transparent;color:#d9e7f8;text-align:left;cursor:pointer;font:inherit;
+}
+.photo-admin-menu-wrap .user-button:hover,
+.photo-admin-menu-wrap .user-button[aria-expanded="true"]{background:rgba(255,255,255,.045)}
+.photo-admin-menu-wrap .user-avatar{
+  width:35px;height:35px;display:grid;place-items:center;border:1px solid rgba(71,145,255,.45);
+  border-radius:50%;background:linear-gradient(145deg,#173e76,#0c1a34);color:#d8eaff;font-weight:700;
+}
+.photo-admin-menu-wrap .user-meta{display:flex;flex-direction:column;gap:3px}
+.photo-admin-menu-wrap .user-meta strong{font-size:11px;color:#e5edf8}
+.photo-admin-menu-wrap .user-meta small{font-size:9px;color:#91a4bd}
+.photo-admin-menu-wrap .user-chevron{color:#91a9c8;font-size:13px}
+.photo-admin-menu-wrap .user-menu{
+  position:absolute;z-index:12000;right:0;top:calc(100% + 9px);min-width:238px;padding:6px;
+  border:1px solid rgba(100,145,200,.28);border-radius:10px;background:#0a172b;
+  box-shadow:0 14px 38px rgba(0,0,0,.48);
+}
+.photo-admin-menu-wrap .user-menu[hidden]{display:none!important}
+.photo-admin-menu-wrap .admin-settings-link{
+  display:grid;grid-template-columns:28px minmax(0,1fr) 14px;align-items:center;gap:9px;
+  padding:10px;border:1px solid transparent;border-radius:7px;color:#d8e7fc;
+  font-size:12px;text-decoration:none;
+}
+.photo-admin-menu-wrap .admin-settings-link:hover{border-color:rgba(65,139,255,.24);background:rgba(24,67,120,.38)}
+.photo-admin-menu-wrap .admin-settings-icon{
+  width:28px;height:28px;display:grid;place-items:center;border:1px solid rgba(65,139,255,.28);
+  border-radius:8px;background:rgba(24,76,143,.2);color:#8dbbff;font-size:15px;
+}
+.photo-admin-menu-wrap .admin-settings-link span:nth-child(2){display:flex;flex-direction:column;gap:3px;min-width:0}
+.photo-admin-menu-wrap .admin-settings-link strong{font-size:11px;color:#e4efff}
+.photo-admin-menu-wrap .admin-settings-link small{font-size:9px;color:#91a6c4;white-space:normal}
+.photo-admin-menu-wrap .admin-settings-arrow{color:#7096c8;font-size:13px}
+@media(max-width:560px){
+  .photo-admin-menu-wrap .user-meta{display:none}
+  .photo-admin-menu-wrap .user-button{padding:2px}
+  .photo-admin-menu-wrap .user-avatar{width:32px;height:32px}
+}
