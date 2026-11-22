@@ -175,17 +175,52 @@ def get_run_history(tool_id: Optional[str] = None, limit: int = 50) -> list[dict
                 "SELECT id, tool_id, params_json, result_json, error_text, created_at FROM runs ORDER BY created_at DESC LIMIT ?",
                 (limit,),
             ).fetchall()
-        return [
-            {
+        items = []
+        for r in rows:
+            result = json.loads(r["result_json"]) if r["result_json"] else None
+            result = result if isinstance(result, dict) else {}
+            stats = result.get("stats") if isinstance(result.get("stats"), dict) else {}
+            error = r["error_text"]
+            if error or result.get("success") is False:
+                status = "error"
+            elif result.get("success") is True:
+                status = "success"
+            else:
+                status = "unknown"
+
+            duration_ms = stats.get("duration_ms")
+            try:
+                duration_ms = max(0, int(duration_ms)) if duration_ms is not None else None
+            except (TypeError, ValueError):
+                duration_ms = None
+
+            result_count = stats.get("unique_urls")
+            if result_count is None:
+                result_count = stats.get("count")
+            if result_count is None and isinstance(result.get("results"), (list, dict)):
+                result_count = len(result["results"])
+            try:
+                result_count = max(0, int(result_count)) if result_count is not None else None
+            except (TypeError, ValueError):
+                result_count = None
+
+            items.append({
                 "id": r["id"],
                 "tool_id": r["tool_id"],
                 "params": json.loads(r["params_json"]) if r["params_json"] else {},
-                "result": json.loads(r["result_json"]) if r["result_json"] else None,
-                "error": r["error_text"],
+                "result": result or None,
+                "error": error,
                 "created_at": r["created_at"],
-            }
-            for r in rows
-        ]
+                "status": status,
+                "duration_ms": duration_ms,
+                "result_count": result_count,
+                "stats": {
+                    key: stats.get(key)
+                    for key in ("http_url_count", "unique_urls", "unique_hosts")
+                    if stats.get(key) is not None
+                },
+            })
+        return items
 
 
 def delete_run(run_id: int) -> bool:
