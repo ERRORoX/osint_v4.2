@@ -2051,6 +2051,32 @@ def static_files(path):
     return send_from_directory(app.static_folder, path)
 
 
+
+# GeoHunter API is registered on the existing Flask app; no second server is created.
+class _GeoHunterApiRegistrar:
+    def __init__(self, flask_app):
+        self.flask_app = flask_app
+
+    def route(self, rule, **options):
+        # GeoHunter owns its API endpoints only. Its old root/static routes are
+        # intentionally skipped because OSINT Panel serves the page and assets.
+        if not rule.startswith("/api/"):
+            return lambda view: view
+        return self.flask_app.route("/api/geohunter/" + rule[len("/api/"):], **options)
+
+    def errorhandler(self, exception):
+        return self.flask_app.errorhandler(exception)
+
+
+from geohunter.config import settings as _geohunter_settings
+from geohunter.routes import register_routes as _register_geohunter_routes
+
+app.config["MAX_CONTENT_LENGTH"] = max(
+    app.config.get("MAX_CONTENT_LENGTH") or 0,
+    _geohunter_settings.max_content_length,
+)
+_register_geohunter_routes(_GeoHunterApiRegistrar(app))
+
 if __name__ == "__main__":
     os.makedirs(os.path.join(os.path.dirname(__file__), "..", "static"), exist_ok=True)
     app.run(host="127.0.0.1", port=5000, debug=False)
