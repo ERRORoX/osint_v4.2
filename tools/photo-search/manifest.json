@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "photo-search",
   "name": "Поиск по фотографии",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "category": "photo",
   "description": "Безопасный офлайн-анализ изображений: EXIF/GPS, криптографические и перцептивные хэши, файловые характеристики и проверка входных данных.",
   "status": "integrated",
@@ -27,7 +27,10 @@
     "strict-base64-validation",
     "image-signature-validation",
     "decompression-bomb-protection",
-    "pixel-dimension-limit"
+    "pixel-dimension-limit",
+    "local-image-collection-comparison",
+    "exact-duplicate-detection",
+    "perceptual-similarity-matching"
   ],
   "legacy_paths": [
     "backend/tools/tool_photo_search.py"
