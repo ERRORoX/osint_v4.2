@@ -226,6 +226,17 @@ def delete_investigation(investigation_id):
         if len(ids) <= 1:
             raise ValueError("Нельзя удалить последнее расследование. Создайте другое перед удалением.")
         conn.execute("DELETE FROM investigation_graphs WHERE investigation_id = ?", (investigation_id,))
+        # Evidence is stored in a separate table without a foreign-key constraint
+        # for compatibility with older databases. Remove only evidence belonging
+        # to this investigation when the Evidence Center table exists.
+        evidence_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'investigation_evidence'"
+        ).fetchone()
+        if evidence_table:
+            conn.execute(
+                "DELETE FROM investigation_evidence WHERE investigation_id = ?",
+                (investigation_id,),
+            )
         conn.execute("DELETE FROM investigations WHERE id = ?", (investigation_id,))
         active_id = _active_investigation_id(conn)
         if active_id == investigation_id:
