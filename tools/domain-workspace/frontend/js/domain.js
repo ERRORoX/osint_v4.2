@@ -403,7 +403,7 @@ function buildDomainGraphPayload(rep) {
 function graphNodeIdentity(node) {
   const type = String(node?.type || "").trim().toLowerCase();
   let label = String(node?.label || "").trim().toLowerCase();
-  if (type === "domain") label = label.replace(/\.+$/, "").replace(/^www\./, "");
+  if (type === "domain") label = label.replace(/\.+$/, "");
   return type + ":" + label;
 }
 
