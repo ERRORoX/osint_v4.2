@@ -34,7 +34,7 @@ class UpdateError(RuntimeError):
 def _git(*args: str) -> str:
     try:
         result = subprocess.run(
-            ["git", "-C", str(ROOT), *args],
+            ["git", "-c", "http.version=HTTP/1.1", "-C", str(ROOT), *args],
             check=True, capture_output=True, text=True, timeout=180,
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError) as exc:
@@ -65,7 +65,7 @@ def _latest_commit() -> str:
     repository_url = "https://github.com/{}/{}.git".format(OWNER, REPOSITORY)
     try:
         result = subprocess.run(
-            ["git", "ls-remote", repository_url, "refs/heads/" + BRANCH],
+            ["git", "-c", "http.version=HTTP/1.1", "ls-remote", repository_url, "refs/heads/" + BRANCH],
             check=True, capture_output=True, text=True, timeout=35,
         )
         for line in result.stdout.splitlines():
