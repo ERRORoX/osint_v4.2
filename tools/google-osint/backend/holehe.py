@@ -97,10 +97,18 @@ class ToolHolehe(ToolBase):
         out, err, code = _run_cmd(cmd, timeout_sec=300, env=run_env, cwd=run_cwd)
         combined = (out + "\n" + err).strip()
         # Убираем строки прогресс-бара (0%|, 1%|, ... 100%|)
-        combined = "\n".join(
-            line for line in combined.splitlines()
-            if not re.match(r"^\s*\d+%\|", line)
-        ).strip()
+        cleaned_lines = []
+        for line in combined.splitlines():
+            stripped = line.strip()
+            if re.match(r"^\s*\d+%\|", line):
+                continue
+            # Remove project banner / donation metadata; retain findings and service errors.
+            if stripped.lower().startswith(("twitter :", "github :", "for btc donations")):
+                continue
+            if stripped and set(stripped) <= {"*", "-", "=", "_"}:
+                continue
+            cleaned_lines.append(line)
+        combined = "\n".join(cleaned_lines).strip()
         return {
             "success": code == 0,
             "output": combined or "(пустой вывод)",
