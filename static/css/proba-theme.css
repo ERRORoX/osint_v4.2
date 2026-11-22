@@ -376,3 +376,73 @@ header.osint-header {
     transition-duration: .01ms !important;
   }
 }
+
+/* GeoHunter reference header — shared, aligned shell */
+header.osint-header.app-header {
+  width: 100%;
+  min-height: 102px;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 20;
+  background: rgba(8, 8, 12, .94);
+  border: 0;
+}
+header.osint-header.app-header::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, #35e987 0%, #10b981 42%, #0ea5e9 100%);
+  opacity: .78;
+  pointer-events: none;
+}
+.osint-header-inner {
+  width: 100%;
+  max-width: none;
+  min-height: 102px;
+  margin: 0;
+  padding: 14px clamp(18px, 2.3vw, 32px);
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 18px;
+  border: 0;
+  background: linear-gradient(180deg, rgba(15, 15, 18, .98), rgba(10, 10, 13, .96));
+}
+.osint-logo { flex: 0 0 auto; }
+.osint-logo a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+.osint-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.app-header-right {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-left: auto;
+  min-width: 0;
+}
+.osint-shared-profile { margin-left: auto; }
+@media (max-width: 640px) {
+  .osint-header-inner {
+    min-height: 84px;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .osint-logo svg { width: 32px; height: 32px; }
+  .osint-title { flex: 1 1 0; }
+  .osint-title h1 { font-size: clamp(1.05rem, 5vw, 1.35rem); }
+  .osint-title p { font-size: .66rem; line-height: 1.35; }
+  .app-header-right { gap: 6px; }
+}
+@media (max-width: 390px) {
+  .osint-title p { display: none; }
+  .osint-header-inner { gap: 8px; }
+}
