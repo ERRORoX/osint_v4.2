@@ -930,7 +930,7 @@ function renderMain() {
         ${TOOLS.filter(t=>t.cat===cat).map(t=>`
           <div class="overview-item">
             <span class="oi-icon" style="color:${t.color}">${TOOL_ICONS[t.id]}</span>
-            <div><p class="oi-name">${t.name}</p><p class="oi-desc">${t.desc}</p></div>
+            <div><p class="oi-name">${t.name}</p><p class="oi-desc">${t.desc}</p><span class="oi-status ${ACTIVE_TOOL_IDS.has(t.id)?'is-ready':'is-disabled'}">${ACTIVE_TOOL_IDS.has(t.id)?(t.id==='reverse'?'Ручной запуск':t.id==='websearch'?'Доступен · поиск зависит от настроек':'Доступен'):'Требуется AI-провайдер'}</span></div>
           </div>
         `).join('')}
       </div>
