@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "photo-search",
   "name": "Поиск по фотографии",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "category": "photo",
   "description": "Анализ изображений: EXIF/GPS, хэши, локальное сравнение коллекций и визуальные форензик-индикаторы.",
   "status": "integrated",
@@ -35,7 +35,9 @@
     "rgb-channel-statistics",
     "lsb-steganography-heuristics",
     "high-frequency-residual-analysis",
-    "hex-header-preview"
+    "hex-header-preview",
+    "solar-position-from-exif-gps-time",
+    "shadow-direction-and-length-estimate"
   ],
   "legacy_paths": [
     "backend/tools/tool_photo_search.py"
