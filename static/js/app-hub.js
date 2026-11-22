@@ -1077,6 +1077,55 @@ async function graphWire(){
   if(!response.ok)throw new Error(data.error||"Не удалось обратиться к хранилищу графа.");
   return data;
  };
+ const compareButton=document.getElementById("graph-compare-changes");
+ const compareResults=document.getElementById("graph-change-results");
+ const renderGraphChanges=result=>{
+  if(!compareResults)return;
+  compareResults.replaceChildren();
+  if(!result.available){
+   const message=document.createElement("p");message.className="graph-change-empty";message.textContent=result.reason||"Пока недостаточно данных для сравнения.";compareResults.append(message);return;
+  }
+  const range=document.createElement("p");range.className="graph-change-range";
+  range.textContent="Сравнение: "+new Date(result.from.captured_at).toLocaleString("ru-RU")+" → "+new Date(result.to.captured_at).toLocaleString("ru-RU");
+  compareResults.append(range);
+  const summary=document.createElement("div");summary.className="graph-change-summary";
+  const metrics=[
+   ["+ Узлов",result.summary.added_nodes,"added"],["− Узлов",result.summary.removed_nodes,"removed"],
+   ["Изменено узлов",result.summary.changed_nodes,"changed"],["+ Связей",result.summary.added_edges,"added"],
+   ["− Связей",result.summary.removed_edges,"removed"],["Изменено связей",result.summary.changed_edges,"changed"]
+  ];
+  metrics.forEach(([label,value,kind])=>{const card=document.createElement("div");card.className="graph-change-metric is-"+kind;const number=document.createElement("strong");number.textContent=String(value);const caption=document.createElement("small");caption.textContent=label;card.append(number,caption);summary.append(card);});
+  compareResults.append(summary);
+  const sections=[
+   ["Новые узлы",result.nodes.added,item=>item.label||item.id],
+   ["Исчезнувшие узлы",result.nodes.removed,item=>item.label||item.id],
+   ["Изменённые узлы",result.nodes.changed,item=>(item.after.label||item.after.id)+" · обновлены сведения"],
+   ["Новые связи",result.edges.added,item=>(item.label||"Связь")+": "+item.source+" → "+item.target],
+   ["Исчезнувшие связи",result.edges.removed,item=>(item.label||"Связь")+": "+item.source+" → "+item.target],
+   ["Изменённые связи",result.edges.changed,item=>(item.after.label||"Связь")+": "+item.after.source+" → "+item.after.target+" · обновлены доказательства"]
+  ];
+  sections.forEach(([title,items,format])=>{
+   if(!items.length)return;
+   const section=document.createElement("div");section.className="graph-change-section";
+   const heading=document.createElement("strong");heading.textContent=title+" · "+items.length;section.append(heading);
+   const list=document.createElement("ul");
+   items.slice(0,8).forEach(item=>{const li=document.createElement("li");li.textContent=format(item);list.append(li);});
+   if(items.length>8){const more=document.createElement("li");more.className="graph-change-more";more.textContent="И ещё "+(items.length-8)+"…";list.append(more);}
+   section.append(list);compareResults.append(section);
+  });
+  if(!metrics.some(([,value])=>value>0)){const unchanged=document.createElement("p");unchanged.className="graph-change-empty";unchanged.textContent="Между этими состояниями изменений не обнаружено.";compareResults.append(unchanged);}
+ };
+ compareButton?.addEventListener("click",async()=>{
+  if(compareButton.disabled)return;
+  compareButton.disabled=true;compareButton.textContent="Сравнение…";
+  if(compareResults)compareResults.textContent="Загружаю историю состояний графа…";
+  try{
+   const suffix=activeInvestigationId?"?investigation_id="+encodeURIComponent(activeInvestigationId):"";
+   const result=await requestGraph("GET",null,"/graph/changes"+suffix);
+   renderGraphChanges(result);
+  }catch(error){if(compareResults)compareResults.textContent="Не удалось сравнить граф: "+(error.message||"ошибка");}
+  finally{compareButton.disabled=false;compareButton.textContent="Сравнить с предыдущим";}
+ });
  try{
   const loaded=await requestGraph("GET");
   serverGraph=graphValidate(loaded);
