@@ -88,6 +88,13 @@
             </div>
             <div class="graph-canvas-wrap"><svg id="investigation-graph" class="relationship-graph interactive-relationship-graph" viewBox="0 0 760 420" role="img" aria-label="Интерактивный граф сущностей и связей"><g id="graph-viewport"><g id="graph-edges"></g><g id="graph-nodes"></g></g></svg><div class="graph-empty-state" id="graph-empty-state" hidden>Пока нет сохранённых расследований. Запусти анализ домена — найденные сущности появятся автоматически.</div></div>
             <div class="graph-bottomline"><span id="graph-summary" role="status">Загрузка графа…</span><span>Shift + щелчок — выбрать группу · перетаскивание — переместить узел или группу · колесо — масштаб</span></div>
+            <section class="graph-change-panel" aria-labelledby="graph-change-title">
+              <div class="graph-change-heading">
+                <div><strong id="graph-change-title">ИЗМЕНЕНИЯ РАССЛЕДОВАНИЯ</strong><small>Сравнение двух последних сохранённых состояний графа</small></div>
+                <button type="button" id="graph-compare-changes">Сравнить с предыдущим</button>
+              </div>
+              <div id="graph-change-results" class="graph-change-results" role="status" aria-live="polite">История сравнений появится после изменения состава графа.</div>
+            </section>
             <div class="graph-confidence-legend" aria-label="Легенда достоверности связей">
               <span class="confirmed"><i aria-hidden="true"></i> Подтверждённая · от 90%</span>
               <span class="probable"><i aria-hidden="true"></i> Вероятная · 65–89%</span>
