@@ -137,6 +137,15 @@
         <div class="upload-section">
           <div class="upload-inner" id="uploadArea"></div>
         </div>
+        <section class="photo-compare-panel" aria-labelledby="photoCompareTitle">
+          <div class="photo-compare-heading">
+            <div><h2 id="photoCompareTitle">Сравнение коллекции</h2><p>Локальный поиск точных копий и визуально похожих изображений</p></div>
+            <label class="btn photo-compare-select" for="photoCompareInput">Выбрать фотографии</label>
+            <input id="photoCompareInput" type="file" accept="image/*" multiple hidden onchange="compareSelectedImages(this.files);this.value=''">
+          </div>
+          <div class="photo-compare-meta">2–20 файлов · до 12 МБ на файл · общий размер до 48 МБ · файлы не отправляются внешним сервисам</div>
+          <div id="photoCompareResults" class="photo-compare-results" aria-live="polite"></div>
+        </section>
         <main class="main osint-main osint-scrollbar" id="mainArea"></main>
       </div>
           </div>
