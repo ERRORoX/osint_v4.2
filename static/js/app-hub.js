@@ -603,8 +603,9 @@ async function graphRunChain(node){
     graphExtractEntities(output,ip).forEach(entity=>addResult(entity,"RDAP","ip-rdap"));
    }catch(error){errors.push("RDAP "+ip.label+": "+(error.message||"ошибка"));}
   }
-  if(node.type==="email"){
-   if(status)status.textContent="Автоцепочка: анализ DNS домена email…";
+ }
+ if(node.type==="email"){
+  if(status)status.textContent="Автоцепочка: анализ DNS домена email…";
    try{
     const dnsResponse=await fetch(API+"/email/domain-analysis",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({email:node.label,authorized:true})});
     const dns=await dnsResponse.json().catch(()=>({}));
@@ -615,7 +616,6 @@ async function graphRunChain(node){
     (dns.records?.A||[]).forEach(ip=>addResult({id:graphStableId("ip:"+ip),type:"ip",label:ip,relation:"A-запись",details:"IP-адрес домена email"},"DNS Intelligence","email-domain-analysis"));
     (dns.records?.AAAA||[]).forEach(ip=>addResult({id:graphStableId("ip:"+ip),type:"ip",label:ip,relation:"AAAA-запись",details:"IPv6-адрес домена email"},"DNS Intelligence","email-domain-analysis"));
    }catch(error){errors.push("DNS: "+(error.message||"ошибка"));}
-  }
  }
  const nodes=discovered.map((item,index)=>({id:item.id,type:item.type,label:item.label,details:item.details||"Результат автоматической OSINT-цепочки",x:node.x+150+(index%3)*125,y:node.y+100+Math.floor(index/3)*85,provenance:item.provenance}));
  const edges=discovered.map(item=>({source:node.id,target:item.id,label:relations.get(item.type+":"+item.label.toLowerCase())||"обнаружено",provenance:{source:"Автоматическая OSINT-цепочка",tool_id:item.provenance.tool_id,observed_at:new Date().toISOString(),evidence:item.provenance.evidence}}));
