@@ -34,9 +34,29 @@
 .ph-auto-search{margin-top:14px;padding-top:13px;border-top:1px solid #20364a}.ph-auto-head{color:#8ea8bf;font-size:.68rem;font-weight:750;letter-spacing:.09em;margin-bottom:9px}.ph-auto-message,.ph-auto-note{display:block;color:#8fa7bd;font-size:.74rem;line-height:1.55;margin:0 0 10px}.ph-auto-statuses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.ph-auto-status{display:flex;flex-direction:column;gap:5px;padding:9px;border:1px solid #29445c;border-radius:8px;background:#0b1927;min-width:0}.ph-auto-status strong{font-size:.72rem;color:#c6d9ea}.ph-auto-status span{font-size:.68rem;color:#8fa7bd}.ph-auto-status span[data-state=found]{color:#8ce0b2}.ph-auto-results{display:grid;gap:8px;margin-top:10px}.ph-auto-result{padding:10px;border:1px solid #233b50;border-radius:9px;background:#0a1623}.ph-auto-result small{display:block;color:#7fa3bf;font-size:.65rem;margin-bottom:5px}.ph-auto-result strong{display:block;color:#d8eafa;font-size:.77rem;overflow-wrap:anywhere}.ph-auto-result p{color:#8fa7bd;font-size:.72rem;line-height:1.5;margin:6px 0}.ph-auto-result a{color:#83cfff;font-size:.72rem;text-decoration:none}@media(max-width:430px){.ph-auto-statuses{grid-template-columns:1fr}}
 .ph-direct-messengers{width:100%;padding:12px;margin-bottom:12px;border:1px solid #31536e;border-radius:10px;background:#0b1b2a}.ph-direct-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.ph-direct-item{display:flex;flex-direction:column;gap:5px;min-width:0;padding:9px;border:1px solid #29445c;border-radius:8px;background:#102238}.ph-direct-item a{color:#a9d7f7;font-size:.76rem;font-weight:700;text-decoration:none}.ph-direct-item small{color:#8fa7bd;font-size:.66rem;line-height:1.45}@media(max-width:520px){.ph-direct-links{grid-template-columns:1fr}}
 </style>  <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
+<style>
+/* GeoHunter-aligned header for standalone modules */
+.module-geohunter-header{position:relative;z-index:1200;display:flex;align-items:center;gap:18px;width:100%;min-height:102px;padding:14px clamp(18px,2.3vw,32px);box-sizing:border-box;background:linear-gradient(180deg,rgba(15,15,18,.98),rgba(10,10,13,.96));border:0;border-bottom:1px solid rgba(255,255,255,.08)}
+.module-geohunter-header:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#35e987 0%,#10b981 42%,#0ea5e9 100%);opacity:.82;pointer-events:none}
+.module-geohunter-home{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;color:#55ed91;text-decoration:none;filter:drop-shadow(0 0 8px rgba(53,233,135,.25))}
+.module-geohunter-home svg{width:38px;height:38px}
+.module-geohunter-title{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.module-geohunter-title strong{font:600 clamp(1.2rem,2.5vw,1.55rem)/1.1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.08em;color:#5aee98}
+.module-geohunter-title strong span{color:#7f8b89}
+.module-geohunter-title small{font:11px/1.45 ui-monospace,SFMono-Regular,monospace;letter-spacing:.035em;color:#788783}
+.module-geohunter-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:0 0 auto;margin-left:auto;min-width:0}
+.module-geohunter-actions .app-header-system{color:#82958e;font:9px ui-monospace,monospace;letter-spacing:.1em}
+.module-geohunter-actions .osint-shared-profile{margin-left:0}
+@media(max-width:640px){.module-geohunter-header{min-height:84px;padding:12px 14px;gap:10px}.module-geohunter-home{width:34px;height:34px;flex-basis:34px}.module-geohunter-home svg{width:32px;height:32px}.module-geohunter-title small{font-size:9px}.module-geohunter-actions{gap:6px}.module-geohunter-actions .app-header-system{display:none}}
+@media(max-width:390px){.module-geohunter-title small{display:none}}
+</style>
 </head>
 <body>
-<header class="osint-header app-header"><div class="osint-header-inner scan-line"><div class="osint-logo"><a href="/" style="color:inherit;text-decoration:none">◎</a></div><div class="osint-title"><h1><a href="/" style="text-decoration:none;color:inherit"><span class="accent">OSINT</span><span class="dim">Panel</span></a></h1><p>Phone Number Intelligence · Пассивный анализ</p></div></div></header>
+<header class="module-geohunter-header">
+<a class="module-geohunter-home" href="/" aria-label="На главную"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a>
+<div class="module-geohunter-title"><strong>PHONE INTELLIGENCE</strong><small>Анализ номера · Технические метаданные · Публичные упоминания</small></div>
+<div class="module-geohunter-actions app-header-right"><span class="app-header-system" id="header-system">LOCAL</span></div>
+</header>
 <main class="main osint-main phone-page">
 <section class="phone-hero" aria-labelledby="phone-title">
 <div class="ph-kicker">TELECOM INTELLIGENCE / NUMBERING PLAN</div><h2 id="phone-title">Phone <span>Intelligence</span></h2>
