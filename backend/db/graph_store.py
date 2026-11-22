@@ -277,6 +277,32 @@ def _clean_provenance(raw):
             result["confidence"] = round(confidence, 3)
     except (TypeError, ValueError):
         pass
+    history = raw.get("history")
+    if isinstance(history, list):
+        clean_history = []
+        for item in history[-50:]:
+            if not isinstance(item, dict):
+                continue
+            entry = {}
+            for key, limit in (("observed_at", 80), ("source", 120), ("tool_id", 80), ("evidence", 1000)):
+                value = item.get(key)
+                if isinstance(value, str) and value.strip():
+                    entry[key] = value.strip()[:limit]
+            try:
+                score = float(item.get("confidence"))
+                if 0 <= score <= 1:
+                    entry["confidence"] = round(score, 3)
+            except (TypeError, ValueError):
+                pass
+            url = item.get("source_url")
+            if isinstance(url, str) and url.strip():
+                parsed = urlparse(url.strip())
+                if parsed.scheme in {"http", "https"} and parsed.netloc:
+                    entry["source_url"] = url.strip()[:1000]
+            if entry:
+                clean_history.append(entry)
+        if clean_history:
+            result["history"] = clean_history
     return result
 
 
@@ -383,8 +409,20 @@ def _merge_node_details(existing, incoming):
                 parts.append(clean)
     return "\\n".join(parts)[:1200]
 
+def _provenance_snapshot(value):
+    """Create a compact, timestamped record of one evidence observation."""
+    if not isinstance(value, dict):
+        return None
+    keys = ("source", "tool_id", "evidence", "source_url", "confidence")
+    if not any(value.get(key) not in (None, "") for key in keys):
+        return None
+    snapshot = {key: value[key] for key in keys if key in value}
+    snapshot["observed_at"] = value.get("observed_at") or datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return snapshot
+
+
 def _merge_provenance(existing, incoming):
-    """Keep distinct source/evidence strings when the same graph item is rediscovered."""
+    """Merge provenance and append a history entry when new evidence is observed."""
     old = existing if isinstance(existing, dict) else {}
     new = incoming if isinstance(incoming, dict) else {}
     merged = dict(old)
@@ -402,7 +440,30 @@ def _merge_provenance(existing, incoming):
     for key in ("source_url", "observed_at", "confidence"):
         if key in new:
             merged[key] = new[key]
+
+    history = list(old.get("history") or [])[-50:]
+    if not history:
+        previous = _provenance_snapshot(old)
+        if previous:
+            history.append(previous)
+    latest = _provenance_snapshot(new)
+    if latest:
+        signature = lambda item: tuple((key, item.get(key)) for key in ("observed_at", "source", "tool_id", "evidence", "source_url", "confidence"))
+        if not history or signature(history[-1]) != signature(latest):
+            history.append(latest)
+    if history:
+        merged["history"] = history[-50:]
     return merged
+
+
+def _ensure_edge_history(provenance):
+    """Seed history for a newly stored edge without changing its current metadata."""
+    value = dict(provenance or {})
+    if not value.get("history"):
+        snapshot = _provenance_snapshot(value)
+        if snapshot:
+            value["history"] = [snapshot]
+    return value
 
 
 def merge_graph_data(payload, investigation_id=None):
@@ -468,7 +529,7 @@ def merge_graph_data(payload, investigation_id=None):
             key = (source, target, label.casefold())
             if key not in edge_index:
                 edge_index[key] = len(edges)
-                edges.append({"source": source, "target": target, "label": label, "provenance": dict(edge.get("provenance") or {})})
+                edges.append({"source": source, "target": target, "label": label, "provenance": _ensure_edge_history(edge.get("provenance"))})
             elif edge.get("provenance"):
                 existing_edge = edges[edge_index[key]]
                 existing_edge["provenance"] = _merge_provenance(existing_edge.get("provenance"), edge["provenance"])
