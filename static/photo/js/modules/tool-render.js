@@ -108,10 +108,10 @@ export function getToolCardSummary(id, d) {
 }
 
 const ADDR_FIELDS = [
-  ['road', 'Улица'], ['house_number', 'Дом'], ['suburb', 'Район'],
-  ['city_district', 'Городской район'], ['city', 'Город'], ['town', 'Город'],
-  ['village', 'Населённый пункт'], ['state', 'Регион'], ['country', 'Страна'],
-  ['postcode', 'Индекс'],
+  ['road', '🛣️ Улица'], ['house_number', '🏠 Дом'], ['suburb', '📍 Район'],
+  ['city_district', '🏘️ Городской район'], ['city', '🏙️ Город'], ['town', '🏙️ Город'],
+  ['village', '🏡 Населённый пункт'], ['state', '🗺️ Регион'], ['country', '🌍 Страна'],
+  ['postcode', '📮 Индекс'],
 ];
 
 function formatAddressRows(addr) {
@@ -137,7 +137,7 @@ function renderLocationMapBlock(gps) {
   const yMaps = gps.yandexMapsUrl || `https://yandex.ru/maps/?pt=${lon},${lat}&z=15&l=map`;
   const osm = gps.openStreetMapUrl || `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}`;
   return `<div class="gps-box gps-box-map-slot geo-location-map-card">
-    <div class="geo-location-map-heading"><span class="gps-coord-key">GEOINT / WGS84</span><span class="geo-location-map-status">GPS координаты</span></div>
+    <div class="geo-location-map-heading"><span class="gps-coord-key">🛰️ GEOINT / WGS84</span><span class="geo-location-map-status">📡 GPS координаты</span></div>
     <div class="gps-map photo-cyber-map photo-map--exif" aria-label="Карта местоположения"><div id="${mapId}" class="photo-leaflet-root"></div></div>
     <div class="geo-map-toolbar">
       <span class="gps-coord-val">${lat6}, ${lon6}</span>
@@ -174,7 +174,7 @@ function renderLocationAddressCol(gps) {
   }
   return `<section class="gps-box gps-box--col geo-address-card">
     <div class="geo-address-card-head">
-      <div><p class="gps-address-title">Определённое местоположение</p><span class="geo-address-source">${esc(sourceLabel)}</span></div>
+      <div><p class="gps-address-title">🌐 Определённое местоположение</p><span class="geo-address-source">🔎 Источник: ${esc(sourceLabel)}</span></div>
       <span class="geo-address-state">${status}</span>
     </div>
     ${fullAddress ? `<div class="geo-address-primary">${esc(fullAddress)}</div>` : ''}
