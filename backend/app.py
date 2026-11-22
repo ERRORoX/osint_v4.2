@@ -1022,10 +1022,16 @@ def evidence_center_module_assets(filename):
 
 @app.route("/api/evidence", methods=["GET", "POST"])
 def api_evidence():
+    """Evidence is scoped to the active investigation unless an explicit ID is supplied."""
     try:
+        active_id = list_investigations().get("active_id")
         if request.method == "GET":
-            return jsonify(list_evidence(request.args.get("investigation_id")))
-        return jsonify(create_evidence(request.get_json(silent=True) or {})), 201
+            investigation_id = request.args.get("investigation_id") or active_id
+            return jsonify(list_evidence(investigation_id))
+        data = request.get_json(silent=True) or {}
+        if not data.get("investigation_id"):
+            data["investigation_id"] = active_id
+        return jsonify(create_evidence(data)), 201
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
