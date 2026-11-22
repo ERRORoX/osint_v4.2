@@ -173,6 +173,54 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 self.assertEqual(history[1]["confidence"], 0.95)
                 self.assertEqual(updated["edges"][0]["provenance"]["confidence"], 0.95)
 
+    def test_graph_snapshots_compare_added_removed_and_changed_items(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                first = {
+                    "nodes": [
+                        {"id": "domain:root", "type": "domain", "label": "example.org"},
+                        {"id": "ip:old", "type": "ip", "label": "203.0.113.10"},
+                    ],
+                    "edges": [{
+                        "source": "domain:root", "target": "ip:old", "label": "DNS A",
+                        "provenance": {"source": "DNS", "tool_id": "dnsx", "evidence": "old A record", "confidence": 0.7},
+                    }],
+                }
+                graph_store.replace_graph_data(first)
+                unavailable = graph_store.get_graph_changes()
+                self.assertFalse(unavailable["available"])
+
+                second = {
+                    "nodes": [
+                        {"id": "domain:root", "type": "domain", "label": "example.org"},
+                        {"id": "ip:new", "type": "ip", "label": "203.0.113.20"},
+                    ],
+                    "edges": [{
+                        "source": "domain:root", "target": "ip:new", "label": "DNS A",
+                        "provenance": {"source": "Passive DNS", "tool_id": "passive-dns", "evidence": "new A record", "confidence": 0.95},
+                    }],
+                }
+                graph_store.replace_graph_data(second)
+                changes = graph_store.get_graph_changes()
+                self.assertTrue(changes["available"])
+                self.assertEqual(changes["summary"]["added_nodes"], 1)
+                self.assertEqual(changes["summary"]["removed_nodes"], 1)
+                self.assertEqual(changes["summary"]["added_edges"], 1)
+                self.assertEqual(changes["summary"]["removed_edges"], 1)
+
+    def test_graph_snapshots_ignore_layout_only_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                graph = {"nodes": [{"id": "domain:root", "type": "domain", "label": "example.org", "x": 10, "y": 20}], "edges": []}
+                graph_store.replace_graph_data(graph)
+                moved = {"nodes": [{"id": "domain:root", "type": "domain", "label": "example.org", "x": 300, "y": 400}], "edges": []}
+                graph_store.replace_graph_data(moved)
+                changes = graph_store.get_graph_changes()
+                self.assertFalse(changes["available"])
+                self.assertEqual(len(changes["snapshots"]), 1)
+
     def test_preserves_wide_graph_coordinates(self):
         with tempfile.TemporaryDirectory() as directory:
             db_path = str(Path(directory) / "graph.sqlite3")
