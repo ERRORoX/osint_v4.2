@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from flask import Flask
 
-from config import settings
+from .config import settings
 
 try:
     from flask_limiter import Limiter
