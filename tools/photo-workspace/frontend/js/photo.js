@@ -72,6 +72,7 @@ let uploadFileName = null;
 let running = new Set(), doneSet = new Set(), errSet = new Set(), collapsedSet = new Set();
 let results = {}, searchResults = [], reverseLinks = null;
 let collectionCompareResult = null;
+let photoForensicsData = null;
 
 // EXIF: расширенный режим (ExifTool); геокод адреса по GPS — всегда (Nominatim), отдельная кнопка не нужна
 let exifAdvanced = true;
@@ -603,7 +604,7 @@ async function runWebSearch(analysisText) {
 async function runAllParallel() {
   if (!hasImg()) return;
   // Reset
-  results={}; searchResults=[]; reverseLinks=null;
+  results={}; searchResults=[]; reverseLinks=null; photoForensicsData = null;
   running=new Set(); doneSet=new Set(); errSet=new Set(); collapsedSet=new Set();
   render();
 
@@ -653,6 +654,7 @@ async function runPhotoForensics() {
     const data = await response.json();
     if (!response.ok || !data.success) throw new Error(data.error || "Ошибка анализа");
     renderPhotoForensics(data);
+  renderPhotoIntelGraph();
   } catch (error) {
     if (area) area.innerHTML = '<p class="photo-compare-error">' + esc(error.message) + '</p>';
   } finally {
@@ -661,6 +663,7 @@ async function runPhotoForensics() {
 }
 
 function renderPhotoForensics(data) {
+  photoForensicsData = data;
   const area = document.getElementById("photoForensicsResults");
   if (!area) return;
   const channelCards = ["red", "green", "blue"].map(name => {
@@ -780,6 +783,7 @@ function onFile(f) {
 function clearAll() {
   imgSrc=null; imgB64=null; imgUrl='';
   uploadFileName=null;
+  photoForensicsData = null;
   results={}; searchResults=[]; reverseLinks=null;
   running=new Set(); doneSet=new Set(); errSet=new Set(); collapsedSet=new Set();
   render();
@@ -1673,6 +1677,17 @@ function buildPhotoIntelGraph() {
     });
   }
 
+  const forensic = photoForensicsData;
+  if (forensic && forensic.success) {
+    const summary = [
+      forensic.ela?.available ? 'ELA JPEG: доступен' : 'ELA: недоступен',
+      forensic.high_frequency_residual?.mean != null ? 'Шумовой остаток: ' + forensic.high_frequency_residual.mean : '',
+      forensic.image?.format ? 'Формат: ' + forensic.image.format : ''
+    ].filter(Boolean).join(' · ');
+    const n = add('forensics-summary', 'metadata', 'Forensic indicators', summary, 'Image Forensics', 'metadata');
+    edge(root, n, 'локальный анализ');
+  }
+
   const collection = collectionCompareResult;
   if (collection && !collection.error) {
     const collectionNodes = new Map();
@@ -1744,7 +1759,7 @@ function renderPhotoIntelGraph() {
       '<text x="' + p.x + '" y="' + (p.y + 34) + '" text-anchor="middle">' + esc(node.label.length > 25 ? node.label.slice(0, 24) + '…' : node.label) + '</text></g>';
   }).join('');
   host.innerHTML = '<svg class="photo-graph-svg" viewBox="0 0 1000 640" role="img" aria-label="Граф технических связей">' + edges + nodeSvg + '</svg>';
-  const selected = photoGraphModel.nodes.find(node => node.id === photoGraphSelected) || model.nodes[0];
+  const selected = model.nodes.find(node => node.id === photoGraphSelected) || model.nodes[0];
   if (selected) {
     photoGraphSelected = selected.id;
     const details = document.getElementById('photoGraphDetails');
