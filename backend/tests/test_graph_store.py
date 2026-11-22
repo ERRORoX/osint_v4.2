@@ -73,6 +73,34 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 self.assertEqual(moved_root["y"], 222)
                 self.assertEqual(len(moved["nodes"]), 3)
 
+    def test_www_subdomain_is_distinct_from_parent_domain(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                saved = graph_store.merge_graph_data({
+                    "nodes": [
+                        {"id": "domain:root", "type": "domain", "label": "imei.tj"},
+                        {"id": "domain:www", "type": "domain", "label": "www.imei.tj"},
+                        {"id": "domain:api", "type": "domain", "label": "api.imei.tj"},
+                        {"id": "domain:wwwapi", "type": "domain", "label": "www.api.imei.tj"},
+                    ],
+                    "edges": [
+                        {"source": "domain:root", "target": "domain:www", "label": "поддомен"},
+                        {"source": "domain:root", "target": "domain:api", "label": "поддомен"},
+                        {"source": "domain:root", "target": "domain:wwwapi", "label": "поддомен"},
+                    ],
+                })
+                labels = {node["label"] for node in saved["nodes"]}
+                self.assertEqual(labels, {"imei.tj", "www.imei.tj", "api.imei.tj", "www.api.imei.tj"})
+                self.assertEqual(len(saved["nodes"]), 4)
+                self.assertEqual(len(saved["edges"]), 3)
+
+                repeated = graph_store.merge_graph_data({
+                    "nodes": [{"id": "domain:www", "type": "domain", "label": "www.imei.tj"}],
+                    "edges": [],
+                })
+                self.assertEqual(len(repeated["nodes"]), 4)
+
     def test_preserves_wide_graph_coordinates(self):
         with tempfile.TemporaryDirectory() as directory:
             db_path = str(Path(directory) / "graph.sqlite3")
