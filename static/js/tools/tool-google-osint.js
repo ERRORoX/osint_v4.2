@@ -234,7 +234,7 @@ export function initPanel(container) {
     // Convert Holehe [+] lines into distinct service nodes; never create one node per raw output line.
     const holeheOutput = String(scan.results?.holehe?.output || "");
     const serviceDomains = [...new Set(
-      [...holeheOutput.matchAll(/^\\s*\\[\\+\\]\\s+((?:[a-z0-9-]+\\.)+[a-z]{2,})\\s*$/gim)]
+      [...holeheOutput.matchAll(/^\s*\[\+\]\s+((?:[a-z0-9-]+\.)+[a-z]{2,})\s*$/gim)]
         .map(match => match[1].toLowerCase().replace(/^www\\./, ""))
     )];
     const knownServices = {
@@ -260,7 +260,7 @@ export function initPanel(container) {
         .replace(/[-_]+/g, " ").replace(/\\b\\w/g, ch => ch.toUpperCase());
       const serviceProvenance = {
         source: "Holehe",
-        tool_id: "holehe-service",
+        tool_id: "holehe-service", source_url: "https://" + serviceDomain,
         observed_at: now,
         evidence: "Holehe вывел [+] для домена сервиса. Это сигнал возможной регистрации email, а не подтверждение активного аккаунта или личности.",
         confidence: 0.6
