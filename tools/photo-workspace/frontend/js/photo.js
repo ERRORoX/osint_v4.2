@@ -217,25 +217,57 @@ function mountPhotoCyberMap(containerId, lat, lon, slot) {
   });
 }
 
-function initPhotoCyberMaps() {
-  const panel = document.getElementById('photoLocationPanel');
-  const host = document.getElementById('photoLocationMaps');
-  const status = document.getElementById('photoLocationStatus');
-  if (!panel || !host) return;
-  const ex = results.exif;
-  const gps = ex?.gps && typeof ex.gps.latitude === 'number' && typeof ex.gps.longitude === 'number' ? ex.gps : null;
-  const est = results.geolocate?.estimatedLocation;
-  const estimated = est && typeof est.latitude === 'number' && typeof est.longitude === 'number' ? est : null;
-  const cards = [];
-  if (gps) cards.push({ id:'photo-leaflet-exif', slot:'exif', title:'GPS из EXIF', subtitle:gps.latitude.toFixed(6) + ', ' + gps.longitude.toFixed(6), lat:gps.latitude, lon:gps.longitude, links:[['Google Maps',gps.googleMapsUrl],['Яндекс Карты',gps.yandexMapsUrl],['OpenStreetMap',gps.openStreetMapUrl]].filter(x => x[1]) });
-  if (estimated) cards.push({ id:'photo-leaflet-geo', slot:'geo', title:'Оценённая геолокация', subtitle:[est.city,est.region,est.country].filter(Boolean).join(', ') || (est.latitude.toFixed(4) + ', ' + est.longitude.toFixed(4)), lat:est.latitude, lon:est.longitude, confidence:est.confidence });
-  panel.hidden = cards.length === 0;
-  if (!cards.length) { host.innerHTML = ''; if (status) status.textContent = 'Координаты не обнаружены'; return; }
-  host.innerHTML = cards.map(c => '<article class="photo-location-card"><div class="photo-location-card-head"><div><h3>' + esc(c.title) + '</h3><p>' + esc(c.subtitle) + '</p></div>' + (c.confidence != null ? confBadge(c.confidence) : '') + '</div><div class="gps-map photo-cyber-map ' + (c.slot === 'geo' ? 'photo-map--geo' : 'photo-map--exif') + '"><div id="' + c.id + '" class="photo-leaflet-root"></div></div>' + (c.links.length ? '<div class="gps-links">' + c.links.map(x => '<a href="' + esc(x[1]) + '" target="_blank" rel="noopener">' + esc(x[0]) + '</a>').join('') + '</div>' : '') + '</article>').join('');
-  if (status) status.textContent = cards.length + (cards.length === 1 ? ' источник координат' : ' источника координат');
-  cards.forEach(c => mountPhotoCyberMap(c.id,c.lat,c.lon,c.slot));
+function renderPhotoLocationDetails() {
+  const host = document.getElementById('photoLocationDetails');
+  if (!host) return;
+  if (!hasImg()) { host.innerHTML = ''; return; }
+  const ex = results.exif || {};
+  const gps = ex.gps && typeof ex.gps.latitude === 'number' && typeof ex.gps.longitude === 'number' ? ex.gps : null;
+  const camera = ex.camera || {}, software = ex.software || {};
+  const est = results.geolocate && results.geolocate.estimatedLocation || null;
+  const rows = [];
+  const add = (label, value) => { if (value != null && String(value).trim() !== '') rows.push('<div class="photo-location-detail-row"><span>' + esc(label) + '</span><strong>' + esc(String(value)) + '</strong></div>'); };
+  if (gps) {
+    add('Широта (Latitude / X)', gps.latitude.toFixed(6));
+    add('Долгота (Longitude / Y)', gps.longitude.toFixed(6));
+    if (gps.altitude != null) add('Высота (Altitude / Z)', gps.altitude + ' м');
+    add('Система координат', 'WGS84 · EXIF GPS');
+    add('Адрес', gps.display_name);
+    const addr = gps.address && typeof gps.address === 'object' ? gps.address : {};
+    add('Страна', _addrPick(addr, 'country'));
+    add('Регион', _addrPick(addr, 'state', 'region'));
+    add('Город / населённый пункт', _addrPick(addr, 'city', 'town', 'village', 'municipality', 'county', 'state_district'));
+    add('Район', _addrPick(addr, 'suburb', 'city_district', 'quarter', 'neighbourhood', 'district', 'borough'));
+    add('Улица', _addrPick(addr, 'road', 'pedestrian', 'residential', 'path'));
+    add('Дом', _addrPick(addr, 'house_number'));
+    add('Почтовый индекс', _addrPick(addr, 'postcode'));
+  } else add('GPS / XYZ', 'В EXIF координаты не обнаружены');
+  add('Производитель', camera.Make);
+  add('Модель камеры', camera.Model);
+  add('Программное обеспечение', software.Software);
+  add('Дата съёмки', primaryExifDateTime(ex.dates));
+  if (est && (est.city || est.region || est.country)) add('Оценённое местоположение', [est.city, est.region, est.country].filter(Boolean).join(', '));
+  if (est && est.confidence != null) add('Уверенность оценки', est.confidence);
+  host.innerHTML = '<div class="photo-location-details-head"><h3>GPS / XYZ и данные изображения</h3><span>EXIF · геокодирование</span></div>' + (rows.length ? '<div class="photo-location-details-grid">' + rows.join('') + '</div>' : '<p class="photo-location-empty">Метаданные местоположения и камеры отсутствуют.</p>');
 }
 
+function initPhotoCyberMaps() {
+  const panel = document.getElementById('photoLocationPanel'), host = document.getElementById('photoLocationMaps'), status = document.getElementById('photoLocationStatus');
+  if (!panel || !host) return;
+  const ex = results.exif;
+  const gps = ex && ex.gps && typeof ex.gps.latitude === 'number' && typeof ex.gps.longitude === 'number' ? ex.gps : null;
+  const est = results.geolocate && results.geolocate.estimatedLocation;
+  const estimated = est && typeof est.latitude === 'number' && typeof est.longitude === 'number' ? est : null;
+  const cards = [];
+  if (gps) cards.push({id:'photo-leaflet-exif',slot:'exif',title:'Карта по GPS из EXIF',subtitle:gps.latitude.toFixed(6)+', '+gps.longitude.toFixed(6),lat:gps.latitude,lon:gps.longitude,links:[['Google Maps',gps.googleMapsUrl],['Яндекс Карты',gps.yandexMapsUrl],['OpenStreetMap',gps.openStreetMapUrl]].filter(x=>x[1])});
+  if (estimated) cards.push({id:'photo-leaflet-geo',slot:'geo',title:'Оценённое местоположение',subtitle:[est.city,est.region,est.country].filter(Boolean).join(', ') || (est.latitude.toFixed(4)+', '+est.longitude.toFixed(4)),lat:est.latitude,lon:est.longitude,confidence:est.confidence,links:[]});
+  panel.hidden = !hasImg();
+  if (!cards.length) { host.innerHTML = '<div class="photo-location-map-empty">Координаты пока не обнаружены. Карта появится, если GPS найдётся в EXIF или будет получена оценка местоположения.</div>'; if(status) status.textContent='Нет координат'; renderPhotoLocationDetails(); return; }
+  host.innerHTML = cards.map(c => '<article class="photo-location-card"><div class="photo-location-card-head"><div><h3>'+esc(c.title)+'</h3><p>'+esc(c.subtitle)+'</p></div>'+(c.confidence!=null?confBadge(c.confidence):'')+'</div><div class="gps-map photo-cyber-map '+(c.slot==='geo'?'photo-map--geo':'photo-map--exif')+'"><div id="'+c.id+'" class="photo-leaflet-root"></div></div>'+(c.links.length?'<div class="gps-links">'+c.links.map(x=>'<a href="'+esc(x[1])+'" target="_blank" rel="noopener">'+esc(x[0])+'</a>').join('')+'</div>':'')+'</article>').join('');
+  if(status) status.textContent=cards.length+(cards.length===1?' карта':' карты');
+  cards.forEach(c=>mountPhotoCyberMap(c.id,c.lat,c.lon,c.slot));
+  renderPhotoLocationDetails();
+}
 /* ── Icons (SVG strings) ── */
 const IC = {
   camera:'<svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
@@ -837,6 +869,7 @@ function render() {
   const forensicHint = document.getElementById("photoForensicsHint");
   if (forensicHint) forensicHint.textContent = imgB64 ? "Файл загружен. Нажмите «Запустить анализ», чтобы начать обработку." : "Загрузите изображение в основную рабочую область. Анализ запускается только по вашему действию.";
   renderMain();
+  renderPhotoLocationDetails();
   queueMicrotask(() => initPhotoCyberMaps());
   renderCollectionCompare();
 }
@@ -1040,20 +1073,9 @@ function renderContent(id, d) {
         html += `<div class="tag-list">${exif.privacy.map(x=>`<span class="tag" style="border-color:rgba(239,68,68,0.2);color:var(--red)">${esc(x)}</span>`).join('')}</div>`;
       }
 
-      html += renderExifGpsMapBlock(exif);
-
       html += `<div class="exif-side-by-side">`;
       html += `<div class="exif-col">`;
-      html += `<div class="section-label" style="color:var(--text3);margin-top:10px">Камера</div>`;
       html += `<div class="exif-meta-box">`;
-      html += metaRowsKeys(exif.camera, ['Make', 'Model']);
-
-      const dt = primaryExifDateTime(exif.dates);
-      html += `<div class="section-label" style="color:var(--text3);margin-top:10px">Дата и время</div>`;
-      html += dt
-        ? `<div class="meta-row"><span class="meta-key">Снято (EXIF)</span><span class="meta-val">${esc(dt)}</span></div>`
-        : '<p style="color:var(--text4);font-size:11px">—</p>';
-
       if (exif.shooting && Object.keys(exif.shooting).length) {
         html += `<div class="section-label" style="color:var(--text3);margin-top:10px">Параметры съёмки</div>`;
         html += Object.entries(exif.shooting).map(([k, v]) => {
@@ -1061,9 +1083,6 @@ function renderContent(id, d) {
           return `<div class="meta-row"><span class="meta-key">${esc(lab)}</span><span class="meta-val">${esc(formatShootVal(v))}</span></div>`;
         }).join('');
       }
-
-      html += `<div class="section-label" style="color:var(--text3);margin-top:10px">ПО</div>`;
-      html += metaRowsKeys(exif.software, ['Software']);
 
       const copy = exif.software;
       if (copy && (copy.Artist || copy.Copyright)) {
@@ -1073,9 +1092,6 @@ function renderContent(id, d) {
 
       html += `</div>`; /* exif-meta-box */
       html += `</div>`; /* exif-col */
-      html += `<div class="exif-col">`;
-      html += renderExifAddressBlock(exif);
-      html += `</div>`;
       html += `</div>`;
 
       html += renderExifFileBlock(exif);
