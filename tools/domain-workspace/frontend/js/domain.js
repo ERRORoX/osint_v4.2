@@ -138,7 +138,7 @@ function buildReportData() {
       stats: r.stats || null,
     };
   });
-  const indicatorsByTool = tools.map((t) => extractIndicators(domain, t.output));
+  const indicatorsByTool = tools.map((t) => extractIndicators(domain, t.output, t.id));
   const all = { subs: new Set(), ips: new Set(), emails: new Set(), urls: new Set() };
   indicatorsByTool.forEach((x) => {
     x.subs.forEach((v) => all.subs.add(v));
@@ -356,7 +356,7 @@ function buildDomainGraphPayload(rep) {
 
   const indicators = { subdomains: new Set(), ips: new Set(), emails: new Set() };
   successfulTools.forEach((tool) => {
-    const parsed = extractIndicators(rootDomain, tool.output || "");
+    const parsed = extractIndicators(rootDomain, tool.output || "", tool.id);
     parsed.subs.forEach((value) => indicators.subdomains.add(String(value).toLowerCase()));
     parsed.ips.forEach((value) => indicators.ips.add(String(value)));
     parsed.emails.forEach((value) => indicators.emails.add(String(value).toLowerCase()));
@@ -400,9 +400,38 @@ function buildDomainGraphPayload(rep) {
   return { nodes, edges };
 }
 
+function graphNodeIdentity(node) {
+  const type = String(node?.type || "").trim().toLowerCase();
+  let label = String(node?.label || "").trim().toLowerCase();
+  if (type === "domain") label = label.replace(/\\.+$/, "").replace(/^www\\./, "");
+  return type + ":" + label;
+}
+
+function graphEdgeIdentity(edge, nodesById) {
+  const source = nodesById.get(String(edge?.source || "")) || "id:" + String(edge?.source || "");
+  const target = nodesById.get(String(edge?.target || "")) || "id:" + String(edge?.target || "");
+  const label = String(edge?.label || "Связь").trim().toLowerCase();
+  return source + "|" + target + "|" + label;
+}
+
 async function persistReportToGraph(rep) {
   const graph = buildDomainGraphPayload(rep);
-  if (!graph.nodes.length) return { nodes: 0, edges: 0 };
+  const beforeResponse = await fetch(API + "/graph", {
+    headers: { Accept: "application/json" },
+  });
+  const beforeData = await beforeResponse.json().catch(() => ({}));
+  if (!beforeResponse.ok) throw new Error(beforeData.error || "Не удалось прочитать текущую карту связей.");
+
+  const beforeNodes = Array.isArray(beforeData.nodes) ? beforeData.nodes : [];
+  const beforeEdges = Array.isArray(beforeData.edges) ? beforeData.edges : [];
+  const beforeNodeKeys = new Set(beforeNodes.map(graphNodeIdentity));
+  const beforeNodeMap = new Map(beforeNodes.map((node) => [String(node.id), graphNodeIdentity(node)]));
+  const beforeEdgeKeys = new Set(beforeEdges.map((edge) => graphEdgeIdentity(edge, beforeNodeMap)));
+
+  if (!graph.nodes.length) {
+    return { nodes: 0, edges: 0, totalNodes: beforeNodes.length, totalEdges: beforeEdges.length };
+  }
+
   const response = await fetch(API + "/graph/merge", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -410,7 +439,14 @@ async function persistReportToGraph(rep) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || "Не удалось сохранить связи на сервере.");
-  return { nodes: graph.nodes.length, edges: graph.edges.length, totalNodes: (data.nodes || []).length };
+
+  const afterNodes = Array.isArray(data.nodes) ? data.nodes : [];
+  const afterEdges = Array.isArray(data.edges) ? data.edges : [];
+  const afterNodeMap = new Map(afterNodes.map((node) => [String(node.id), graphNodeIdentity(node)]));
+  const addedNodes = afterNodes.filter((node) => !beforeNodeKeys.has(graphNodeIdentity(node))).length;
+  const addedEdges = afterEdges.filter((edge) => !beforeEdgeKeys.has(graphEdgeIdentity(edge, afterNodeMap))).length;
+
+  return { nodes: addedNodes, edges: addedEdges, totalNodes: afterNodes.length, totalEdges: afterEdges.length };
 }
 
 
@@ -600,11 +636,15 @@ function wireNextSteps(root) {
   });
 }
 
-function extractIndicators(domain_, text) {
+function extractIndicators(domain_, text, toolId = "") {
   const out = String(text || "");
   const low = out.toLowerCase();
   const urls = new Set((out.match(/https?:\/\/[^\s<>"']+/gi) || []).map((u) => u.replace(/[),.;]+$/, "")));
-  const emails = new Set((out.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || []).map((e) => e.toLowerCase()));
+  const emails = new Set(
+    (out.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}/gi) || [])
+      .map((email) => email.toLowerCase())
+      .filter((email) => email !== "cmartorella@edge-security.com")
+  );
   const ips = new Set(out.match(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g) || []);
   const subs = new Set();
   if (domain_) {
@@ -1005,8 +1045,8 @@ function renderMain() {
   }
 
   const toolResults = TOOLS.filter((t) => results[t.id] && selectedTools.has(t.id))
-    .map((t) => ({ toolId: t.id, output: results[t.id]?.output || "", flags: extractIndicators(domain, results[t.id]?.output || "").flags }));
-  const indicatorsByTool = toolResults.map((r) => extractIndicators(domain, r.output));
+    .map((t) => ({ toolId: t.id, output: results[t.id]?.output || "", flags: extractIndicators(domain, results[t.id]?.output || "", t.id).flags }));
+  const indicatorsByTool = toolResults.map((r) => extractIndicators(domain, r.output, r.toolId));
 
   const summaryHtml = renderDomainSummary({ domain, indicatorsByTool, wallSeconds: lastWallSeconds || 0 });
   const indicatorsHtml = renderIndicatorsOverview({ domain, indicatorsByTool });
@@ -1174,7 +1214,7 @@ function renderContent(tool, d) {
 
   h += renderToolParsedTables(tool, d);
 
-  const ind = extractIndicators(domain, d.output);
+  const ind = extractIndicators(domain, d.output, tool.id);
   if (ind.subs.size) h += `<div class="section-label" style="color:var(--violet)">${IC.net} Поддомены</div>${renderTags(ind.subs, "tag-violet")}`;
   if (ind.ips.size) h += `<div class="section-label" style="color:var(--sky)">${IC.pin} IP адреса</div>${renderTags(ind.ips, "tag-sky")}`;
   if (ind.emails.size) h += `<div class="section-label" style="color:var(--amber)">${IC.mail} Emails</div>${renderTags(ind.emails, "tag-amber")}`;
