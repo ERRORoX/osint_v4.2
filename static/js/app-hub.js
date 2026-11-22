@@ -85,7 +85,6 @@ function renderNav(tools){
   {label:"РАЗВЕДКА",ids:["domain-tools","ip-rdap"],cards:["domain-tools","ip-rdap"]},
   {label:"ИДЕНТИФИКАТОРЫ",ids:["username-tools","google-osint"],cards:["username-tools","google-osint"]},
   {label:"МЕДИА",ids:["photo-search","grabcam"],cards:["photo-search","grabcam"]},
-  {label:"АНАЛИЗ",ids:["ai-agent"],cards:["ai-agent"]},
  ];
  const cardById=new Map(HUB_CARDS.map(card=>[card.id,card]));
  const workspaceHrefs={
