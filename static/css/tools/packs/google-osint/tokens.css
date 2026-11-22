@@ -116,3 +116,61 @@
  .email-intel-page .email-footer-note span:last-child{text-align:left}
 }
 @media(prefers-reduced-motion:reduce){.email-intel-page *{transition:none!important}}
+
+
+/* Compact refinement — Email Intelligence */
+.email-intel-page{width:min(1080px,100%);max-width:1080px;padding:12px clamp(10px,1.5vw,18px)}
+.email-intel-page .email-hero{padding:18px 22px;margin-bottom:10px;border-radius:12px;gap:14px}
+.email-hero__identity{gap:12px}
+.email-hero__icon{width:42px;height:42px;flex-basis:42px;border-radius:11px}
+.email-hero__icon svg{width:21px;height:21px}
+.email-hero h1{font-size:23px;margin:4px 0}
+.email-hero p{font-size:11px;line-height:1.5}
+.email-hero__meta{font-size:8px}
+.email-intel-page .email-workspace{margin-bottom:10px;padding:14px 16px;border-radius:11px}
+.email-section-heading{margin-bottom:12px;gap:10px}
+.email-section-heading>div{gap:9px}
+.email-step{width:26px;height:26px;flex-basis:26px;border-radius:7px;font-size:10px}
+.email-section-heading h2{font-size:13px}
+.email-section-heading p{font-size:10px;margin-top:2px}
+.email-scan-form{gap:12px}
+.email-input-wrap{max-width:620px}
+.email-input-wrap>label{font-size:10px;margin-bottom:5px}
+.email-input-control{height:40px;padding:0 10px;gap:8px;border-radius:8px}
+.email-input-control input{font-size:12px!important}
+.email-source-heading strong{font-size:11px}
+.email-source-heading small{font-size:9px}
+.email-intel-page .email-source-options{gap:7px}
+.email-source-option{min-height:52px;padding:8px 10px;gap:8px;border-radius:8px}
+.email-source-option__mark{width:27px;height:27px;flex-basis:27px;border-radius:7px;font-size:11px}
+.email-source-option__copy strong{font-size:10px}
+.email-source-option__copy small{font-size:8px}
+.email-source-option__check{width:13px;height:13px;flex-basis:13px}
+.email-form-bottom{padding-top:10px;gap:10px}
+.email-privacy-note{font-size:9px;max-width:360px}
+.email-intel-page .go-actions{gap:6px}
+.email-intel-page .go-actions .btn{min-height:31px;padding:0 10px;font-size:9px}
+.email-intel-page .email-terminal{min-height:52px;max-height:180px;padding:10px 12px;font-size:10px;line-height:1.55}
+.email-intel-page .email-status{padding:4px 8px;font-size:8px}
+.email-intel-page .go-summary{padding:12px;margin-bottom:8px;border-radius:9px}
+.email-intel-page .go-summary__heading{font-size:12px}
+.email-intel-page .go-summary__address{font-size:12px;margin:5px 0 9px}
+.email-intel-page .go-pill{padding:4px 7px;font-size:9px}
+.email-intel-page .go-source-grid{gap:7px;margin:8px 0}
+.email-intel-page .go-source-status{padding:9px;gap:5px}
+.email-intel-page .go-source-status strong{font-size:10px}
+.email-intel-page .go-source-status__state{font-size:9px}
+.email-intel-page .go-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.email-intel-page .tool-results-card__header{padding:8px 10px;gap:6px}
+.email-intel-page .tool-results-card__title{font-size:10px}
+.email-intel-page .tool-results-card__summary{font-size:9px}
+.email-intel-page .tool-results-card__content{max-height:260px;padding:10px}
+.email-intel-page .tool-results-card__pre{font-size:9px;line-height:1.5}
+.email-intel-page .email-footer-note{padding:3px 2px 10px;font-size:7px}
+@media(max-width:760px){
+ .email-intel-page{padding:9px}
+ .email-intel-page .email-hero{padding:14px;gap:10px}
+ .email-intel-page .email-workspace{padding:12px}
+ .email-intel-page .email-source-options{grid-template-columns:1fr}
+ .email-intel-page .go-cards{grid-template-columns:1fr}
+}
