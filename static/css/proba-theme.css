@@ -446,3 +446,14 @@ header.osint-header.app-header::after {
   .osint-title p { display: none; }
   .osint-header-inner { gap: 8px; }
 }
+
+/* Compact shared OSINT header: GeoHunter proportions */
+header.osint-header.app-header{min-height:76px}
+.osint-header-inner{min-height:76px;padding:9px clamp(16px,2vw,26px);gap:14px}
+.osint-logo svg{width:32px;height:32px}
+.osint-title h1{font-size:1.2rem;line-height:1.15;margin:0}
+.osint-title p{font-size:9px;line-height:1.35;margin:4px 0 0}
+.app-header-right{gap:9px}
+.app-header-user-btn{min-height:36px;padding:5px 9px}
+.app-header-user-icon{width:27px;height:27px}
+@media(max-width:640px){.osint-header-inner{min-height:66px;padding:8px 12px;gap:9px}.osint-title h1{font-size:1rem}.osint-title p{font-size:8px}.osint-logo svg{width:28px;height:28px}}
