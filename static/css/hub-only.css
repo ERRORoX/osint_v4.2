@@ -1321,3 +1321,59 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 @media(prefers-reduced-motion:reduce){
   .dashboard-page .graph-workspace *{transition:none!important}
 }
+
+
+/* Graph composition statistics — compact visual hierarchy and live proportional bars */
+.dashboard-page .graph-composition-panel{
+  display:flex;flex-direction:column;gap:0;padding:14px!important;
+  border:1px solid #263744!important;border-radius:8px!important;
+  background:linear-gradient(150deg,#111b25 0%,#0d1721 100%)!important;
+}
+.dashboard-page .graph-composition-panel .graph-notes-heading{align-items:center;margin-bottom:4px}
+.dashboard-page .graph-composition-panel .graph-eyebrow{color:#8296a5!important;letter-spacing:.12em!important}
+.dashboard-page .graph-composition-panel h3{color:#e6edf3!important;font:650 13px/1.3 var(--oh-font)!important}
+.dashboard-page .graph-composition-live{padding:4px 7px!important;border-color:rgba(22,199,181,.2)!important;background:rgba(22,199,181,.055);color:#72d9ce!important;font:650 8px/1 var(--oh-font)!important}
+.dashboard-page .graph-composition-total{
+  display:flex!important;align-items:flex-end!important;justify-content:space-between!important;gap:10px!important;
+  padding:13px 0 11px!important;border-bottom:0!important;
+}
+.dashboard-page .graph-composition-total>div{display:flex;align-items:baseline;gap:8px;min-width:0}
+.dashboard-page .graph-composition-total strong{color:#e6edf3!important;font:700 31px/1 var(--oh-font)!important;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.dashboard-page .graph-composition-total>div>span{color:#a5b3bd!important;font:550 10px/1.3 var(--oh-font)!important}
+.dashboard-page .graph-composition-total-caption{color:#718391!important;font:400 8px/1.35 var(--oh-font)!important;text-align:right}
+.dashboard-page .graph-composition-distribution{display:flex;gap:3px;width:100%;height:7px;overflow:hidden;border-radius:99px;background:#1a2933}
+.dashboard-page .graph-composition-distribution>span{display:block;min-width:0;border-radius:2px;transition:flex .2s ease}
+.dashboard-page .graph-composition-distribution .person{background:#65a9d9}
+.dashboard-page .graph-composition-distribution .domain{background:#35bbaa}
+.dashboard-page .graph-composition-distribution .ip{background:#d6ad62}
+.dashboard-page .graph-composition-distribution .email{background:#a995d9}
+.dashboard-page .graph-composition-distribution .organization{background:#d88f79}
+.dashboard-page .graph-composition-distribution .phone{background:#8fbf78}
+.dashboard-page .graph-composition-section-label{margin:14px 0 7px;color:#718391;font:650 8px/1 var(--oh-font);letter-spacing:.1em}
+.dashboard-page .graph-composition-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;margin:0!important}
+.dashboard-page .graph-composition-grid>div{
+  display:grid!important;grid-template-columns:7px minmax(0,1fr) auto!important;grid-template-rows:auto 3px!important;
+  align-items:center;gap:6px!important;min-width:0;padding:8px!important;
+  border:1px solid rgba(138,154,170,.13)!important;border-radius:6px!important;background:#0d1721!important;
+}
+.dashboard-page .graph-composition-grid>div>span:nth-child(2){color:#9aabb8!important;font:500 9px/1.2 var(--oh-font)!important}
+.dashboard-page .graph-composition-grid strong{color:#e6edf3!important;font:650 10px/1 var(--oh-font)!important;font-variant-numeric:tabular-nums}
+.dashboard-page .graph-stat-dot{width:6px!important;height:6px!important}
+.dashboard-page .graph-stat-dot.person{background:#65a9d9!important}.dashboard-page .graph-stat-dot.domain{background:#35bbaa!important}.dashboard-page .graph-stat-dot.ip{background:#d6ad62!important}.dashboard-page .graph-stat-dot.email{background:#a995d9!important}.dashboard-page .graph-stat-dot.organization{background:#d88f79!important}.dashboard-page .graph-stat-dot.phone{background:#8fbf78!important}
+.dashboard-page .graph-stat-track{grid-column:1/-1;display:block;height:3px;overflow:hidden;border-radius:99px;background:#1b2932}
+.dashboard-page .graph-stat-track i{display:block;width:0;height:100%;border-radius:99px;background:#718391;transition:width .2s ease}
+.dashboard-page .graph-composition-grid>div:nth-child(1) .graph-stat-track i{background:#65a9d9}
+.dashboard-page .graph-composition-grid>div:nth-child(2) .graph-stat-track i{background:#35bbaa}
+.dashboard-page .graph-composition-grid>div:nth-child(3) .graph-stat-track i{background:#d6ad62}
+.dashboard-page .graph-composition-grid>div:nth-child(4) .graph-stat-track i{background:#a995d9}
+.dashboard-page .graph-composition-grid>div:nth-child(5) .graph-stat-track i{background:#d88f79}
+.dashboard-page .graph-composition-grid>div:nth-child(6) .graph-stat-track i{background:#8fbf78}
+.dashboard-page .graph-composition-footer{margin-top:11px!important;padding:10px 10px!important;border:1px solid rgba(22,199,181,.17)!important;border-radius:6px;background:rgba(22,199,181,.045)!important;color:#9aabb8!important;font:500 9px/1.3 var(--oh-font)!important}
+.dashboard-page .graph-composition-footer strong{color:#72d9ce!important;font:700 16px/1 var(--oh-font)!important;font-variant-numeric:tabular-nums}
+.dashboard-page .graph-composition-hint{margin:9px 0 0!important;color:#718391!important;font:400 8px/1.45 var(--oh-font)!important}
+@media(max-width:760px){
+ .dashboard-page .graph-composition-panel{padding:12px!important}
+ .dashboard-page .graph-composition-total strong{font-size:28px!important}
+ .dashboard-page .graph-composition-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(prefers-reduced-motion:reduce){.dashboard-page .graph-composition-panel *{transition:none!important}}
