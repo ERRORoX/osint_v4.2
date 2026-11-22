@@ -1277,7 +1277,7 @@ def _save_module_findings(module_id, findings):
         if not isinstance(item, dict) or not item.get("value"):
             continue
         try:
-            save_finding({
+            finding = save_finding({
                 "module_id": module_id,
                 "category": item.get("category") or "public_match",
                 "title": item.get("title") or str(item["value"])[:200],
@@ -1291,6 +1291,24 @@ def _save_module_findings(module_id, findings):
                 "confidence": item.get("confidence"),
                 "metadata": item.get("metadata") or {},
             }, active_id)
+            if finding.get("entity_type"):
+                merge_graph_data({
+                    "nodes": [{
+                        "id": f"{finding['entity_type']}:{uuid.uuid4().hex[:24]}",
+                        "type": finding["entity_type"],
+                        "label": finding.get("entity_label") or finding["value"],
+                        "details": finding.get("summary") or finding["title"],
+                        "provenance": {
+                            "source": finding.get("source_name") or module_id,
+                            "tool_id": finding["module_id"],
+                            "source_url": finding.get("source_url"),
+                            "observed_at": finding.get("observed_at"),
+                            "confidence": finding.get("confidence"),
+                            "evidence": finding.get("summary") or finding["title"],
+                        },
+                    }],
+                    "edges": [],
+                }, active_id)
             saved += 1
         except (TypeError, ValueError) as exc:
             app.logger.warning("Could not save %s intelligence finding: %s", module_id, exc)
