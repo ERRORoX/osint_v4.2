@@ -161,6 +161,27 @@ async function handleGhAction(action, el) {
     case 'zoom-img':
       window.open(el.src, '_blank');
       break;
+    case 'copy-text': {
+      const value = el.dataset.copy || '';
+      if (value && navigator.clipboard?.writeText) {
+        try { await navigator.clipboard.writeText(value); el.textContent = 'Скопировано'; }
+        catch (_) { window.prompt('Скопируйте значение:', value); }
+      } else if (value) {
+        window.prompt('Скопируйте значение:', value);
+      }
+      break;
+    }
+    case 'copy-address': {
+      const gps = state.results.exif?.gps || {};
+      const value = gps.display_name || gps.offline_location || '';
+      if (value && navigator.clipboard?.writeText) {
+        try { await navigator.clipboard.writeText(value); el.textContent = 'Скопировано'; }
+        catch (_) { window.prompt('Скопируйте адрес:', value); }
+      } else if (value) {
+        window.prompt('Скопируйте адрес:', value);
+      }
+      break;
+    }
     case 'open-full-map': {
       const lat = parseFloat(el.dataset.lat);
       const lon = parseFloat(el.dataset.lon);
