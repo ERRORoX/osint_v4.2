@@ -44,6 +44,37 @@ class PhotoSearchModuleTests(unittest.TestCase):
         self.assertIn("phash", result["perceptual"])
         self.assertRegex(result["perceptual"]["phash"], r"^phash8_[0-9a-f]{16}$")
 
+    def _encoded_image(self, color="white", size=(16, 12), fmt="PNG"):
+        buffer = io.BytesIO()
+        Image.new("RGB", size, color).save(buffer, format=fmt)
+        return base64.b64encode(buffer.getvalue()).decode("ascii")
+
+    def test_local_compare_detects_exact_duplicates(self):
+        encoded = self._encoded_image()
+        result = self.tool.run({"compare_images": [
+            {"filename": "one.png", "image_base64": encoded},
+            {"filename": "copy.png", "image_base64": encoded},
+        ]})
+        self.assertTrue(result["success"], result.get("error"))
+        self.assertEqual(result["compared"], 2)
+        self.assertEqual(result["exact_match_count"], 1)
+        self.assertEqual(result["matches"][0]["type"], "exact")
+        self.assertIn("локально", result["privacy"])
+
+    def test_local_compare_finds_reencoded_visual_match(self):
+        result = self.tool.run({"compare_images": [
+            {"filename": "one.png", "image_base64": self._encoded_image(fmt="PNG")},
+            {"filename": "reencoded.jpg", "image_base64": self._encoded_image(fmt="JPEG")},
+        ]})
+        self.assertTrue(result["success"], result.get("error"))
+        self.assertEqual(result["visual_match_count"], 1)
+        self.assertEqual(result["matches"][0]["type"], "visual")
+
+    def test_local_compare_rejects_single_image_and_invalid_threshold(self):
+        one = {"filename": "one.png", "image_base64": self._encoded_image()}
+        self.assertFalse(self.tool.run({"compare_images": [one]})["success"])
+        self.assertFalse(self.tool.run({"compare_images": [one, one], "threshold": 99})["success"])
+
     def test_rejects_invalid_base64(self):
         result = self.tool.run({"image_base64": "%%%not-base64%%%"})
         self.assertFalse(result["success"])
