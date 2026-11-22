@@ -63,6 +63,24 @@ class IntelligenceStoreTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "confidence"):
                     intelligence_store.save_finding({**base, "confidence": 2}, active)
 
+    def test_deleting_investigation_cleans_up_its_findings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "intel.sqlite3")
+            factory = lambda: _temporary_connection(path)
+            with patch.object(graph_store, "get_db", factory), patch.object(intelligence_store, "get_db", factory):
+                first = graph_store.list_investigations()["active_id"]
+                second = graph_store.create_investigation("Второе дело")["id"]
+                intelligence_store.save_finding({
+                    "module_id": "domain-search", "title": "Первое", "value": "first.example",
+                }, first)
+                intelligence_store.save_finding({
+                    "module_id": "domain-search", "title": "Второе", "value": "second.example",
+                }, second)
+                graph_store.delete_investigation(first)
+                self.assertEqual(intelligence_store.list_findings(second)["count"], 1)
+                with self.assertRaisesRegex(ValueError, "Расследование не найдено"):
+                    intelligence_store.list_findings(first)
+
     def test_delete_cannot_cross_investigation_boundary(self):
         with tempfile.TemporaryDirectory() as directory:
             path = str(Path(directory) / "intel.sqlite3")
