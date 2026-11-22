@@ -94,6 +94,9 @@ let photoMarkerGeo = null;
 const hasImg = () => !!(imgB64 || imgUrl);
 
 function destroyPhotoLeafletMaps() {
+  photoMapMainMarkers.forEach(marker => { try { marker.remove(); } catch (_) {} });
+  photoMapMainMarkers = [];
+  if (photoMapMain) { try { photoMapMain.remove(); } catch (_) {} photoMapMain = null; }
   if (photoMarkerExif) {
     try { photoMarkerExif.remove(); } catch (_) {}
     photoMarkerExif = null;
