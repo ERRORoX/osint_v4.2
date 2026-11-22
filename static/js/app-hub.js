@@ -589,7 +589,7 @@ async function graphRunChain(node){
    graphExtractEntities(output,node).forEach(entity=>addResult(entity,task.label,task.id));
   }catch(error){errors.push(task.label+": "+(error.message||"ошибка"));}
  }
- const discovered=[...collected.values()];
+ let discovered=[...collected.values()];
  if(node.type==="domain"){
   const ips=discovered.filter(item=>item.type==="ip").slice(0,5);
   for(let i=0;i<ips.length;i++){
@@ -617,6 +617,7 @@ async function graphRunChain(node){
     (dns.records?.AAAA||[]).forEach(ip=>addResult({id:graphStableId("ip:"+ip),type:"ip",label:ip,relation:"AAAA-запись",details:"IPv6-адрес домена email"},"DNS Intelligence","email-domain-analysis"));
    }catch(error){errors.push("DNS: "+(error.message||"ошибка"));}
  }
+ discovered=[...collected.values()];
  const nodes=discovered.map((item,index)=>({id:item.id,type:item.type,label:item.label,details:item.details||"Результат автоматической OSINT-цепочки",x:node.x+150+(index%3)*125,y:node.y+100+Math.floor(index/3)*85,provenance:item.provenance}));
  const edges=discovered.map(item=>({source:node.id,target:item.id,label:relations.get(item.type+":"+item.label.toLowerCase())||"обнаружено",provenance:{source:"Автоматическая OSINT-цепочка",tool_id:item.provenance.tool_id,observed_at:new Date().toISOString(),evidence:item.provenance.evidence}}));
  try{
