@@ -125,6 +125,36 @@ def _ahash(img: Image.Image, size: int = 8) -> str:
     return f"ahash{size}_" + hex(int(bits, 2))[2:].zfill((size * size + 3) // 4)
 
 
+def _phash(img: Image.Image, hash_size: int = 8, highfreq_factor: int = 4) -> str:
+    """Perceptual DCT hash for finding visually similar images."""
+    import math
+
+    size = hash_size * highfreq_factor
+    pixels = list(img.convert("L").resize((size, size), Image.Resampling.LANCZOS).getdata())
+    matrix = [pixels[y * size:(y + 1) * size] for y in range(size)]
+    # Precompute the cosine basis once for this image.
+    basis = [
+        [math.cos((2 * x + 1) * u * math.pi / (2 * size)) for x in range(size)]
+        for u in range(hash_size)
+    ]
+    coeffs = []
+    for v in range(hash_size):
+        for u in range(hash_size):
+            total = 0.0
+            for y in range(size):
+                cy = basis[v][y]
+                row = matrix[y]
+                for x in range(size):
+                    total += row[x] * basis[u][x] * cy
+            coeffs.append(total)
+    # Exclude the DC coefficient from the median so brightness does not
+    # dominate the threshold; retain it in the output bit string.
+    median_values = sorted(coeffs[1:])
+    median = median_values[len(median_values) // 2]
+    bits = "".join("1" if value > median else "0" for value in coeffs)
+    return f"phash{hash_size}_" + hex(int(bits, 2))[2:].zfill((hash_size * hash_size + 3) // 4)
+
+
 def _dhash(img: Image.Image, size: int = 8) -> str:
     g = img.convert("L").resize((size + 1, size))
     px = list(g.getdata())
@@ -386,6 +416,7 @@ class ToolPhotoSearch(ToolBase):
                     "ahash": _ahash(img, 8),
                     "dhash": _dhash(img, 8),
                 }
+                img_for_hash = img.copy()
                 extra = _collect_extra_meta(img, raw)
 
             meta: dict[str, Any] = {
@@ -408,7 +439,7 @@ class ToolPhotoSearch(ToolBase):
                     "entropy_bits_per_byte": entropy,
                     "hint": "Очень высокая энтропия может указывать на шифрование/случайные данные; низкая — на сильное сжатие или простые паттерны.",
                 },
-                "perceptual": phash,
+                "perceptual": {**phash, "phash": _phash(img_for_hash, 8)},
                 "exif": exif,
                 "exif_summary": summary,
                 "gps": gps,
@@ -419,6 +450,7 @@ class ToolPhotoSearch(ToolBase):
             except Exception as ex:
                 out["exiftool"] = {"ok": False, "error": str(ex)}
 
+            img_for_hash.close()
             return out
         except Exception as e:
             return {"success": False, "error": str(e)}
