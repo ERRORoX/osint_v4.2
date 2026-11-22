@@ -15,9 +15,6 @@ export const state = {
   searchResults: [],
   reverseLinks: null,
 
-  shadowParams: { objectHeight: 1, shadowLength: 1.5 },
-  shadowDate: '',
-  shadowMapOpen: false,
 
   exifAdvanced: true,
   exifShowAllTags: false,
@@ -50,8 +47,6 @@ export function resetAnalysis() {
   state.exiftoolFullLoading = false;
   state.exiftoolFullErr = '';
   state.exiftoolFullQuery = '';
-  state.shadowMapOpen = false;
-  state.shadowDate = '';
 }
 
 export function markRunning(id) {
