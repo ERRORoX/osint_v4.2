@@ -488,3 +488,24 @@ body:has(.photo-shell){background:#050b16!important;background-image:radial-grad
 /* Photo page: sidebar intentionally removed; content uses full width. */
 .app-body.osint-body{display:block!important;width:100%;}
 .photo-shell{display:block!important;width:100%!important;max-width:none;flex:1 1 100%;}
+
+/* Standalone Photo Intelligence workspace — no side or global navigation */
+body:has(.photo-shell){min-height:100vh;background:#050b16!important;color:#e7f0fb}
+.osint-header.app-header{position:relative;top:auto;z-index:20;background:rgba(5,12,24,.94)!important;border-bottom:1px solid rgba(76,145,210,.2)!important;backdrop-filter:blur(18px)}
+.osint-header-inner{max-width:none!important;width:100%;height:72px!important;padding:0 clamp(16px,3vw,42px)!important;gap:20px}
+.photo-brand-symbol{width:38px;height:38px;display:grid;place-items:center;border:1px solid rgba(38,163,255,.32);border-radius:12px;background:linear-gradient(145deg,rgba(16,126,220,.2),rgba(6,24,44,.8));color:#53baff}
+.photo-brand-symbol svg{width:20px;height:20px}
+.osint-title h1{font-size:17px!important;letter-spacing:.04em}
+.osint-title p{margin-top:4px!important;font-size:9px!important;letter-spacing:.16em;color:#7e9bb9!important}
+.osint-title p span{color:#35b7ff}
+.app-header-right{margin-left:auto;gap:14px}
+.app-header-system{font-size:10px!important;letter-spacing:.08em;color:#83a4c5!important}
+.app-body.osint-body{display:block!important;width:100%;min-height:calc(100vh - 72px);padding:0}
+.photo-shell{display:block!important;width:100%!important;max-width:1600px!important;margin:0 auto;padding:26px clamp(14px,3vw,42px) 44px!important}
+.upload-section{padding:0!important;margin:0 0 22px!important;border:0!important;background:transparent!important}
+.upload-inner{max-width:none!important}
+.osint-main{width:100%;max-width:none!important;margin:0!important}
+.photo-dashboard-heading{margin-bottom:20px}
+.photo-dashboard-heading h1{letter-spacing:-.035em}
+.photo-tool-category,.photo-main-map-panel,.photo-forensics-section,.photo-quick-actions{border-color:rgba(82,145,203,.18)!important;box-shadow:0 16px 40px rgba(0,0,0,.18)}
+@media(max-width:760px){.osint-header-inner{height:auto!important;min-height:64px;padding:10px 14px!important}.osint-title p{letter-spacing:.08em;font-size:8px!important}.app-header-system{display:none!important}.photo-shell{padding:18px 12px 28px!important}.app-header-right{gap:6px}}
