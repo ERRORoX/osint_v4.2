@@ -272,3 +272,35 @@ header.osint-header.app-header .osint-profile-copy small{display:none!important}
   .dashboard-page .investigation-actions .primary-action,.dashboard-page .investigation-actions .secondary-action{min-height:33px!important;padding:0 10px!important;font-size:9px!important}
   .dashboard-page .hero-meta{gap:9px!important;margin-top:11px!important;padding-top:9px}
 }
+
+
+/* Homepage command-center micro-refinement, v1.2.4 */
+.dashboard-page .investigation-kicker{
+  color:#8293a2!important;font-size:8px!important;letter-spacing:.085em!important;gap:7px!important;
+}
+.dashboard-page .investigation-intro h1{
+  margin-top:11px!important;margin-bottom:7px!important;
+  font-weight:650!important;letter-spacing:-.042em!important;
+}
+.dashboard-page .investigation-intro>p{max-width:570px!important;color:#a2afbb!important}
+.dashboard-page .investigation-actions{margin-top:14px!important;gap:9px!important}
+.dashboard-page .investigation-actions .primary-action,
+.dashboard-page .investigation-actions .secondary-action{min-height:35px!important;padding-inline:13px!important}
+.dashboard-page .hero-meta{
+  gap:0!important;margin-top:14px!important;padding-top:11px!important;
+  color:#82919e!important;font-size:8px!important;letter-spacing:.035em!important;
+}
+.dashboard-page .hero-meta>span{min-height:17px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.dashboard-page .hero-meta>span+span{
+  margin-left:13px;padding-left:13px;border-left:1px solid rgba(132,147,163,.2);
+}
+.dashboard-page .hero-meta>span:last-child b{
+  display:inline-flex;align-items:center;justify-content:center;min-width:23px;height:17px;
+  padding:0 5px;border:1px solid rgba(22,199,181,.2);border-radius:4px;
+  background:rgba(22,199,181,.06);color:#a8dcd5!important;font:600 8px/1 var(--oh-font)!important;
+}
+@media(max-width:560px){
+  .dashboard-page .hero-meta>span+span{margin-left:9px;padding-left:9px}
+  .dashboard-page .investigation-actions .primary-action,
+  .dashboard-page .investigation-actions .secondary-action{min-height:34px!important;padding-inline:11px!important}
+}
