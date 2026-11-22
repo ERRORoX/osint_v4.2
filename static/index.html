@@ -149,39 +149,6 @@
           </aside>
         </div>
 
-        <div class="workspace-bottom-grid">
-            <details class="content-panel saved-materials-panel saved-materials-collapsible" id="saved-materials-panel">
-              <summary class="saved-materials-summary">
-                <span class="saved-materials-summary-title"><span class="eyebrow">CASE MATERIALS</span><strong>Сохранённые материалы</strong></span>
-                <span class="saved-materials-summary-meta"><span class="subtle-label" id="saved-materials-count">0 материалов</span><span class="saved-materials-chevron" aria-hidden="true">⌄</span></span>
-              </summary>
-              <div class="saved-materials-content">
-                <div class="saved-materials-toolbar">
-                  <button type="button" id="saved-materials-export" class="saved-material-export" disabled>Экспорт JSON</button>
-                  <label class="saved-materials-search"><span class="sr-only">Поиск по сохранённым материалам</span><input id="saved-materials-search" type="search" placeholder="Найти в архиве материалов…" autocomplete="off"></label>
-                </div>
-                <p class="saved-materials-note">Результаты, которые вы закрепили в рабочей области инструментов. Хранятся локально в этом браузере.</p>
-                <div id="saved-materials-list" class="saved-materials-list">
-                  <div class="saved-materials-empty">Загрузка сохранённых материалов…</div>
-                </div>
-              </div>
-            </details>
-            <details class="content-panel case-projects-panel case-projects-collapsible" id="case-projects-panel">
-              <summary class="case-projects-summary">
-                <span class="saved-materials-summary-title"><span class="eyebrow">WORKSPACE / ARCHIVE</span><strong>Дела расследований</strong></span>
-                <span class="saved-materials-summary-meta"><span class="subtle-label" id="case-project-count">0 дел</span><span class="saved-materials-chevron" aria-hidden="true">⌄</span></span>
-              </summary>
-              <div class="case-projects-content">
-                <p class="saved-materials-note">Отдельные дела, рабочие заметки и прикреплённые материалы. Данные хранятся локально в этом браузере.</p>
-                <form id="case-project-form" class="case-project-form">
-                  <label class="case-project-field"><span>Название дела</span><input id="case-project-name" name="name" maxlength="100" required placeholder="Например: Проверка домена example.org"></label>
-                  <label class="case-project-field"><span>Исходная заметка (необязательно)</span><textarea id="case-project-note" name="note" rows="2" maxlength="3000" placeholder="Цель, исходные данные, вопросы для проверки…"></textarea></label>
-                  <button type="submit" class="saved-material-export">＋ Создать дело</button>
-                </form>
-                <div id="case-project-list" class="case-project-list"><div class="saved-materials-empty">Пока нет дел. Создайте первое расследование.</div></div>
-              </div>
-            </details>
-        </div>
       </main>
 
       <footer class="dashboard-footer"><span>OSINT PANEL 4.2 <i>|</i> Intelligence Workspace</span><span><i class="footer-dot"></i> Локальная панель <b id="footer-clock">—</b></span></footer>
