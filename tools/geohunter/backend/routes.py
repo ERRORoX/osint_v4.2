@@ -12,12 +12,12 @@ import requests
 from flask import jsonify, redirect, request, Response, send_file, send_from_directory
 from PIL import Image
 
-from config import settings
-from exceptions import ValidationError, ProcessingError
-from modules.reverse_search import build_reverse_response
-from modules.search_queries import build_queries, build_search_results
-from modules.shadow_latitude import compute_shadow_latitude_data
-from services import (
+from .config import settings
+from .exceptions import ValidationError, ProcessingError
+from .modules.reverse_search import build_reverse_response
+from .modules.search_queries import build_queries, build_search_results
+from .modules.shadow_latitude import compute_shadow_latitude_data
+from .services import (
     compute_sun_position,
     exif_has_metadata,
     extract_camera_info,
@@ -28,7 +28,7 @@ from services import (
     extract_software_info,
     process_exif_data,
 )
-from tools import run_tool
+from .tools import run_tool
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,7 @@ def register_routes(app) -> None:
 
     @app.route("/")
     def root():
-        return redirect("/photo/", code=302)
+        return redirect("/geohunter/photo/", code=302)
 
     @app.route("/photo")
     def photo_page_no_slash():
@@ -388,7 +388,7 @@ def register_routes(app) -> None:
 
     @app.route("/api/forensics/shadow-solve", methods=["POST"])
     def api_photo_shadow_solve():
-        from modules.exif_datetime import parse_exif_datetime
+        from .modules.exif_datetime import parse_exif_datetime
 
         data = request.get_json(silent=True) or {}
         try:

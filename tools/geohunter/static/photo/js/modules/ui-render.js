@@ -18,7 +18,6 @@ function patchUploadProgress() {
   const anyRunning = state.running.size > 0;
   const progress = state.doneSet.size + state.errSet.size;
   const status = document.querySelector('.preview-status');
-  const runBtn = document.querySelector('[data-gh="run-all"]');
   const progressWrap = document.querySelector('.progress-wrap');
   if (status) {
     status.textContent = anyRunning
@@ -26,12 +25,6 @@ function patchUploadProgress() {
       : state.doneSet.size
         ? `${state.doneSet.size} из ${TOOLS.length} готово`
         : 'Запуск…';
-  }
-  if (runBtn) {
-    runBtn.disabled = anyRunning;
-    runBtn.innerHTML = anyRunning
-      ? `<span class="spinner">${IC.loader}</span> Анализ…`
-      : `${IC.play} Запустить`;
   }
   if (progressWrap) {
     if (!anyRunning) {
@@ -105,10 +98,6 @@ export function renderUpload() {
         ${state.imgUrl ? `<p class="exif-file-note" style="margin-top:4px">${esc(state.imgUrl)}</p>` : ''}
       </div>
       <div class="preview-actions">
-        <button type="button" class="btn btn-emerald" data-gh="run-all" ${anyRunning ? 'disabled' : ''}>
-          ${anyRunning ? `<span class="spinner">${IC.loader}</span>` : IC.play}
-          ${anyRunning ? 'Анализ…' : 'Запустить'}
-        </button>
         <button type="button" class="btn" data-gh="clear">Сброс</button>
       </div>
     </div>
@@ -129,7 +118,6 @@ function renderCard(tool) {
   const isC = state.collapsedSet.has(tool.id);
   const d = state.results[tool.id];
 
-  if (!isR && !isD && !isE && !d) return '';
 
   const hasSoftErr = isD && d?.error;
   const cls = isR ? 'running' : isD ? (hasSoftErr ? 'done warn' : 'done') : isE ? 'error' : 'idle';
@@ -159,7 +147,7 @@ function renderCard(tool) {
         ${isR ? '<span class="tool-status">анализ...</span>' : ''}
         <div class="tool-actions">
           ${isD ? `<button type="button" class="tool-btn" data-gh="collapse" data-tool="${tool.id}">${isC ? IC.chevDown : IC.chevUp}</button>` : ''}
-          ${isD || isE ? `<button type="button" class="tool-btn" data-gh="retry" data-tool="${tool.id}" ${isR ? 'disabled' : ''}>${IC.retry}</button>` : ''}
+          ${isD || isE ? `<button type="button" class="tool-btn" data-gh="retry" data-tool="${tool.id}" ${isR ? 'disabled' : ''}>${IC.retry}</button>` : !isR ? `<button type="button" class="btn btn-emerald" data-gh="retry" data-tool="${tool.id}">Запустить</button>` : ''}
         </div>
       </div>
       ${content}
@@ -196,10 +184,6 @@ export function renderMain() {
 
   el.innerHTML = `<div>${CATEGORIES.map((cat) => {
     const catTools = TOOLS.filter((t) => t.cat === cat);
-    const hasAny = catTools.some(
-      (t) => state.running.has(t.id) || state.doneSet.has(t.id) || state.errSet.has(t.id) || state.results[t.id]
-    );
-    if (!hasAny) return '';
     const catDone = catTools.filter((t) => state.doneSet.has(t.id)).length;
     const catRunning = catTools.filter((t) => state.running.has(t.id)).length;
     const catErrors = catTools.filter((t) => state.errSet.has(t.id)).length;

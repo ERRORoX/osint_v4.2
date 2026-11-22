@@ -18,6 +18,7 @@ def ensure_deps():
     try:
         import flask  # noqa: F401
         import flask_cors  # noqa: F401
+        import pydantic_settings  # noqa: F401
     except ImportError:
         print("Устанавливаю зависимости проекта...")
         subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"])
@@ -26,9 +27,28 @@ def ensure_deps():
 def run_worker():
     sys.path.insert(0, os.path.join(ROOT, "backend"))
     from app import app
+    import importlib.util
+    import sys as _sys
+    from werkzeug.middleware.dispatcher import DispatcherMiddleware
+    from werkzeug.serving import run_simple
+
+    gh_root = os.path.join(ROOT, "tools", "geohunter")
+    gh_backend = os.path.join(gh_root, "backend")
+    gh_entry = os.path.join(gh_backend, "geohunter_blueprint.py")
+    spec = importlib.util.spec_from_file_location(
+        "osint_geohunter", gh_entry, submodule_search_locations=[gh_backend]
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Не удалось загрузить backend GeoHunter")
+    gh_package = importlib.util.module_from_spec(spec)
+    _sys.modules[spec.name] = gh_package
+    spec.loader.exec_module(gh_package)
+
+    application = DispatcherMiddleware(app, {"/geohunter": gh_package.app})
     port = int(os.environ.get("OSINT_PANEL_PORT", "5000"))
     print("Панель запущена: http://127.0.0.1:{}".format(port))
-    app.run(host="127.0.0.1", port=port, debug=False, use_reloader=False)
+    print("GeoHunter доступен внутри панели: http://127.0.0.1:{}/geohunter/photo/".format(port))
+    run_simple("127.0.0.1", port, application, threaded=True, use_reloader=False)
 
 
 def main():

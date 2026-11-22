@@ -6,11 +6,11 @@ from typing import Any
 
 import requests
 
-from config import settings
-from exceptions import ProcessingError
-from modules.exif_datetime import parse_exif_datetime
-from modules.gps_coords import enrich_gps_dict
-from tools import run_tool
+from .config import settings
+from .exceptions import ProcessingError
+from .modules.exif_datetime import parse_exif_datetime
+from .modules.gps_coords import enrich_gps_dict
+from .tools import run_tool
 
 logger = logging.getLogger(__name__)
 

@@ -87,7 +87,7 @@
   }
 
   async function labelFromServer() {
-    const res = await fetch("/api/ui/host-os", { credentials: "same-origin" });
+    const res = await fetch("/geohunter/api/ui/host-os", { credentials: "same-origin" });
     if (!res.ok) return null;
     const d = await res.json().catch(() => null);
     if (!d || d.error) return null;

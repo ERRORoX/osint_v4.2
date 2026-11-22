@@ -594,3 +594,13 @@ body:has(.photo-shell) .url-input,body:has(.photo-shell) .exiftool-search-input{
  body:has(.photo-shell) .gps-map{height:250px}
  body:has(.photo-shell) .exif-addr-row{grid-template-columns:minmax(92px,34%) 1fr}
 }
+
+
+/* GeoHunter launch card — only on Photo OSINT */
+body:has(.photo-shell) .photo-geohunter-entry{max-width:1600px;margin:0 auto 14px;padding:0 clamp(14px,2.5vw,36px)}
+body:has(.photo-shell) .photo-geohunter-entry a{display:flex;align-items:center;gap:13px;padding:13px 16px;border:1px solid rgba(56,189,248,.25);border-radius:12px;background:linear-gradient(110deg,rgba(10,30,48,.9),rgba(12,18,27,.9));color:#e7edf5;text-decoration:none;transition:border-color .18s,transform .18s}
+body:has(.photo-shell) .photo-geohunter-entry a:hover{border-color:rgba(56,189,248,.65);transform:translateY(-1px)}
+body:has(.photo-shell) .photo-geohunter-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;background:rgba(56,189,248,.12);color:#38bdf8;font:700 12px monospace}
+body:has(.photo-shell) .photo-geohunter-entry strong{display:block;font-size:13px;letter-spacing:.04em}
+body:has(.photo-shell) .photo-geohunter-entry small{display:block;margin-top:3px;color:#8ea0b4;font-size:10px}
+body:has(.photo-shell) .photo-geohunter-arrow{margin-left:auto;color:#38bdf8;font-size:18px}

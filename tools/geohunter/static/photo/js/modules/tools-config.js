@@ -76,15 +76,15 @@ export const TOOLS = [
 export const CATEGORIES = [...new Set(TOOLS.map((t) => t.cat))];
 
 export const OFFLINE_EP = {
-  ocr: '/api/ocr',
-  qr: '/api/qr-barcode',
-  forensics: '/api/forensics/ela',
-  noise: '/api/forensics/noise',
-  shadows: '/api/forensics/shadow-solve',
-  stego: '/api/forensics/stego',
-  faces: '/api/forensics/faces',
-  reverse: '/api/reverse-search',
-  websearch: '/api/search',
+  ocr: '/geohunter/api/ocr',
+  qr: '/geohunter/api/qr-barcode',
+  forensics: '/geohunter/api/forensics/ela',
+  noise: '/geohunter/api/forensics/noise',
+  shadows: '/geohunter/api/forensics/shadow-solve',
+  stego: '/geohunter/api/forensics/stego',
+  faces: '/geohunter/api/forensics/faces',
+  reverse: '/geohunter/api/reverse-search',
+  websearch: '/geohunter/api/search',
 };
 
 export const REVERSE_LABELS = {

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import logging
 import os
-import sys
 
 from flask import Flask
 
@@ -15,13 +14,10 @@ except ImportError:  # pragma: no cover
 _BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 _GH_ROOT = os.path.dirname(_BACKEND_DIR)
 
-if _BACKEND_DIR not in sys.path:
-    sys.path.insert(0, _BACKEND_DIR)
-
-from config import settings
-from middleware import init_middleware
-from routes import register_routes
-from env_check import log_startup_checks
+from .config import settings
+from .middleware import init_middleware
+from .routes import register_routes
+from .env_check import log_startup_checks
 
 logging.basicConfig(level=getattr(logging, settings.log_level), format=settings.log_format)
 
