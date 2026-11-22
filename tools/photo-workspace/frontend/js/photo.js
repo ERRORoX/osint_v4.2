@@ -744,7 +744,7 @@ function renderUpload() {
         </div>
         <div class="preview-info">
           <p class="preview-title">Изображение загружено</p>
-          <p class="preview-status">${anyRunning ? running.size+' инструментов выполняется...' : doneSet.size>0 ? doneSet.size+' из '+TOOLS.length+' завершено' : 'Запуск анализа...'}</p>
+          <p class="preview-status">${anyRunning ? running.size+' инструментов выполняется...' : doneSet.size>0 ? doneSet.size+' из '+ACTIVE_TOOL_COUNT+' доступных операций завершено' : 'Запуск анализа...'}</p>
         </div>
         <div class="preview-actions">
           <button class="btn btn-emerald" onclick="runAllParallel()" ${anyRunning?'disabled':''}>
