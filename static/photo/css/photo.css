@@ -475,3 +475,12 @@ body:has(.photo-shell){background:#050b16!important;background-image:radial-grad
 @media(max-width:1280px){.photo-tool-category .photo-dashboard-tools{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:900px){.photo-tool-category .photo-dashboard-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.photo-tool-category{padding:8px}.photo-tool-category .photo-dashboard-tools{gap:7px}.photo-tool-category .photo-tool-tile{min-height:140px}.photo-tool-category-head h3{font-size:11px}}
+
+/* AI helper is a tool tile in the analysis grid, not a navigation item */
+.photo-ai-assistant-tile{color:inherit;text-decoration:none;border-color:rgba(0,220,166,.42);background:linear-gradient(145deg,rgba(0,70,66,.34),rgba(5,28,39,.96));box-shadow:inset 0 0 22px rgba(0,220,166,.035)}
+.photo-ai-assistant-tile:hover{border-color:#00dca6;box-shadow:0 0 18px rgba(0,220,166,.13)}
+.photo-ai-assistant-tile .photo-tile-icon{color:#12d9b0}
+.photo-ai-assistant-tile .photo-tile-icon svg{stroke:currentColor;fill:none;stroke-width:1.8}
+.photo-ai-assistant-tile h3{color:#eafffa}
+.photo-ai-assistant-tile p{color:#9bbab7}
+.photo-ai-open{padding:5px 9px;border-radius:8px;background:rgba(0,190,145,.18);color:#5cf0c5;font-size:9px;font-weight:650}
