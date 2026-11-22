@@ -231,8 +231,50 @@ export function initPanel(container) {
         return name + ": " + (result.status || "unknown") + " — " + String(result.output || result.error || "без подробностей").slice(0, 260);
       }).join("\\n");
     nodes[0].details = "Email, переданный для проверки.\\n\\nРезультаты инструментов (подробности):\\n" + (sourceSummary || "Источники не вернули результатов.");
-    // Keep the entity graph focused: DNS infrastructure remains in the domain node details.
-    // MX hosts and IPs are not separate identities and should not overwhelm the relationship graph.
+    // Convert Holehe [+] lines into distinct service nodes; never create one node per raw output line.
+    const holeheOutput = String(scan.results?.holehe?.output || "");
+    const serviceDomains = [...new Set(
+      [...holeheOutput.matchAll(/^\\s*\\[\\+\\]\\s+((?:[a-z0-9-]+\\.)+[a-z]{2,})\\s*$/gim)]
+        .map(match => match[1].toLowerCase().replace(/^www\\./, ""))
+    )];
+    const knownServices = {
+      "adobe.com": "Adobe",
+      "duolingo.com": "Duolingo",
+      "freelancer.com": "Freelancer",
+      "replit.com": "Replit",
+      "twitter.com": "X / Twitter",
+      "x.com": "X",
+      "facebook.com": "Facebook",
+      "instagram.com": "Instagram",
+      "linkedin.com": "LinkedIn",
+      "github.com": "GitHub",
+      "dropbox.com": "Dropbox",
+      "spotify.com": "Spotify",
+      "netflix.com": "Netflix",
+      "discord.com": "Discord",
+      "reddit.com": "Reddit"
+    };
+    serviceDomains.forEach(serviceDomain => {
+      const serviceId = makeGraphId("organization", "holehe-service:" + serviceDomain);
+      const serviceName = knownServices[serviceDomain] || serviceDomain.replace(/^www\\./, "").split(".")[0]
+        .replace(/[-_]+/g, " ").replace(/\\b\\w/g, ch => ch.toUpperCase());
+      const serviceProvenance = {
+        source: "Holehe",
+        tool_id: "holehe-service",
+        observed_at: now,
+        evidence: "Holehe вывел [+] для домена сервиса. Это сигнал возможной регистрации email, а не подтверждение активного аккаунта или личности.",
+        confidence: 0.6
+      };
+      nodes.push({
+        id: serviceId,
+        type: "organization",
+        label: serviceName,
+        details: "Сервис: " + serviceName + "\\nДомен: " + serviceDomain + "\\nРезультат Holehe: [+] Email used.\\nЭто сигнал регистрации; он не доказывает, что аккаунт активен или принадлежит конкретному человеку.",
+        provenance: serviceProvenance
+      });
+      edges.push({ source: emailId, target: serviceId, label: "сигнал регистрации", provenance: serviceProvenance });
+    });
+    // DNS infrastructure stays in the domain node details; it is not a list of registered services.
     try {
       const response = await fetch("/api/graph/merge", {
         method: "POST", headers: { "Content-Type": "application/json" },
