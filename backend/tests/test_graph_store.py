@@ -101,6 +101,36 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 })
                 self.assertEqual(len(repeated["nodes"]), 4)
 
+    def test_edge_provenance_accumulates_across_merges(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                base_nodes = [
+                    {"id": "domain:root", "type": "domain", "label": "example.org"},
+                    {"id": "ip:one", "type": "ip", "label": "203.0.113.10"},
+                ]
+                graph_store.merge_graph_data({
+                    "nodes": base_nodes,
+                    "edges": [{
+                        "source": "domain:root", "target": "ip:one", "label": "DNS A",
+                        "provenance": {"source": "DNS resolver", "tool_id": "dnsx",
+                                       "evidence": "example.org [A] 203.0.113.10"},
+                    }],
+                })
+                merged = graph_store.merge_graph_data({
+                    "nodes": base_nodes,
+                    "edges": [{
+                        "source": "domain:root", "target": "ip:one", "label": "DNS A",
+                        "provenance": {"source": "Passive DNS", "tool_id": "passive-dns",
+                                       "evidence": "Historical A record"},
+                    }],
+                })
+                provenance = merged["edges"][0]["provenance"]
+                self.assertEqual(provenance["source"], "DNS resolver | Passive DNS")
+                self.assertEqual(provenance["tool_id"], "dnsx | passive-dns")
+                self.assertIn("example.org [A]", provenance["evidence"])
+                self.assertIn("Historical A record", provenance["evidence"])
+
     def test_preserves_wide_graph_coordinates(self):
         with tempfile.TemporaryDirectory() as directory:
             db_path = str(Path(directory) / "graph.sqlite3")
