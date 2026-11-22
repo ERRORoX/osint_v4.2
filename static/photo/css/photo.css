@@ -484,3 +484,7 @@ body:has(.photo-shell){background:#050b16!important;background-image:radial-grad
 .photo-ai-assistant-tile h3{color:#eafffa}
 .photo-ai-assistant-tile p{color:#9bbab7}
 .photo-ai-open{padding:5px 9px;border-radius:8px;background:rgba(0,190,145,.18);color:#5cf0c5;font-size:9px;font-weight:650}
+
+/* Photo page: sidebar intentionally removed; content uses full width. */
+.app-body.osint-body{display:block!important;width:100%;}
+.photo-shell{display:block!important;width:100%!important;max-width:none;flex:1 1 100%;}
