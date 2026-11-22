@@ -10,22 +10,7 @@
   <link rel="stylesheet" href="/css/unified-workstation.css?v=4.5.0">
   <link rel="stylesheet" href="/css/panel-42-dashboard.css?v=4.2.20">
   <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
-<style>
-/* GeoHunter-aligned header for standalone modules */
-.module-geohunter-header{position:relative;z-index:1200;display:flex;align-items:center;gap:18px;width:100%;min-height:102px;padding:14px clamp(18px,2.3vw,32px);box-sizing:border-box;background:linear-gradient(180deg,rgba(15,15,18,.98),rgba(10,10,13,.96));border:0;border-bottom:1px solid rgba(255,255,255,.08)}
-.module-geohunter-header:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#35e987 0%,#10b981 42%,#0ea5e9 100%);opacity:.82;pointer-events:none}
-.module-geohunter-home{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;color:#55ed91;text-decoration:none;filter:drop-shadow(0 0 8px rgba(53,233,135,.25))}
-.module-geohunter-home svg{width:38px;height:38px}
-.module-geohunter-title{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
-.module-geohunter-title strong{font:600 clamp(1.2rem,2.5vw,1.55rem)/1.1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.08em;color:#5aee98}
-.module-geohunter-title strong span{color:#7f8b89}
-.module-geohunter-title small{font:11px/1.45 ui-monospace,SFMono-Regular,monospace;letter-spacing:.035em;color:#788783}
-.module-geohunter-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:0 0 auto;margin-left:auto;min-width:0}
-.module-geohunter-actions .app-header-system{color:#82958e;font:9px ui-monospace,monospace;letter-spacing:.1em}
-.module-geohunter-actions .osint-shared-profile{margin-left:0}
-@media(max-width:640px){.module-geohunter-header{min-height:84px;padding:12px 14px;gap:10px}.module-geohunter-home{width:34px;height:34px;flex-basis:34px}.module-geohunter-home svg{width:32px;height:32px}.module-geohunter-title small{font-size:9px}.module-geohunter-actions{gap:6px}.module-geohunter-actions .app-header-system{display:none}}
-@media(max-width:390px){.module-geohunter-title small{display:none}}
-</style>
+<link rel="stylesheet" href="/css/geohunter-header.css?v=1.0.0">
 <style>
 /* Compact GeoHunter header scale */
 .workspace-geohunter-header,.module-geohunter-header{min-height:76px;padding:9px clamp(16px,2vw,26px);gap:14px}
@@ -60,7 +45,7 @@
   <header class="module-geohunter-header">
 <a class="module-geohunter-home" href="/" aria-label="На главную"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a>
 <div class="module-geohunter-title"><strong>USERNAME INTELLIGENCE</strong><small>Поиск username · Проверка публичных профилей</small></div>
-<div class="module-geohunter-actions app-header-right"><span class="app-header-system" id="header-system">LOCAL</span></div>
+<div class="module-geohunter-actions app-header-right"></div>
 </header>
   <div class="app-body osint-body">
     <main class="main osint-main osint-scrollbar" id="main-content">
