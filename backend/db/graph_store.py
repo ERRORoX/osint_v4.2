@@ -128,6 +128,26 @@ def _ensure_table(conn):
             SELECT id, ?, updated_at FROM investigations
         """, (json.dumps({"nodes": [], "edges": []}),))
 
+    # Seed a baseline for pre-existing investigations so the first new scan
+    # can be compared immediately after upgrading this version.
+    existing_graphs = conn.execute(
+        """SELECT g.investigation_id, g.graph_json, g.updated_at
+           FROM investigation_graphs g
+           WHERE NOT EXISTS (
+               SELECT 1 FROM graph_snapshots s WHERE s.investigation_id = g.investigation_id
+           )"""
+    ).fetchall()
+    for row in existing_graphs:
+        try:
+            graph = json.loads(row["graph_json"])
+        except (TypeError, ValueError):
+            graph = {"nodes": [], "edges": []}
+        if isinstance(graph, dict) and (graph.get("nodes") or graph.get("edges")):
+            _capture_graph_snapshot(
+                conn, graph, row["investigation_id"],
+                row["updated_at"] or datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            )
+
 
 def _active_investigation_id(conn):
     _ensure_table(conn)
