@@ -9,7 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23050914'/><path d='M16 4 27 10v12l-11 6L5 22V10z' fill='none' stroke='%230b75ff' stroke-width='2'/></svg>">
   <link rel="stylesheet" href="/css/tool-bundle/hub.css">
   <link rel="stylesheet" href="/css/panel-41.css?v=4.2.0">
-  <link rel="stylesheet" href="/css/hub-only.css?v=4.2.32">
+  <link rel="stylesheet" href="/css/hub-only.css?v=4.2.33">
   <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
   <link rel="stylesheet" href="/css/geohunter-header.css?v=1.2.6">
 </head>
@@ -94,17 +94,24 @@
             </section>
             <aside class="graph-composition-panel" aria-labelledby="graph-composition-title">
               <div class="graph-notes-heading"><div><span class="graph-eyebrow">GRAPH INTELLIGENCE</span><h3 id="graph-composition-title">Состав графа</h3></div><span class="graph-composition-live">LIVE</span></div>
-              <div class="graph-composition-total"><strong id="graph-stat-total">0</strong><span>сущностей в расследовании</span></div>
+              <div class="graph-composition-total">
+                <div><strong id="graph-stat-total">0</strong><span>Всего сущностей</span></div>
+                <span class="graph-composition-total-caption">В текущем расследовании</span>
+              </div>
+              <div class="graph-composition-distribution" aria-hidden="true">
+                <span class="person" id="graph-bar-person"></span><span class="domain" id="graph-bar-domain"></span><span class="ip" id="graph-bar-ip"></span><span class="email" id="graph-bar-email"></span><span class="organization" id="graph-bar-organization"></span><span class="phone" id="graph-bar-phone"></span>
+              </div>
+              <div class="graph-composition-section-label">ТИПЫ СУЩНОСТЕЙ</div>
               <div class="graph-composition-grid">
-                <div><span class="graph-stat-dot person"></span><span>Люди</span><strong id="graph-stat-person">0</strong></div>
-                <div><span class="graph-stat-dot domain"></span><span>Домены</span><strong id="graph-stat-domain">0</strong></div>
-                <div><span class="graph-stat-dot ip"></span><span>IP-адреса</span><strong id="graph-stat-ip">0</strong></div>
-                <div><span class="graph-stat-dot email"></span><span>Email</span><strong id="graph-stat-email">0</strong></div>
-                <div><span class="graph-stat-dot organization"></span><span>Организации</span><strong id="graph-stat-organization">0</strong></div>
-                <div><span class="graph-stat-dot phone"></span><span>Телефоны</span><strong id="graph-stat-phone">0</strong></div>
+                <div><span class="graph-stat-dot person"></span><span>Люди</span><strong id="graph-stat-person">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-person"></i></span></div>
+                <div><span class="graph-stat-dot domain"></span><span>Домены</span><strong id="graph-stat-domain">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-domain"></i></span></div>
+                <div><span class="graph-stat-dot ip"></span><span>IP-адреса</span><strong id="graph-stat-ip">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-ip"></i></span></div>
+                <div><span class="graph-stat-dot email"></span><span>Email</span><strong id="graph-stat-email">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-email"></i></span></div>
+                <div><span class="graph-stat-dot organization"></span><span>Организации</span><strong id="graph-stat-organization">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-organization"></i></span></div>
+                <div><span class="graph-stat-dot phone"></span><span>Телефоны</span><strong id="graph-stat-phone">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-phone"></i></span></div>
               </div>
               <div class="graph-composition-footer"><span>Связей между объектами</span><strong id="graph-stat-edges">0</strong></div>
-              <p class="graph-composition-hint" id="graph-composition-hint">Добавляйте результаты анализа — состав графа обновится автоматически.</p>
+              <p class="graph-composition-hint" id="graph-composition-hint">Статистика всего набора данных · фильтры карты не влияют на эти показатели.</p>
             </aside>
             </div>
           </section>
@@ -205,5 +212,33 @@
   </script>
   <script src="/js/app-hub.js?v=4.2.32" type="module"></script>
   <script defer src="/js/shared-profile.js?v=1.0.0"></script>
+
+  <script>
+    (function () {
+      var panel = document.querySelector(".graph-composition-panel");
+      if (!panel) return;
+      var types = ["person", "domain", "ip", "email", "organization", "phone"];
+      function updateCompositionBars() {
+        var values = types.map(function (type) {
+          var node = document.getElementById("graph-stat-" + type);
+          return node ? Math.max(0, Number(node.textContent) || 0) : 0;
+        });
+        var max = Math.max.apply(Math, values.concat([1]));
+        types.forEach(function (type, index) {
+          var width = (values[index] / max) * 100;
+          var bar = document.getElementById("graph-stat-bar-" + type);
+          var segment = document.getElementById("graph-bar-" + type);
+          if (bar) bar.style.width = width + "%";
+          if (segment) segment.style.flex = values[index] ? String(values[index]) + " 1 0%" : "0 1 0%";
+        });
+      }
+      var observer = new MutationObserver(updateCompositionBars);
+      types.forEach(function (type) {
+        var node = document.getElementById("graph-stat-" + type);
+        if (node) observer.observe(node, { childList: true, characterData: true, subtree: true });
+      });
+      updateCompositionBars();
+    })();
+  </script>
 </body>
 </html>
