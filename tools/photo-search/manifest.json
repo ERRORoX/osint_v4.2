@@ -2,9 +2,9 @@
   "schema_version": 1,
   "id": "photo-search",
   "name": "Поиск по фотографии",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "category": "photo",
-  "description": "Обработка изображения, метаданные и хэши; вспомогательные photo API пока остаются в общем backend.",
+  "description": "Безопасный офлайн-анализ изображений: EXIF/GPS, криптографические и перцептивные хэши, файловые характеристики и проверка входных данных.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
@@ -23,7 +23,11 @@
   "capabilities": [
     "user-uploaded-image-analysis",
     "exif-metadata",
-    "image-hashes"
+    "image-hashes",
+    "strict-base64-validation",
+    "image-signature-validation",
+    "decompression-bomb-protection",
+    "pixel-dimension-limit"
   ],
   "legacy_paths": [
     "backend/tools/tool_photo_search.py"
@@ -31,6 +35,7 @@
   "notes": [
     "Каноническая реализация находится в backend/tool.py внутри каталога модуля.",
     "Старый backend/tools import path сохранён как compatibility adapter.",
-    "Изображение обрабатывается только после явной загрузки пользователем; автоматической отправки изображения во внешние сервисы нет."
+    "Изображение обрабатывается только после явной загрузки пользователем; автоматической отправки изображения во внешние сервисы нет.",
+    "Входные данные Base64 проверяются строго; неподдерживаемые сигнатуры и изображения свыше 40 Мп отклоняются до полной декодировки."
   ]
 }
