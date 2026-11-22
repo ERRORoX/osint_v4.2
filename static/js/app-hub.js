@@ -501,8 +501,18 @@ function graphValidate(value){
   if(!label||label.length>180)throw new Error("Название узла обязательно (до 180 символов).");
   ids.add(id);
   const provenance=node.provenance&&typeof node.provenance==="object"?{...node.provenance}:{};
-  return {id,type,label,details:String(node.details||"").slice(0,1200),provenance,x:Number.isFinite(Number(node.x))?Math.max(-100000,Math.min(100000,Number(node.x))):100+(index%4)*180,y:Number.isFinite(Number(node.y))?Math.max(-100000,Math.min(100000,Number(node.y))):55+Math.floor(index/8)*95};
+  const hasX=node.x!==null&&node.x!==undefined&&node.x!==""&&Number.isFinite(Number(node.x));
+  const hasY=node.y!==null&&node.y!==undefined&&node.y!==""&&Number.isFinite(Number(node.y));
+  return {id,type,label,details:String(node.details||"").slice(0,1200),provenance,x:hasX?Math.max(-100000,Math.min(100000,Number(node.x))):160+(index%5)*190,y:hasY?Math.max(-100000,Math.min(100000,Number(node.y))):100+Math.floor(index/5)*145};
  });
+ // Repair legacy records whose missing coordinates were coerced to (0, 0).
+ if(nodes.length>1){
+  const minX=Math.min(...nodes.map(node=>node.x)),maxX=Math.max(...nodes.map(node=>node.x));
+  const minY=Math.min(...nodes.map(node=>node.y)),maxY=Math.max(...nodes.map(node=>node.y));
+  if(maxX-minX<2&&maxY-minY<2){
+   nodes.forEach((node,index)=>{node.x=160+(index%5)*190;node.y=100+Math.floor(index/5)*145;});
+  }
+ }
  const edges=value.edges.map((edge,index)=>{
   if(!edge||!ids.has(String(edge.source))||!ids.has(String(edge.target)))throw new Error("Связь №"+(index+1)+" ссылается на неизвестный узел.");
   const provenance=edge.provenance&&typeof edge.provenance==="object"?{...edge.provenance}:{};
