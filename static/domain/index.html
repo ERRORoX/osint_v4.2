@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/css/variables.css">
   <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/proba-theme.css">
+  <link rel="stylesheet" href="/css/shared-topbar.css">
   <link rel="stylesheet" href="./css/domain.css">
   <link rel="stylesheet" href="/css/unified-workstation.css?v=4.4.0">
 </head>
@@ -25,50 +26,26 @@
     <div class="particle" style="left:94%;bottom:-5px;--duration:15s;--delay:7.0s"></div>
   </div>
 
-  <header class="osint-header app-header">
-    <div class="osint-header-inner scan-line">
-      <div class="osint-logo" aria-hidden="true">
-        <a href="/" style="color:inherit;display:flex" title="На главную">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="6"></circle>
-            <circle cx="12" cy="12" r="2"></circle>
-          </svg>
+  <header class="topbar">
+    <a class="mobile-brand" href="/" aria-label="OSINT Panel — главная"><span class="mobile-brand-icon">◈</span> OSINT PANEL <span>4.2</span></a>
+    <label class="global-search" for="hub-search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+      <input id="hub-search" type="search" placeholder="Поиск инструментов, модулей…" autocomplete="off" aria-label="Поиск инструментов">
+      <kbd>Ctrl K</kbd>
+    </label>
+    <div class="topbar-actions">
+      <div class="topbar-update-wrap"><button class="topbar-update" type="button" id="btn-check-updates" onclick="window.location.href='/'"><span aria-hidden="true">⟳</span> Обновить</button><span id="update-status" class="update-status" role="status" aria-live="polite"></span></div>
+      <span class="topbar-indicator" title="Локальная панель"><i></i><span>LOCAL</span></span>
+      <button class="user-button" type="button" id="btn-user-menu" aria-expanded="false" aria-haspopup="true">
+        <span class="user-avatar">A</span><span class="user-meta"><strong>Admin</strong><small>Локальный профиль</small></span><span class="user-chevron">⌄</span>
+      </button>
+      <div class="user-menu" id="user-menu" hidden>
+        <a href="/p/settings/" class="admin-settings-link app-header-user-menu-item" data-tool-id="settings" aria-label="Открыть настройки и API">
+          <span class="admin-settings-icon" aria-hidden="true">⚙</span>
+          <span><strong>Настройки</strong><small>API-ключи и параметры панели</small></span>
+          <span class="admin-settings-arrow" aria-hidden="true">→</span>
         </a>
       </div>
-      <div class="osint-title">
-        <h1><a href="/" style="text-decoration:none;color:inherit"><span class="accent">OSINT</span><span class="dim">Panel</span></a></h1>
-        <p>◆ Разведка по открытым источникам | домены, username, email, утечки | Python + UI</p>
-      </div>
-      <div class="app-header-right">
-        <div class="photo-header-actions" aria-label="Статус выполнения">
-          <span class="badge badge-amber pulse" id="badgeRunning" style="display:none">0 активны</span>
-          <span class="badge badge-done" id="badgeDone" style="display:none">0/5</span>
-        </div>
-        <span class="app-header-system" id="header-system">ОС: —</span>
-        <div class="app-header-user" id="header-user">
-          <button type="button" class="app-header-user-btn" aria-expanded="false" aria-haspopup="true" id="btn-user-menu">
-            <span class="app-header-user-icon" aria-hidden="true"></span>
-            <span class="app-header-user-name">Admin</span>
-            <span class="app-header-user-chevron" aria-hidden="true"></span>
-          </button>
-          <div class="app-header-user-menu" id="user-menu" hidden>
-            <a href="/p/settings/" class="app-header-user-menu-item" data-tool-id="settings">API ключи</a>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="osint-tabs">
-      <nav id="nav-tools" class="tab-nav" aria-label="Разделы">
-        <a href="/domain/" class="tool-link" data-tool-id="domain-tools"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>Домен</a>
-        <a href="/username/" class="tool-link" data-tool-id="username-tools"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>Username</a>
-        <a href="/photo/" class="tool-link" data-tool-id="photo-search"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></span>Фото</a>
-        <a href="/p/ai-agent/" class="tool-link" data-tool-id="ai-agent"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><line x1="12" y1="5" x2="12" y2="18"/></svg></span>ИИ</a>
-        <a href="/p/history/" class="tool-link" data-tool-id="history"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span>История</a>
-        <a href="/p/anonsms/" class="tool-link" data-tool-id="anonsms">ANONSMS</a>
-        <a href="/p/instagram-bruter/" class="tool-link" data-tool-id="instagram-bruter">Instagram</a>
-        <a href="/p/grabcam/" class="tool-link" data-tool-id="grabcam"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>Grabcam</a>
-        <a href="/p/google-osint/" class="tool-link" data-tool-id="google-osint">Google OSINT</a>
-      </nav>
     </div>
   </header>
 
