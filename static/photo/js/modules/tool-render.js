@@ -54,12 +54,55 @@ function renderSunBlock(sun) {
   const az = Number(sun.azimuth);
   const el = Number(sun.elevation);
   const dir = compassFromAzimuth(az);
-  return metaBox([
-    ['Направление', dir],
-    ['Азимут', Number.isFinite(az) ? `${az.toFixed(2)}°` : '—'],
-    ['Высота', Number.isFinite(el) ? `${el.toFixed(2)}°` : '—'],
-    ['UTC', sun.dt || '—'],
-  ]);
+  const validAz = Number.isFinite(az);
+  const validEl = Number.isFinite(el);
+  const directionIcon = validAz ? (az >= 202.5 && az < 247.5 ? '↙️' : az >= 247.5 && az < 292.5 ? '⬅️' : '🧭') : '🧭';
+  return `<div class="exif-meta-box exif-intel-sun">
+    <div class="meta-row"><span class="meta-key">🧭 Направление</span><span class="meta-val">${directionIcon} ${esc(dir)}</span></div>
+    <div class="meta-row"><span class="meta-key">📐 Азимут</span><span class="meta-val">${validAz ? `${az.toFixed(2)}°` : '—'}</span></div>
+    <div class="meta-row"><span class="meta-key">☀️ Высота солнца</span><span class="meta-val">${validEl ? `${el.toFixed(2)}°` : '—'}</span></div>
+    <div class="meta-row"><span class="meta-key">🕒 Время расчёта</span><span class="meta-val">${esc(sun.dt || '—')}</span></div>
+    ${validEl ? `<div class="sun-elevation-track"><span style="width:${Math.max(0, Math.min(100, (el / 90) * 100))}%"></span></div><p class="exif-file-note">Высота над горизонтом: ${el.toFixed(1)}° из 90°</p>` : ''}
+  </div>`;
+}
+
+const EXIF_LABELS = {
+  Make: '🏭 Производитель', Model: '📱 Модель устройства',
+  DateTime: '🕒 Дата и время', DateTimeOriginal: '📸 Дата съёмки',
+  DateTimeDigitized: '💾 Дата оцифровки', Orientation: '🔄 Ориентация',
+  Software: '🧩 Программное обеспечение', Artist: '👤 Автор',
+  Copyright: '©️ Авторские права', LensModel: '🔭 Объектив',
+  ExposureTime: '⏱️ Выдержка', FNumber: '🌗 Диафрагма',
+  ISO: '🎚️ ISO', ISOSpeedRatings: '🎚️ ISO', FocalLength: '🔎 Фокусное расстояние',
+  Flash: '⚡ Вспышка', WhiteBalance: '⚖️ Баланс белого',
+};
+
+function prettyExifLabel(key) {
+  return EXIF_LABELS[key] || `🏷️ ${String(key).replace(/([A-Z])/g, ' $1').trim()}`;
+}
+
+function orientationDescription(value) {
+  const n = Number(Array.isArray(value) ? value[0] : value);
+  const labels = {
+    1: 'Без поворота',
+    2: 'Отражение по горизонтали',
+    3: 'Поворот на 180°',
+    4: 'Отражение по вертикали',
+    5: 'Отражение и поворот на 270°',
+    6: 'Поворот на 90° по часовой стрелке',
+    7: 'Отражение и поворот на 90°',
+    8: 'Поворот на 270° по часовой стрелке',
+  };
+  return labels[n] ? `${n} — ${labels[n]}` : String(value);
+}
+
+function renderHashBlock(hashes) {
+  const entries = Object.entries(hashes).filter(([, value]) => value != null && value !== '');
+  if (!entries.length) return '';
+  return `<div class="exif-meta-box exif-hash-list">${entries.map(([key, value]) => {
+    const hash = String(value);
+    return `<div class="meta-row exif-hash-row"><span class="meta-key">🔐 ${esc(key.toUpperCase())}</span><span class="meta-val exif-hash-value">${esc(hash)}</span><button type="button" class="upload-toggle" data-gh="copy-text" data-copy="${esc(hash)}" aria-label="Скопировать ${esc(key)}">⧉</button></div>`;
+  }).join('')}</div>`;
 }
 
 export function getToolCardSummary(id, d) {
@@ -187,27 +230,27 @@ function renderLocationAddressCol(gps) {
 function renderExifMetadataCol(d) {
   let html = '';
   if (d.sun && !d.sun.error) {
-    html += exifSubBlock('Солнце', renderSunBlock(d.sun));
+    html += exifSubBlock('☀️ Анализ положения солнца', renderSunBlock(d.sun));
   } else if (d.sun?.error) {
     html += `<p class="exif-file-note">${esc(d.sun.error)}</p>`;
   }
   if (d.camera && Object.keys(d.camera).length) {
-    html += exifSubBlock('Камера', metaBox(Object.entries(d.camera)));
+    html += exifSubBlock('📷 Устройство и камера', metaBox(Object.entries(d.camera).map(([k, v]) => [prettyExifLabel(k), v])));
   }
   if (d.dates && Object.keys(d.dates).length) {
-    html += exifSubBlock('Даты', metaBox(Object.entries(d.dates)));
+    html += exifSubBlock('🕒 Временные метки', metaBox(Object.entries(d.dates).map(([k, v]) => [prettyExifLabel(k), v])));
   }
   if (d.software && Object.keys(d.software).length) {
-    html += exifSubBlock('ПО / автор', metaBox(Object.entries(d.software)));
+    html += exifSubBlock('🧩 Программное обеспечение и авторство', metaBox(Object.entries(d.software).map(([k, v]) => [prettyExifLabel(k), v])));
   }
   if (d.shooting && Object.keys(d.shooting).length) {
     html += exifSubBlock(
-      'Параметры съёмки',
-      metaBox(Object.entries(d.shooting).map(([k, v]) => [k, Array.isArray(v) ? v.join('/') : String(v)]))
+      '🎛️ Параметры съёмки',
+      metaBox(Object.entries(d.shooting).map(([k, v]) => [prettyExifLabel(k), k === 'Orientation' ? orientationDescription(v) : Array.isArray(v) ? v.join('/') : String(v)]))
     );
   }
   if (d.hashes && typeof d.hashes === 'object') {
-    html += exifSubBlock('Хэши', metaBox(Object.entries(d.hashes)));
+    html += exifSubBlock('🔐 Цифровые отпечатки файла', renderHashBlock(d.hashes));
   }
   if (d.exiftool_tag_count) {
     html += `<p class="exif-file-note">ExifTool: ${d.exiftool_tag_count} тегов</p>`;
