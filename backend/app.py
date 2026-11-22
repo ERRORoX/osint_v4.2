@@ -24,9 +24,7 @@ _GRABCAM_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "grabcam", "fronten
 _IP_RDAP_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ip-rdap", "frontend")
 _PHONE_LOOKUP_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "phone-lookup", "frontend")
 _PERSON_INTELLIGENCE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "person-intelligence", "frontend")
-_EVIDENCE_CENTER_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "evidence-center", "frontend")
 _INTELLIGENCE_CENTER_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "intelligence-center", "frontend")
-_INVESTIGATION_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "investigation-workspace", "frontend")
 _DOMAIN_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "domain-workspace", "frontend")
 _USERNAME_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "username-workspace", "frontend")
 _AI_AGENT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ai-agent", "frontend")
@@ -42,7 +40,6 @@ from datetime import datetime, timezone, timedelta
 
 from db import init_db, save_run, get_run_history, get_last_successful_run, delete_run, clear_runs
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note)
-from db.evidence_store import list_evidence, create_evidence, update_evidence, delete_evidence
 from db.intelligence_store import list_findings, save_finding, delete_finding
 from tools import get_all_tools, get_tool, run_tool
 from tools.tool_formgrab import add_capture, get_captures, get_grab_page_html, get_or_create_token
@@ -1102,30 +1099,6 @@ def ip_rdap_module_assets(filename):
     return response
 
 
-@app.route("/modules/investigation-workspace/", methods=["GET"])
-def investigation_workspace_module_page():
-    response = send_from_directory(_INVESTIGATION_WORKSPACE_FRONTEND_DIR, "index.html")
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    return response
-
-
-@app.route("/modules/investigation-workspace/<path:filename>", methods=["GET"])
-def investigation_workspace_module_assets(filename):
-    return send_from_directory(_INVESTIGATION_WORKSPACE_FRONTEND_DIR, filename)
-
-
-@app.route("/modules/evidence-center/", methods=["GET"])
-def evidence_center_module_page():
-    response = send_from_directory(_EVIDENCE_CENTER_FRONTEND_DIR, "index.html")
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    return response
-
-
-@app.route("/modules/evidence-center/<path:filename>", methods=["GET"])
-def evidence_center_module_assets(filename):
-    return send_from_directory(_EVIDENCE_CENTER_FRONTEND_DIR, filename)
-
-
 @app.route("/modules/intelligence-center/", methods=["GET"])
 def intelligence_center_module_page():
     response = send_from_directory(_INTELLIGENCE_CENTER_FRONTEND_DIR, "index.html")
@@ -1188,35 +1161,6 @@ def api_intelligence_finding_item(finding_id):
         return jsonify({"error": "Нет активного расследования."}), 404
     try:
         return jsonify(delete_finding(finding_id, active_id))
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 404
-
-
-@app.route("/api/evidence", methods=["GET", "POST"])
-def api_evidence():
-    """Evidence is scoped to the active investigation unless an explicit ID is supplied."""
-    try:
-        active_id = list_investigations().get("active_id")
-        if request.method == "GET":
-            investigation_id = request.args.get("investigation_id") or active_id
-            return jsonify(list_evidence(investigation_id))
-        data = request.get_json(silent=True) or {}
-        if not data.get("investigation_id"):
-            data["investigation_id"] = active_id
-        return jsonify(create_evidence(data)), 201
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-
-
-@app.route("/api/evidence/<item_id>", methods=["PATCH", "DELETE"])
-def api_evidence_item(item_id):
-    try:
-        active_id = list_investigations().get("active_id")
-        if not active_id:
-            return jsonify({"error": "Нет активного расследования."}), 404
-        if request.method == "PATCH":
-            return jsonify(update_evidence(item_id, request.get_json(silent=True) or {}, active_id))
-        return jsonify(delete_evidence(item_id, active_id))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 404
 
