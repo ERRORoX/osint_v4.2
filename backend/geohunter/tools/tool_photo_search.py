@@ -234,7 +234,7 @@ def _unwrap_et_value(value: Any) -> Any:
 
 
 def _gps_from_exiftool(et: dict[str, Any] | None) -> dict[str, Any] | None:
-    from modules.gps_coords import coords_from_gps_dict, parse_gps_position, parse_gps_scalar
+    from ..modules.gps_coords import coords_from_gps_dict, parse_gps_position, parse_gps_scalar
 
     if not isinstance(et, dict) or not et.get("ok"):
         return None
