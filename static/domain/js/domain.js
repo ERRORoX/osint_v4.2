@@ -778,7 +778,7 @@ function renderSearch() {
   } else {
     el.innerHTML = `<div class="preview">
       <span class="preview-domain">${esc(domain)}</span>
-      <span class="preview-status">${anyR ? running.size + " выполняется..." : doneSet.size > 0 ? doneSet.size + "/" + TOOLS.length + " завершено" : "Запуск..."}</span>
+      <span class="preview-status">${anyR ? running.size + " выполняется..." : doneSet.size > 0 ? doneSet.size + "/" + Math.max(1, selectedTools.size) + " завершено" : "Запуск..."}</span>
       <div class="preview-actions">
         <button class="btn btn-sky" onclick="runAll()" ${anyR ? "disabled" : ""}>${anyR ? '<span class="spinner">' + IC.loader + "</span>" : IC.play} ${anyR ? "Анализ..." : "Запустить"}</button>
         <button class="btn" onclick="clearAll()">Сброс</button>
@@ -786,7 +786,7 @@ function renderSearch() {
     </div>
     ${
       anyR
-        ? `<div class="progress-wrap"><div class="progress-bar"><div class="progress-fill" style="width:${(progress / TOOLS.length) * 100}%"></div></div><div class="progress-text"><span>${doneSet.size} готово · ${running.size} выполняется</span><span>${Math.round((progress / TOOLS.length) * 100)}%</span></div></div>`
+        ? `<div class="progress-wrap"><div class="progress-bar"><div class="progress-fill" style="width:${(progress / Math.max(1, selectedTools.size)) * 100}%"></div></div><div class="progress-text"><span>${doneSet.size} готово · ${running.size} выполняется</span><span>${Math.round((progress / Math.max(1, selectedTools.size)) * 100)}%</span></div></div>`
         : ""
     }`;
   }
