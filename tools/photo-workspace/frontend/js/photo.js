@@ -1786,7 +1786,7 @@ function renderPhotoIntelGraph() {
       '<text x="'+p.x+'" y="'+(p.y+34)+'" text-anchor="middle">'+esc(node.label.length>27?node.label.slice(0,26)+'…':node.label)+'</text></g>';
   }).join('');
   const pan=photoGraphPan||{x:0,y:0};
-  host.innerHTML='<svg class="photo-graph-svg" viewBox="0 0 '+graphWidth+' '+graphHeight+'" data-base-view-box="0 0 '+graphWidth+' '+graphHeight+'" role="img' aria-label="Интерактивный граф технических связей" tabindex="0"><g class="photo-graph-world" transform="translate('+pan.x+' '+pan.y+')">'+edges+nodeSvg+'</g></svg>';
+  host.innerHTML='<svg class="photo-graph-svg" viewBox="0 0 '+graphWidth+' '+graphHeight+'" data-base-view-box="0 0 '+graphWidth+' '+graphHeight+'" role="img" aria-label="Интерактивный граф технических связей" tabindex="0"><g class="photo-graph-world" transform="translate('+pan.x+' '+pan.y+')">'+edges+nodeSvg+'</g></svg>';
   const selected=model.nodes.find(node=>node.id===photoGraphSelected)||model.nodes[0];
   if(selected){
     photoGraphSelected=selected.id;
