@@ -1,6 +1,7 @@
-"""Безопасное обновление OSINT Panel для Git-клонов и установок из ZIP."""
+"""Безопасное и ускоренное обновление OSINT Panel для Git-клонов и ZIP-установок."""
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -22,7 +23,6 @@ VERSION_FILE = ROOT / ".osint-update.json"
 GITHUB_API = "https://api.github.com"
 ARCHIVE_URL = "https://codeload.github.com/{}/{}/zip/refs/heads/{}"
 
-# Эти данные принадлежат пользователю и никогда не заменяются архивом.
 PRESERVED_NAMES = {".git", ".venv", "venv", "data", ".env", ".updates", "__pycache__"}
 SKIP_PARTS = {"__pycache__", ".pytest_cache", ".mypy_cache"}
 
@@ -44,7 +44,6 @@ def _git(*args: str) -> str:
 
 
 def _latest_commit() -> str:
-    """Получает SHA ветки через GitHub API, с резервным git ls-remote."""
     api_error = None
     try:
         response = requests.get(
@@ -60,8 +59,6 @@ def _latest_commit() -> str:
     except (requests.RequestException, ValueError, KeyError) as exc:
         api_error = str(exc)
 
-    # Резервный канал: git ls-remote не использует Python requests и иногда
-    # работает в сетях, где TLS-соединение requests с api.github.com обрывается.
     repository_url = "https://github.com/{}/{}.git".format(OWNER, REPOSITORY)
     try:
         result = subprocess.run(
@@ -85,60 +82,74 @@ def _latest_commit() -> str:
         ) from exc
 
 
-def _saved_version() -> str:
+def _load_version() -> dict:
     try:
         data = json.loads(VERSION_FILE.read_text(encoding="utf-8"))
-        return str(data.get("commit") or "")
-    except (OSError, ValueError, AttributeError):
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _saved_version() -> str:
+    return str(_load_version().get("commit") or "")
+
+
+def _requirements_hash() -> str:
+    requirements = ROOT / "requirements.txt"
+    if not requirements.is_file():
         return ""
+    return hashlib.sha256(requirements.read_bytes()).hexdigest()
+
+
+def _write_version(commit: str, method: str) -> str:
+    digest = _requirements_hash()
+    VERSION_FILE.write_text(json.dumps({
+        "commit": commit,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "branch": BRANCH,
+        "method": method,
+        "requirements_sha256": digest,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    return digest
+
+
+def _needs_dependency_install(previous_hash: str, current_hash: str, requirements_changed: bool = False) -> bool:
+    # Старые установки без отпечатка зависимостей один раз проходят полную синхронизацию.
+    return requirements_changed or not previous_hash or previous_hash != current_hash
 
 
 def check_update() -> dict:
-    # Для Git-клона не обращаемся к GitHub API и не используем отдельный
-    # ls-remote: fetch обновляет origin/BRANCH, а SHA читаем локально.
-    # Это убирает зависимость от api.github.com и работает через тот же
-    # транспорт, которым пользователь клонировал репозиторий.
     if (ROOT / ".git").is_dir():
-        try:
-            _git("fetch", "--prune", "--quiet", REMOTE, BRANCH)
-            current = _git("rev-parse", "HEAD")
-            latest = _git("rev-parse", "{}/{}".format(REMOTE, BRANCH))
-            behind = int(_git("rev-list", "--count", "HEAD..{}/{}".format(REMOTE, BRANCH)))
-            branch = _git("branch", "--show-current")
-            if not branch:
-                raise UpdateError("Git-клон находится в состоянии detached HEAD. Переключись на ветку {}.".format(BRANCH))
-            return {
-                "current": current[:12], "latest": latest[:12],
-                "available": behind > 0 or current != latest,
-                "commits_behind": behind, "branch": BRANCH,
-                "current_branch": branch, "channel": "development",
-                "stable_releases": False, "installation_type": "git",
-            }
-        except UpdateError:
-            # Если Git-клон не может обновить origin, не маскируем сетевую ошибку.
-            raise
+        _git("fetch", "--prune", "--quiet", REMOTE, BRANCH)
+        current = _git("rev-parse", "HEAD")
+        latest = _git("rev-parse", "{}/{}".format(REMOTE, BRANCH))
+        behind = int(_git("rev-list", "--count", "HEAD..{}/{}".format(REMOTE, BRANCH)))
+        branch = _git("branch", "--show-current")
+        if not branch:
+            raise UpdateError("Git-клон находится в состоянии detached HEAD. Переключись на ветку {}.".format(BRANCH))
+        return {
+            "current": current[:12], "latest": latest[:12],
+            "available": behind > 0 or current != latest,
+            "commits_behind": behind, "branch": BRANCH,
+            "current_branch": branch, "channel": "development",
+            "stable_releases": False, "installation_type": "git",
+        }
 
-    # Для ZIP-установки оставляем API + git ls-remote как источники SHA.
     latest = _latest_commit()
     current = _saved_version()
     behind = 0
     if current and current != latest:
-        # ZIP-установка не имеет git history: считаем коммиты через GitHub Compare API.
         try:
             comparison = requests.get(
                 "{}/repos/{}/{}/compare/{}...{}".format(GITHUB_API, OWNER, REPOSITORY, current, latest),
                 headers={"Accept": "application/vnd.github+json", "User-Agent": "OSINT-Panel-Updater"},
-                timeout=20,
+                timeout=(10, 20),
             )
             comparison.raise_for_status()
             payload = comparison.json()
             if payload.get("status") == "ahead":
                 behind = int(payload.get("ahead_by") or 0)
-            elif payload.get("status") == "identical":
-                behind = 0
-            elif payload.get("status") == "behind":
-                behind = 0
-            else:
+            elif payload.get("status") not in ("identical", "behind"):
                 behind = max(1, int(payload.get("ahead_by") or 0))
         except (requests.RequestException, ValueError, TypeError):
             behind = 1
@@ -172,7 +183,8 @@ def _create_backup(stamp: str) -> Path:
 
 
 def _install_archive(latest: str, report: Callable[[int, str], None]) -> Path:
-    report(28, "Загрузка архива с GitHub")
+    report(8, "Загрузка архива с GitHub")
+    response = None
     try:
         response = requests.get(
             ARCHIVE_URL.format(OWNER, REPOSITORY, BRANCH),
@@ -184,7 +196,7 @@ def _install_archive(latest: str, report: Callable[[int, str], None]) -> Path:
             temp = Path(temp_name)
             archive = temp / "source.zip"
             with archive.open("wb") as output:
-                for chunk in response.iter_content(chunk_size=1024 * 256):
+                for chunk in response.iter_content(chunk_size=1024 * 1024):
                     if chunk:
                         output.write(chunk)
             if not zipfile.is_zipfile(archive):
@@ -194,8 +206,8 @@ def _install_archive(latest: str, report: Callable[[int, str], None]) -> Path:
             with zipfile.ZipFile(archive) as zf:
                 members = zf.infolist()
                 for member in members:
-                    path = Path(member.filename)
-                    if path.is_absolute() or ".." in path.parts:
+                    member_path = Path(member.filename)
+                    if member_path.is_absolute() or ".." in member_path.parts:
                         raise UpdateError("Архив содержит небезопасный путь; обновление отменено.")
                 zf.extractall(extract)
             roots = [p for p in extract.iterdir() if p.is_dir()]
@@ -204,39 +216,31 @@ def _install_archive(latest: str, report: Callable[[int, str], None]) -> Path:
             source_root = roots[0]
             if not (source_root / "run.py").is_file() or not (source_root / "backend").is_dir():
                 raise UpdateError("Архив не похож на корректную сборку OSINT Panel.")
-            report(52, "Проверка файлов и сохранение настроек")
-            # Сначала готовим список файлов; каталоги пользовательских данных пропускаются.
+            report(42, "Подготовка файлов обновления")
             files = []
             for source in source_root.rglob("*"):
                 relative = source.relative_to(source_root)
-                if _is_preserved(relative):
-                    continue
-                if source.is_file():
+                if not _is_preserved(relative) and source.is_file():
                     files.append((source, relative))
-            report(65, "Установка файлов программы")
-            for index, (source, relative) in enumerate(files):
+            report(48, "Установка файлов программы")
+            total = max(1, len(files))
+            for index, (source, relative) in enumerate(files, 1):
                 target = ROOT / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
-                if index % 100 == 0:
-                    report(65 + int(15 * (index + 1) / max(1, len(files))), "Копирование файлов программы")
-        VERSION_FILE.write_text(json.dumps({
-            "commit": latest, "updated_at": datetime.now(timezone.utc).isoformat(),
-            "branch": BRANCH, "method": "zip",
-        }, ensure_ascii=False, indent=2), encoding="utf-8")
+                if index % 50 == 0 or index == total:
+                    report(48 + int(34 * index / total), "Копирование файлов: {} из {}".format(index, total))
         return ROOT / ".updates"
     except UpdateError:
         raise
     except (requests.RequestException, OSError, zipfile.BadZipFile, shutil.Error) as exc:
         raise UpdateError("Не удалось установить ZIP-обновление: {}".format(exc)) from exc
     finally:
-        try:
+        if response is not None:
             response.close()
-        except (NameError, AttributeError):
-            pass
 
 
-def _install_git(latest: str, report: Callable[[int, str], None]) -> dict:
+def _install_git(report: Callable[[int, str], None]) -> dict:
     current_branch = _git("branch", "--show-current")
     if current_branch != BRANCH:
         raise UpdateError(
@@ -244,23 +248,34 @@ def _install_git(latest: str, report: Callable[[int, str], None]) -> dict:
                 BRANCH, current_branch or "detached HEAD"
             )
         )
+
     stash_ref = None
     if _git("status", "--porcelain"):
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
         _git("stash", "push", "--include-untracked", "-m", "OSINT Panel auto-update " + stamp)
         stash_ref = _git("rev-parse", "stash@{0}")
+
     try:
-        _git("fetch", "--quiet", REMOTE, BRANCH)
+        report(12, "Получение изменений Git")
+        # Единственный fetch непосредственно в процессе установки.
+        _git("fetch", "--prune", "--quiet", REMOTE, BRANCH)
         current = _git("rev-parse", "HEAD")
+        remote_ref = "{}/{}".format(REMOTE, BRANCH)
+        latest = _git("rev-parse", remote_ref)
         if current == latest:
-            return {"updated": False, "message": "Установлена последняя версия."}
+            return {"updated": False, "message": "Установлена последняя версия.", "latest": latest}
+
+        changed_requirements = bool(_git("diff", "--name-only", current, latest, "--", "requirements.txt"))
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
         backup_branch = "backup/before-update-" + stamp
+        report(24, "Создание резервной ветки")
         _git("branch", backup_branch, "HEAD")
-        _git("merge", "--ff-only", "{}/{}".format(REMOTE, BRANCH))
-        return {"updated": True, "backup_branch": backup_branch}
-    except UpdateError:
-        raise
+        report(34, "Применение обновления")
+        _git("merge", "--ff-only", remote_ref)
+        return {
+            "updated": True, "backup_branch": backup_branch,
+            "latest": latest, "requirements_changed": changed_requirements,
+        }
     finally:
         if stash_ref:
             try:
@@ -273,29 +288,9 @@ def _install_git(latest: str, report: Callable[[int, str], None]) -> dict:
                 raise UpdateError("Локальные изменения сохранены в Git stash, но не восстановлены автоматически: {}".format(exc)) from exc
 
 
-def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
-    def report(percent: int, stage: str) -> None:
-        if progress:
-            progress(max(0, min(100, int(percent))), stage)
-
-    report(3, "Проверка доступного обновления")
-    check = check_update()
-    if not check["available"]:
-        report(100, "Установлена последняя версия")
-        return {"updated": False, "message": "Установлена последняя версия.", **check}
-
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
-    report(15, "Создание резервной копии")
-    backup = _create_backup(stamp)
-    if check.get("installation_type") == "git":
-        report(25, "Обновление Git-клона")
-        result = _install_git(check["latest"], report)
-    else:
-        _install_archive(check["latest"], report)
-        result = {"updated": True, "backup_path": str(backup), "installation_type": "zip"}
-
+def _install_dependencies(report: Callable[[int, str], None]) -> None:
+    report(84, "Синхронизация Python-зависимостей")
     try:
-        report(85, "Установка Python-зависимостей")
         subprocess.run(
             [sys.executable, "-m", "pip", "install", "-r", str(ROOT / "requirements.txt")],
             check=True, capture_output=True, text=True, timeout=600,
@@ -304,20 +299,76 @@ def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
         detail = getattr(exc, "stderr", "") or str(exc)
         raise UpdateError(
             "Файлы обновлены, но установка зависимостей завершилась ошибкой. "
-            "Резервная копия находится в {}. Ошибка: {}".format(backup, str(detail).strip())
+            "Резервная копия/ветка сохранена. Ошибка: {}".format(str(detail).strip())
         ) from exc
 
-    if check.get("installation_type") == "git":
-        VERSION_FILE.write_text(json.dumps({
-            "commit": check["latest"], "updated_at": datetime.now(timezone.utc).isoformat(),
-            "branch": BRANCH, "method": "git",
-        }, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    report(98, "Проверка установленной версии")
-    after = check_update()
+def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
+    def report(percent: int, stage: str) -> None:
+        if progress:
+            progress(max(0, min(100, int(percent))), stage)
+
+    report(2, "Определение типа установки")
+    is_git = (ROOT / ".git").is_dir()
+    previous_version = _load_version()
+    previous_requirements_hash = str(previous_version.get("requirements_sha256") or "")
+
+    if is_git:
+        # Git сам хранит полную историю и позволяет откатиться на резервную ветку.
+        # Не копируем всю программу поверх уже имеющегося Git backup.
+        result = _install_git(report)
+        if not result.get("updated"):
+            report(100, "Установлена последняя версия")
+            return {"updated": False, "message": result.get("message") or "Установлена последняя версия."}
+
+        current_hash = _requirements_hash()
+        if _needs_dependency_install(
+            previous_requirements_hash, current_hash, bool(result.get("requirements_changed"))
+        ):
+            _install_dependencies(report)
+        else:
+            report(88, "Зависимости не изменились — установка пропущена")
+
+        latest = str(result["latest"])
+        _write_version(latest, "git")
+        installed = _git("rev-parse", "HEAD")
+        if installed != latest:
+            raise UpdateError("Проверка после обновления не пройдена: локальный commit не совпадает с целевым.")
+        report(100, "Обновление завершено")
+        return {
+            "updated": True,
+            "backup_branch": result.get("backup_branch"),
+            "message": "Обновление установлено. Настройки, база данных и виртуальное окружение сохранены.",
+            "restart_required": True,
+            "current": installed[:12],
+            "latest": latest[:12],
+        }
+
+    # ZIP-установка не имеет Git-истории — для неё сохраняем полноценный backup.
+    check = check_update()
+    if not check["available"]:
+        report(100, "Установлена последняя версия")
+        return {"updated": False, "message": "Установлена последняя версия.", **check}
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+    report(5, "Создание резервной копии")
+    backup = _create_backup(stamp)
+    _install_archive(check["latest"], report)
+
+    current_hash = _requirements_hash()
+    if _needs_dependency_install(previous_requirements_hash, current_hash):
+        _install_dependencies(report)
+    else:
+        report(88, "Зависимости не изменились — установка пропущена")
+
+    _write_version(check["latest"], "zip")
+    report(96, "Проверка установленной версии")
+    after = _load_version()
+    if after.get("commit") != check["latest"]:
+        raise UpdateError("Не удалось подтвердить установленную версию. Резервная копия: {}".format(backup))
     report(100, "Обновление завершено")
     return {
-        **result, "updated": bool(result.get("updated")),
-        "message": "Обновление установлено. Настройки, база данных и виртуальное окружение сохранены. Сервер будет перезапущен.",
-        "restart_required": bool(result.get("updated")), **after,
+        "updated": True, "backup_path": str(backup), "installation_type": "zip",
+        "message": "Обновление установлено. Настройки, база данных и виртуальное окружение сохранены.",
+        "restart_required": True, "current": check["latest"][:12], "latest": check["latest"][:12],
     }
