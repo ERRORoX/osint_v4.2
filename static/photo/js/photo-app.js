@@ -73,7 +73,7 @@ async function downloadCleanImage() {
     return;
   }
   try {
-    const r = await fetch(`${API}/geohunter/api/exif/strip`, {
+    const r = await fetch(`${API}/api/geohunter/exif/strip`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ imageBase64: state.imgB64 }),
