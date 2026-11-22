@@ -19,7 +19,12 @@
     if (document.getElementById("osint-shared-profile")) return;
     removeLegacyProfile();
 
-    const host = document.querySelector(".topbar-actions, .app-header-right, .osint-header-inner, header.topbar, .topbar");
+    // Pick the actual header action area by priority. querySelector with a selector list
+    // follows DOM order, which previously placed the profile in left-side header containers.
+    const host = document.querySelector(".app-header-right") ||
+      document.querySelector(".topbar-actions") ||
+      document.querySelector(".osint-header-inner") ||
+      document.querySelector("header.topbar");
     const dock = document.createElement("div");
     dock.className = "osint-shared-profile";
     dock.id = "osint-shared-profile";
