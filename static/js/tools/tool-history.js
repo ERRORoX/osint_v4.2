@@ -90,8 +90,8 @@ export function initPanel(container) {
       ["ЗАПУСКОВ", items.length],
       ["УСПЕШНО", success],
       ["С ОШИБКОЙ", errors],
-      ["УНИКАЛЬНЫХ URL", urls],
-      ["УНИКАЛЬНЫХ ХОСТОВ", hosts],
+      ["URL В ЗАПУСКАХ", urls],
+      ["ХОСТОВ В ЗАПУСКАХ", hosts],
     ];
     metricsEl.innerHTML = cards.map(([label, value]) =>
       `<div class="history-metric"><span>${label}</span><strong>${formatNumber(value)}</strong></div>`
