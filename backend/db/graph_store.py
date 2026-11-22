@@ -383,6 +383,27 @@ def _merge_node_details(existing, incoming):
                 parts.append(clean)
     return "\\n".join(parts)[:1200]
 
+def _merge_provenance(existing, incoming):
+    """Keep distinct source/evidence strings when the same graph item is rediscovered."""
+    old = existing if isinstance(existing, dict) else {}
+    new = incoming if isinstance(incoming, dict) else {}
+    merged = dict(old)
+    for key in ("source", "tool_id", "evidence"):
+        values = []
+        for raw in (old.get(key), new.get(key)):
+            if not isinstance(raw, str):
+                continue
+            for value in raw.split(" | "):
+                clean = value.strip()
+                if clean and clean not in values:
+                    values.append(clean)
+        if values:
+            merged[key] = " | ".join(values)[:1000]
+    for key in ("source_url", "observed_at", "confidence"):
+        if key in new:
+            merged[key] = new[key]
+    return merged
+
 
 def merge_graph_data(payload, investigation_id=None):
     incoming = validate_graph_payload(payload)
@@ -402,7 +423,7 @@ def merge_graph_data(payload, investigation_id=None):
                 canonical = nodes_by_id[canonical_id]
                 canonical["details"] = _merge_node_details(canonical.get("details"), node.get("details"))
                 if node.get("provenance"):
-                    canonical["provenance"] = {**canonical.get("provenance", {}), **node["provenance"]}
+                    canonical["provenance"] = _merge_provenance(canonical.get("provenance"), node["provenance"])
                 id_map[node["id"]] = canonical_id
             else:
                 identity_to_id[identity] = node["id"]
@@ -417,7 +438,7 @@ def merge_graph_data(payload, investigation_id=None):
                 old = nodes_by_id[canonical_id]
                 old["details"] = _merge_node_details(old.get("details"), node.get("details"))
                 if node.get("provenance"):
-                    old["provenance"] = {**old.get("provenance", {}), **node["provenance"]}
+                    old["provenance"] = _merge_provenance(old.get("provenance"), node["provenance"])
                 if node["label"] and len(node["label"]) > len(old.get("label", "")):
                     old["label"] = node["label"]
                 if node["x"] is not None:
@@ -450,7 +471,7 @@ def merge_graph_data(payload, investigation_id=None):
                 edges.append({"source": source, "target": target, "label": label, "provenance": dict(edge.get("provenance") or {})})
             elif edge.get("provenance"):
                 existing_edge = edges[edge_index[key]]
-                existing_edge["provenance"] = {**existing_edge.get("provenance", {}), **edge["provenance"]}
+                existing_edge["provenance"] = _merge_provenance(existing_edge.get("provenance"), edge["provenance"])
 
         nodes = list(nodes_by_id.values())
         if len(nodes) > _MAX_NODES or len(edges) > _MAX_EDGES:
