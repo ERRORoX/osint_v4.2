@@ -2,9 +2,9 @@
   "schema_version": 1,
   "id": "photo-workspace",
   "name": "Photo Workspace",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "photo",
-  "description": "Рабочая область анализа загруженных изображений, EXIF, OCR, QR и AI-инструментов.",
+  "description": "Рабочая область анализа загруженных изображений: безопасная проверка файла, EXIF/GPS, хэши, офлайн OCR и QR/штрихкоды.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
@@ -14,9 +14,14 @@
   },
   "dependencies": {
     "python": [
-      "Pillow"
+      "Pillow",
+      "pytesseract",
+      "pyzbar"
     ],
-    "system": [],
+    "system": [
+      "tesseract-ocr (для OCR)",
+      "libzbar (для QR/штрихкодов)"
+    ],
     "optional": [
       "ExifTool",
       "OCR engine",
@@ -28,7 +33,11 @@
     "image-metadata",
     "ocr",
     "qr-analysis",
-    "ai-image-analysis"
+    "ai-image-analysis",
+    "strict-base64-validation",
+    "image-size-and-pixel-limits",
+    "offline-ocr",
+    "offline-qr-barcode-decoding"
   ],
   "legacy_paths": [
     "static/photo/index.html",
@@ -38,6 +47,8 @@
   "notes": [
     "Frontend перенесён в tools/photo-workspace; связанные backend tool IDs остаются отдельными модулями.",
     "Старый адрес /photo/ перенаправляет на /modules/photo-workspace/.",
-    "Файлы изображения обрабатываются только после явной загрузки пользователем."
+    "Файлы изображения обрабатываются только после явной загрузки пользователем.",
+    "OCR и QR используют общий валидатор: Base64 с проверкой, лимит 12 MB и 40 MP; OCR имеет таймаут обработки.",
+    "AI-функции остаются отключёнными, пока не подключён и не проверен реальный провайдер."
   ]
 }
