@@ -1485,3 +1485,63 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
  width:max-content;color:#63c8bd;font-size:8px;text-decoration:none
 }
 .graph-workspace .graph-evidence-history-content a:hover{text-decoration:underline}
+
+/* Investigation graph snapshot comparison */
+.graph-workspace .graph-change-panel{
+ margin:12px 0;padding:12px;border:1px solid rgba(111,145,165,.18);
+ border-radius:10px;background:rgba(12,22,31,.58)
+}
+.graph-workspace .graph-change-heading{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap
+}
+.graph-workspace .graph-change-heading>div{display:grid;gap:4px}
+.graph-workspace .graph-change-heading strong{
+ color:#a9c0ce;font-size:9px;font-weight:800;letter-spacing:.09em
+}
+.graph-workspace .graph-change-heading small{
+ color:#70899b;font-size:9px
+}
+.graph-workspace .graph-change-heading button{
+ border:1px solid rgba(22,199,181,.35);border-radius:7px;
+ padding:7px 10px;background:rgba(22,199,181,.08);
+ color:#71d5c9;font-size:10px;font-weight:700;cursor:pointer
+}
+.graph-workspace .graph-change-heading button:hover{background:rgba(22,199,181,.15)}
+.graph-workspace .graph-change-heading button:disabled{opacity:.5;cursor:wait}
+.graph-workspace .graph-change-results{margin-top:10px;min-width:0}
+.graph-workspace .graph-change-empty{
+ margin:0;color:#748b9b;font-size:10px;line-height:1.5
+}
+.graph-workspace .graph-change-range{
+ margin:0 0 9px;color:#8199aa;font-size:9px
+}
+.graph-workspace .graph-change-summary{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:10px
+}
+.graph-workspace .graph-change-metric{
+ display:grid;gap:3px;min-width:0;padding:8px 7px;
+ border:1px solid rgba(111,145,165,.13);border-radius:7px;background:rgba(7,15,22,.35)
+}
+.graph-workspace .graph-change-metric strong{font-size:17px;line-height:1.1;color:#dce7ed}
+.graph-workspace .graph-change-metric small{font-size:8px;color:#8197a6;overflow-wrap:anywhere}
+.graph-workspace .graph-change-metric.is-added strong{color:#62c89b}
+.graph-workspace .graph-change-metric.is-removed strong{color:#e17c86}
+.graph-workspace .graph-change-metric.is-changed strong{color:#e5b45d}
+.graph-workspace .graph-change-section{
+ margin-top:8px;padding:8px 9px;border-radius:7px;background:rgba(7,15,22,.3)
+}
+.graph-workspace .graph-change-section>strong{
+ color:#a8bfcc;font-size:9px;font-weight:750
+}
+.graph-workspace .graph-change-section ul{
+ display:grid;gap:4px;margin:6px 0 0;padding-left:16px;color:#8198a8;font-size:9px
+}
+.graph-workspace .graph-change-section li{overflow-wrap:anywhere;line-height:1.4}
+.graph-workspace .graph-change-section .graph-change-more{color:#5dbeb3;list-style:none}
+@media(max-width:760px){
+ .graph-workspace .graph-change-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:420px){
+ .graph-workspace .graph-change-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .graph-workspace .graph-change-heading button{width:100%}
+}
