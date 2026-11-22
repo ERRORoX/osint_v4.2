@@ -37,58 +37,8 @@ const TOOLS = [
   {id:'websearch',  name:'Веб-поиск',       desc:'Поиск по ключевым словам',     cat:'Поиск',         color:'var(--emerald)'},
 ];
 
-// Порядок категорий по умолчанию: сначала геолокация и карты, форензика — внизу.
-const PHOTO_CATEGORY_DEFAULT_ORDER = ['Местоположение', 'Время', 'Текст', 'Транспорт', 'Культура', 'Поиск', 'Анализ'];
-function loadPhotoCategoryOrder() {
-  try {
-    const saved = JSON.parse(localStorage.getItem('photo-category-order-v1') || 'null');
-    const available = [...new Set(TOOLS.map(t => t.cat))];
-    if (!Array.isArray(saved)) return PHOTO_CATEGORY_DEFAULT_ORDER.filter(x => available.includes(x)).concat(available.filter(x => !PHOTO_CATEGORY_DEFAULT_ORDER.includes(x)));
-    return saved.filter(x => available.includes(x)).concat(available.filter(x => !saved.includes(x)));
-  } catch (_) {
-    return PHOTO_CATEGORY_DEFAULT_ORDER.filter(x => [...new Set(TOOLS.map(t => t.cat))].includes(x));
-  }
-}
-let CATEGORIES = loadPhotoCategoryOrder();
-let draggedPhotoCategory = null;
-
-function photoCategoryDragStart(event, category) {
-  draggedPhotoCategory = category;
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', category);
-  }
-  const section = event.currentTarget;
-  if (section) section.classList.add('photo-category-dragging');
-}
-function photoCategoryDragOver(event) {
-  event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-}
-function photoCategoryDrop(event, targetCategory) {
-  event.preventDefault();
-  const source = draggedPhotoCategory || (event.dataTransfer && event.dataTransfer.getData('text/plain'));
-  if (!source || source === targetCategory) return;
-  const from = CATEGORIES.indexOf(source);
-  const to = CATEGORIES.indexOf(targetCategory);
-  if (from < 0 || to < 0) return;
-  CATEGORIES.splice(from, 1);
-  CATEGORIES.splice(to, 0, source);
-  try { localStorage.setItem('photo-category-order-v1', JSON.stringify(CATEGORIES)); } catch (_) {}
-  draggedPhotoCategory = null;
-  renderMain();
-}
-function photoCategoryDragEnd(event) {
-  draggedPhotoCategory = null;
-  document.querySelectorAll('.photo-category-dragging').forEach(el => el.classList.remove('photo-category-dragging'));
-}
-function resetPhotoCategoryOrder() {
-  CATEGORIES = loadPhotoCategoryOrder();
-  try { localStorage.removeItem('photo-category-order-v1'); } catch (_) {}
-  CATEGORIES = PHOTO_CATEGORY_DEFAULT_ORDER.filter(x => [...new Set(TOOLS.map(t => t.cat))].includes(x))
-    .concat([...new Set(TOOLS.map(t => t.cat))].filter(x => !PHOTO_CATEGORY_DEFAULT_ORDER.includes(x)));
-  renderMain();
-}
+// Фиксированный порядок разделов: карта и геоданные всегда сверху, форензика отдельно внизу.
+const CATEGORIES = ['Местоположение', 'Время', 'Текст', 'Транспорт', 'Культура', 'Поиск', 'Анализ'];
 const CAT_ICONS = {
   'Анализ':'<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
   'Местоположение':'<svg viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>',
@@ -136,6 +86,8 @@ let exiftoolFullQuery = '';
 /** MapLibre: тот же стиль, что Grabcam session (OpenFreeMap Liberty + тёмный фильтр в CSS) */
 let photoMapExif = null;
 let photoMapGeo = null;
+let photoMapMain = null;
+let photoMapMainMarkers = [];
 let photoMarkerExif = null;
 let photoMarkerGeo = null;
 
@@ -260,16 +212,65 @@ function mountPhotoCyberMap(containerId, lat, lon, slot) {
   });
 }
 
-function initPhotoCyberMaps() {
+function getPhotoMapPoints() {
+  const points = [];
   const ex = results.exif;
-  if (ex?.gps && typeof ex.gps.latitude === 'number' && typeof ex.gps.longitude === 'number') {
-    mountPhotoCyberMap('photo-leaflet-exif', ex.gps.latitude, ex.gps.longitude, 'exif');
+  if (ex?.gps && Number.isFinite(Number(ex.gps.latitude)) && Number.isFinite(Number(ex.gps.longitude))) {
+    points.push({
+      id: 'exif', label: 'EXIF / GPS', detail: ex.gps.display_name || 'Координаты из метаданных фотографии',
+      lat: Number(ex.gps.latitude), lon: Number(ex.gps.longitude), color: '#00ff88'
+    });
   }
-  const gl = results.geolocate;
-  const est = gl?.estimatedLocation;
-  if (est && typeof est.latitude === 'number' && typeof est.longitude === 'number') {
-    mountPhotoCyberMap('photo-leaflet-geo', est.latitude, est.longitude, 'geo');
+  const est = results.geolocate?.estimatedLocation;
+  if (est && Number.isFinite(Number(est.latitude)) && Number.isFinite(Number(est.longitude))) {
+    points.push({
+      id: 'geo', label: 'Геолокация по изображению',
+      detail: [est.city, est.region, est.country].filter(Boolean).join(', ') || 'Предполагаемое местоположение',
+      lat: Number(est.latitude), lon: Number(est.longitude), color: '#fb7185'
+    });
   }
+  return points.filter(p => Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180);
+}
+
+function initPhotoCyberMaps() {
+  const el = document.getElementById('photo-main-map');
+  const points = getPhotoMapPoints();
+  if (!el || !points.length) return;
+  loadMapLibreForPhoto(() => {
+    const target = document.getElementById('photo-main-map');
+    if (!target || typeof maplibregl === 'undefined') return;
+    if (photoMapMain) { try { photoMapMain.remove(); } catch (_) {} }
+    photoMapMainMarkers.forEach(marker => { try { marker.remove(); } catch (_) {} });
+    photoMapMainMarkers = [];
+    const first = points[0];
+    const map = new maplibregl.Map({
+      container: target, style: PHOTO_MAP_STYLE_URL,
+      center: [first.lon, first.lat], zoom: points.length > 1 ? 3 : 13,
+      pitch: 28, bearing: -12, attributionControl: true, maxPitch: 75, antialias: true
+    });
+    photoMapMain = map;
+    map.addControl(new maplibregl.NavigationControl({showCompass:true}), 'top-right');
+    map.addControl(new maplibregl.FullscreenControl({container:target}), 'top-right');
+    map.once('load', () => {
+      if (photoMapMain !== map) return;
+      const bounds = new maplibregl.LngLatBounds();
+      points.forEach(point => {
+        const markerEl = _photoMapPinEl();
+        markerEl.classList.add(point.id === 'geo' ? 'photo-map-pin--geo' : 'photo-map-pin--exif');
+        const popup = new maplibregl.Popup({offset:24, maxWidth:'280px'})
+          .setHTML('<div class="photo-map-popup"><strong>'+esc(point.label)+'</strong><span>'+esc(point.detail)+'</span><code>'+point.lat.toFixed(6)+', '+point.lon.toFixed(6)+'</code></div>');
+        const marker = new maplibregl.Marker({element:markerEl, anchor:'center'})
+          .setLngLat([point.lon, point.lat]).setPopup(popup).addTo(map);
+        photoMapMainMarkers.push(marker);
+        bounds.extend([point.lon, point.lat]);
+      });
+      if (points.length > 1) map.fitBounds(bounds, {padding:70, maxZoom:13, duration:500});
+      else map.setCenter([first.lon, first.lat]);
+      try { map.resize(); } catch (_) {}
+    });
+    requestAnimationFrame(() => { try { map.resize(); } catch (_) {} });
+    setTimeout(() => { try { map.resize(); } catch (_) {} }, 250);
+  });
 }
 
 /* ── Icons (SVG strings) ── */
@@ -842,9 +843,21 @@ function renderMain() {
     return;
   }
 
-  // Results
-  el.innerHTML = `<div>${CATEGORIES.map(cat=>{
-    const catTools = TOOLS.filter(t=>t.cat===cat);
+  // Results: центральная карта, основные инструменты и отдельная нижняя форензика.
+  const mapPoints = getPhotoMapPoints();
+  const mapPanel = `<section class="photo-main-map-panel">
+    <div class="photo-main-map-head">
+      <div><span class="photo-main-map-kicker">GEO INTELLIGENCE</span><h2>Карта местоположения</h2>
+      <p>${mapPoints.length ? mapPoints.length+' географических точек из результатов анализа' : 'Карта готова. Запусти EXIF / GPS или геолокацию, чтобы добавить точки.'}</p></div>
+      <span class="photo-map-count">${mapPoints.length} <small>точек</small></span>
+    </div>
+    <div id="photo-main-map" class="photo-main-map-canvas ${mapPoints.length ? '' : 'is-empty'}">
+      ${mapPoints.length ? '' : '<div class="photo-map-empty"><span>⌖</span><strong>Ожидание координат</strong><small>GPS из EXIF и результаты геолокации появятся здесь</small></div>'}
+    </div>
+    ${mapPoints.length ? '<div class="photo-map-legend">'+mapPoints.map(p=>'<div class="photo-map-legend-item"><i class="'+(p.id==='geo'?'geo':'exif')+'"></i><span>'+esc(p.label)+'</span><code>'+p.lat.toFixed(5)+', '+p.lon.toFixed(5)+'</code></div>').join('')+'</div>' : ''}
+  </section>`;
+  el.innerHTML = mapPanel + `<div>${CATEGORIES.map(cat=>{
+    const catTools = TOOLS.filter(t=>t.cat===cat && !['forensics','stego'].includes(t.id));
     const hasAny = catTools.some(t=>running.has(t.id)||doneSet.has(t.id)||errSet.has(t.id)||results[t.id]);
     if (!hasAny) return '';
     const catDone = catTools.filter(t=>doneSet.has(t.id)).length;
@@ -869,7 +882,13 @@ function renderMain() {
           ${catTools.map(t=>renderCard(t)).join('')}
         </div>
       </div>`;
-  }).join('')}</div>`;
+  }).join('')}
+    ${['forensics','stego'].some(id=>running.has(id)||doneSet.has(id)||errSet.has(id)||results[id]) ? `
+      <section class="photo-forensics-section">
+        <div class="photo-forensics-heading"><div><span class="photo-forensics-kicker">LOW-LEVEL INSPECTION</span><h2>Фотофорензика и скрытые данные</h2><p>Техническая проверка изображения, следы редактирования и анализ младших битов.</p></div><span class="photo-forensics-count">2 МОДУЛЯ</span></div>
+        <div class="tools-grid">${['forensics','stego'].map(id=>renderCard(TOOLS.find(t=>t.id===id))).join('')}</div>
+      </section>` : ''}
+    </div>`;
 }
 
 function renderCard(tool) {
