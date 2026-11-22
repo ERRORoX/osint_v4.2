@@ -382,7 +382,15 @@ function parseDomainSearchOutput(text) {
     }
     if (inWhois) {
       const m = line.match(/^\s{2}([^:]+):\s*(.+)$/);
-      if (m && whoisRows.length < 20) whoisRows.push({ key: m[1].trim(), value: m[2].trim() });
+      if (m && whoisRows.length < 20) {
+        const key = m[1].trim();
+        const value = m[2].trim();
+        if (/^https?$/i.test(key) && value.startsWith("//")) {
+          whoisRows.push({ key: "Ссылка на WHOIS", value: key.toLowerCase() + ":" + value });
+        } else {
+          whoisRows.push({ key, value });
+        }
+      }
     }
   }
   return { ip, dnsRows, whoisRows };
