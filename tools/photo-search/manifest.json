@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "photo-search",
   "name": "Поиск по фотографии",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "category": "photo",
   "description": "Анализ изображений: EXIF/GPS, хэши, локальное сравнение коллекций и визуальные форензик-индикаторы.",
   "status": "integrated",
@@ -33,6 +33,7 @@
     "perceptual-similarity-matching",
     "image-forensics-ela",
     "rgb-channel-statistics",
+    "lsb-steganography-heuristics",
     "high-frequency-residual-analysis",
     "hex-header-preview"
   ],
