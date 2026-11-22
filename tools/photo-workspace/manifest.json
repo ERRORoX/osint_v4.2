@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "photo-workspace",
   "name": "Photo Workspace",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "category": "photo",
   "description": "Рабочая область анализа загруженных изображений: безопасная проверка файла, EXIF/GPS, хэши, офлайн OCR и QR/штрихкоды.",
   "status": "integrated",
@@ -37,7 +37,9 @@
     "strict-base64-validation",
     "image-size-and-pixel-limits",
     "offline-ocr",
-    "offline-qr-barcode-decoding"
+    "offline-qr-barcode-decoding",
+    "perceptual-dct-hash",
+    "visual-similarity-fingerprint"
   ],
   "legacy_paths": [
     "static/photo/index.html",
