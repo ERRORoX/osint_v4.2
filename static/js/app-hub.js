@@ -987,9 +987,9 @@ function graphSelect(id){
   if(edgeProvenance.evidence)metaParts.push("Основание: "+edgeProvenance.evidence);
   meta.textContent=metaParts.join(" · ")||"Метаданные источника пока не добавлены.";
   const history=Array.isArray(edgeProvenance.history)?edgeProvenance.history:[];
-  const timeline=document.createElement("div");timeline.className="graph-evidence-history";
-  const timelineTitle=document.createElement("small");timelineTitle.className="graph-evidence-history-title";timelineTitle.textContent="ИСТОРИЯ ДОКАЗАТЕЛЬСТВ · "+history.length;timeline.append(timelineTitle);
   const historyItems=history.length?history.slice(-8).reverse():((edgeProvenance.source||edgeProvenance.tool_id||edgeProvenance.evidence)?[graphEvidenceSnapshot(edgeProvenance)]:[]);
+  const timeline=document.createElement("div");timeline.className="graph-evidence-history";
+  const timelineTitle=document.createElement("small");timelineTitle.className="graph-evidence-history-title";timelineTitle.textContent="ИСТОРИЯ ДОКАЗАТЕЛЬСТВ · "+(history.length||historyItems.length);timeline.append(timelineTitle);
   historyItems.forEach((entry,index)=>{
    const item=document.createElement("div");item.className="graph-evidence-history-item";
    const marker=document.createElement("i");marker.className="graph-evidence-history-marker";
