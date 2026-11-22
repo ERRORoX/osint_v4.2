@@ -1265,24 +1265,129 @@ def api_relationship_graph_merge():
 
 
 
+def _save_module_findings(module_id, findings):
+    """Persist normalized, source-attributed results in the active investigation."""
+    if not isinstance(findings, list) or not findings:
+        return 0
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return 0
+    saved = 0
+    for item in findings[:100]:
+        if not isinstance(item, dict) or not item.get("value"):
+            continue
+        try:
+            save_finding({
+                "module_id": module_id,
+                "category": item.get("category") or "public_match",
+                "title": item.get("title") or str(item["value"])[:200],
+                "value": str(item["value"])[:2000],
+                "summary": str(item.get("summary") or "")[:4000],
+                "entity_type": item.get("entity_type") or "",
+                "entity_label": item.get("entity_label") or str(item["value"])[:180],
+                "source_name": item.get("source_name") or module_id,
+                "source_url": item.get("source_url") or "",
+                "observed_at": item.get("observed_at") or datetime.now(timezone.utc).isoformat(),
+                "confidence": item.get("confidence"),
+                "metadata": item.get("metadata") or {},
+            }, active_id)
+            saved += 1
+        except (TypeError, ValueError) as exc:
+            app.logger.warning("Could not save %s intelligence finding: %s", module_id, exc)
+    return saved
+
+
+def _findings_from_phone_report(report):
+    findings = []
+    metadata = report.get("metadata") if isinstance(report.get("metadata"), dict) else {}
+    phone = metadata.get("e164")
+    if phone:
+        findings.append({
+            "category": "numbering_metadata", "title": "Метаданные телефонного номера",
+            "value": phone, "entity_type": "phone", "entity_label": phone,
+            "summary": "Страна: {0}; тип: {1}; оператор исходного диапазона: {2}. Эти сведения не устанавливают владельца и текущее местоположение.".format(
+                metadata.get("country_name") or "неизвестно",
+                metadata.get("number_type") or "неизвестно",
+                metadata.get("carrier") or "неизвестен",
+            ),
+            "source_name": "libphonenumber", "confidence": 0.95,
+            "metadata": {"region": metadata.get("region"), "number_type": metadata.get("number_type"),
+                         "carrier": metadata.get("carrier"), "country_name": metadata.get("country_name")},
+        })
+    public = report.get("public_search") if isinstance(report.get("public_search"), dict) else {}
+    for entry in public.get("results") or []:
+        findings.append({
+            "category": "public_web_mention", "title": entry.get("title") or "Публичное упоминание номера",
+            "value": phone or entry.get("url"), "entity_type": "phone",
+            "summary": entry.get("snippet") or "Совпадение в публичном поисковом индексе; владелец номера не подтверждён.",
+            "source_name": entry.get("source") or public.get("provider_label") or "Публичный веб-поиск",
+            "source_url": entry.get("url") or "", "observed_at": entry.get("retrieved_at"),
+            "confidence": 0.2, "metadata": {"domain": entry.get("domain"), "confidence_reason": entry.get("confidence_reason")},
+        })
+    return findings
+
+
+def _findings_from_email_report(report, email):
+    findings = []
+    results = report.get("results") if isinstance(report.get("results"), dict) else {}
+    # Store only per-source status summaries; never persist raw breach output or account lists.
+    statuses = {name: {"status": item.get("status"), "success": bool(item.get("success"))}
+                for name, item in results.items() if isinstance(item, dict)}
+    if statuses:
+        findings.append({
+            "category": "authorized_email_check", "title": "Результат проверки разрешённого email",
+            "value": email, "entity_type": "email", "entity_label": email,
+            "summary": "Статусы источников: " + ", ".join(f"{name}: {item['status']}" for name, item in statuses.items()),
+            "source_name": "Email Intelligence", "confidence": 0.5,
+            "metadata": {"source_statuses": statuses, "summary": report.get("summary") or {}},
+        })
+    return findings
+
+
 @app.route("/api/public-person-search", methods=["POST"])
 def api_public_person_search():
-    """Transient public-web lookup. Deliberately excluded from run history."""
+    """Search public indexed pages and save source-attributed leads to the active case."""
     data = request.get_json(silent=True) or {}
     tool = get_tool("phone-lookup")
     if tool is None or not hasattr(tool, "search_person"):
         return jsonify({"error": "Инструмент поиска человека недоступен."}), 503
     result = tool.search_person(data.get("name", ""), data.get("location", ""))
+    saved_count = 0
+    person_search = result.get("person_search") if isinstance(result, dict) else None
+    if result.get("success") and isinstance(person_search, dict):
+        name = " ".join(str(data.get("name") or "").split())[:180]
+        for entry in (person_search.get("results") or [])[:100]:
+            url = str(entry.get("url") or "")
+            if not url.startswith(("https://", "http://")):
+                continue
+            saved_count += _save_module_findings("person-intelligence", [{
+                "category": "public_name_mention", "title": entry.get("title") or "Публичное упоминание имени",
+                "value": name, "entity_type": "person", "entity_label": name,
+                "summary": entry.get("snippet") or "Публичное совпадение по имени; личность не подтверждена.",
+                "source_name": entry.get("source") or "Публичный веб-поиск", "source_url": url,
+                "observed_at": entry.get("retrieved_at"), "confidence": 0.2,
+                "metadata": {"domain": entry.get("domain"), "confidence_reason": entry.get("confidence_reason"),
+                             "location_query": str(data.get("location") or "")[:100]},
+            }])
+    if isinstance(result, dict):
+        result["saved_to_intelligence"] = saved_count
     return jsonify(result), 200 if result.get("success") else 400
 
 
 @app.route("/api/tools/<tool_id>/run", methods=["POST"])
 def api_tool_run(tool_id):
-    """Запуск инструмента. Body: JSON с параметрами. При неизвестном tool_id — 404 с error."""
+    """Run a tool and automatically persist normalized phone/email findings."""
     data = request.get_json(silent=True) or {}
     result = run_tool(tool_id, data)
     if not result.get("started"):
         save_run(tool_id, data, result if result.get("success") else None, result.get("error"))
+    saved_count = 0
+    if result.get("success") and tool_id == "phone-lookup":
+        saved_count = _save_module_findings(tool_id, _findings_from_phone_report(result))
+    elif result.get("success") and tool_id == "google-osint" and data.get("authorized") is True:
+        saved_count = _save_module_findings("email-intelligence", _findings_from_email_report(result, str(data.get("email") or "").strip()))
+    if isinstance(result, dict) and saved_count:
+        result["saved_to_intelligence"] = saved_count
     # The demo server binds to loopback only; never rewrite this to a LAN/public host.
     if not result.get("success") and result.get("error") == f"Unknown tool: {tool_id}":
         return jsonify({"error": result["error"]}), 404
