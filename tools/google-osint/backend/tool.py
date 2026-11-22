@@ -116,10 +116,12 @@ class ToolGoogleOsint(ToolBase):
                     result = {"success": True, "output": __import__("json").dumps(safe_data, ensure_ascii=False, indent=2)}
                 ok = bool(result.get("success"))
                 output = (result.get("output") or result.get("error") or "").strip()
+                partial_source = kind == "holehe" and "csrf token" in output.lower()
                 payload = {
                     "success": ok,
-                    "status": "completed" if ok else "error",
+                    "status": "partial" if ok and partial_source else ("completed" if ok else "error"),
                     "output": output or ("Проверка завершена без текстового вывода." if ok else "Источник вернул ошибку без подробностей."),
+                    "warning": "Holehe сообщил об ошибке получения CSRF-токена у одного из сайтов; остальные строки не следует считать полной проверкой." if partial_source else None,
                     "stats": {
                         "duration_ms": int((time.perf_counter() - started) * 1000),
                         "returncode": result.get("returncode"),
@@ -146,9 +148,10 @@ class ToolGoogleOsint(ToolBase):
                 name, payload = future.result()
                 results[name] = payload
 
-        completed = [r for r in results.values() if r.get("status") == "completed"]
+        completed = [r for r in results.values() if r.get("status") in {"completed", "partial"}]
         errors = [r for r in results.values() if r.get("status") == "error"]
         limited = [r for r in results.values() if r.get("status") == "rate_limited"]
+        partial_sources = [r for r in results.values() if r.get("status") == "partial"]
         return {
             "success": bool(completed),
             "partial": bool((completed and (errors or limited)) or limited),
@@ -158,6 +161,7 @@ class ToolGoogleOsint(ToolBase):
                 "completed": len(completed),
                 "errors": len(errors),
                 "rate_limited": len(limited),
+                "partial": len(partial_sources),
                 "skipped": sum(1 for r in results.values() if r.get("status") == "skipped"),
             },
         }
