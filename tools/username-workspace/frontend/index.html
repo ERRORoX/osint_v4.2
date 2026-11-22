@@ -26,6 +26,25 @@
 @media(max-width:640px){.module-geohunter-header{min-height:84px;padding:12px 14px;gap:10px}.module-geohunter-home{width:34px;height:34px;flex-basis:34px}.module-geohunter-home svg{width:32px;height:32px}.module-geohunter-title small{font-size:9px}.module-geohunter-actions{gap:6px}.module-geohunter-actions .app-header-system{display:none}}
 @media(max-width:390px){.module-geohunter-title small{display:none}}
 </style>
+<style>
+/* Compact GeoHunter header scale */
+.workspace-geohunter-header,.module-geohunter-header{min-height:76px;padding:9px clamp(16px,2vw,26px);gap:14px}
+.workspace-heading strong,.module-geohunter-title strong{font-size:clamp(1rem,1.8vw,1.2rem);line-height:1.15;letter-spacing:.055em}
+.workspace-heading small,.module-geohunter-title small{font-size:9px;line-height:1.35;letter-spacing:.025em}
+.workspace-home,.module-geohunter-home{width:34px;height:34px;flex-basis:34px}
+.workspace-home svg,.module-geohunter-home svg{width:31px;height:31px}
+.workspace-header-actions,.module-geohunter-actions{gap:9px}
+.workspace-header-status,.module-geohunter-actions .app-header-system{font-size:8px}
+.workspace-geohunter-header .app-header-user-btn,.module-geohunter-header .app-header-user-btn{min-height:36px;padding:5px 9px}
+.workspace-geohunter-header .app-header-user-icon,.module-geohunter-header .app-header-user-icon{width:27px;height:27px}
+@media(max-width:640px){
+ .workspace-geohunter-header,.module-geohunter-header{min-height:66px;padding:8px 12px;gap:9px}
+ .workspace-home,.module-geohunter-home{width:30px;height:30px;flex-basis:30px}
+ .workspace-home svg,.module-geohunter-home svg{width:27px;height:27px}
+ .workspace-heading strong,.module-geohunter-title strong{font-size:1rem}
+ .workspace-heading small,.module-geohunter-title small{font-size:8px}
+}
+</style>
 </head>
 <body>
 <div class="osint-bg cyber-grid" aria-hidden="true">
