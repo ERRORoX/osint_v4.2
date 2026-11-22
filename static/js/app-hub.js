@@ -819,6 +819,18 @@ function graphEdgeConfidence(edge){
  if(value>=0.65)return{key:"probable",label:"Вероятная",percent};
  return{key:"unconfirmed",label:"Неподтверждённая",percent};
 }
+function graphEvidenceSnapshot(provenance){
+ const value=provenance&&typeof provenance==="object"?provenance:{};
+ const entry={observed_at:value.observed_at||new Date().toISOString()};
+ ["source","tool_id","evidence","source_url"].forEach(key=>{if(typeof value[key]==="string"&&value[key].trim())entry[key]=value[key].trim();});
+ if(typeof value.confidence==="number"&&Number.isFinite(value.confidence))entry.confidence=Math.max(0,Math.min(1,value.confidence));
+ return entry;
+}
+function graphFormatEvidenceDate(value){
+ if(!value)return"Дата не указана";
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?String(value):date.toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"});
+}
 function graphRender(){
  const svg=document.getElementById("investigation-graph"),nodesLayer=document.getElementById("graph-nodes"),edgesLayer=document.getElementById("graph-edges");if(!svg||!nodesLayer||!edgesLayer)return;
  nodesLayer.replaceChildren();edgesLayer.replaceChildren();
@@ -974,6 +986,27 @@ function graphSelect(id){
   if(edgeProvenance.observed_at)metaParts.push("Зафиксировано: "+edgeProvenance.observed_at);
   if(edgeProvenance.evidence)metaParts.push("Основание: "+edgeProvenance.evidence);
   meta.textContent=metaParts.join(" · ")||"Метаданные источника пока не добавлены.";
+  const history=Array.isArray(edgeProvenance.history)?edgeProvenance.history:[];
+  const timeline=document.createElement("div");timeline.className="graph-evidence-history";
+  const timelineTitle=document.createElement("small");timelineTitle.className="graph-evidence-history-title";timelineTitle.textContent="ИСТОРИЯ ДОКАЗАТЕЛЬСТВ · "+history.length;timeline.append(timelineTitle);
+  const historyItems=history.length?history.slice(-8).reverse():((edgeProvenance.source||edgeProvenance.tool_id||edgeProvenance.evidence)?[graphEvidenceSnapshot(edgeProvenance)]:[]);
+  historyItems.forEach((entry,index)=>{
+   const item=document.createElement("div");item.className="graph-evidence-history-item";
+   const marker=document.createElement("i");marker.className="graph-evidence-history-marker";
+   const content=document.createElement("div");content.className="graph-evidence-history-content";
+   const date=document.createElement("strong");date.textContent=graphFormatEvidenceDate(entry.observed_at);
+   const detail=document.createElement("p");
+   const parts=[];
+   if(entry.tool_id)parts.push(entry.tool_id);
+   if(entry.source)parts.push(entry.source);
+   if(typeof entry.confidence==="number")parts.push("Оценка "+Math.round(entry.confidence*100)+"%");
+   detail.textContent=parts.join(" · ")||"Наблюдение без указанных источника и инструмента";
+   const evidenceText=document.createElement("small");evidenceText.textContent=entry.evidence||"Основание не указано";
+   content.append(date,detail,evidenceText);
+   if(entry.source_url){try{const url=new URL(entry.source_url);if(["http:","https:"].includes(url.protocol)){const link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Источник";content.append(link);}}catch(_){}}
+   item.append(marker,content);timeline.append(item);
+  });
+  if(!historyItems.length){const empty=document.createElement("small");empty.className="graph-evidence-history-empty";empty.textContent="История начнёт собираться после новых наблюдений или изменения данных связи.";timeline.append(empty);}
   const edit=document.createElement("button");edit.type="button";edit.textContent="Изменить";
   edit.addEventListener("click",async()=>{
    const nextLabel=window.prompt("Тип связи:",edge.label||"Связь");if(nextLabel===null)return;
@@ -985,7 +1018,16 @@ function graphSelect(id){
    const confidenceText=window.prompt("Оценка доказательств от 0 до 100 (пусто — не оценено):",currentConfidence);if(confidenceText===null)return;
    const confidence=confidenceText.trim()===""?null:Number(confidenceText);
    if(confidence!==null&&(!Number.isFinite(confidence)||confidence<0||confidence>100)){window.alert("Оценка должна быть числом от 0 до 100.");return;}
-   const updatedEdges=graphData.edges.map(item=>item===edge?{...item,label:nextLabel.trim(),provenance:{...(item.provenance||{}),source:nextSource.trim(),source_url:nextUrl.trim(),evidence:nextEvidence.trim(),confidence:confidence===null?undefined:confidence/100,observed_at:new Date().toISOString()}}:item);
+   const updatedEdges=graphData.edges.map(item=>{
+    if(item!==edge)return item;
+    const previous=item.provenance&&typeof item.provenance==="object"?item.provenance:{};
+    const history=Array.isArray(previous.history)?previous.history.slice(-49):[];
+    if(!history.length&&(previous.source||previous.tool_id||previous.evidence||typeof previous.confidence==="number"))history.push(graphEvidenceSnapshot(previous));
+    const nextProvenance={...previous,source:nextSource.trim(),source_url:nextUrl.trim(),evidence:nextEvidence.trim(),confidence:confidence===null?null:confidence/100,observed_at:new Date().toISOString()};
+    history.push(graphEvidenceSnapshot(nextProvenance));
+    nextProvenance.history=history.slice(-50);
+    return {...item,label:nextLabel.trim(),provenance:nextProvenance};
+   });
    try{
     const response=await fetch(API+"/graph",{method:"PUT",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({nodes:graphData.nodes,edges:updatedEdges})});
     const saved=await response.json().catch(()=>({}));
@@ -993,7 +1035,7 @@ function graphSelect(id){
     graphData=graphValidate(saved);graphRender();graphSelect(id);
    }catch(error){window.alert(error.message||"Ошибка сохранения связи.");}
   });
-  row.append(label,status,meta,edit);edgeEvidence.append(row);
+  row.append(label,status,meta,timeline,edit);edgeEvidence.append(row);
  });
  if(edges.length)panel.append(edgeEvidence);
  const actions=document.createElement("div");actions.className="graph-detail-actions";
