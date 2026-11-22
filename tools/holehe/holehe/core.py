@@ -55,6 +55,11 @@ def get_functions(modules,args=None):
         if len(module.split(".")) > 3 :
             modu = modules[module]
             site = module.split(".")[-1]
+            # The bundled Facebook module is broken: it calls Instagram-only endpoints,
+            # then mislabels the resulting 404/CSRF parsing failure as a rate limit.
+            # Exclude it until a verified Facebook-specific check is available.
+            if site == "facebook":
+                continue
             if args is not None and args.nopasswordrecovery==True:
                 if  "adobe" not in str(modu.__dict__[site]) and "mail_ru" not in str(modu.__dict__[site]) and "odnoklassniki" not in str(modu.__dict__[site]) and "samsung" not in str(modu.__dict__[site]):
                     websites.append(modu.__dict__[site])
