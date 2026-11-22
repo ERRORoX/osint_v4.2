@@ -631,6 +631,7 @@ def _graph_item_signature(item):
 def get_graph_changes(investigation_id=None):
     """Compare the two latest distinct graph snapshots for an investigation."""
     with get_db() as conn:
+        _ensure_table(conn)
         target = investigation_id or _active_investigation_id(conn)
         if not target:
             return {"available": False, "reason": "Нет активного расследования.", "snapshots": []}
