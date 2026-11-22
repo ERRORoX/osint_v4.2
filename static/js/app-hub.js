@@ -1102,7 +1102,11 @@ async function graphWire(){
    ["Изменённые узлы",result.nodes.changed,item=>(item.after.label||item.after.id)+" · обновлены сведения"],
    ["Новые связи",result.edges.added,item=>(item.label||"Связь")+": "+item.source+" → "+item.target],
    ["Исчезнувшие связи",result.edges.removed,item=>(item.label||"Связь")+": "+item.source+" → "+item.target],
-   ["Изменённые связи",result.edges.changed,item=>(item.after.label||"Связь")+": "+item.after.source+" → "+item.after.target+" · обновлены доказательства"]
+   ["Изменённые связи",result.edges.changed,item=>{
+    const before=item.before.provenance?.confidence,after=item.after.provenance?.confidence;
+    const confidenceChange=typeof before==="number"&&typeof after==="number"?" · достоверность "+Math.round(before*100)+"% → "+Math.round(after*100)+"%":" · обновлены доказательства";
+    return (item.after.label||"Связь")+": "+item.after.source+" → "+item.after.target+confidenceChange;
+   }]
   ];
   sections.forEach(([title,items,format])=>{
    if(!items.length)return;
