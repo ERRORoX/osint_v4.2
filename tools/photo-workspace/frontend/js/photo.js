@@ -73,6 +73,11 @@ let running = new Set(), doneSet = new Set(), errSet = new Set(), collapsedSet =
 let results = {}, searchResults = [], reverseLinks = null;
 let collectionCompareResult = null;
 let photoForensicsData = null;
+let photoGraphFilter = 'all';
+let photoGraphSelected = null;
+let photoGraphZoom = 1;
+let photoGraphModel = { nodes: [], edges: [] };
+
 
 // EXIF: расширенный режим (ExifTool); геокод адреса по GPS — всегда (Nominatim), отдельная кнопка не нужна
 let exifAdvanced = true;
@@ -1621,10 +1626,6 @@ window.downloadCleanImage = downloadCleanImage;
 /* ═══════════════════════════════════════════════════════════════
    IMAGE INTELLIGENCE GRAPH — evidence-backed local relationship view
    ═══════════════════════════════════════════════════════════════ */
-let photoGraphFilter = 'all';
-let photoGraphSelected = null;
-let photoGraphZoom = 1;
-let photoGraphModel = { nodes: [], edges: [] };
 
 function buildPhotoIntelGraph() {
   const nodes = [], edges = [], ids = new Set();
