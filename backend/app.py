@@ -28,7 +28,6 @@ _EVIDENCE_CENTER_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "evidence-c
 _INTELLIGENCE_CENTER_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "intelligence-center", "frontend")
 _INVESTIGATION_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "investigation-workspace", "frontend")
 _DOMAIN_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "domain-workspace", "frontend")
-_PHOTO_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "photo-workspace", "frontend")
 _USERNAME_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "username-workspace", "frontend")
 _AI_AGENT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ai-agent", "frontend")
 _HISTORY_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "history", "frontend")
@@ -202,18 +201,6 @@ def photo_page():
     if not os.path.isfile(index_path):
         return jsonify({"error": "Страница не найдена", "page": "photo"}), 404
     return send_from_directory(base, "index.html")
-
-
-@app.route("/modules/photo-workspace/", methods=["GET"])
-def photo_workspace_module_page():
-    """Serve the Photo Workspace frontend (optional direct module URL)."""
-    return send_from_directory(_PHOTO_WORKSPACE_FRONTEND_DIR, "index.html")
-
-
-@app.route("/modules/photo-workspace/<path:filename>", methods=["GET"])
-def photo_workspace_module_assets(filename):
-    """Serve static assets owned by the Photo Workspace module."""
-    return send_from_directory(_PHOTO_WORKSPACE_FRONTEND_DIR, filename)
 
 
 @app.route("/domain")
