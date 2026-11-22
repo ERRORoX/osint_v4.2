@@ -641,7 +641,7 @@ function extractIndicators(domain_, text, toolId = "") {
   const low = out.toLowerCase();
   const urls = new Set((out.match(/https?:\/\/[^\s<>"']+/gi) || []).map((u) => u.replace(/[),.;]+$/, "")));
   const emails = new Set(
-    (out.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}/gi) || [])
+    (out.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || [])
       .map((email) => email.toLowerCase())
       .filter((email) => email !== "cmartorella@edge-security.com")
   );
