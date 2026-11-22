@@ -166,7 +166,7 @@ function renderLocationAddressCol(gps) {
   const lon = coords?.lon;
   const links = coords ? `<div class="geo-address-actions">
     <button type="button" class="upload-toggle" data-gh="copy-text" data-copy="${lat.toFixed(6)}, ${lon.toFixed(6)}">Копировать координаты</button>
-    <button type="button" class="upload-toggle" data-gh="copy-text" data-copy="${esc(fullAddress)}">Копировать адрес</button>
+    <button type="button" class="upload-toggle" data-gh="copy-address">Копировать адрес</button>
   </div>` : '';
   if (!hasAddr && !coords) {
     const hint = gps?.note ? esc(String(gps.note)) : 'В EXIF не обнаружены GPS-координаты';
