@@ -60,6 +60,38 @@ class EvidenceStoreTests(unittest.TestCase):
                 "url": "file:///etc/passwd",
             })
 
+    def test_rejects_invalid_sha256(self):
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            evidence_store.create_evidence({
+                "title": "Материал",
+                "url": "https://example.org/report",
+                "sha256": "not-a-valid-hash",
+            })
+
+    def test_rejects_unknown_investigation(self):
+        with self.assertRaisesRegex(ValueError, "Расследование не найдено"):
+            evidence_store.create_evidence({
+                "title": "Материал",
+                "url": "https://example.org/report",
+                "investigation_id": "missing-investigation",
+            })
+
+    def test_update_and_delete_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "evidence.sqlite3")
+            with patch.object(evidence_store, "get_db", lambda: _temporary_connection(db_path)):
+                item = evidence_store.create_evidence({
+                    "title": "Публичный отчёт",
+                    "url": "https://example.org/report",
+                })
+                updated = evidence_store.update_evidence(item["id"], {"notes": "Проверено вручную"})
+                self.assertEqual(updated["notes"], "Проверено вручную")
+                self.assertEqual(evidence_store.delete_evidence(item["id"]), {
+                    "deleted": True, "id": item["id"]
+                })
+                with self.assertRaisesRegex(ValueError, "Материал не найден"):
+                    evidence_store.delete_evidence(item["id"])
+
 
 if __name__ == "__main__":
     unittest.main()
