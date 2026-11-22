@@ -76,6 +76,33 @@ class EvidenceStoreTests(unittest.TestCase):
                 "investigation_id": "missing-investigation",
             })
 
+    def test_update_and_delete_evidence_are_scoped_to_investigation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "evidence.sqlite3")
+            factory = lambda: _temporary_connection(db_path)
+            with patch.object(evidence_store, "get_db", factory), patch.object(graph_store, "get_db", factory):
+                first = graph_store.create_investigation("Первое расследование")
+                second = graph_store.create_investigation("Второе расследование")
+                item = evidence_store.create_evidence({
+                    "title": "Материал первого дела",
+                    "url": "https://example.org/first",
+                    "investigation_id": first["id"],
+                })
+
+                with self.assertRaisesRegex(ValueError, "текущем расследовании"):
+                    evidence_store.update_evidence(item["id"], {"notes": "Чужая заметка"}, second["id"])
+                unchanged = evidence_store.list_evidence(first["id"])["items"][0]
+                self.assertEqual(unchanged["notes"], "")
+
+                with self.assertRaisesRegex(ValueError, "текущем расследовании"):
+                    evidence_store.delete_evidence(item["id"], second["id"])
+                self.assertEqual(evidence_store.list_evidence(first["id"])["count"], 1)
+
+                updated = evidence_store.update_evidence(item["id"], {"notes": "Своя заметка"}, first["id"])
+                self.assertEqual(updated["notes"], "Своя заметка")
+                self.assertEqual(evidence_store.delete_evidence(item["id"], first["id"])["deleted"], True)
+                self.assertEqual(evidence_store.list_evidence(first["id"])["count"], 0)
+
     def test_update_and_delete_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
             db_path = str(Path(directory) / "evidence.sqlite3")
