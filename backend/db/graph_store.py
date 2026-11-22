@@ -447,7 +447,7 @@ def _merge_provenance(existing, incoming):
         previous = _provenance_snapshot(old)
         if previous:
             history.append(previous)
-    for entry in new.get("history", []) if isinstance(new.get("history"), list) else []:
+    for entry in (new.get("history", []) if isinstance(new.get("history"), list) else []):
         if isinstance(entry, dict) and (not history or signature(history[-1]) != signature(entry)):
             history.append(entry)
     latest = _provenance_snapshot(new)
