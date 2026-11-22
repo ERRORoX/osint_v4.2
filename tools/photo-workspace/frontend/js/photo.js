@@ -77,6 +77,8 @@ let photoOcrLang = 'eng+rus';
 let photoGraphFilter = 'all';
 let photoGraphSelected = null;
 let photoGraphZoom = 1;
+let photoGraphPan = { x: 0, y: 0 };
+let photoGraphPositions = new Map();
 let photoGraphModel = { nodes: [], edges: [] };
 
 
@@ -1741,64 +1743,132 @@ function renderPhotoIntelGraph() {
     if (details) details.textContent = 'Результаты появятся здесь после анализа.';
     return;
   }
-  const groups = ['image','metadata','gps','hash','text','text-entity','code','collection'];
-  const columns = { image: 500, metadata: 220, gps: 220, hash: 390, text: 610, 'text-entity': 790, code: 790, collection: 500 };
+
+  const typeOrder = ['image','metadata','gps','hash','text','text-entity','code','collection','forensics'];
+  const columns = { image:90, metadata:300, gps:300, hash:500, text:700, 'text-entity':900, code:900, collection:500, forensics:500 };
   const bucket = new Map();
-  model.nodes.forEach(node => { const k = node.type; if (!bucket.has(k)) bucket.set(k, []); bucket.get(k).push(node); });
+  model.nodes.forEach(node => { if (!bucket.has(node.type)) bucket.set(node.type, []); bucket.get(node.type).push(node); });
+  const maxPerColumn = Math.max(1, ...Array.from(bucket.values()).map(list => list.length));
+  const graphHeight = Math.max(520, 110 + maxPerColumn * 92);
+  const graphWidth = 1120;
   const positions = new Map();
-  for (const [type, list] of bucket.entries()) {
-    list.forEach((node, index) => {
+  typeOrder.forEach(type => {
+    const list = bucket.get(type) || [];
+    list.forEach((node,index) => {
       const x = columns[type] || 500;
-      const y = type === 'image' ? 320 : 54 + (index + 1) * (530 / (list.length + 1));
-      positions.set(node.id, { x, y });
+      const y = 58 + (index + 1) * ((graphHeight - 116) / (list.length + 1));
+      positions.set(node.id,{x,y});
     });
-  }
-  const color = { image:'#10b981', metadata:'#8b9bad', gps:'#f59e0b', hash:'#60a5fa', text:'#a78bfa', 'text-entity':'#c4b5fd', code:'#22d3ee', collection:'#34d399' };
-  const edges = model.edges.map(item => {
-    const a = positions.get(item.from), b = positions.get(item.to);
-    if (!a || !b) return '';
-    const mx = (a.x + b.x) / 2;
-    return '<g class="photo-graph-edge"><path d="M ' + a.x + ' ' + a.y + ' C ' + mx + ' ' + a.y + ', ' + mx + ' ' + b.y + ', ' + b.x + ' ' + b.y + '"></path><title>' + esc(item.label) + '</title></g>';
+  });
+  photoGraphPositions = positions;
+  const colors = { image:'#10b981', metadata:'#8b9bad', gps:'#f59e0b', hash:'#60a5fa', text:'#a78bfa', 'text-entity':'#c4b5fd', code:'#22d3ee', collection:'#34d399', forensics:'#fb923c' };
+  const edges = model.edges.map((item,index) => {
+    const a=positions.get(item.from), b=positions.get(item.to);
+    if(!a||!b) return '';
+    const bend=Math.max(35,Math.abs(b.x-a.x)*.45), dir=b.x>=a.x?1:-1;
+    return '<g class="photo-graph-edge"><path d="M '+a.x+' '+a.y+' C '+(a.x+bend*dir)+' '+a.y+', '+(b.x-bend*dir)+' '+b.y+', '+b.x+' '+b.y+'"></path><title>'+esc(item.label)+'</title></g>';
   }).join('');
-  const nodeSvg = model.nodes.map(node => {
-    const p = positions.get(node.id), selected = node.id === photoGraphSelected;
-    const fill = color[node.type] || '#94a3b8';
-    return '<g class="photo-graph-node ' + (selected ? 'is-selected' : '') + '" data-node-id="' + esc(node.id) + '" role="button" tabindex="0" aria-label="' + esc(node.label) + '" onclick="selectPhotoGraphNode(\'' + esc(node.id) + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();selectPhotoGraphNode(\'' + esc(node.id) + '\')}">' +
-      '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (node.type === 'image' ? 24 : 16) + '" fill="' + fill + '" fill-opacity=".16" stroke="' + fill + '" stroke-width="' + (selected ? 3 : 1.5) + '"></circle>' +
-      '<circle cx="' + p.x + '" cy="' + p.y + '" r="4" fill="' + fill + '"></circle>' +
-      '<text x="' + p.x + '" y="' + (p.y + 34) + '" text-anchor="middle">' + esc(node.label.length > 25 ? node.label.slice(0, 24) + '…' : node.label) + '</text></g>';
+  const nodeSvg=model.nodes.map(node=>{
+    const p=positions.get(node.id), selected=node.id===photoGraphSelected, fill=colors[node.type]||'#94a3b8';
+    const radius=node.type==='image'?25:17;
+    return '<g class="photo-graph-node '+(selected?'is-selected':'')+'" data-node-id="'+esc(node.id)+'" data-x="'+p.x+'" data-y="'+p.y+'" role="button" tabindex="0" aria-label="'+esc(node.label)+'" onclick="selectPhotoGraphNode(\''+esc(node.id)+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();selectPhotoGraphNode(\''+esc(node.id)+'\')}">'+
+      '<circle cx="'+p.x+'" cy="'+p.y+'" r="'+radius+'" fill="'+fill+'" fill-opacity=".16" stroke="'+fill+'" stroke-width="'+(selected?3:1.5)+'"></circle>'+
+      '<circle cx="'+p.x+'" cy="'+p.y+'" r="4" fill="'+fill+'"></circle>'+
+      '<text x="'+p.x+'" y="'+(p.y+34)+'" text-anchor="middle">'+esc(node.label.length>27?node.label.slice(0,26)+'…':node.label)+'</text></g>';
   }).join('');
-  host.innerHTML = '<svg class="photo-graph-svg" viewBox="0 0 1000 640" role="img" aria-label="Граф технических связей">' + edges + nodeSvg + '</svg>';
-  const selected = model.nodes.find(node => node.id === photoGraphSelected) || model.nodes[0];
-  if (selected) {
-    photoGraphSelected = selected.id;
-    const details = document.getElementById('photoGraphDetails');
-    if (details) details.innerHTML = '<strong>' + esc(selected.label) + '</strong><span>' + esc(selected.type.toUpperCase()) + ' · Источник: ' + esc(selected.source) + '</span><pre>' + esc(selected.value) + '</pre>';
+  const pan=photoGraphPan||{x:0,y:0};
+  host.innerHTML='<svg class="photo-graph-svg" viewBox="0 0 '+graphWidth+' '+graphHeight+'" role="img" aria-label="Интерактивный граф технических связей" tabindex="0"><g class="photo-graph-world" transform="translate('+pan.x+' '+pan.y+')">'+edges+nodeSvg+'</g></svg>';
+  const selected=model.nodes.find(node=>node.id===photoGraphSelected)||model.nodes[0];
+  if(selected){
+    photoGraphSelected=selected.id;
+    const connected=photoGraphModel.edges.filter(e=>e.from===selected.id||e.to===selected.id).length;
+    const details=document.getElementById('photoGraphDetails');
+    if(details) details.innerHTML='<strong>'+esc(selected.label)+'</strong><span>'+esc(selected.type.toUpperCase())+' · Источник: '+esc(selected.source)+' · Связей: '+connected+'</span><pre>'+esc(selected.value)+'</pre>';
   }
   applyPhotoGraphZoom();
+  bindPhotoGraphInteractions();
 }
 
+function bindPhotoGraphInteractions() {
+  const svg=document.querySelector('.photo-graph-svg');
+  if(!svg||svg.dataset.bound==='1') return;
+  svg.dataset.bound='1';
+  let active=null;
+  const point=(event)=>{
+    const rect=svg.getBoundingClientRect();
+    const vb=svg.viewBox.baseVal;
+    return {x:(event.clientX-rect.left)*vb.width/rect.width+vb.x,y:(event.clientY-rect.top)*vb.height/rect.height+vb.y};
+  };
+  svg.addEventListener('pointerdown',event=>{
+    const node=event.target.closest?.('.photo-graph-node');
+    if(node){
+      const p=point(event), x=Number(node.dataset.x), y=Number(node.dataset.y);
+      active={kind:'node',node,id:node.dataset.nodeId,start:p,origin:{x,y},moved:false};
+      svg.setPointerCapture?.(event.pointerId); event.preventDefault(); return;
+    }
+    active={kind:'pan',start:point(event),origin:{...(photoGraphPan||{x:0,y:0})}};
+    svg.setPointerCapture?.(event.pointerId);
+  });
+  svg.addEventListener('pointermove',event=>{
+    if(!active) return;
+    const p=point(event), dx=p.x-active.start.x, dy=p.y-active.start.y;
+    if(active.kind==='node'){
+      active.moved=active.moved||Math.abs(dx)+Math.abs(dy)>2;
+      active.node.setAttribute('transform','translate('+dx+' '+dy+')');
+    }else{
+      photoGraphPan={x:active.origin.x+dx,y:active.origin.y+dy};
+      const world=svg.querySelector('.photo-graph-world');
+      if(world) world.setAttribute('transform','translate('+photoGraphPan.x+' '+photoGraphPan.y+')');
+    }
+  });
+  const finish=()=>{
+    if(!active) return;
+    if(active.kind==='node'&&active.moved){
+      const p=active.origin, rect=active.node;
+      const matrix=rect.getAttribute('transform')||'';
+      const match=matrix.match(/translate\(([-\d.]+)\s+([-\d.]+)\)/);
+      if(match){
+        const x=p.x+Number(match[1]),y=p.y+Number(match[2]);
+        photoGraphPositions.set(active.id,{x,y});
+      }
+      photoGraphSelected=active.id;
+      active=null;
+      renderPhotoIntelGraph();
+      return;
+    }
+    active=null;
+  };
+  svg.addEventListener('pointerup',finish);
+  svg.addEventListener('pointercancel',finish);
+  svg.addEventListener('wheel',event=>{
+    event.preventDefault();
+    photoGraphZoom=Math.max(.55,Math.min(2.4,photoGraphZoom+(event.deltaY<0?.1:-.1)));
+    applyPhotoGraphZoom();
+  },{passive:false});
+}
 function selectPhotoGraphNode(id) {
   photoGraphSelected = id;
   renderPhotoIntelGraph();
 }
 function setPhotoGraphFilter(value) {
-  photoGraphFilter = ['all','metadata','hashes','text','codes','collection'].includes(value) ? value : 'all';
+  photoGraphFilter = ['all','metadata','hashes','text','codes','collection','forensics'].includes(value) ? value : 'all';
   photoGraphSelected = null;
   renderPhotoIntelGraph();
 }
 function applyPhotoGraphZoom() {
-  const svg = document.querySelector('.photo-graph-svg');
-  if (!svg) return;
-  const width = 1000 / photoGraphZoom, height = 640 / photoGraphZoom;
-  svg.setAttribute('viewBox', ((1000 - width) / 2) + ' ' + ((640 - height) / 2) + ' ' + width + ' ' + height);
+  const svg=document.querySelector('.photo-graph-svg');
+  if(!svg) return;
+  const base=svg.dataset.baseViewBox;
+  if(base){const [x,y,w,h]=base.split(' ').map(Number);const nw=w/photoGraphZoom,nh=h/photoGraphZoom;svg.setAttribute('viewBox',(x+(w-nw)/2)+' '+(y+(h-nh)/2)+' '+nw+' '+nh);}
 }
 function changePhotoGraphZoom(direction) {
-  photoGraphZoom = Math.max(0.65, Math.min(1.8, photoGraphZoom + (direction > 0 ? 0.15 : -0.15)));
+  photoGraphZoom = Math.max(0.55, Math.min(2.4, photoGraphZoom + (direction > 0 ? 0.15 : -0.15)));
   applyPhotoGraphZoom();
 }
+function fitPhotoGraph() { photoGraphZoom=1; photoGraphPan={x:0,y:0}; renderPhotoIntelGraph(); }
 function resetPhotoGraphView() {
   photoGraphZoom = 1;
+  photoGraphPan = {x:0,y:0};
   photoGraphSelected = null;
   const filter = document.getElementById('photoGraphFilter');
   if (filter) filter.value = 'all';
@@ -1812,9 +1882,37 @@ function exportPhotoGraph() {
   const a = document.createElement('a'); a.href = url; a.download = 'photo-intelligence-graph.json'; a.click();
   URL.revokeObjectURL(url);
 }
+function downloadPhotoGraphBlob(blob,name) {
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function exportPhotoGraphSvg() {
+  const svg=document.querySelector('.photo-graph-svg');
+  if(!svg){return;}
+  const clone=svg.cloneNode(true);
+  clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  downloadPhotoGraphBlob(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}),'photo-intelligence-graph.svg');
+}
+function exportPhotoGraphPng() {
+  const svg=document.querySelector('.photo-graph-svg');
+  if(!svg){return;}
+  const clone=svg.cloneNode(true);clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  const source=new XMLSerializer().serializeToString(clone),blob=new Blob([source],{type:'image/svg+xml;charset=utf-8'}),url=URL.createObjectURL(blob);
+  const image=new Image();
+  image.onload=()=>{
+    const vb=clone.viewBox.baseVal,canvas=document.createElement('canvas');
+    canvas.width=Math.min(3200,Math.max(1200,vb.width*2));canvas.height=Math.min(3200,Math.max(700,vb.height*2));
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#080d13';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    canvas.toBlob(png=>{if(png)downloadPhotoGraphBlob(png,'photo-intelligence-graph.png');URL.revokeObjectURL(url);},'image/png');
+  };
+  image.onerror=()=>URL.revokeObjectURL(url);image.src=url;
+}
 window.selectPhotoGraphNode = selectPhotoGraphNode;
 window.setPhotoGraphFilter = setPhotoGraphFilter;
 window.changePhotoGraphZoom = changePhotoGraphZoom;
 window.resetPhotoGraphView = resetPhotoGraphView;
 window.exportPhotoGraph = exportPhotoGraph;
+window.fitPhotoGraph = fitPhotoGraph;
+window.exportPhotoGraphSvg = exportPhotoGraphSvg;
+window.exportPhotoGraphPng = exportPhotoGraphPng;
 window.setPhotoOcrLanguage = setPhotoOcrLanguage;
