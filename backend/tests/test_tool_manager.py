@@ -28,6 +28,33 @@ class ToolManagerTests(unittest.TestCase):
         self.assertEqual(tool_manager.PACKAGE_NAMES["tesseract"]["apt"], "tesseract-ocr")
         self.assertIn("pacman", tool_manager.PACKAGE_NAMES["whois"])
 
+    def test_photo_workspace_frontend_manifest_is_in_dependency_inventory(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp:
+            tools_dir = Path(temp) / "tools" / "photo-workspace"
+            tools_dir.mkdir(parents=True)
+            (tools_dir / "manifest.json").write_text(json.dumps({
+                "id": "photo-workspace",
+                "name": "Photo Workspace",
+                "status": "integrated",
+                "enabled": True,
+                "entrypoints": {"page_url": "/modules/photo-workspace/"},
+                "dependencies": {"python": ["Pillow", "pytesseract", "pyzbar"], "system": ["tesseract", "libzbar"]},
+            }), encoding="utf-8")
+            with patch.object(tool_manager, "ROOT", Path(temp) / "tools" / ".."), \
+                 patch.object(tool_manager, "_installed", return_value={"pillow"}), \
+                 patch.object(tool_manager, "_package_manager", return_value=("apt-get", "/usr/bin/apt-get", ["install", "-y"])), \
+                 patch.object(tool_manager.shutil, "which", side_effect=lambda name: "/usr/bin/tesseract" if name == "tesseract" else None), \
+                 patch.object(tool_manager.ctypes.util, "find_library", return_value=None):
+                rows = tool_manager.inspect_tools()
+            photo = next(row for row in rows if row["id"] == "photo-workspace")
+            self.assertEqual(photo["missing_packages"], ["pytesseract", "pyzbar"])
+            self.assertEqual(photo["missing_binaries"], ["libzbar"])
+            self.assertEqual(photo["missing_system_packages"], ["libzbar0"])
+
     def test_settings_api_exposes_managed_install(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[2]
