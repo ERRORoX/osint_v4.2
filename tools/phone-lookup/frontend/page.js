@@ -280,8 +280,8 @@
       render(lastReport);copy.disabled=false;exportBtn.disabled=false;
       sessionHistory=sessionHistory.filter(item=>item.number!==lastReport.metadata.e164);
       sessionHistory.push({number:lastReport.metadata.e164||phone,input:phone,report:lastReport,time:new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})});
-      renderHistory();setStatus("Анализ завершён · метаданные получены","success");
-      try{await persistGraph(lastReport.metadata);if(current===requestId)setStatus("Анализ завершён · телефонный узел добавлен в граф","success");}
+      renderHistory();setStatus("Анализ завершён · в Intelligence Center сохранено: "+(data.saved_to_intelligence||0),"success");
+      try{await persistGraph(lastReport.metadata);if(current===requestId)setStatus("Анализ завершён · граф обновлён · в Intelligence Center: "+(data.saved_to_intelligence||0),"success");}
       catch(error){if(current===requestId)setStatus("Анализ завершён, но сохранение в граф не удалось: "+error.message,"error");}
     }catch(error){if(current!==requestId)return;setStatus(error.message||"Ошибка проверки.","error");empty.style.display="block";empty.textContent=error.message||"Проверка не выполнена.";}
     finally{if(current===requestId)submit.disabled=false;}
@@ -306,7 +306,7 @@
         const data=await response.json().catch(()=>({}));
         if(!response.ok||!data.success)throw new Error(data.error||"Поиск не выполнен.");
         const report=data.person_search||{};
-        personStatus.textContent=report.message||"Поиск завершён";personStatus.dataset.state="success";
+        personStatus.textContent=(report.message||"Поиск завершён")+" · сохранено в Intelligence Center: "+(data.saved_to_intelligence||0);personStatus.dataset.state="success";
         if(!report.configured){personResults.textContent=report.message||"Настройте Brave Search API в параметрах сервера.";return;}
         (report.services||[]).forEach(service=>{
           const line=document.createElement("div");line.className="ph-auto-status";
