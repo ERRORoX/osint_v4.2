@@ -86,27 +86,42 @@ def create_evidence(data):
             "investigation_id": investigation_id, "created_at": now, "updated_at": now}
 
 
-def update_evidence(item_id, data):
+def update_evidence(item_id, data, investigation_id=None):
+    """Update evidence, optionally requiring ownership by one investigation."""
     if not isinstance(data, dict):
         raise ValueError("Ожидается JSON-объект.")
     notes = _clean_text(data.get("notes"), 4000)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with get_db() as conn:
         _ensure(conn)
-        result = conn.execute(
-            "UPDATE investigation_evidence SET notes = ?, updated_at = ? WHERE id = ?",
-            (notes, now, item_id),
-        )
+        if investigation_id:
+            result = conn.execute(
+                """UPDATE investigation_evidence
+                   SET notes = ?, updated_at = ?
+                   WHERE id = ? AND investigation_id = ?""",
+                (notes, now, item_id, investigation_id),
+            )
+        else:
+            result = conn.execute(
+                "UPDATE investigation_evidence SET notes = ?, updated_at = ? WHERE id = ?",
+                (notes, now, item_id),
+            )
         if not result.rowcount:
-            raise ValueError("Материал не найден.")
+            raise ValueError("Материал не найден в текущем расследовании.")
         row = conn.execute("SELECT * FROM investigation_evidence WHERE id = ?", (item_id,)).fetchone()
         return dict(row)
 
 
-def delete_evidence(item_id):
+def delete_evidence(item_id, investigation_id=None):
     with get_db() as conn:
         _ensure(conn)
-        result = conn.execute("DELETE FROM investigation_evidence WHERE id = ?", (item_id,))
+        if investigation_id:
+            result = conn.execute(
+                "DELETE FROM investigation_evidence WHERE id = ? AND investigation_id = ?",
+                (item_id, investigation_id),
+            )
+        else:
+            result = conn.execute("DELETE FROM investigation_evidence WHERE id = ?", (item_id,))
         if not result.rowcount:
-            raise ValueError("Материал не найден.")
+            raise ValueError("Материал не найден в текущем расследовании.")
     return {"deleted": True, "id": item_id}
