@@ -447,6 +447,61 @@ def _compare_image_collection(items: Any, threshold: Any = 10) -> dict[str, Any]
     }
 
 
+
+
+def _analyze_image_forensics(raw: bytes) -> dict[str, Any]:
+    """Generate bounded forensic indicators and a small ELA preview."""
+    from PIL import ImageFilter
+    with Image.open(io.BytesIO(raw)) as source:
+        source.seek(0)
+        image = source.convert("RGB")
+        width, height = image.size
+        if width * height > MAX_IMAGE_PIXELS:
+            raise ValueError("Превышен лимит 40 мегапикселей.")
+        image.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
+        channel_stats, histograms = {}, {}
+        for name, channel in zip(("red", "green", "blue"), image.split()):
+            extrema, hist = channel.getextrema(), channel.histogram()
+            bins = [sum(hist[i * 16:(i + 1) * 16]) for i in range(16)]
+            histograms[name] = [round(v * 100 / max(1, sum(bins)), 2) for v in bins]
+            count = max(1, sum(hist))
+            mean = sum(i * v for i, v in enumerate(hist)) / count
+            variance = sum(((i - mean) ** 2) * v for i, v in enumerate(hist)) / count
+            channel_stats[name] = {"min": int(extrema[0]), "max": int(extrema[1]), "mean": round(mean, 2), "stddev": round(math.sqrt(variance), 2)}
+        gray = image.convert("L")
+        residual = ImageChops.difference(gray, gray.filter(ImageFilter.GaussianBlur(radius=2)))
+        residual_extrema, residual_hist = residual.getextrema(), residual.histogram()
+        residual_mean = sum(i * v for i, v in enumerate(residual_hist)) / max(1, sum(residual_hist))
+        image_format, ela_preview, ela_stats = str(source.format or "").upper(), None, None
+        if image_format in {"JPEG", "JPG"}:
+            recompressed = io.BytesIO()
+            image.save(recompressed, format="JPEG", quality=90, optimize=False)
+            recompressed.seek(0)
+            with Image.open(recompressed) as jpeg:
+                diff = ImageChops.difference(image, jpeg.convert("RGB"))
+            extrema = diff.getextrema()
+            max_diff = max(c[1] for c in extrema) or 1
+            scale = min(20.0, 255.0 / max_diff)
+            ela = diff.point(lambda value: min(255, int(value * scale)))
+            ela.thumbnail((640, 640), Image.Resampling.LANCZOS)
+            output = io.BytesIO()
+            ela.save(output, format="PNG", optimize=True)
+            ela_preview = "data:image/png;base64," + base64.b64encode(output.getvalue()).decode("ascii")
+            dh = diff.convert("L").histogram()
+            ela_stats = {"method": "JPEG re-save quality 90; amplified absolute difference",
+                "max_channel_difference": int(max(c[1] for c in extrema)),
+                "mean_difference": round(sum(i * v for i, v in enumerate(dh)) / max(1, sum(dh)), 3),
+                "amplification": round(scale, 2)}
+    return {"success": True, "mode": "image_forensics",
+        "image": {"format": image_format, "width": width, "height": height},
+        "channels": channel_stats, "histograms": histograms,
+        "high_frequency_residual": {"method": "absolute difference from Gaussian blur radius 2",
+            "mean": round(residual_mean, 3), "range": [int(residual_extrema[0]), int(residual_extrema[1])]},
+        "ela": {"available": ela_preview is not None, "stats": ela_stats, "preview": ela_preview},
+        "hex": {"bytes_analyzed": min(len(raw), 256), "total_bytes": len(raw), "preview": raw[:256].hex(" ")},
+        "interpretation": "ELA и шумовые показатели — эвристические индикаторы. Они зависят от формата, повторного сжатия и содержимого и сами по себе не доказывают монтаж."}
+
+
 class ToolPhotoSearch(ToolBase):
     @property
     def tool_id(self) -> str:
@@ -478,6 +533,13 @@ class ToolPhotoSearch(ToolBase):
                 return {"success": False, "error": "Файл пустой."}
             if len(raw) > MAX_IMAGE_BYTES:
                 return {"success": False, "error": "Файл слишком большой (лимит 12 MB)."}
+            if params.get("forensics") is True:
+                if not _mime_from_magic(raw).startswith("image/"):
+                    return {"success": False, "error": "Формат изображения не распознан."}
+                try:
+                    return _analyze_image_forensics(raw)
+                except Exception as exc:
+                    return {"success": False, "error": f"Не удалось выполнить форензик-анализ: {exc}"}
 
             filename = str(params.get("filename") or "").strip()[:255] or None
             mime_magic = _mime_from_magic(raw)
