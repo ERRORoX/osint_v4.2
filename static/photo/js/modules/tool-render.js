@@ -422,12 +422,26 @@ function renderShadows(d) {
     dates.DateTimeDigitized ||
     '';
   const dtLocal = exifToDatetimeLocal(dtRaw);
-  const el = d.elevation != null ? Number(d.elevation).toFixed(1) : null;
+  const angle = d.elevation != null ? Number(d.elevation) : Math.atan2(h, l) * 180 / Math.PI;
+  const angleText = Number.isFinite(angle) ? angle.toFixed(1) : '—';
+  const shadowPx = Math.min(190, Math.max(28, 55 / Math.max(Math.tan(angle * Math.PI / 180), 0.08)));
+  const shadowEnd = 70 + shadowPx;
+  const exifSun = state.results.exif?.sun;
+  const exifElevation = exifSun && !exifSun.error && exifSun.elevation != null
+    ? Number(exifSun.elevation) : null;
+  const diff = exifElevation != null && Number.isFinite(angle)
+    ? Math.abs(exifElevation - angle) : null;
+  const consistency = diff == null ? null : diff <= 3
+    ? { label: 'Хорошее совпадение', tone: 'good', detail: 'Расчётный угол близок к высоте солнца по EXIF.' }
+    : diff <= 8
+      ? { label: 'Частичное совпадение', tone: 'warn', detail: 'Есть заметное отклонение. Проверьте размеры тени, дату и часовой пояс.' }
+      : { label: 'Заметное расхождение', tone: 'bad', detail: 'Углы существенно различаются. Это повод перепроверить исходные данные, но не доказательство монтажа.' };
 
   let html = '';
   if (d.error) html += `<p class="error-text">${esc(d.error)}</p>`;
 
   html += `<div class="shadow-compact exif-meta-box">
+    <div class="shadow-section-heading"><span>📐 Геометрия тени</span><span class="shadow-method-tag">atan(H / L)</span></div>
     <div class="shadow-inputs-row">
       <label class="shadow-field"><span>Объект, м</span>
         <input type="number" step="0.1" min="0.1" class="url-input shadow-input" value="${h}" data-shadow-param="h"/></label>
@@ -435,30 +449,49 @@ function renderShadows(d) {
         <input type="number" step="0.1" min="0.1" class="url-input shadow-input" value="${l}" data-shadow-param="l"/></label>
       <label class="shadow-field"><span>Дата съёмки</span>
         <input type="datetime-local" class="url-input shadow-input" value="${esc(dtLocal)}" data-shadow-param="dt"/></label>
+    </div>
+    <div class="shadow-diagram-wrap">
+      <svg class="shadow-diagram" viewBox="0 0 320 150" role="img" aria-label="Схема объекта и отбрасываемой тени">
+        <defs><marker id="shadow-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#f59e0b"/></marker></defs>
+        <line x1="22" y1="112" x2="300" y2="112" class="shadow-ground"/>
+        <rect x="62" y="57" width="16" height="55" rx="2" class="shadow-object"/>
+        <line x1="70" y1="112" x2="${shadowEnd.toFixed(1)}" y2="112" class="shadow-cast"/>
+        <line x1="${shadowEnd.toFixed(1)}" y1="112" x2="70" y2="57" class="shadow-sun-ray" marker-end="url(#shadow-arrow)"/>
+        <path d="M96 112 A26 26 0 0 0 ${(70 + 26 * Math.cos(angle * Math.PI / 180)).toFixed(1)} ${(112 - 26 * Math.sin(angle * Math.PI / 180)).toFixed(1)}" class="shadow-angle-arc"/>
+        <text x="24" y="48" class="shadow-diagram-label">H = ${h} м</text>
+        <text x="${Math.min(shadowEnd, 218).toFixed(1)}" y="132" text-anchor="middle" class="shadow-diagram-label">L = ${l} м</text>
+        <text x="112" y="91" class="shadow-diagram-angle">${angleText}°</text>
+        <text x="238" y="28" class="shadow-diagram-note">Солнце</text>
+      </svg>
+      <div class="shadow-angle-result"><strong>${angleText}°</strong><span>расчётная высота солнца над горизонтом</span></div>
+    </div>
+    <div class="shadow-metric-grid">
+      <div class="shadow-metric"><span>Отношение L / H</span><strong>${(l / h).toFixed(2)}</strong></div>
+      <div class="shadow-metric"><span>Возможные широты</span><strong>${esc(d.latitude_summary || '—')}</strong></div>
+      <div class="shadow-metric"><span>Точки совпадения</span><strong>${Number(d.match_points || 0)}</strong></div>
     </div>`;
 
-  const rows = [];
-  if (el != null) rows.push(['Угол', `${el}°`]);
-  if (d.latitude_summary) rows.push(['Широты', d.latitude_summary]);
-  const exifSun = state.results.exif?.sun;
-  if (exifSun && !exifSun.error && el != null && exifSun.elevation != null) {
-    const exEl = Number(exifSun.elevation);
-    const diff = Math.abs(exEl - Number(el));
-    rows.push(['EXIF', diff <= 3 ? `≈ ${exEl.toFixed(1)}°` : `${exEl.toFixed(1)}° (Δ${diff.toFixed(1)}°)`]);
+  if (consistency) {
+    html += `<div class="shadow-consistency shadow-consistency--${consistency.tone}">
+      <div class="shadow-consistency-head"><strong>🧭 Сопоставление с EXIF</strong><span>${esc(consistency.label)}</span></div>
+      <div class="shadow-compare-values"><span>По тени: <b>${angleText}°</b></span><span>По EXIF: <b>${exifElevation.toFixed(1)}°</b></span><span>Δ <b>${diff.toFixed(1)}°</b></span></div>
+      <p>${esc(consistency.detail)}</p>
+    </div>`;
+  } else {
+    html += `<p class="exif-file-note">Для сравнения с EXIF нужны GPS-координаты и дата съёмки в метаданных.</p>`;
   }
-  if (rows.length) {
-    html += rows.map(([k, v]) => `<div class="meta-row"><span class="meta-key">${esc(k)}</span><span class="meta-val">${esc(v)}</span></div>`).join('');
+  if (d.locus_quality) {
+    html += `<p class="shadow-quality-note">🌐 Географический расчёт: ${esc(d.locus_quality)}. Линия показывает приблизительные совпадения при допуске ±${Number(d.tolerance_deg || 3).toFixed(1)}°.</p>`;
   }
-  html += `</div>`;
+  html += `<p class="shadow-caveat">Важно: расчёт предполагает ровную поверхность и вертикальный объект. Перспектива, неровный грунт, неточное измерение края тени и часовой пояс влияют на результат. Расхождение не доказывает редактирование снимка.</p></div>`;
 
   if (d.geojson) {
     const mapId = getShadowMapContainerId();
-    html += `<button type="button" class="btn btn-sm shadow-map-toggle" data-gh="shadow-map-toggle">${state.shadowMapOpen ? 'Скрыть карту' : 'Карта широт'}</button>`;
+    html += `<button type="button" class="btn btn-sm shadow-map-toggle" data-gh="shadow-map-toggle">${state.shadowMapOpen ? 'Скрыть карту' : 'Показать линию возможных широт на карте'}</button>`;
     if (state.shadowMapOpen) {
       html += `<div id="${mapId}" class="gps-map shadow-locus-map shadow-locus-map--compact"></div>`;
     }
   }
-
   return html;
 }
 
