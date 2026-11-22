@@ -302,6 +302,93 @@ def api_photo_stego():
     return jsonify(result)
 
 
+@app.route("/api/photo/sun-position", methods=["POST"])
+def api_photo_sun_position():
+    """Calculate solar position from GPS, EXIF local time, and an explicit UTC offset."""
+    import math
+
+    data = request.get_json(silent=True) or {}
+    try:
+        lat = float(data.get("latitude"))
+        lon = float(data.get("longitude"))
+        offset = float(data.get("utc_offset_hours", 0))
+        raw_dt = str(data.get("datetime") or "").strip()
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise ValueError("Координаты вне допустимого диапазона.")
+        if not (-14 <= offset <= 14):
+            raise ValueError("UTC-смещение должно быть от -14 до +14 часов.")
+        dt = None
+        for fmt in ("%Y:%m:%d %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"):
+            try:
+                dt = datetime.strptime(raw_dt[:19], fmt)
+                break
+            except ValueError:
+                continue
+        if dt is None:
+            raise ValueError("Укажите дату и время в формате ГГГГ:ММ:ДД ЧЧ:ММ:СС.")
+        utc_dt = dt.replace(tzinfo=timezone(timedelta(hours=offset))).astimezone(timezone.utc)
+        jd = utc_dt.timestamp() / 86400.0 + 2440587.5
+        century = (jd - 2451545.0) / 36525.0
+        geom_mean_long = (280.46646 + century * (36000.76983 + century * 0.0003032)) % 360
+        geom_mean_anom = 357.52911 + century * (35999.05029 - 0.0001537 * century)
+        eccentricity = 0.016708634 - century * (0.000042037 + 0.0000001267 * century)
+        m = math.radians(geom_mean_anom)
+        center = (math.sin(m) * (1.914602 - century * (0.004817 + 0.000014 * century))
+                  + math.sin(2 * m) * (0.019993 - 0.000101 * century)
+                  + math.sin(3 * m) * 0.000289)
+        true_long = geom_mean_long + center
+        omega = 125.04 - 1934.136 * century
+        apparent_long = true_long - 0.00569 - 0.00478 * math.sin(math.radians(omega))
+        mean_obliq = 23 + (26 + (21.448 - century * (46.815 + century * (0.00059 - century * 0.001813))) / 60) / 60
+        obliq = mean_obliq + 0.00256 * math.cos(math.radians(omega))
+        decl = math.asin(math.sin(math.radians(obliq)) * math.sin(math.radians(apparent_long)))
+        y = math.tan(math.radians(obliq) / 2) ** 2
+        l0 = math.radians(geom_mean_long)
+        eq_time = 4 * math.degrees(
+            y * math.sin(2 * l0) - 2 * eccentricity * math.sin(m)
+            + 4 * eccentricity * y * math.sin(m) * math.cos(2 * l0)
+            - 0.5 * y * y * math.sin(4 * l0)
+            - 1.25 * eccentricity * eccentricity * math.sin(2 * m)
+        )
+        minutes = utc_dt.hour * 60 + utc_dt.minute + utc_dt.second / 60
+        solar_minutes = (minutes + eq_time + 4 * lon) % 1440
+        hour_angle = solar_minutes / 4 - 180
+        ha = math.radians(hour_angle)
+        lat_r = math.radians(lat)
+        cos_zenith = (math.sin(lat_r) * math.sin(decl)
+                      + math.cos(lat_r) * math.cos(decl) * math.cos(ha))
+        elevation = 90 - math.degrees(math.acos(max(-1.0, min(1.0, cos_zenith))))
+        azimuth = (math.degrees(math.atan2(
+            math.sin(ha),
+            math.cos(ha) * math.sin(lat_r) - math.tan(decl) * math.cos(lat_r)
+        )) + 180) % 360
+        shadow_azimuth = (azimuth + 180) % 360
+        shadow_ratio = round(1 / math.tan(math.radians(elevation)), 3) if elevation > 0.1 else None
+        return jsonify({
+            "success": True,
+            "solar": {
+                "azimuth_deg": round(azimuth, 2),
+                "elevation_deg": round(elevation, 2),
+                "shadow_direction_deg": round(shadow_azimuth, 2),
+                "shadow_length_per_height": shadow_ratio,
+                "sun_up": elevation > 0,
+            },
+            "input": {
+                "latitude": lat, "longitude": lon,
+                "local_datetime": dt.strftime("%Y:%m:%d %H:%M:%S"),
+                "utc_offset_hours": offset,
+                "utc_datetime": utc_dt.strftime("%Y-%m-%d %H:%M:%S UTC"),
+            },
+            "method": "NOAA solar position approximation",
+            "warning": "Расчёт задаёт направление и теоретическую длину тени вертикального объекта. Он не распознаёт тень на снимке; точность зависит от правильного часового пояса и часов камеры."
+        })
+    except (TypeError, ValueError) as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Solar position calculation failed")
+        return jsonify({"success": False, "error": "Не удалось рассчитать положение солнца."}), 500
+
+
 @app.route("/api/exif", methods=["POST"])
 def api_photo_exif():
     """
