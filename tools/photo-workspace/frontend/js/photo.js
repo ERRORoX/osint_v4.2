@@ -722,6 +722,7 @@ async function compareSelectedImages(fileList) {
     collectionCompareResult = { error: error.message, previews };
   }
   renderCollectionCompare();
+  renderPhotoIntelGraph();
 }
 
 function formatPhotoBytes(bytes) {
@@ -1611,3 +1612,183 @@ window.collapsedSet = collapsedSet;
 window.render = render;
 window.downloadCleanImage = downloadCleanImage;
 
+
+
+/* ═══════════════════════════════════════════════════════════════
+   IMAGE INTELLIGENCE GRAPH — evidence-backed local relationship view
+   ═══════════════════════════════════════════════════════════════ */
+let photoGraphFilter = 'all';
+let photoGraphSelected = null;
+let photoGraphZoom = 1;
+let photoGraphModel = { nodes: [], edges: [] };
+
+function buildPhotoIntelGraph() {
+  const nodes = [], edges = [], ids = new Set();
+  const add = (id, type, label, value, source, group = 'metadata') => {
+    if (ids.has(id) || value == null || String(value).trim() === '') return null;
+    ids.add(id);
+    const node = { id, type, label: String(label).slice(0, 100), value: String(value).slice(0, 1200), source, group };
+    nodes.push(node);
+    return node;
+  };
+  const edge = (from, to, label = 'извлечено') => {
+    if (from && to) edges.push({ from, to, label });
+  };
+  const root = hasImg() ? add('image-root', 'image', uploadFileName || (imgUrl ? 'Изображение по URL' : 'Загруженное изображение'), uploadFileName || imgUrl || 'Изображение загружено в текущую сессию', 'Рабочая область', 'metadata') : null;
+
+  const exif = results.exif;
+  if (exif && !exif.error) {
+    const camera = [exif.camera?.Make, exif.camera?.Model].filter(Boolean).join(' ');
+    const date = primaryExifDateTime(exif.dates);
+    const gps = exif.gps && Number.isFinite(Number(exif.gps.latitude)) && Number.isFinite(Number(exif.gps.longitude))
+      ? Number(exif.gps.latitude).toFixed(6) + ', ' + Number(exif.gps.longitude).toFixed(6) : '';
+    const software = exif.software?.Software;
+    [[ 'camera', 'Камера', camera ], ['date', 'Дата съёмки', date], ['gps', 'GPS WGS84', gps], ['software', 'ПО', software]].forEach(([id, label, value]) => {
+      const n = add('exif-' + id, id === 'gps' ? 'gps' : 'metadata', label, value, 'EXIF', 'metadata'); edge(root, n, 'EXIF');
+    });
+    const sha = exif.hashes?.sha256;
+    const phash = exif.perceptual?.phash;
+    [['sha256','SHA-256',sha],['phash','pHash',phash],['md5','MD5',exif.hashes?.md5],['dhash','dHash',exif.perceptual?.dhash]].forEach(([id,label,value]) => {
+      const n = add('hash-' + id, 'hash', label, value, 'Photo Search / EXIF', 'hashes'); edge(root, n, 'отпечаток');
+    });
+  }
+
+  const ocr = results.ocr;
+  if (ocr && !ocr.error) {
+    const text = String(ocr.fullText || '').trim();
+    if (text) { const n = add('ocr-text', 'text', 'Распознанный текст', text, ocr.source || 'OCR', 'text'); edge(root, n, 'OCR'); }
+    [['emails','Email'],['urls','URL'],['phones','Телефон']].forEach(([key,label]) => {
+      (Array.isArray(ocr[key]) ? ocr[key] : []).slice(0, 20).forEach((value, i) => {
+        const n = add('ocr-' + key + '-' + i, 'text-entity', label + ': ' + String(value).slice(0, 55), value, 'OCR / Tesseract', 'text'); edge(root, n, 'распознано');
+      });
+    });
+  }
+
+  const qr = results.qr;
+  if (qr && !qr.error) {
+    const items = Array.isArray(qr.items) ? qr.items : (Array.isArray(qr.decoded) ? qr.decoded.map(data => ({ type: 'QR', data })) : []);
+    items.slice(0, 30).forEach((item, i) => {
+      const value = item?.data ?? item?.text ?? '';
+      const n = add('code-' + i, 'code', item?.type || 'QR / Barcode', value, qr.source || 'QR decoder', 'codes'); edge(root, n, 'декодировано');
+    });
+  }
+
+  const collection = collectionCompareResult;
+  if (collection && !collection.error) {
+    const collectionNodes = new Map();
+    (Array.isArray(collection.images) ? collection.images : []).forEach((item, i) => {
+      const n = add('collection-' + i, 'collection', item.filename || ('Изображение ' + (i + 1)),
+        'SHA-256: ' + (item.sha256 || '—') + '\nРазмер: ' + (item.width || '?') + ' × ' + (item.height || '?') + '\nБайт: ' + (item.bytes || '?'),
+        'Сравнение коллекции', 'collection');
+      if (n) collectionNodes.set(item.filename, n);
+    });
+    (Array.isArray(collection.matches) ? collection.matches : []).forEach(match => {
+      const a = collectionNodes.get(match.first_filename), b = collectionNodes.get(match.second_filename);
+      if (a && b) edges.push({ from: a.id, to: b.id, label: match.type === 'exact' ? 'точная копия · SHA-256' : 'визуальное сходство · pHash' });
+    });
+  }
+  return { nodes, edges };
+}
+
+function photoGraphVisible(model) {
+  if (photoGraphFilter === 'all') return model;
+  const nodes = model.nodes.filter(node => node.group === photoGraphFilter);
+  const allowed = new Set(nodes.map(node => node.id));
+  const edges = model.edges.filter(item => allowed.has(item.from) && allowed.has(item.to) || item.from === 'image-root' && allowed.has(item.to));
+  if (photoGraphFilter !== 'collection' && model.nodes.some(node => node.id === 'image-root') && !allowed.has('image-root')) {
+    const root = model.nodes.find(node => node.id === 'image-root');
+    nodes.unshift(root);
+    allowed.add(root.id);
+  }
+  return { nodes, edges };
+}
+
+function renderPhotoIntelGraph() {
+  const host = document.getElementById('photoIntelGraph');
+  const count = document.getElementById('photoGraphCount');
+  if (!host) return;
+  photoGraphModel = buildPhotoIntelGraph();
+  const model = photoGraphVisible(photoGraphModel);
+  if (count) count.textContent = model.nodes.length + ' узлов · ' + model.edges.length + ' связей';
+  if (!model.nodes.length) {
+    host.innerHTML = '<div class="photo-graph-empty">Пока нет данных. Загрузите изображение, дождитесь анализа или выполните сравнение коллекции.</div>';
+    const details = document.getElementById('photoGraphDetails');
+    if (details) details.textContent = 'Результаты появятся здесь после анализа.';
+    return;
+  }
+  const groups = ['image','metadata','gps','hash','text','text-entity','code','collection'];
+  const columns = { image: 500, metadata: 220, gps: 220, hash: 390, text: 610, 'text-entity': 790, code: 790, collection: 500 };
+  const bucket = new Map();
+  model.nodes.forEach(node => { const k = node.type; if (!bucket.has(k)) bucket.set(k, []); bucket.get(k).push(node); });
+  const positions = new Map();
+  for (const [type, list] of bucket.entries()) {
+    list.forEach((node, index) => {
+      const x = columns[type] || 500;
+      const y = type === 'image' ? 320 : 54 + (index + 1) * (530 / (list.length + 1));
+      positions.set(node.id, { x, y });
+    });
+  }
+  const color = { image:'#10b981', metadata:'#8b9bad', gps:'#f59e0b', hash:'#60a5fa', text:'#a78bfa', 'text-entity':'#c4b5fd', code:'#22d3ee', collection:'#34d399' };
+  const edges = model.edges.map(item => {
+    const a = positions.get(item.from), b = positions.get(item.to);
+    if (!a || !b) return '';
+    const mx = (a.x + b.x) / 2;
+    return '<g class="photo-graph-edge"><path d="M ' + a.x + ' ' + a.y + ' C ' + mx + ' ' + a.y + ', ' + mx + ' ' + b.y + ', ' + b.x + ' ' + b.y + '"></path><title>' + esc(item.label) + '</title></g>';
+  }).join('');
+  const nodeSvg = model.nodes.map(node => {
+    const p = positions.get(node.id), selected = node.id === photoGraphSelected;
+    const fill = color[node.type] || '#94a3b8';
+    return '<g class="photo-graph-node ' + (selected ? 'is-selected' : '') + '" data-node-id="' + esc(node.id) + '" role="button" tabindex="0" aria-label="' + esc(node.label) + '" onclick="selectPhotoGraphNode(\'' + esc(node.id) + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();selectPhotoGraphNode(\'' + esc(node.id) + '\')}">' +
+      '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (node.type === 'image' ? 24 : 16) + '" fill="' + fill + '" fill-opacity=".16" stroke="' + fill + '" stroke-width="' + (selected ? 3 : 1.5) + '"></circle>' +
+      '<circle cx="' + p.x + '" cy="' + p.y + '" r="4" fill="' + fill + '"></circle>' +
+      '<text x="' + p.x + '" y="' + (p.y + 34) + '" text-anchor="middle">' + esc(node.label.length > 25 ? node.label.slice(0, 24) + '…' : node.label) + '</text></g>';
+  }).join('');
+  host.innerHTML = '<svg class="photo-graph-svg" viewBox="0 0 1000 640" role="img" aria-label="Граф технических связей">' + edges + nodeSvg + '</svg>';
+  const selected = photoGraphModel.nodes.find(node => node.id === photoGraphSelected) || model.nodes[0];
+  if (selected) {
+    photoGraphSelected = selected.id;
+    const details = document.getElementById('photoGraphDetails');
+    if (details) details.innerHTML = '<strong>' + esc(selected.label) + '</strong><span>' + esc(selected.type.toUpperCase()) + ' · Источник: ' + esc(selected.source) + '</span><pre>' + esc(selected.value) + '</pre>';
+  }
+  applyPhotoGraphZoom();
+}
+
+function selectPhotoGraphNode(id) {
+  photoGraphSelected = id;
+  renderPhotoIntelGraph();
+}
+function setPhotoGraphFilter(value) {
+  photoGraphFilter = ['all','metadata','hashes','text','codes','collection'].includes(value) ? value : 'all';
+  photoGraphSelected = null;
+  renderPhotoIntelGraph();
+}
+function applyPhotoGraphZoom() {
+  const svg = document.querySelector('.photo-graph-svg');
+  if (!svg) return;
+  const width = 1000 / photoGraphZoom, height = 640 / photoGraphZoom;
+  svg.setAttribute('viewBox', ((1000 - width) / 2) + ' ' + ((640 - height) / 2) + ' ' + width + ' ' + height);
+}
+function changePhotoGraphZoom(direction) {
+  photoGraphZoom = Math.max(0.65, Math.min(1.8, photoGraphZoom + (direction > 0 ? 0.15 : -0.15)));
+  applyPhotoGraphZoom();
+}
+function resetPhotoGraphView() {
+  photoGraphZoom = 1;
+  photoGraphSelected = null;
+  const filter = document.getElementById('photoGraphFilter');
+  if (filter) filter.value = 'all';
+  photoGraphFilter = 'all';
+  renderPhotoIntelGraph();
+}
+function exportPhotoGraph() {
+  const payload = { exported_at: new Date().toISOString(), note: 'Только фактические результаты текущей сессии; GPS и forensic indicators не являются доказательством сами по себе.', ...buildPhotoIntelGraph() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'photo-intelligence-graph.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+window.selectPhotoGraphNode = selectPhotoGraphNode;
+window.setPhotoGraphFilter = setPhotoGraphFilter;
+window.changePhotoGraphZoom = changePhotoGraphZoom;
+window.resetPhotoGraphView = resetPhotoGraphView;
+window.exportPhotoGraph = exportPhotoGraph;
