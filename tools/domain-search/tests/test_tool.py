@@ -46,6 +46,71 @@ class DomainSearchModuleTests(unittest.TestCase):
         self.assertTrue(validate("https://www.example.com:443/path")[0])
         self.assertTrue(validate("пример.рф")[0])
 
+    def test_full_analysis_uses_all_sources_without_network(self):
+        from unittest.mock import patch
+
+        logic = _MODULE.DOMAIN_MODULE
+        with (
+            patch.object(logic, "_get_ip", return_value="203.0.113.10"),
+            patch.object(logic, "_whois", return_value={
+                "success": True, "message": "ok",
+                "data": {"Registrar": "Example Registrar"},
+                "full_text": "Registrar: Example Registrar",
+            }),
+            patch.object(logic, "_dns_records", return_value={
+                "success": True, "records": {"A": ["203.0.113.10"], "MX": [{"host": "mail.example.com", "priority": 10}]},
+            }),
+            patch.object(logic, "_ssl_info", return_value={
+                "success": True, "is_valid": True, "message": "Сертификат действителен",
+                "issuer": "Example CA", "valid_to": "Dec 31 23:59:59 2030 GMT", "days_left": 1000,
+            }),
+            patch.object(logic, "_crtsh", return_value={
+                "success": True, "message": "Найдено записей: 1", "names": ["www.example.com"],
+            }),
+        ):
+            result = self.tool.run({"domain": "example.com"})
+
+        self.assertTrue(result["success"], result.get("error"))
+        output = result["output"]
+        for section in ("WHOIS", "DNS записи", "SSL сертификат", "crt.sh", "www.example.com"):
+            with self.subTest(section=section):
+                self.assertIn(section, output)
+        self.assertEqual(result["sections"]["domain"], "example.com")
+        self.assertEqual(result["sections"]["ip"], "203.0.113.10")
+
+    def test_analysis_handles_unavailable_sources_without_crashing(self):
+        from unittest.mock import patch
+
+        logic = _MODULE.DOMAIN_MODULE
+        with (
+            patch.object(logic, "_get_ip", return_value=None),
+            patch.object(logic, "_whois", return_value={
+                "success": False, "message": "WHOIS timeout", "data": None, "full_text": None,
+            }),
+            patch.object(logic, "_dns_records", return_value={"success": False, "records": None}),
+            patch.object(logic, "_ssl_info", return_value={
+                "success": False, "is_valid": False, "message": "Connection timeout",
+            }),
+            patch.object(logic, "_crtsh", return_value={
+                "success": False, "message": "HTTP timeout", "names": [],
+            }),
+        ):
+            result = self.tool.run({"domain": "example.com"})
+
+        self.assertTrue(result["success"], result.get("error"))
+        self.assertIn("WHOIS timeout", result["output"])
+        self.assertIn("Connection timeout", result["output"])
+        self.assertIn("HTTP timeout", result["output"])
+
+    def test_unexpected_analysis_exception_is_reported(self):
+        from unittest.mock import patch
+
+        with patch.object(_MODULE.DOMAIN_MODULE, "run_domain_search", side_effect=RuntimeError("test failure")):
+            result = self.tool.run({"domain": "example.com"})
+
+        self.assertFalse(result["success"])
+        self.assertIn("test failure", result["error"])
+
 
 if __name__ == "__main__":
     unittest.main()
