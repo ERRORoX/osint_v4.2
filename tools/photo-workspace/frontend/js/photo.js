@@ -383,7 +383,7 @@ async function runOfflineTool(id, endpoint, extraBody) {
     const body = Object.assign({}, imgPayload(), extraBody || {});
     const r = await fetch(API+endpoint, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error||'Ошибка сервера');
+    if (!r.ok || d.success === false) throw new Error(d.error||'Ошибка сервера');
     results[id] = d; running.delete(id); doneSet.add(id);
   } catch(e) {
     results[id] = {error:e.message}; running.delete(id); errSet.add(id);
