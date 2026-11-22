@@ -321,6 +321,8 @@ export function initPanel(container) {
         lastDomainAnalysis = dnsData;
         renderDomainAnalysis(dnsData);
         domainGraphBtn.disabled = false;
+        domainGraphBtn.textContent = "ДОБАВЛЯЕМ В ГРАФ…";
+        domainGraphBtn.click();
       } catch (dnsError) {
         domainResults.replaceChildren(make("p", "go-summary__hint is-error", dnsError.message || "Не удалось получить DNS-записи."));
         domainGraphBtn.disabled = true;
