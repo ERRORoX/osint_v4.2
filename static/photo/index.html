@@ -149,7 +149,11 @@
           target.innerHTML = '<div style="margin:20px auto;max-width:900px;padding:18px;border:1px solid rgba(255,90,90,.45);border-radius:10px;background:rgba(120,20,30,.12);color:#fecaca;font:13px/1.6 monospace"><strong>PHOTO OSINT: ошибка запуска интерфейса</strong><br>' + String(message || "Неизвестная ошибка").replace(/[&<>"]/g, function (c) { return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]); }) + '<br><span style="color:#a1a1aa">Откройте DevTools → Console для подробностей.</span></div>';
         }
         window.addEventListener("error", function (event) {
-          if (event && event.message) showPhotoBootError(event.message);
+          if (!event) return;
+          var details = event.message || "Ошибка загрузки скрипта";
+          if (event.filename) details += "\\nФайл: " + event.filename;
+          if (event.lineno) details += "\\nСтрока: " + event.lineno + (event.colno ? ", столбец: " + event.colno : "");
+          showPhotoBootError(details);
         });
         window.addEventListener("unhandledrejection", function (event) {
           var reason = event && event.reason;
