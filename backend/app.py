@@ -242,7 +242,7 @@ def api_email_domain_analysis():
     email = str(data.get("email") or "").strip()
     if data.get("authorized") is not True:
         return jsonify({"success": False, "error": "Требуется подтверждение права на проверку адреса."}), 403
-    if not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+", email):
+    if not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+", email):
         return jsonify({"success": False, "error": "Некорректный email."}), 400
     domain = email.rsplit("@", 1)[1].lower().rstrip(".")
     def query_dns(name, record_type):
