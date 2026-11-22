@@ -268,7 +268,7 @@ export function initPanel(container) {
     validateEmail();
     terminalEl.textContent = "Ожидание запуска проверки…";
     statusEl.textContent = "";
-    statusEl.className = "tool-cli-status";
+    statusEl.className = "tool-cli-status email-status";
     resultsEl.replaceChildren();
     exportBtn.disabled = true;
     lastReport = null;
@@ -287,13 +287,13 @@ export function initPanel(container) {
 
     if (!validateEmail()) {
       statusEl.textContent = "Введите корректный email.";
-      statusEl.className = "tool-cli-status error";
+      statusEl.className = "tool-cli-status email-status error";
       emailInput.focus();
       return;
     }
     if (!run_holehe && !run_h8mail && !run_emailrep) {
       statusEl.textContent = "Выберите хотя бы один источник.";
-      statusEl.className = "tool-cli-status error";
+      statusEl.className = "tool-cli-status email-status error";
       return;
     }
 
@@ -301,7 +301,7 @@ export function initPanel(container) {
     exportBtn.disabled = true;
     btn.textContent = "ВЫПОЛНЯЕТСЯ…";
     btn.classList.add("is-loading");
-    statusEl.className = "tool-cli-status";
+    statusEl.className = "tool-cli-status email-status";
     statusEl.textContent = "Запуск источников…";
     terminalEl.textContent = "[+] Адрес: " + email + "\n[+] Подготовка проверок…";
     resultsEl.replaceChildren();
@@ -314,7 +314,7 @@ export function initPanel(container) {
       if (data.error) throw new Error(data.error);
 
       const results = data.results || {};
-      statusEl.className = "tool-cli-status " + (data.success ? "" : "error");
+      statusEl.className = "tool-cli-status email-status " + (data.success ? "" : "error");
       statusEl.textContent = data.partial ? "Завершено частично: один или несколько источников вернули ошибку." : data.success ? "Проверки завершены." : "Источники не вернули успешный результат.";
 
       const summary = data.summary || { completed: 0, errors: 0, skipped: 0 };
@@ -369,7 +369,7 @@ export function initPanel(container) {
       lastReport = { email, data };
       exportBtn.disabled = false;
     } catch (error) {
-      statusEl.className = "tool-cli-status error";
+      statusEl.className = "tool-cli-status email-status error";
       statusEl.textContent = error.message || "Ошибка запроса.";
       terminalEl.textContent += "\n[!] " + (error.message || "Ошибка сети");
       resultsEl.replaceChildren();
