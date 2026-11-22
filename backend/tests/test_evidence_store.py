@@ -69,12 +69,17 @@ class EvidenceStoreTests(unittest.TestCase):
             })
 
     def test_rejects_unknown_investigation(self):
-        with self.assertRaisesRegex(ValueError, "Расследование не найдено"):
-            evidence_store.create_evidence({
-                "title": "Материал",
-                "url": "https://example.org/report",
-                "investigation_id": "missing-investigation",
-            })
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "evidence.sqlite3")
+            factory = lambda: _temporary_connection(db_path)
+            with patch.object(evidence_store, "get_db", factory), patch.object(graph_store, "get_db", factory):
+                graph_store.list_investigations()  # Create the investigations schema before validating the foreign ID.
+                with self.assertRaisesRegex(ValueError, "Расследование не найдено"):
+                    evidence_store.create_evidence({
+                        "title": "Материал",
+                        "url": "https://example.org/report",
+                        "investigation_id": "missing-investigation",
+                    })
 
     def test_update_and_delete_evidence_are_scoped_to_investigation(self):
         with tempfile.TemporaryDirectory() as directory:
