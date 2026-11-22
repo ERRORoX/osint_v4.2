@@ -1,5 +1,6 @@
 """Persistent relationship graph storage backed by the panel's SQLite database."""
 import json
+import hashlib
 import re
 from urllib.parse import urlparse
 from datetime import datetime, timezone
@@ -34,6 +35,19 @@ def _ensure_table(conn):
             graph_json TEXT NOT NULL,
             updated_at TEXT NOT NULL
         )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS graph_snapshots (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            investigation_id TEXT NOT NULL REFERENCES investigations(id) ON DELETE CASCADE,
+            captured_at TEXT NOT NULL,
+            graph_json TEXT NOT NULL,
+            fingerprint TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE INDEX IF NOT EXISTS idx_graph_snapshots_investigation
+        ON graph_snapshots(investigation_id, id DESC)
     """)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS investigation_notes (
@@ -370,13 +384,54 @@ def get_graph_data(investigation_id=None):
         return _read_graph(conn, investigation_id)
 
 
+def _graph_snapshot_payload(graph):
+    """Exclude visual coordinates so moving nodes does not create a new scan snapshot."""
+    return {
+        "nodes": [
+            {key: value for key, value in node.items() if key not in {"x", "y"}}
+            for node in graph.get("nodes", [])
+        ],
+        "edges": graph.get("edges", []),
+    }
+
+
+def _capture_graph_snapshot(conn, graph, investigation_id, captured_at):
+    snapshot = _graph_snapshot_payload(graph)
+    if not snapshot["nodes"] and not snapshot["edges"]:
+        previous = conn.execute(
+            "SELECT 1 FROM graph_snapshots WHERE investigation_id = ? LIMIT 1",
+            (investigation_id,),
+        ).fetchone()
+        if not previous:
+            return
+    encoded = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    fingerprint = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    latest = conn.execute(
+        "SELECT fingerprint FROM graph_snapshots WHERE investigation_id = ? ORDER BY id DESC LIMIT 1",
+        (investigation_id,),
+    ).fetchone()
+    if latest and latest["fingerprint"] == fingerprint:
+        return
+    conn.execute(
+        "INSERT INTO graph_snapshots (investigation_id, captured_at, graph_json, fingerprint) VALUES (?, ?, ?, ?)",
+        (investigation_id, captured_at, json.dumps(graph, ensure_ascii=False), fingerprint),
+    )
+    conn.execute(
+        """DELETE FROM graph_snapshots
+           WHERE investigation_id = ? AND id NOT IN (
+               SELECT id FROM graph_snapshots WHERE investigation_id = ? ORDER BY id DESC LIMIT 100
+           )""",
+        (investigation_id, investigation_id),
+    )
+
+
 def _write_graph(conn, graph, investigation_id=None):
     target = investigation_id or _active_investigation_id(conn)
     if not target:
         raise ValueError("Нет активного расследования.")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     stored = {"nodes": graph["nodes"], "edges": graph["edges"]}
-    result = conn.execute(
+    conn.execute(
         """INSERT INTO investigation_graphs (investigation_id, graph_json, updated_at)
            VALUES (?, ?, ?)
            ON CONFLICT(investigation_id) DO UPDATE SET graph_json = excluded.graph_json,
@@ -384,6 +439,7 @@ def _write_graph(conn, graph, investigation_id=None):
         (target, json.dumps(stored, ensure_ascii=False), now),
     )
     _touch_investigation(conn, target, now)
+    _capture_graph_snapshot(conn, stored, target, now)
     return {**stored, "updated_at": now, "investigation_id": target}
 
 
@@ -561,6 +617,71 @@ def clear_graph_data(investigation_id=None):
     with get_db() as conn:
         current = _read_graph(conn, investigation_id)
         return _write_graph(conn, {"nodes": [], "edges": []}, current["investigation_id"])
+
+def _graph_item_key(item, edge=False):
+    if edge:
+        return (str(item.get("source") or ""), str(item.get("target") or ""), str(item.get("label") or "").casefold())
+    return str(item.get("id") or "")
+
+
+def _graph_item_signature(item):
+    return json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def get_graph_changes(investigation_id=None):
+    """Compare the two latest distinct graph snapshots for an investigation."""
+    with get_db() as conn:
+        target = investigation_id or _active_investigation_id(conn)
+        if not target:
+            return {"available": False, "reason": "Нет активного расследования.", "snapshots": []}
+        rows = conn.execute(
+            """SELECT id, captured_at, graph_json FROM graph_snapshots
+               WHERE investigation_id = ? ORDER BY id DESC LIMIT 2""",
+            (target,),
+        ).fetchall()
+        snapshots = [
+            {"id": row["id"], "captured_at": row["captured_at"], "graph": json.loads(row["graph_json"])}
+            for row in reversed(rows)
+        ]
+        if len(snapshots) < 2:
+            return {
+                "available": False,
+                "reason": "Для сравнения нужны минимум два разных состояния графа.",
+                "snapshots": [{"id": item["id"], "captured_at": item["captured_at"]} for item in snapshots],
+            }
+
+        before, after = snapshots
+        old_nodes = {_graph_item_key(item): item for item in before["graph"].get("nodes", [])}
+        new_nodes = {_graph_item_key(item): item for item in after["graph"].get("nodes", [])}
+        old_edges = {_graph_item_key(item, True): item for item in before["graph"].get("edges", [])}
+        new_edges = {_graph_item_key(item, True): item for item in after["graph"].get("edges", [])}
+
+        def classify(old_map, new_map):
+            added = [new_map[key] for key in new_map.keys() - old_map.keys()]
+            removed = [old_map[key] for key in old_map.keys() - new_map.keys()]
+            changed = []
+            for key in old_map.keys() & new_map.keys():
+                old_item, new_item = old_map[key], new_map[key]
+                if _graph_item_signature(old_item) != _graph_item_signature(new_item):
+                    changed.append({"before": old_item, "after": new_item})
+            return added, removed, changed
+
+        added_nodes, removed_nodes, changed_nodes = classify(old_nodes, new_nodes)
+        added_edges, removed_edges, changed_edges = classify(old_edges, new_edges)
+        return {
+            "available": True,
+            "investigation_id": target,
+            "from": {"id": before["id"], "captured_at": before["captured_at"]},
+            "to": {"id": after["id"], "captured_at": after["captured_at"]},
+            "summary": {
+                "added_nodes": len(added_nodes), "removed_nodes": len(removed_nodes),
+                "changed_nodes": len(changed_nodes), "added_edges": len(added_edges),
+                "removed_edges": len(removed_edges), "changed_edges": len(changed_edges),
+            },
+            "nodes": {"added": added_nodes, "removed": removed_nodes, "changed": changed_nodes},
+            "edges": {"added": added_edges, "removed": removed_edges, "changed": changed_edges},
+        }
+
 
 def list_investigation_notes(investigation_id=None):
     """Return notes for the selected or active investigation."""
