@@ -216,15 +216,22 @@ function mountPhotoCyberMap(containerId, lat, lon, slot) {
 }
 
 function initPhotoCyberMaps() {
+  const panel = document.getElementById('photoLocationPanel');
+  const host = document.getElementById('photoLocationMaps');
+  const status = document.getElementById('photoLocationStatus');
+  if (!panel || !host) return;
   const ex = results.exif;
-  if (ex?.gps && typeof ex.gps.latitude === 'number' && typeof ex.gps.longitude === 'number') {
-    mountPhotoCyberMap('photo-leaflet-exif', ex.gps.latitude, ex.gps.longitude, 'exif');
-  }
-  const gl = results.geolocate;
-  const est = gl?.estimatedLocation;
-  if (est && typeof est.latitude === 'number' && typeof est.longitude === 'number') {
-    mountPhotoCyberMap('photo-leaflet-geo', est.latitude, est.longitude, 'geo');
-  }
+  const gps = ex?.gps && typeof ex.gps.latitude === 'number' && typeof ex.gps.longitude === 'number' ? ex.gps : null;
+  const est = results.geolocate?.estimatedLocation;
+  const estimated = est && typeof est.latitude === 'number' && typeof est.longitude === 'number' ? est : null;
+  const cards = [];
+  if (gps) cards.push({ id:'photo-leaflet-exif', slot:'exif', title:'GPS из EXIF', subtitle:gps.latitude.toFixed(6) + ', ' + gps.longitude.toFixed(6), lat:gps.latitude, lon:gps.longitude, links:[['Google Maps',gps.googleMapsUrl],['Яндекс Карты',gps.yandexMapsUrl],['OpenStreetMap',gps.openStreetMapUrl]].filter(x => x[1]) });
+  if (estimated) cards.push({ id:'photo-leaflet-geo', slot:'geo', title:'Оценённая геолокация', subtitle:[est.city,est.region,est.country].filter(Boolean).join(', ') || (est.latitude.toFixed(4) + ', ' + est.longitude.toFixed(4)), lat:est.latitude, lon:est.longitude, confidence:est.confidence });
+  panel.hidden = cards.length === 0;
+  if (!cards.length) { host.innerHTML = ''; if (status) status.textContent = 'Координаты не обнаружены'; return; }
+  host.innerHTML = cards.map(c => '<article class="photo-location-card"><div class="photo-location-card-head"><div><h3>' + esc(c.title) + '</h3><p>' + esc(c.subtitle) + '</p></div>' + (c.confidence != null ? confBadge(c.confidence) : '') + '</div><div class="gps-map photo-cyber-map ' + (c.slot === 'geo' ? 'photo-map--geo' : 'photo-map--exif') + '"><div id="' + c.id + '" class="photo-leaflet-root"></div></div>' + (c.links.length ? '<div class="gps-links">' + c.links.map(x => '<a href="' + esc(x[1]) + '" target="_blank" rel="noopener">' + esc(x[0]) + '</a>').join('') + '</div>' : '') + '</article>').join('');
+  if (status) status.textContent = cards.length + (cards.length === 1 ? ' источник координат' : ' источника координат');
+  cards.forEach(c => mountPhotoCyberMap(c.id,c.lat,c.lon,c.slot));
 }
 
 /* ── Icons (SVG strings) ── */
@@ -1175,9 +1182,6 @@ function renderContent(id, d) {
       html += `<div class="geo-box">
         <div class="geo-label"><span>${esc(el2.country)}, ${esc(el2.region)}, ${esc(el2.city)}</span> ${confBadge(el2.confidence)}</div>
         <div class="gps-coords">${el2.latitude.toFixed(4)}, ${el2.longitude.toFixed(4)}</div>
-        <div class="gps-map photo-cyber-map photo-map--geo" aria-label="Карта">
-          <div id="photo-leaflet-geo" class="photo-leaflet-root"></div>
-        </div>
       </div>`;
       if (geo.landmarks?.length) {
         html += `<div class="tag-list">${geo.landmarks.map(l=>`<span class="tag" style="border-color:rgba(244,63,94,0.2);color:var(--rose)">${esc(l)}</span>`).join('')}</div>`;
@@ -1392,9 +1396,6 @@ function renderExifGpsMapBlock(exif) {
             <a href="${g.googleMapsUrl}" target="_blank" rel="noopener">${IC.ext} Google</a>
             <a href="${g.yandexMapsUrl}" target="_blank" rel="noopener">${IC.ext} Яндекс</a>
             <a href="${g.openStreetMapUrl}" target="_blank" rel="noopener">${IC.ext} OSM</a>
-          </div>
-          <div class="gps-map photo-cyber-map photo-map--exif" aria-label="Карта">
-            <div id="photo-leaflet-exif" class="photo-leaflet-root"></div>
           </div>
         </div>`;
 }
