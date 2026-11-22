@@ -44,19 +44,45 @@ def _git(*args: str) -> str:
 
 
 def _latest_commit() -> str:
+    """Получает SHA ветки через GitHub API, с резервным git ls-remote."""
+    api_error = None
     try:
         response = requests.get(
             "{}/repos/{}/{}/commits/{}".format(GITHUB_API, OWNER, REPOSITORY, BRANCH),
             headers={"Accept": "application/vnd.github+json", "User-Agent": "OSINT-Panel-Updater"},
-            timeout=20,
+            timeout=(10, 20),
         )
         response.raise_for_status()
         sha = response.json().get("sha")
-        if not isinstance(sha, str) or len(sha) < 12:
-            raise ValueError("GitHub не вернул SHA коммита")
-        return sha
+        if isinstance(sha, str) and len(sha) >= 12:
+            return sha
+        api_error = "GitHub API не вернул корректный SHA коммита"
     except (requests.RequestException, ValueError, KeyError) as exc:
-        raise UpdateError("Не удалось проверить обновления на GitHub: {}".format(exc)) from exc
+        api_error = str(exc)
+
+    # Резервный канал: git ls-remote не использует Python requests и иногда
+    # работает в сетях, где TLS-соединение requests с api.github.com обрывается.
+    repository_url = "https://github.com/{}/{}.git".format(OWNER, REPOSITORY)
+    try:
+        result = subprocess.run(
+            ["git", "ls-remote", repository_url, "refs/heads/" + BRANCH],
+            check=True, capture_output=True, text=True, timeout=35,
+        )
+        for line in result.stdout.splitlines():
+            fields = line.strip().split()
+            if len(fields) == 2 and fields[1] == "refs/heads/" + BRANCH:
+                sha = fields[0]
+                if len(sha) >= 12 and all(char in "0123456789abcdefABCDEF" for char in sha):
+                    return sha
+        raise ValueError("git ls-remote не вернул SHA нужной ветки")
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError, ValueError) as exc:
+        detail = getattr(exc, "stderr", "") or str(exc)
+        raise UpdateError(
+            "Не удалось связаться с GitHub ни через API, ни через git ls-remote. "
+            "API: {}. Git: {}. Проверь HTTPS/SSL, прокси и доступ к github.com.".format(
+                api_error, str(detail).strip()
+            )
+        ) from exc
 
 
 def _saved_version() -> str:
