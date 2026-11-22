@@ -960,3 +960,19 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
  .graph-workspace .interactive-relationship-graph{height:340px}
  .graph-workspace .graph-edge-evidence-row{grid-template-columns:minmax(0,1fr) auto!important}
 }
+
+
+/* Admin dropdown: recent navigation history */
+.user-menu{width:min(350px,calc(100vw - 28px));max-height:min(76vh,620px);overflow-y:auto;z-index:1000}
+.admin-history{margin-top:8px;padding:12px 10px 8px;border-top:1px solid rgba(100,143,196,.18)}
+.admin-history-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px;color:#dce9fb;font-size:9px;letter-spacing:.1em}
+.admin-history-heading span{color:#7892b4;font-size:9px;letter-spacing:0}
+.admin-history .activity-list{gap:0}
+.admin-history .activity-item{padding:9px 2px;gap:9px}
+.admin-history .activity-symbol{width:27px;height:27px}
+.admin-history .activity-copy strong{font-size:10px}
+.admin-history .activity-copy small{font-size:9px}
+.admin-history .activity-empty{padding:12px 2px;font-size:10px}
+.admin-history-clear{width:100%;margin-top:7px;padding:8px 10px;border:1px solid rgba(100,143,196,.18);border-radius:7px;background:rgba(7,17,33,.65);color:#8da5c5;font:inherit;font-size:9px;cursor:pointer}
+.admin-history-clear:hover:not(:disabled){border-color:rgba(43,132,255,.45);color:#dce9fb}
+.admin-history-clear:disabled{opacity:.4;cursor:default}
