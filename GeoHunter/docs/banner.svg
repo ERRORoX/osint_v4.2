@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#040508"/>
+      <stop offset="100%" stop-color="#0a0e14"/>
+    </linearGradient>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00ff88"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="320" fill="url(#bg)"/>
+  <g stroke="#00ff88" stroke-width="2" fill="none" opacity="0.5">
+    <path d="M32 48 V88 H72"/>
+    <path d="M1168 48 V88 H1128"/>
+    <path d="M32 272 V232 H72"/>
+    <path d="M1168 272 V232 H1128"/>
+  </g>
+  <circle cx="108" cy="160" r="44" stroke="url(#acc)" stroke-width="2.5" fill="none"/>
+  <text x="108" y="168" text-anchor="middle" font-family="monospace" font-size="40" font-weight="bold" fill="#00ff88">G</text>
+  <text x="178" y="110" font-family="monospace" font-size="20" fill="#6b7280" letter-spacing="4">GEOHUNTER</text>
+  <text x="178" y="175" font-family="monospace" font-size="52" font-weight="bold" fill="url(#acc)">ERRORoX</text>
+  <text x="180" y="215" font-family="monospace" font-size="16" fill="#9ca3af">OSINT // PHOTO // METADATA // FORENSICS</text>
+  <rect x="860" y="118" width="300" height="84" rx="10" fill="#0d1117" stroke="#00ff88"/>
+  <text x="1010" y="150" text-anchor="middle" font-family="monospace" font-size="13" fill="#00ff88">EXIF | GPS | ELA | OCR | QR</text>
+  <text x="1010" y="175" text-anchor="middle" font-family="monospace" font-size="13" fill="#6b7280">Flask | MapLibre | ExifTool</text>
+</svg>
