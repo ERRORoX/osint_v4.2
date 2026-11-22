@@ -278,6 +278,7 @@ function initPhotoCyberMaps() {
 
 /* ── Icons (SVG strings) ── */
 const IC = {
+  brain:'<svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M12 5v13"/></svg>',
   camera:'<svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
   radar:'<svg viewBox="0 0 24 24"><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
   user:'<svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
@@ -848,7 +849,8 @@ function renderMain() {
   const toolGroups = CATEGORIES.map(category => {
     const items = TOOLS.filter(tool => tool.cat === category && !['forensics','stego'].includes(tool.id));
     if (!items.length) return '';
-    return '<section class="photo-tool-category"><div class="photo-tool-category-head"><span>'+ (CAT_ICONS[category] || IC.radar) +'</span><h3>'+esc(category)+'</h3><i></i><small>'+items.length+' инструментов</small></div><div class="photo-dashboard-tools">'+items.map(tool => toolTile(tool.id, tool.name, tool.desc, CAT_ICONS[category] || IC.radar, tool.color || '#159cff')).join('')+'</div></section>';
+    const assistantTile = category === 'Анализ' ? '<a class="photo-tool-tile photo-ai-assistant-tile" href="/p/ai-agent/"><div class="photo-tile-top"><span class="photo-tile-icon">'+IC.brain+'</span><span class="photo-tile-more">•••</span></div><h3>ИИ-Помощник</h3><p>Умный помощник для анализа фото</p><div class="photo-tile-bottom"><span class="photo-tile-status">AI</span><span class="photo-ai-open">Открыть →</span></div></a>' : '';
+    return '<section class="photo-tool-category"><div class="photo-tool-category-head"><span>'+ (CAT_ICONS[category] || IC.radar) +'</span><h3>'+esc(category)+'</h3><i></i><small>'+items.length+' инструментов</small></div><div class="photo-dashboard-tools">'+items.map(tool => toolTile(tool.id, tool.name, tool.desc, CAT_ICONS[category] || IC.radar, tool.color || '#159cff')).join('')+assistantTile+'</div></section>';
   }).join('');
 
   const forensicsAction = hasImg() ? "rerunTool('forensics')" : "document.getElementById('fileInput')?.click()";
