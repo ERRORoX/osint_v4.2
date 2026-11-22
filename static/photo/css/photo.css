@@ -329,3 +329,12 @@ a:hover{text-decoration:underline}
 .text-box{padding:10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);margin-top:6px}
 .text-box .tb-label{font-size:9px;color:var(--text3);margin-bottom:3px}
 .text-box .tb-text{font-size:11px;color:var(--text2);white-space:pre-wrap}
+/* Перетаскиваемые панели категорий Photo OSINT */
+.photo-category-window{position:relative;transition:opacity .16s ease,transform .16s ease,border-color .16s ease}
+.photo-category-window[draggable="true"]{cursor:grab}
+.photo-category-window[draggable="true"]:active{cursor:grabbing}
+.photo-category-window.photo-category-dragging{opacity:.42;transform:scale(.995)}
+.photo-category-window[ondragover]:hover{border-color:rgba(16,185,129,.18)}
+.photo-category-grip{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:0 0 22px;padding:0;border:1px solid rgba(255,255,255,.08);border-radius:6px;background:rgba(255,255,255,.025);color:var(--text4);font-size:17px;line-height:1;cursor:grab;touch-action:none}
+.photo-category-grip:hover{color:var(--emerald);border-color:rgba(16,185,129,.28);background:rgba(16,185,129,.06)}
+@media(max-width:767px){.photo-category-window[draggable="true"]{cursor:default}.photo-category-grip{width:26px;height:26px;flex-basis:26px}}
