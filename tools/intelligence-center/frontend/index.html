@@ -19,6 +19,25 @@
 @media(max-width:640px){.workspace-geohunter-header{min-height:84px;padding:12px 14px;gap:10px}.workspace-home{width:34px;height:34px;flex-basis:34px}.workspace-home svg{width:32px;height:32px}.workspace-heading small{font-size:9px}.workspace-header-status{display:none}.workspace-header-actions{gap:6px}}
 @media(max-width:390px){.workspace-heading small{display:none}}
 </style>
+<style>
+/* Compact GeoHunter header scale */
+.workspace-geohunter-header,.module-geohunter-header{min-height:76px;padding:9px clamp(16px,2vw,26px);gap:14px}
+.workspace-heading strong,.module-geohunter-title strong{font-size:clamp(1rem,1.8vw,1.2rem);line-height:1.15;letter-spacing:.055em}
+.workspace-heading small,.module-geohunter-title small{font-size:9px;line-height:1.35;letter-spacing:.025em}
+.workspace-home,.module-geohunter-home{width:34px;height:34px;flex-basis:34px}
+.workspace-home svg,.module-geohunter-home svg{width:31px;height:31px}
+.workspace-header-actions,.module-geohunter-actions{gap:9px}
+.workspace-header-status,.module-geohunter-actions .app-header-system{font-size:8px}
+.workspace-geohunter-header .app-header-user-btn,.module-geohunter-header .app-header-user-btn{min-height:36px;padding:5px 9px}
+.workspace-geohunter-header .app-header-user-icon,.module-geohunter-header .app-header-user-icon{width:27px;height:27px}
+@media(max-width:640px){
+ .workspace-geohunter-header,.module-geohunter-header{min-height:66px;padding:8px 12px;gap:9px}
+ .workspace-home,.module-geohunter-home{width:30px;height:30px;flex-basis:30px}
+ .workspace-home svg,.module-geohunter-home svg{width:27px;height:27px}
+ .workspace-heading strong,.module-geohunter-title strong{font-size:1rem}
+ .workspace-heading small,.module-geohunter-title small{font-size:8px}
+}
+</style>
 </head><body><header class="workspace-geohunter-header">
   <a class="workspace-home" href="/" aria-label="На главную"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a>
   <div class="workspace-heading"><strong><span>INTELLIGENCE</span> <span style="color:#7f8b89">CENTER</span></strong><small>Единая база находок · Источники · Фильтры · Экспорт</small></div>
