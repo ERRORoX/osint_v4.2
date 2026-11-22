@@ -168,3 +168,29 @@ header.osint-header.app-header .osint-profile-copy small{display:none!important}
   border-radius:5px!important;border-color:var(--oh-border)!important;
   font-family:var(--oh-font)!important
 }
+
+
+/* Homepage investigation intro — compact, consistent with the unified panel header, v1.2.2 */
+.dashboard-page .investigation-intro{
+  min-height:176px!important;padding:20px 24px!important;justify-content:center;
+  border:1px solid var(--oh-border)!important;border-radius:9px!important;
+  background:linear-gradient(115deg,#0d1721 0%,#0a1119 100%)!important;
+  box-shadow:none!important;font-family:var(--oh-font)!important
+}
+.dashboard-page .investigation-intro:after{right:-125px;bottom:-205px;width:290px;height:290px;border-color:rgba(22,199,181,.10);box-shadow:0 0 0 32px rgba(22,199,181,.018),0 0 0 68px rgba(22,199,181,.012)}
+.dashboard-page .investigation-kicker{gap:8px;color:var(--oh-muted)!important;font:600 9px/1.3 var(--oh-font)!important;letter-spacing:.09em!important}
+.dashboard-page .signal-pulse{width:6px;height:6px;background:var(--oh-accent)!important;box-shadow:0 0 8px rgba(22,199,181,.45)!important}
+.dashboard-page .kicker-divider{color:#526575!important}
+.dashboard-page .investigation-intro h1{margin:11px 0 6px!important;color:var(--oh-text)!important;font:650 clamp(24px,2.5vw,32px)/1.16 var(--oh-font)!important;letter-spacing:-.035em!important}
+.dashboard-page .investigation-intro h1 span{color:var(--oh-accent)!important;text-shadow:none!important}
+.dashboard-page .investigation-intro>p{max-width:620px;color:#9aa9b7!important;font:400 12px/1.55 var(--oh-font)!important}
+.dashboard-page .investigation-actions{gap:8px!important;margin-top:14px!important}
+.dashboard-page .investigation-actions .primary-action,.dashboard-page .investigation-actions .secondary-action{min-height:33px!important;padding:0 11px!important;border-radius:6px!important;font:600 10px/1 var(--oh-font)!important;transition:background .16s,border-color .16s,color .16s!important}
+.dashboard-page .investigation-actions .primary-action{border:1px solid rgba(22,199,181,.38)!important;background:rgba(22,199,181,.12)!important;color:#65d9cc!important;box-shadow:none!important}
+.dashboard-page .investigation-actions .primary-action:hover{background:rgba(22,199,181,.19)!important;border-color:rgba(22,199,181,.58)!important;transform:translateY(-1px)}
+.dashboard-page .investigation-actions .secondary-action{border:1px solid var(--oh-border)!important;background:rgba(255,255,255,.025)!important;color:#aab8c5!important}
+.dashboard-page .investigation-actions .secondary-action:hover{border-color:#405363!important;background:rgba(255,255,255,.05)!important;color:var(--oh-text)!important;transform:translateY(-1px)}
+.dashboard-page .hero-meta{gap:14px!important;margin-top:12px!important;color:#718294!important;font:500 8px/1.3 var(--oh-font)!important;letter-spacing:.045em!important}
+.dashboard-page .hero-meta i{width:5px;height:5px;background:var(--oh-accent)!important}
+.dashboard-page .hero-meta b{color:#a9b8c6!important;font-weight:600}
+@media(max-width:560px){.dashboard-page .investigation-intro{min-height:0!important;padding:17px!important}.dashboard-page .investigation-kicker{font-size:8px!important;letter-spacing:.07em!important}.dashboard-page .investigation-intro h1{font-size:25px!important}.dashboard-page .investigation-actions{flex-wrap:wrap}.dashboard-page .hero-meta{flex-wrap:wrap}}
