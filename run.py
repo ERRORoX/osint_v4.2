@@ -19,6 +19,12 @@ def ensure_deps():
         import flask  # noqa: F401
         import flask_cors  # noqa: F401
         import pydantic_settings  # noqa: F401
+        import astral  # noqa: F401
+        import numpy  # noqa: F401
+        import scipy  # noqa: F401
+        import reverse_geocoder  # noqa: F401
+        import flask_limiter  # noqa: F401
+        import cv2  # noqa: F401
     except ImportError:
         print("Устанавливаю зависимости проекта...")
         subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"])
