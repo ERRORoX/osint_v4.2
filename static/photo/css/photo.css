@@ -574,3 +574,26 @@ html:has(.photo-shell) body {
 .gh-admin-label{color:inherit}
 .gh-admin-chevron{color:#00ff88;font-size:12px}
 @media(max-width:560px){.gh-admin-link{gap:5px;min-height:32px;padding:3px 7px}.gh-admin-label{font-size:10px}}
+
+
+/* Header alignment: keep GeoHunter Admin in the same far-right position as the dashboard */
+.osint-header .osint-header-inner{display:flex;align-items:center;gap:18px}
+.osint-header .app-header-right{display:flex;align-items:center;gap:14px;margin-left:auto;min-width:0}
+.osint-header .gh-admin-link{
+  order:10;display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:5px 11px;
+  border:1px solid rgba(148,163,184,.2);border-radius:9px;background:rgba(255,255,255,.035);
+  color:var(--text,#e5e7eb)!important;text-decoration:none!important;white-space:nowrap;
+  transition:background .18s,border-color .18s;
+}
+.osint-header .gh-admin-link:hover{background:rgba(255,255,255,.075);border-color:rgba(0,255,136,.4)}
+.osint-header .gh-admin-avatar{width:27px;height:27px;border:1px solid rgba(0,255,136,.3);border-radius:7px;background:rgba(0,255,136,.08);color:#00ff88;font-size:12px}
+.osint-header .gh-admin-copy{display:flex;flex-direction:column;gap:2px;text-align:left}
+.osint-header .gh-admin-copy strong{font-size:11px;line-height:1.15;font-weight:700;color:inherit}
+.osint-header .gh-admin-copy small{font-size:9px;line-height:1.15;color:var(--text3,#94a3b8)}
+.osint-header .gh-admin-chevron{color:var(--text3,#94a3b8);font-size:13px}
+@media(max-width:700px){
+  .osint-header .osint-header-inner{gap:8px}
+  .osint-header .app-header-right{gap:7px}
+  .osint-header .gh-admin-link{gap:6px;min-height:34px;padding:4px 7px}
+  .osint-header .gh-admin-copy small{display:none}
+}
