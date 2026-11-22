@@ -12,7 +12,6 @@ import {
 } from './modules/map.js';
 import {
   setRender,
-  runAllTools,
   rerunTool,
   runExif,
   loadExiftoolFull,
@@ -33,7 +32,7 @@ function onFile(file) {
     state.urlMode = false;
     resetAnalysis();
     renderAll();
-    setTimeout(() => void runAllTools(), 300);
+    // File selection only prepares the image; each analysis is user-triggered.
   };
   reader.readAsDataURL(file);
 }
@@ -52,7 +51,7 @@ function loadFromUrl() {
   state.uploadFileName = null;
   resetAnalysis();
   renderAll();
-  setTimeout(() => void runAllTools(), 300);
+  // URL selection only prepares the image; each analysis is user-triggered.
 }
 
 function clearAll() {
@@ -164,9 +163,6 @@ async function handleGhAction(action, el) {
       if (Number.isFinite(lat) && Number.isFinite(lon)) openFullscreenMap(lat, lon);
       break;
     }
-    case 'run-all':
-      await runAllTools();
-      break;
     case 'clear':
       clearAll();
       break;
@@ -192,11 +188,8 @@ async function handleGhAction(action, el) {
   }
 }
 
-let shadowRerunTimer = null;
-
 function scheduleShadowRerun() {
-  clearTimeout(shadowRerunTimer);
-  shadowRerunTimer = setTimeout(() => void rerunTool('shadows'), 800);
+  // Parameter edits do not trigger analysis; use the tool's Run/Retry control.
 }
 
 function bindEvents() {
@@ -258,7 +251,6 @@ function bindEvents() {
 }
 
 window.GeoHunter = {
-  runAllParallel: runAllTools,
   rerunTool,
   clearAll,
   onFile,
