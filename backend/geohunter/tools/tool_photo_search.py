@@ -504,7 +504,7 @@ class ToolPhotoSearch(ToolBase):
             except Exception as ex:
                 out["exiftool"] = {"ok": False, "error": str(ex)}
 
-            from modules.gps_coords import enrich_gps_dict
+            from ..modules.gps_coords import enrich_gps_dict
 
             out["gps"] = enrich_gps_dict(_merge_gps(gps, _gps_from_exiftool(out.get("exiftool"))))
 
