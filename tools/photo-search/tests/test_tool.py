@@ -1,7 +1,13 @@
 """Isolated contract tests for Photo Search."""
+import base64
+import io
+import struct
 import sys
 import unittest
+import zlib
 from pathlib import Path
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -24,6 +30,33 @@ class PhotoSearchModuleTests(unittest.TestCase):
     def test_rejects_invalid_image_without_network_access(self):
         result = self.tool.run({"image_base64": "not-an-image"})
         self.assertFalse(result["success"])
+
+
+    def test_analyzes_valid_uploaded_image(self):
+        buffer = io.BytesIO()
+        Image.new("RGB", (16, 12), "white").save(buffer, format="PNG")
+        encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+        result = self.tool.run({"image_base64": encoded, "filename": "sample.png"})
+        self.assertTrue(result["success"], result.get("error"))
+        self.assertEqual(result["meta"]["width"], 16)
+        self.assertEqual(result["meta"]["height"], 12)
+        self.assertIn("sha256", result["hashes"])
+
+    def test_rejects_invalid_base64(self):
+        result = self.tool.run({"image_base64": "%%%not-base64%%%"})
+        self.assertFalse(result["success"])
+        self.assertIn("Base64", result.get("error", ""))
+
+    def test_rejects_image_over_pixel_limit_before_decoding(self):
+        width = height = 7000
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+        chunk = struct.pack(">I", len(ihdr)) + b"IHDR" + ihdr
+        chunk += struct.pack(">I", zlib.crc32(b"IHDR" + ihdr) & 0xFFFFFFFF)
+        png_header = b"\\x89PNG\\r\\n\\x1a\\n" + chunk
+        encoded = base64.b64encode(png_header).decode("ascii")
+        result = self.tool.run({"image_base64": encoded})
+        self.assertFalse(result["success"])
+        self.assertIn("40 мегапикселей", result.get("error", ""))
 
 
 if __name__ == "__main__":
