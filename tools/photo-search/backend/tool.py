@@ -502,6 +502,89 @@ def _analyze_image_forensics(raw: bytes) -> dict[str, Any]:
         "interpretation": "ELA и шумовые показатели — эвристические индикаторы. Они зависят от формата, повторного сжатия и содержимого и сами по себе не доказывают монтаж."}
 
 
+
+
+def _analyze_lsb_stego(raw: bytes) -> dict[str, Any]:
+    """Analyze RGB least-significant bits using bounded, dependency-free heuristics."""
+    try:
+        with Image.open(io.BytesIO(raw)) as source:
+            width, height = source.size
+            if width <= 0 or height <= 0 or width * height > MAX_IMAGE_PIXELS:
+                raise ValueError("Превышен лимит 40 мегапикселей.")
+            image = source.convert("RGB")
+            image.thumbnail((768, 768), Image.Resampling.LANCZOS)
+            pixels = list(image.getdata())
+            out_pixels = []
+            ones = 0
+            bit_count = 0
+            preview_bits = bytearray()
+            byte_value = 0
+            byte_bits = 0
+            channel_hist = [[0] * 256 for _ in range(3)]
+            for pixel in pixels:
+                out_rgb = []
+                for channel_index, value in enumerate(pixel):
+                    channel_hist[channel_index][value] += 1
+                    bit = value & 1
+                    ones += bit
+                    bit_count += 1
+                    out_rgb.append(255 if bit else 0)
+                    byte_value = (byte_value << 1) | bit
+                    byte_bits += 1
+                    if byte_bits == 8:
+                        if len(preview_bits) < 512:
+                            preview_bits.append(byte_value)
+                        byte_value = 0
+                        byte_bits = 0
+                out_pixels.append(tuple(out_rgb))
+
+            ratio = ones / max(1, bit_count)
+            p0, p1 = 1.0 - ratio, ratio
+            entropy = 0.0
+            for probability in (p0, p1):
+                if probability > 0:
+                    entropy -= probability * math.log2(probability)
+
+            chi_scores = []
+            for hist in channel_hist:
+                score = 0.0
+                for even in range(0, 256, 2):
+                    pair_total = hist[even] + hist[even + 1]
+                    if pair_total < 8:
+                        continue
+                    expected = pair_total / 2.0
+                    score += ((hist[even] - expected) ** 2 + (hist[even + 1] - expected) ** 2) / expected
+                chi_scores.append(score / 128.0)
+
+            preview_text = bytes(preview_bits).decode("utf-8", errors="ignore")
+            preview_text = "".join(ch if ch.isprintable() or ch in "\n\r\t" else "." for ch in preview_text)
+            preview_text = preview_text.strip()[:240]
+            vis = Image.new("RGB", image.size)
+            vis.putdata(out_pixels)
+            buffer = io.BytesIO()
+            vis.save(buffer, format="PNG", optimize=True)
+            visual_b64 = base64.b64encode(buffer.getvalue()).decode("ascii")
+
+        chi_mean = sum(chi_scores) / len(chi_scores)
+        return {
+            "success": True,
+            "mode": "lsb_steganography_heuristic",
+            "image": {"width": width, "height": height, "analyzed_width": image.width, "analyzed_height": image.height},
+            "lsb": {
+                "entropy": round(entropy, 4),
+                "ones_ratio": round(ratio, 4),
+                "chi_square_pair_score": round(chi_mean, 4),
+                "channel_scores": [round(value, 4) for value in chi_scores],
+                "visualization": "data:image/png;base64," + visual_b64,
+                "text_preview": preview_text or None,
+            },
+            "interpretation": "Статистика LSB — только эвристика. Высокая энтропия или χ² не доказывают наличие скрытого сообщения; JPEG обычно разрушает LSB-данные.",
+            "privacy": "Анализ выполнен локально на сервере панели; внешние сервисы не вызываются.",
+        }
+    except Exception as exc:
+        return {"success": False, "error": f"Не удалось выполнить LSB-анализ: {exc}"}
+
+
 class ToolPhotoSearch(ToolBase):
     @property
     def tool_id(self) -> str:
@@ -533,6 +616,8 @@ class ToolPhotoSearch(ToolBase):
                 return {"success": False, "error": "Файл пустой."}
             if len(raw) > MAX_IMAGE_BYTES:
                 return {"success": False, "error": "Файл слишком большой (лимит 12 MB)."}
+            if params.get("stego") is True:
+                return _analyze_lsb_stego(raw)
             if params.get("forensics") is True:
                 if not _mime_from_magic(raw).startswith("image/"):
                     return {"success": False, "error": "Формат изображения не распознан."}
