@@ -15,7 +15,8 @@ class CentralRegistryTests(unittest.TestCase):
         expected = {
             "anonsms", "instagram-bruter", "grabcam", "photo-search", "google-osint",
             "theharvester", "domain-search", "sherlock", "maigret", "subfinder",
-            "dnsx", "social-analyzer", "blackbird", "shodan", "ip-rdap", "phone-lookup", "phone-lookup",
+            "dnsx", "social-analyzer", "blackbird", "shodan", "ip-rdap", "phone-lookup",
+            "photo-ocr", "photo-qr",
         }
         actual = {tool.tool_id for tool in TOOLS}
         self.assertEqual(actual, expected)
@@ -39,7 +40,7 @@ class CentralRegistryTests(unittest.TestCase):
         tools = {tool.tool_id: tool for tool in TOOLS}
         self.assertEqual(
             {tool_id for tool_id, tool in tools.items() if not tool.__class__.__module__.startswith("_osint_runtime_")},
-            {"anonsms", "instagram-bruter"},
+            {"anonsms", "instagram-bruter", "photo-ocr", "photo-qr"},
         )
 
 
