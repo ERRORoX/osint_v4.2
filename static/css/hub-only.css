@@ -1447,3 +1447,41 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
  .graph-workspace .graph-confidence-filter-row{gap:8px 10px}
  .graph-workspace .graph-confidence-filter-row>span{width:100%}
 }
+
+/* Relationship evidence timeline */
+.graph-workspace .graph-evidence-history{
+ grid-column:1/-1;min-width:0;margin:4px 0 7px;padding:8px 9px;
+ border:1px solid rgba(111,145,165,.14);border-radius:8px;
+ background:rgba(7,15,22,.38)
+}
+.graph-workspace .graph-evidence-history-title{
+ display:block;margin-bottom:8px;color:#7893a6;font-size:8px;
+ font-weight:800;letter-spacing:.08em
+}
+.graph-workspace .graph-evidence-history-item{
+ position:relative;display:grid;grid-template-columns:10px minmax(0,1fr);
+ gap:7px;padding:0 0 10px
+}
+.graph-workspace .graph-evidence-history-item:not(:last-child)::before{
+ content:"";position:absolute;left:3px;top:8px;bottom:-1px;
+ border-left:1px solid rgba(69,184,135,.28)
+}
+.graph-workspace .graph-evidence-history-marker{
+ position:relative;z-index:1;width:7px;height:7px;margin-top:3px;
+ border-radius:50%;background:#45b887;box-shadow:0 0 0 3px rgba(69,184,135,.1)
+}
+.graph-workspace .graph-evidence-history-content{min-width:0;display:grid;gap:3px}
+.graph-workspace .graph-evidence-history-content strong{
+ color:#b7c8d3;font-size:9px;font-weight:700
+}
+.graph-workspace .graph-evidence-history-content p{
+ margin:0;color:#8fa8b8;font-size:9px;line-height:1.4;overflow-wrap:anywhere
+}
+.graph-workspace .graph-evidence-history-content small,
+.graph-workspace .graph-evidence-history-empty{
+ color:#70899b;font-size:8px;line-height:1.45;overflow-wrap:anywhere
+}
+.graph-workspace .graph-evidence-history-content a{
+ width:max-content;color:#63c8bd;font-size:8px;text-decoration:none
+}
+.graph-workspace .graph-evidence-history-content a:hover{text-decoration:underline}
