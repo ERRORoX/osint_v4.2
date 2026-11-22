@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="/css/proba-theme.css" />
     <link rel="stylesheet" href="/css/unified-workstation.css?v=4.5.0" />
     <link rel="stylesheet" href="/css/panel-42-dashboard.css?v=4.2.1" />
-    <link rel="stylesheet" href="./css/photo.css?v=1.7.0" />
+    <link rel="stylesheet" href="./css/photo.css?v=1.8.0" />
 </head>
 <body>
     <div class="osint-bg cyber-grid" aria-hidden="true">
@@ -141,6 +141,32 @@
           <div class="photo-location-heading"><div><h2 id="photoLocationTitle">Геолокация изображения</h2><p>GPS из EXIF и оценённое местоположение — карта в верхней части рабочей области</p></div><span class="photo-location-status" id="photoLocationStatus">Ожидание координат</span></div>
           <div class="photo-location-grid" id="photoLocationMaps"></div>
         </section>
+        <section class="photo-intel-graph-panel" aria-labelledby="photoIntelGraphTitle">
+          <div class="photo-compare-heading">
+            <div><h2 id="photoIntelGraphTitle">Image Intelligence Graph</h2><p>Связи между изображением, метаданными, хэшами, OCR, QR и совпадениями коллекции. Узлы строятся только из фактических результатов инструментов.</p></div>
+            <div class="photo-graph-actions">
+              <button class="btn" type="button" onclick="changePhotoGraphZoom(-1)" aria-label="Уменьшить граф">−</button>
+              <button class="btn" type="button" onclick="changePhotoGraphZoom(1)" aria-label="Увеличить граф">+</button>
+              <button class="btn" type="button" onclick="fitPhotoGraph()">Вписать</button>
+              <button class="btn" type="button" onclick="resetPhotoGraphView()">Сброс</button>
+              <button class="btn" type="button" onclick="exportPhotoGraphSvg()">SVG</button>
+              <button class="btn" type="button" onclick="exportPhotoGraphPng()">PNG</button>
+              <button class="btn btn-emerald" type="button" onclick="exportPhotoGraph()">JSON</button>
+            </div>
+          </div>
+          <div class="photo-graph-toolbar">
+            <label for="photoGraphFilter">Фильтр узлов</label>
+            <select id="photoGraphFilter" onchange="setPhotoGraphFilter(this.value)">
+              <option value="all">Все связи</option><option value="metadata">Метаданные / GPS</option><option value="hashes">Хэши</option><option value="text">OCR / текст</option><option value="codes">QR / штрихкоды</option><option value="collection">Коллекция</option><option value="forensics">Forensics</option>
+            </select>
+            <span id="photoGraphCount" aria-live="polite">Ожидание результатов</span>
+          </div>
+          <div id="photoIntelGraph" class="photo-intel-graph" role="region" aria-label="Граф связей изображений">
+            <div class="photo-graph-empty">Загрузите фотографию и дождитесь результатов EXIF, OCR и QR либо сравните коллекцию.</div>
+          </div>
+          <aside id="photoGraphDetails" class="photo-graph-details" aria-live="polite">Выберите узел графа, чтобы посмотреть значение и источник.</aside>
+          <p class="photo-graph-note">Граф показывает технические связи и совпадения, а не устанавливает личность человека. GPS берётся из EXIF и может быть ошибочным или отсутствовать.</p>
+        </section>
         <section class="photo-compare-panel" aria-labelledby="photoCompareTitle">
           <div class="photo-compare-heading">
             <div><h2 id="photoCompareTitle">Сравнение коллекции</h2><p>Локальная галерея, поиск точных копий и визуально похожих изображений</p></div>
@@ -165,36 +191,13 @@
           <p class="photo-forensics-hint" id="photoForensicsHint">Загрузите изображение в основную рабочую область. Анализ запускается только по вашему действию.</p>
           <div id="photoForensicsResults" class="photo-forensics-results" aria-live="polite"></div>
         </section>
-        <section class="photo-intel-graph-panel" aria-labelledby="photoIntelGraphTitle">
-          <div class="photo-compare-heading">
-            <div><h2 id="photoIntelGraphTitle">Image Intelligence Graph</h2><p>Связи между изображением, метаданными, хэшами, OCR, QR и совпадениями коллекции. Узлы строятся только из фактических результатов инструментов.</p></div>
-            <div class="photo-graph-actions">
-              <button class="btn" type="button" onclick="changePhotoGraphZoom(-1)" aria-label="Уменьшить граф">−</button>
-              <button class="btn" type="button" onclick="changePhotoGraphZoom(1)" aria-label="Увеличить граф">+</button>
-              <button class="btn" type="button" onclick="resetPhotoGraphView()">Сбросить вид</button>
-              <button class="btn btn-emerald" type="button" onclick="exportPhotoGraph()">Экспорт JSON</button>
-            </div>
-          </div>
-          <div class="photo-graph-toolbar">
-            <label for="photoGraphFilter">Фильтр узлов</label>
-            <select id="photoGraphFilter" onchange="setPhotoGraphFilter(this.value)">
-              <option value="all">Все связи</option><option value="metadata">Метаданные / GPS</option><option value="hashes">Хэши</option><option value="text">OCR / текст</option><option value="codes">QR / штрихкоды</option><option value="collection">Коллекция</option>
-            </select>
-            <span id="photoGraphCount" aria-live="polite">Ожидание результатов</span>
-          </div>
-          <div id="photoIntelGraph" class="photo-intel-graph" role="region" aria-label="Граф связей изображений">
-            <div class="photo-graph-empty">Загрузите фотографию и дождитесь результатов EXIF, OCR и QR либо сравните коллекцию.</div>
-          </div>
-          <aside id="photoGraphDetails" class="photo-graph-details" aria-live="polite">Выберите узел графа, чтобы посмотреть значение и источник.</aside>
-          <p class="photo-graph-note">Граф показывает технические связи и совпадения, а не устанавливает личность человека. GPS берётся из EXIF и может быть ошибочным или отсутствовать.</p>
-        </section>
         <main class="main osint-main osint-scrollbar" id="mainArea"></main>
       </div>
           </div>
 
     <script defer src="/js/header-env.js"></script>
     <script defer src="/js/header-ui.js"></script>
-    <script src="./js/photo.js?v=1.6.0"></script>
+    <script src="./js/photo.js?v=1.8.0"></script>
   <script defer src="/js/workspace.js?v=4.3.1"></script>
 </body>
 </html>
