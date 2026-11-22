@@ -651,7 +651,8 @@ async function graphRunChain(node){
   const positionedData=await positioned.json().catch(()=>({}));
   if(!positioned.ok)throw new Error(positionedData.error||"Не удалось сохранить расположение графа.");
   graphData=graphValidate(positionedData);graphSelected=node.id;graphSelectedIds=new Set([node.id,...discovered.map(item=>item.id)]);
-  graphRender();graphFitView();graphSelect(node.id);graphFocusNode(node.id);
+  // Keep the complete result set in view; focusing only the root hides distant nodes after auto-chain, especially in fullscreen.
+  graphRender();graphFitView();graphSelect(node.id);
   if(badge)badge.textContent="СОХРАНЕНО";
   if(status)status.textContent=discovered.length?"Автоцепочка завершена: "+nodes.length+" объектов, "+edges.length+" связей."+(errors.length?" Ошибки: "+errors.join("; "):""):"Автоцепочка завершена, но источники не вернули новых публичных сущностей."+(errors.length?" Ошибки: "+errors.join("; "):"");
  }catch(error){if(status)status.textContent="Автоцепочка: "+(error.message||"ошибка сохранения");}
