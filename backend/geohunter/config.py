@@ -56,10 +56,10 @@ class Settings(BaseSettings):
     )
 
     # Paths
-    base_dir: Path = Field(default_factory=lambda: Path(__file__).parent.parent)
-    static_dir: Path = Field(default_factory=lambda: Path(__file__).parent.parent / "static")
-    upload_dir: Path = Field(default_factory=lambda: Path(__file__).parent.parent / "uploads")
-    temp_dir: Path = Field(default_factory=lambda: Path(__file__).parent.parent / "temp")
+    base_dir: Path = Field(default_factory=lambda: Path(__file__).resolve().parents[2])
+    static_dir: Path = Field(default_factory=lambda: Path(__file__).resolve().parents[2] / "static")
+    upload_dir: Path = Field(default_factory=lambda: Path(__file__).resolve().parents[2] / "data" / "geohunter" / "uploads")
+    temp_dir: Path = Field(default_factory=lambda: Path(__file__).resolve().parents[2] / "data" / "geohunter" / "temp")
 
     @field_validator("cors_origins")
     @classmethod
