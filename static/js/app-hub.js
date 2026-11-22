@@ -569,6 +569,10 @@ function graphSvg(tag,attrs,parent){const el=document.createElementNS("http://ww
 function graphPointerPosition(svg,event){const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;const matrix=svg.getScreenCTM();if(!matrix)return{x:event.clientX,y:event.clientY};const local=point.matrixTransform(matrix.inverse());return{x:local.x,y:local.y};}
 function graphApplyTransform(){const viewport=document.getElementById("graph-viewport");if(viewport)viewport.setAttribute("transform","translate("+graphPan.x+" "+graphPan.y+") scale("+graphScale+")");const reset=document.getElementById("graph-zoom-reset");if(reset)reset.textContent=Math.round(graphScale*100)+"%";}
 function graphVisibleNodes(){const enabled=new Set([...document.querySelectorAll("[data-graph-filter]:checked")].map(input=>input.dataset.graphFilter));return graphData.nodes.filter(node=>enabled.has(node.type));}
+function graphVisibleEdges(){
+ const enabled=new Set([...document.querySelectorAll("[data-graph-confidence-filter]:checked")].map(input=>input.dataset.graphConfidenceFilter));
+ return graphData.edges.filter(edge=>enabled.has(graphEdgeConfidence(edge).key));
+}
 const GRAPH_TRANSFORMS={
  domain:[
   {id:"domain-search",label:"Полный анализ домена",params:value=>({domain:value})},
@@ -819,7 +823,7 @@ function graphRender(){
  const svg=document.getElementById("investigation-graph"),nodesLayer=document.getElementById("graph-nodes"),edgesLayer=document.getElementById("graph-edges");if(!svg||!nodesLayer||!edgesLayer)return;
  nodesLayer.replaceChildren();edgesLayer.replaceChildren();
  const visible=graphVisibleNodes(),visibleIds=new Set(visible.map(node=>node.id));
- graphData.edges.forEach(edge=>{if(!visibleIds.has(edge.source)||!visibleIds.has(edge.target))return;const a=graphData.nodes.find(node=>node.id===edge.source),b=graphData.nodes.find(node=>node.id===edge.target);if(!a||!b)return;
+ graphVisibleEdges().forEach(edge=>{if(!visibleIds.has(edge.source)||!visibleIds.has(edge.target))return;const a=graphData.nodes.find(node=>node.id===edge.source),b=graphData.nodes.find(node=>node.id===edge.target);if(!a||!b)return;
   const related=graphSelected&&(edge.source===graphSelected||edge.target===graphSelected);
   const confidence=graphEdgeConfidence(edge);
   const line=graphSvg("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:"graph-edge-line is-"+confidence.key+(related?" is-related":""),"aria-label":edge.label+" · "+confidence.label},edgesLayer);
@@ -1276,6 +1280,7 @@ async function graphWire(){
  window.addEventListener("pageshow",refreshServerGraph);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshServerGraph();});
  document.querySelectorAll("[data-graph-filter]").forEach(control=>control.addEventListener("change",graphRender));
+ document.querySelectorAll("[data-graph-confidence-filter]").forEach(control=>control.addEventListener("change",graphRender));
  document.getElementById("graph-auto-layout")?.addEventListener("click",async()=>{
   if(!graphData.nodes.length){if(status)status.textContent="В графе пока нет узлов для расположения.";return;}
   autoLayout();
