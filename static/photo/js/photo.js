@@ -868,13 +868,8 @@ function renderMain() {
     const catErrors = catTools.filter(t=>errSet.has(t.id)).length;
 
     return `
-      <div class="category photo-category-window" draggable="true"
-        ondragstart="photoCategoryDragStart(event, '${cat}')"
-        ondragover="photoCategoryDragOver(event)"
-        ondrop="photoCategoryDrop(event, '${cat}')"
-        ondragend="photoCategoryDragEnd(event)">
+      <div class="category">
         <div class="category-header">
-          <button class="photo-category-grip" type="button" title="Перетащите раздел, чтобы изменить его положение" aria-label="Переместить раздел" tabindex="-1">⠿</button>
           <span class="category-icon">${CAT_ICONS[cat]}</span>
           <span class="category-name">${cat}</span>
           ${catRunning>0?`<span style="font-size:9px;color:var(--amber)" class="pulse">${catRunning} выполняется</span>`:''}
