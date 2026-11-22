@@ -115,6 +115,7 @@ export function initPanel(container) {
   const elapsedLabel = container.querySelector("#update-elapsed");
   const etaLabel = container.querySelector("#update-eta");
   let updateAvailable = false;
+  let updateCheckData = null;
   let updateStartedAt = 0;
   let lastProgress = 0;
   let pollFailures = 0;
@@ -151,11 +152,9 @@ export function initPanel(container) {
 
     if (percent >= 100) {
       etaLabel.textContent = "завершено";
-    } else if (percent >= 3 && elapsed > 2) {
-      const remaining = elapsed * (100 - percent) / percent;
-      etaLabel.textContent = "~" + formatDuration(remaining);
     } else {
-      etaLabel.textContent = "рассчитывается";
+      // Этапы имеют разную длительность; не показываем ложный линейный ETA.
+      etaLabel.textContent = "зависит от этапа";
     }
   }
 
@@ -167,6 +166,7 @@ export function initPanel(container) {
       const res = await fetch(`${API}/system/update`, { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Не удалось проверить обновления");
+      updateCheckData = data;
       updateAvailable = Boolean(data.available);
       updateMessage(updateAvailable
         ? `Доступно обновление: ${data.commits_behind} новых коммит(ов). Текущая версия: ${data.current}.`
@@ -234,9 +234,14 @@ export function initPanel(container) {
     installUpdateBtn.disabled = true;
     installUpdateBtn.textContent = "Проверяем…";
     try {
-      const checkRes = await fetch(`${API}/system/update`, { cache: "no-store" });
-      const checkData = await checkRes.json();
-      if (!checkRes.ok) throw new Error(checkData.error || "Не удалось проверить обновления");
+      // Используем результат проверки при открытии вкладки, чтобы не делать второй fetch.
+      let checkData = updateCheckData;
+      if (!checkData) {
+        const checkRes = await fetch(`${API}/system/update`, { cache: "no-store" });
+        checkData = await checkRes.json();
+        if (!checkRes.ok) throw new Error(checkData.error || "Не удалось проверить обновления");
+        updateCheckData = checkData;
+      }
       updateAvailable = Boolean(checkData.available);
       if (!updateAvailable) {
         updateMessage(`Установлена последняя версия (${checkData.current}).`);
