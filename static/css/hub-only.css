@@ -1389,3 +1389,37 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
   overflow-wrap:anywhere;
   white-space:normal;
 }
+
+/* Evidence confidence levels for relationship graph */
+.graph-workspace .graph-edge-line.is-confirmed{stroke:#45b887;stroke-width:1.8;stroke-dasharray:none}
+.graph-workspace .graph-edge-line.is-probable{stroke:#e6b45c;stroke-width:1.6;stroke-dasharray:6 4}
+.graph-workspace .graph-edge-line.is-unconfirmed{stroke:#e06c75;stroke-width:1.35;stroke-dasharray:2 5}
+.graph-workspace .graph-edge-line.is-related.is-confirmed{stroke:#45d69a;stroke-width:3;filter:drop-shadow(0 0 4px rgba(69,184,135,.55))}
+.graph-workspace .graph-edge-line.is-related.is-probable{stroke:#ffd078;stroke-width:3;filter:drop-shadow(0 0 4px rgba(230,180,92,.5))}
+.graph-workspace .graph-edge-line.is-related.is-unconfirmed{stroke:#ff8991;stroke-width:3;filter:drop-shadow(0 0 4px rgba(224,108,117,.5))}
+.graph-workspace .graph-edge-label.is-confirmed{fill:#65c99b}
+.graph-workspace .graph-edge-label.is-probable{fill:#e6b45c}
+.graph-workspace .graph-edge-label.is-unconfirmed{fill:#e58b92}
+.graph-workspace .graph-edge-status{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:max-content;max-width:100%;padding:3px 7px;border-radius:999px;
+  font-size:9px;font-weight:750;line-height:1.35;white-space:normal;
+  border:1px solid currentColor;overflow-wrap:anywhere;
+}
+.graph-workspace .graph-edge-status.is-confirmed{color:#65c99b;background:rgba(69,184,135,.1)}
+.graph-workspace .graph-edge-status.is-probable{color:#e6b45c;background:rgba(230,180,92,.1)}
+.graph-workspace .graph-edge-status.is-unconfirmed{color:#e58b92;background:rgba(224,108,117,.1)}
+.graph-workspace .graph-edge-evidence-row .graph-edge-evidence-meta{grid-column:1/-1}
+.graph-workspace .graph-confidence-legend{
+  display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;
+  padding:7px 10px;margin-top:7px;border:1px solid rgba(111,145,165,.16);
+  border-radius:8px;background:rgba(10,19,27,.42);
+  color:#9aafbd;font-size:10px
+}
+.graph-workspace .graph-confidence-legend span{display:inline-flex;align-items:center;gap:6px}
+.graph-workspace .graph-confidence-legend i{display:inline-block;width:20px;height:0;border-top:3px solid currentColor}
+.graph-workspace .graph-confidence-legend .confirmed{color:#65c99b}
+.graph-workspace .graph-confidence-legend .probable{color:#e6b45c}
+.graph-workspace .graph-confidence-legend .unconfirmed{color:#e58b92}
+.graph-workspace .graph-confidence-legend .probable i{border-top-style:dashed}
+.graph-workspace .graph-confidence-legend .unconfirmed i{border-top-style:dotted}
