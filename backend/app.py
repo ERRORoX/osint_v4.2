@@ -43,7 +43,7 @@ from datetime import datetime, timezone, timedelta
 
 from db import init_db, save_run, get_run_history, get_last_successful_run, delete_run, clear_runs
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes)
-from db.intelligence_store import list_findings, save_finding, delete_finding
+from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
 from db.database import get_db, DB_PATH
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
 from tools import get_all_tools, get_tool, run_tool as _run_tool
@@ -1448,6 +1448,16 @@ def api_data_center_health():
         app.logger.exception("Data Center storage health check failed")
         return jsonify({"success": False, "error": "Не удалось проверить локальное хранилище."}), 500
 
+@app.route("/api/data-center/findings", methods=["GET"])
+def api_data_center_findings():
+    """List normalized findings across all investigations."""
+    try:
+        return jsonify(list_all_findings(limit=request.args.get("limit", 500)))
+    except Exception:
+        app.logger.exception("Data Center findings list failed")
+        return jsonify({"success": False, "error": "Не удалось получить все находки."}), 500
+
+
 @app.route("/api/data-center/search", methods=["GET"])
 def api_data_center_search():
     """Search the complete local archive, not only the currently loaded page."""
@@ -1466,7 +1476,11 @@ def api_data_center_attachments():
     """List or upload local source files for the active investigation."""
     active_id = list_investigations().get("active_id")
     if request.method == "GET":
-        return jsonify(list_attachments(active_id, limit=request.args.get("limit", 500)))
+        scope_all = request.args.get("scope", "").lower() == "all"
+        return jsonify(list_attachments(
+            None if scope_all else active_id,
+            limit=request.args.get("limit", 500),
+        ))
     uploaded = request.files.get("file")
     if uploaded is None or not uploaded.filename:
         return jsonify({"success": False, "error": "Выбери файл для загрузки."}), 400
@@ -1490,9 +1504,6 @@ def api_data_center_attachments():
 def api_data_center_attachment_download(attachment_id):
     try:
         item = get_attachment(attachment_id)
-        active_id = list_investigations().get("active_id")
-        if item.get("investigation_id") and item.get("investigation_id") != active_id:
-            return jsonify({"error": "Файл не относится к активному расследованию."}), 404
         media_type = item.get("media_type") or "application/octet-stream"
         return send_file(
             item["path"],
@@ -1506,12 +1517,8 @@ def api_data_center_attachment_download(attachment_id):
 
 @app.route("/api/data-center/attachments/<attachment_id>", methods=["DELETE"])
 def api_data_center_attachment_delete(attachment_id):
-    active_id = list_investigations().get("active_id")
     try:
-        item = get_attachment(attachment_id)
-        if item.get("investigation_id") != active_id:
-            return jsonify({"error": "Файл не относится к активному расследованию."}), 404
-        return jsonify(delete_attachment(attachment_id, active_id))
+        return jsonify(delete_attachment(attachment_id))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 404
 
