@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 from .database import BASE_DIR, DB_PATH, get_db
 from .attachment_store import save_attachment_bytes
@@ -76,9 +76,13 @@ def migrate_legacy_people_db():
             backup_conn.close()
             source_conn.close()
 
-    source = sqlite3.connect(f"file:{SOURCE_DB.as_posix()}?mode=ro", uri=True)
+    source_uri = "file:" + quote(SOURCE_DB.as_posix(), safe="/:") + "?mode=ro"
+    source = sqlite3.connect(source_uri, uri=True)
     source.row_factory = sqlite3.Row
     try:
+        integrity = source.execute("PRAGMA quick_check").fetchone()[0]
+        if integrity != "ok":
+            raise RuntimeError(f"Исходная база PeopleDB не прошла quick_check: {integrity}")
         people = _rows(source, "people")
         records = _rows(source, "records")
         media = _rows(source, "media")
