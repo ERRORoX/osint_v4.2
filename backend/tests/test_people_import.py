@@ -30,6 +30,20 @@ class PeopleImportParserTests(unittest.TestCase):
         self.assertEqual(profile["email"], "ivan@example.com")
         self.assertTrue(profile["phone"].startswith("+992"))
 
+    def test_merges_osint_sections_split_by_blank_lines(self):
+        raw = """📱
+├ Телефон: +992 90 123 45 67
+├ Оператор: Tcell
+
+👤 Основные данные
+├ ФИО: Иванов Иван Иванович
+├ Дата рождения: 17.12.1997
+"""
+        items = parse_people_text(raw)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["full_name"], "Иванов Иван Иванович")
+        self.assertTrue(items[0]["phone"].startswith("+992"))
+
     def test_parses_multiple_contacts_separated_by_phone_lines(self):
         raw = """Имя: Иван Иванов
 Телефон: +992901112233
