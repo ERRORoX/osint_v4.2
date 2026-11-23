@@ -57,6 +57,24 @@ class AttachmentStoreTests(unittest.TestCase):
                 self.assertFalse(storage.joinpath(saved["id"] + ".png").exists())
                 self.assertEqual(attachment_store.list_attachments()["count"], 0)
 
+    def test_identical_files_are_deduplicated_per_investigation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            db_path = root / "data.sqlite3"
+            storage = root / "files"
+            factory = lambda: _temporary_connection(db_path)
+            with sqlite3.connect(db_path) as connection:
+                connection.execute("CREATE TABLE investigations (id TEXT PRIMARY KEY)")
+                connection.execute("INSERT INTO investigations (id) VALUES ('case-a')")
+                connection.commit()
+            png = bytes.fromhex("89504e470d0a1a0a") + b"same-image"
+            with patch.object(attachment_store, "get_db", factory), \
+                 patch.object(attachment_store, "STORAGE_DIR", storage):
+                first = attachment_store.save_attachment_bytes(png, "first.png", "case-a")
+                second = attachment_store.save_attachment_bytes(png, "second.png", "case-a")
+                self.assertEqual(first["id"], second["id"])
+                self.assertEqual(attachment_store.list_attachments("case-a")["count"], 1)
+
     def test_rejects_extension_and_content_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:
             db_path = Path(directory) / "data.sqlite3"
