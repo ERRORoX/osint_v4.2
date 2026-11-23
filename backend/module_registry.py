@@ -173,6 +173,7 @@ def discover_modules(project_root: str | os.PathLike[str] | None = None) -> dict
             "category": data.get("category") if isinstance(data, dict) else None,
             "status": data.get("status", "invalid") if isinstance(data, dict) else "invalid",
             "enabled": bool(data.get("enabled", True)) if isinstance(data, dict) else False,
+            "show_in_navigation": bool(data.get("show_in_navigation", True)) if isinstance(data, dict) else False,
             "valid": errors == 0,
             "manifest": str(manifest_path.relative_to(root)),
             "entrypoints": data.get("entrypoints", {}) if isinstance(data, dict) and isinstance(data.get("entrypoints"), dict) else {},
@@ -204,7 +205,12 @@ def get_navigation_modules(project_root: str | os.PathLike[str] | None = None) -
     navigation: list[dict[str, str]] = []
 
     for item in result["modules"]:
-        if not item.get("valid") or not item.get("enabled") or item.get("status") != "integrated":
+        if (
+            not item.get("valid")
+            or not item.get("enabled")
+            or not item.get("show_in_navigation", True)
+            or item.get("status") != "integrated"
+        ):
             continue
         module_id = item.get("id")
         entrypoints = item.get("entrypoints") or {}
