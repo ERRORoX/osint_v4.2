@@ -2,7 +2,7 @@ const API = "/api";
 
 const TOOLS = [
   { id: "domain-search", name: "Информация о домене", desc: "WHOIS, DNS, SSL, crt.sh", cat: "Основное", color: "var(--sky)", sources: ["WHOIS", "DNS", "SSL", "crt.sh"] },
-  { id: "theharvester", name: "theHarvester", desc: "Emails, поддомены, хосты", cat: "Сбор данных", color: "var(--amber)", sources: ["DuckDuckGo", "Crt.sh", "RapidDNS", "HackerTarget", "ThreatCrowd"] },
+  { id: "theharvester", name: "theHarvester", desc: "Emails, поддомены, хосты", cat: "Сбор данных", color: "var(--amber)", sources: ["DuckDuckGo", "Crt.sh", "RapidDNS", "HackerTarget", "ThreatCrowd", "VirusTotal", "Shodan", "Hunter"] },
   { id: "shodan", name: "Shodan", desc: "Поиск хостов по домену (API)", cat: "Сканирование", color: "var(--red)", sources: ["Shodan API", "InternetDB"] },
   { id: "subfinder", name: "Subfinder", desc: "Пассивный поиск поддоменов", cat: "Обнаружение", color: "var(--violet)", sources: ["CT Logs", "Passive DNS"] },
   { id: "dnsx", name: "dnsx", desc: "DNS A/AAAA/CNAME", cat: "DNS", color: "var(--emerald)", sources: ["A", "AAAA", "CNAME", "MX", "NS", "TXT"] },
@@ -14,6 +14,9 @@ const SOURCE_OPTIONS = [
   { id: "rapiddns", label: "RapidDNS" },
   { id: "hackertarget", label: "HackerTarget" },
   { id: "threatcrowd", label: "ThreatCrowd" },
+  { id: "virustotal", label: "VirusTotal (API)" },
+  { id: "shodan", label: "Shodan (API)" },
+  { id: "hunter", label: "Hunter (API)" },
 ];
 
 const CATEGORIES = [...new Set(TOOLS.map((t) => t.cat))];
