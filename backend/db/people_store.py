@@ -163,8 +163,11 @@ def list_people(investigation_id=None, query="", limit=200):
         if query:
             like = f"%{query}%"
             where.append("""(p.full_name LIKE ? OR p.city LIKE ? OR p.country LIKE ?
-                OR EXISTS (SELECT 1 FROM person_identifiers i WHERE i.person_id=p.id AND i.value LIKE ?))""")
-            params.extend([like, like, like, like])
+                OR EXISTS (SELECT 1 FROM person_identifiers i WHERE i.person_id=p.id AND i.value LIKE ?)
+                OR EXISTS (SELECT 1 FROM person_records rec WHERE rec.person_id=p.id AND rec.text LIKE ?)
+                OR EXISTS (SELECT 1 FROM person_social_profiles sp WHERE sp.person_id=p.id AND (sp.title LIKE ? OR sp.url LIKE ? OR sp.extra LIKE ?))
+                OR EXISTS (SELECT 1 FROM person_aliases al WHERE al.person_id=p.id AND al.alias LIKE ?))""")
+            params.extend([like, like, like, like, like, like, like, like])
         sql = """SELECT p.*,
             (SELECT COUNT(*) FROM person_identifiers i WHERE i.person_id=p.id) AS identifier_count,
             (SELECT COUNT(*) FROM person_relationships r WHERE r.person_id=p.id OR r.related_person_id=p.id) AS relationship_count,
@@ -326,6 +329,9 @@ def delete_person(person_id, investigation_id=None):
         conn.execute("DELETE FROM person_identifiers WHERE person_id=?", (pid,))
         conn.execute("DELETE FROM person_sources WHERE person_id=?", (pid,))
         conn.execute("DELETE FROM person_relationships WHERE person_id=? OR related_person_id=?", (pid, pid))
+        for table in ("person_extra_phones", "person_records", "person_media", "person_tags",
+                      "person_social_profiles", "person_aliases", "person_reminders"):
+            conn.execute(f"DELETE FROM {table} WHERE person_id=?", (pid,))
         if investigation_id:
             conn.execute("DELETE FROM people WHERE id=? AND investigation_id=?", (pid, investigation_id))
         else:
