@@ -125,20 +125,100 @@
       </article>`;
   }
 
-  function renderAttachments() {
+  async function imageDifferenceHash(item) {
+    const url = "/api/data-center/attachments/" + encodeURIComponent(item.id) + "/download";
+    try {
+      const response = await fetch(url);
+      if (!response.ok) return "";
+      const bitmap = await createImageBitmap(await response.blob());
+      const canvas = document.createElement("canvas");
+      canvas.width = 9; canvas.height = 8;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.drawImage(bitmap, 0, 0, 9, 8);
+      bitmap.close?.();
+      const pixels = context.getImageData(0, 0, 9, 8).data;
+      let hash = "";
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const left = (y * 9 + x) * 4;
+          const right = left + 4;
+          const grayLeft = pixels[left] * .299 + pixels[left + 1] * .587 + pixels[left + 2] * .114;
+          const grayRight = pixels[right] * .299 + pixels[right + 1] * .587 + pixels[right + 2] * .114;
+          hash += grayLeft > grayRight ? "1" : "0";
+        }
+      }
+      return hash;
+    } catch (_) { return ""; }
+  }
+
+  function hashDistance(left, right) {
+    let distance = 0;
+    for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) distance++;
+    return distance;
+  }
+
+  async function groupAttachments(items) {
+    const images = items.filter((item) => String(item.media_type || "").startsWith("image/"));
+    const hashes = await Promise.all(images.map(async (item) => [item.id, await imageDifferenceHash(item)]));
+    const hashById = new Map(hashes);
+    const groups = [];
+    const assigned = new Set();
+
+    // Group visually identical copies even when file metadata/compression differs.
+    for (const item of items) {
+      if (assigned.has(item.id)) continue;
+      const isImage = String(item.media_type || "").startsWith("image/");
+      const hash = hashById.get(item.id) || "";
+      const group = [item];
+      assigned.add(item.id);
+      if (isImage && hash) {
+        for (const candidate of images) {
+          if (assigned.has(candidate.id)) continue;
+          const candidateHash = hashById.get(candidate.id) || "";
+          if (candidateHash && hashDistance(hash, candidateHash) <= 5) {
+            group.push(candidate);
+            assigned.add(candidate.id);
+          }
+        }
+      }
+      groups.push(group.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))));
+    }
+    return groups;
+  }
+
+  async function renderAttachments() {
     const host = $("dc-attachments");
     if (!state.attachments.length) {
       host.innerHTML = '<div class="dc-empty">В этом расследовании пока нет сохранённых файлов.</div>';
       return;
     }
-    host.innerHTML = state.attachments.map((item) => {
+    host.innerHTML = '<div class="dc-empty">Группирую одинаковые фотографии…</div>';
+    const groups = await groupAttachments(state.attachments);
+    host.innerHTML = groups.map((group) => {
+      const item = group[0];
       const name = item.original_name || "Файл";
       const downloadUrl = "/api/data-center/attachments/" + encodeURIComponent(item.id) + "/download";
       const isImage = String(item.media_type || "").startsWith("image/");
       const extension = (name.split(".").pop() || "FILE").slice(0, 5).toUpperCase();
       const preview = isImage
-        ? '<div class="dc-attachment-preview"><img src="' + downloadUrl + '" alt="' + esc(name) + '" loading="lazy"></div>'
+        ? '<a class="dc-attachment-preview" href="' + downloadUrl + '" target="_blank" rel="noopener" title="Открыть оригинал"><img src="' + downloadUrl + '" alt="' + esc(name) + '" loading="lazy"></a>'
         : '<div class="dc-attachment-preview"><span class="dc-attachment-file-icon">' + esc(extension) + '</span></div>';
+      const related = group.length > 1 ? `
+        <details class="dc-attachment-results">
+          <summary>Показать результаты и варианты · ${group.length - 1}</summary>
+          ${group.slice(1).map((variant, index) => {
+            const variantUrl = "/api/data-center/attachments/" + encodeURIComponent(variant.id) + "/download";
+            return `<div class="dc-attachment-variant">
+              <a href="${variantUrl}" target="_blank" rel="noopener">Вариант ${index + 1}: ${esc(variant.original_name || "Фото")}</a>
+              <small>${esc(variant.source_tool || "Источник не указан")} · ${esc(formatDate(variant.created_at))} · ${formatSize(variant.size_bytes)}</small>
+              <div class="dc-attachment-hash">${esc(variant.sha256 || "")}</div>
+              <div class="dc-attachment-actions">
+                <a class="dc-btn secondary" href="${variantUrl}" download>Скачать вариант</a>
+                <button class="dc-btn secondary" type="button" data-delete-attachment="${esc(variant.id)}">Удалить вариант</button>
+              </div>
+            </div>`;
+          }).join("")}
+        </details>` : "";
       return `
         <article class="dc-attachment-card">
           ${preview}
@@ -146,9 +226,11 @@
             <strong class="dc-attachment-title">${esc(name)}</strong>
             <time class="dc-attachment-date">${esc(formatDate(item.created_at))}</time>
             <div class="dc-attachment-meta">${esc(item.media_type || "Тип не указан")} · ${formatSize(item.size_bytes)}<br>Источник: ${esc(item.source_tool || "Не указан")}</div>
+            ${group.length > 1 ? '<div class="dc-attachment-meta">Найдено похожих копий: ' + (group.length - 1) + '</div>' : ''}
             <div class="dc-attachment-hash" title="SHA-256">${esc(item.sha256 || "SHA-256 не указан")}</div>
+            ${related}
             <div class="dc-attachment-actions">
-              <a class="dc-btn secondary" href="${downloadUrl}" download>Скачать</a>
+              ${isImage ? '<a class="dc-btn secondary" href="' + downloadUrl + '" target="_blank" rel="noopener">Открыть оригинал</a>' : '<a class="dc-btn secondary" href="' + downloadUrl + '" download>Скачать</a>'}
               <button class="dc-btn secondary" type="button" data-delete-attachment="${esc(item.id)}">Удалить</button>
             </div>
           </div>
@@ -286,7 +368,7 @@
       }
       renderStats();
       renderOverview();
-      renderAttachments();
+      await renderAttachments();
       renderRuns();
       renderFindings();
       setStatus("База синхронизирована · " + formatDate(new Date().toISOString()));
