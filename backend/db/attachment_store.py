@@ -192,22 +192,25 @@ def list_attachments(investigation_id=None, limit=500):
     limit = max(1, min(1000, int(limit or 500)))
     with get_db() as conn:
         _ensure(conn)
+        query = """
+            SELECT a.id, a.investigation_id, i.name AS investigation_name,
+                   a.original_name, a.media_type, a.size_bytes, a.sha256,
+                   a.source_tool, a.created_at, a.parent_attachment_id,
+                   a.relationship_type
+            FROM data_attachments a
+            LEFT JOIN investigations i ON i.id = a.investigation_id
+        """
         if investigation_id:
             rows = conn.execute(
-                "SELECT id, investigation_id, original_name, media_type, size_bytes, "
-                "sha256, source_tool, created_at, parent_attachment_id, relationship_type FROM data_attachments "
-                "WHERE investigation_id = ? ORDER BY created_at DESC LIMIT ?",
+                query + " WHERE a.investigation_id = ? ORDER BY a.created_at DESC LIMIT ?",
                 (investigation_id, limit),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT id, investigation_id, original_name, media_type, size_bytes, "
-                "sha256, source_tool, created_at, parent_attachment_id, relationship_type FROM data_attachments "
-                "ORDER BY created_at DESC LIMIT ?",
+                query + " ORDER BY a.created_at DESC LIMIT ?",
                 (limit,),
             ).fetchall()
         return {"items": [dict(row) for row in rows], "count": len(rows)}
-
 
 def get_attachment(item_id):
     if not _ID_RE.fullmatch(str(item_id or "")):
