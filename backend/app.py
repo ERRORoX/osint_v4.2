@@ -435,6 +435,16 @@ def api_photo_exif():
         },
     )
     if not res.get("success"):
+        try:
+            save_run(
+                "photo-search",
+                {"filename": safe_filename or "", "geocode": geocode_enabled, "exiftool": exiftool_enabled},
+                None,
+                res.get("error") or "EXIF ошибка",
+                investigation_id=list_investigations().get("active_id"),
+            )
+        except Exception:
+            app.logger.exception("Failed photo EXIF run could not be saved to history")
         return jsonify({"success": False, "error": res.get("error") or "EXIF ошибка"}), 400
 
     # Keep the original uploaded photo in the local evidence store.
