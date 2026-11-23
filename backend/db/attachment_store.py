@@ -202,13 +202,22 @@ def list_attachments(investigation_id=None, limit=500):
     limit = max(1, min(1000, int(limit or 500)))
     with get_db() as conn:
         _ensure(conn)
-        query = """
-            SELECT a.id, a.investigation_id, i.name AS investigation_name,
+        investigation_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(investigations)").fetchall()
+        }
+        if "name" in investigation_columns:
+            investigation_select = "i.name AS investigation_name"
+            investigation_join = "LEFT JOIN investigations i ON i.id = a.investigation_id"
+        else:
+            investigation_select = "NULL AS investigation_name"
+            investigation_join = ""
+        query = f"""
+            SELECT a.id, a.investigation_id, {investigation_select},
                    a.original_name, a.media_type, a.size_bytes, a.sha256,
                    a.source_tool, a.created_at, a.parent_attachment_id,
                    a.relationship_type
             FROM data_attachments a
-            LEFT JOIN investigations i ON i.id = a.investigation_id
+            {investigation_join}
         """
         if investigation_id:
             rows = conn.execute(
