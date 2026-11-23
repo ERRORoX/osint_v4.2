@@ -2,9 +2,9 @@
   "schema_version": 1,
   "id": "person-intelligence",
   "name": "Person Intelligence",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "category": "identity",
-  "description": "Поиск по ФИО с вариантами написания, публичными источниками и передачей подтверждаемых находок в Graph и Evidence Center.",
+  "description": "Минималистичный поиск человека в локальной базе данных по полному ФИО, имени, фамилии, отчеству или части строки.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
@@ -18,24 +18,14 @@
     "optional": []
   },
   "capabilities": [
-    "offline-name-variant-generation",
-    "cyrillic-latin-transliteration",
-    "public-web-search-links",
-    "public-social-page-search",
-    "public-document-search",
-    "optional-public-search-api",
-    "source-provenance-review",
-    "expanded-name-variants",
-    "public-source-to-graph",
-    "public-source-to-evidence",
-    "source-confidence-review"
+    "local-people-database-search",
+    "partial-name-search",
+    "full-name-search",
+    "person-record-navigation"
   ],
   "notes": [
-    "Генерация вариантов ФИО выполняется локально и не требует API-ключей.",
-    "Поисковые ссылки используют публичные поисковые системы и не требуют установки дополнительных пакетов.",
-    "Автоматический поиск требует уже настроенного Brave Search API через Phone Intelligence.",
-    "Maigret и Sherlock предназначены для поиска по известному username, а не для поиска по ФИО.",
-    "Не используются закрытые аккаунты, приватные контактные базы или сырые дампы утечек.",
-    "Совпадение по имени не подтверждает личность; проверяйте первоисточники и несколько независимых признаков."
+    "Поиск выполняется по локальной базе данных расследований.",
+    "Допускается ввод одного слова, части ФИО или полного имени.",
+    "Публичный веб-поиск и генерация вариантов имени в этом модуле не выполняются."
   ]
 }
