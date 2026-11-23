@@ -16,6 +16,7 @@
     searchTotals: null,
     searchLoading: false,
     loading: false,
+    storageHealth: null,
   };
 
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -64,6 +65,7 @@
     document.querySelectorAll("[data-dc-panel]").forEach((panel) => {
       panel.hidden = panel.dataset.dcPanel !== tab;
     });
+    if (tab === "storage" && !state.storageHealth) checkStorage();
   }
 
   function renderStats() {
@@ -373,6 +375,53 @@
     renderCases();
   }
 
+  async function checkStorage() {
+    const status = $("dc-storage-status");
+    if (!status) return;
+    const button = $("dc-health-check");
+    if (button) button.disabled = true;
+    status.textContent = "Проверяю целостность SQLite и локальные файлы…";
+    try {
+      const data = await api("/api/data-center/health");
+      state.storageHealth = data;
+      const integrity = $("dc-storage-integrity");
+      integrity.textContent = data.integrity === "ok" ? "OK" : String(data.integrity || "Ошибка");
+      integrity.dataset.state = data.integrity === "ok" ? "good" : "bad";
+      $("dc-storage-db-size").textContent = formatSize(data.database_size_bytes);
+      $("dc-storage-files").textContent = formatNumber(data.evidence_file_count);
+      $("dc-storage-file-size").textContent = formatSize(data.evidence_size_bytes);
+      $("dc-storage-tables").textContent = formatNumber(data.table_count);
+      $("dc-storage-records").textContent = formatNumber(data.record_count);
+      status.textContent = data.integrity === "ok"
+        ? "Проверка завершена. Ошибок целостности SQLite не обнаружено."
+        : "Проверка завершена: SQLite сообщил о проблеме — " + String(data.integrity);
+    } catch (error) {
+      state.storageHealth = null;
+      status.textContent = error.message || "Не удалось проверить хранилище.";
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function reindexStorage() {
+    const button = $("dc-reindex");
+    const status = $("dc-storage-status");
+    button.disabled = true;
+    status.textContent = "Переиндексирую сохранённые документы и фотографии…";
+    try {
+      const data = await api("/api/data-center/reindex", { method: "POST" });
+      const errors = Number(data.errors || 0);
+      status.textContent = "Переиндексация завершена: обработано " +
+        formatNumber(data.processed || 0) + " файлов; ошибок: " + formatNumber(errors) + ".";
+      state.storageHealth = null;
+      await checkStorage();
+    } catch (error) {
+      status.textContent = error.message || "Не удалось выполнить переиндексацию.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function load() {
     if (state.loading) return;
     state.loading = true;
@@ -460,6 +509,14 @@
     button.addEventListener("click", () => setTab(button.dataset.dcTab))
   );
   $("dc-refresh").addEventListener("click", load);
+  $("dc-health-check").addEventListener("click", () => {
+    state.storageHealth = null;
+    checkStorage();
+  });
+  $("dc-reindex").addEventListener("click", reindexStorage);
+  $("dc-backup").addEventListener("click", () => {
+    window.location.href = "/api/data-center/backup";
+  });
   $("dc-load-more-runs").addEventListener("click", loadMoreRuns);
   $("dc-create-case").addEventListener("click", createCase);
   $("dc-create-case-secondary").addEventListener("click", createCase);
