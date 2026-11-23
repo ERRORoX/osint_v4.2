@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 from .database import get_db
 
@@ -67,6 +68,15 @@ def init_people_schema() -> None:
 
 def _clean(value, limit=2000):
     return str(value or "").strip()[:limit]
+
+
+def _safe_url(value):
+    value = _clean(value, 1500)
+    try:
+        parsed = urlparse(value)
+        return value if parsed.scheme in ("http", "https") and parsed.netloc else ""
+    except ValueError:
+        return ""
 
 
 def _normalize(kind, value):
@@ -156,10 +166,10 @@ def create_person(data, investigation_id=None):
                 """INSERT OR IGNORE INTO person_identifiers
                    (person_id, kind, value, normalized_value, source_url, confidence)
                    VALUES (?, ?, ?, ?, ?, ?)""",
-                (person_id, kind, value, normalized, _clean(item.get("source_url"), 1000),
+                (person_id, kind, value, normalized, _safe_url(item.get("source_url")),
                  item.get("confidence") if item.get("confidence") in ("confirmed", "probable", "unverified") else confidence),
             )
-        source_url = _clean(data.get("source_url"), 1500)
+        source_url = _safe_url(data.get("source_url"))
         source_note = _clean(data.get("source_note"), 3000)
         if source_url or source_note:
             conn.execute(
@@ -214,7 +224,7 @@ def add_person_relationship(person_id, data, investigation_id=None):
                (investigation_id, person_id, related_person_id, relationship_type, notes, source_url, confidence)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (investigation_id, int(person_id), related_id, relation, _clean(data.get("notes"), 2000),
-             _clean(data.get("source_url"), 1500), confidence),
+             _safe_url(data.get("source_url")), confidence),
         )
         return cur.lastrowid
 
