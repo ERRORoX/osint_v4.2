@@ -35,7 +35,7 @@
       '<div class="osint-profile-menu" id="' + MENU_ID + '" role="menu" hidden>' +
       '<div class="osint-profile-menu-head"><span class="osint-profile-menu-avatar">A</span><span><strong>Admin</strong><small>Локальный профиль</small></span><span class="osint-profile-local">LOCAL</span></div>' +
       '<a role="menuitem" href="/" class="osint-profile-menu-link"><span>⌂</span><span><strong>Главная</strong><small>Центр OSINT Panel</small></span><b>→</b></a>' +
-      '<a role="menuitem" href="/modules/intelligence-center/" class="osint-profile-menu-link"><span>▤</span><span><strong>DATA CENTER</strong><small>Расследования · файлы · архив</small></span><b>→</b></a>' +
+      '<a role="menuitem" href="/modules/intelligence-center/" class="osint-profile-menu-link"><span>▤</span><span><strong>DATA CENTER</strong><small>Расследования · файлы · архив</small></span><b>→</b></a><a role="menuitem" href="/modules/people-database/" class="osint-profile-menu-link"><span>◎</span><span><strong>PEOPLE DATABASE</strong><small>Профили людей и связи</small></span><b>→</b></a>' +
       '<a role="menuitem" href="/p/settings/" class="osint-profile-menu-link"><span>⚙</span><span><strong>Настройки</strong><small>Параметры и API</small></span><b>→</b></a>' +
       '<a role="menuitem" href="/modules/ai-agent/" class="osint-profile-menu-link"><span>✳</span><span><strong>ИИ-помощник</strong><small>Помощь в анализе</small></span><b>→</b></a>' +
       '<a role="menuitem" href="/p/modules/" class="osint-profile-menu-link"><span>▦</span><span><strong>Менеджер модулей</strong><small>Состояние инструментов</small></span><b>→</b></a>' +
