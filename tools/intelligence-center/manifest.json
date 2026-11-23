@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "id": "intelligence-center",
-  "name": "Intelligence Center",
-  "version": "1.0.0",
+  "name": "Data Center",
+  "version": "2.0.0",
   "category": "workspace",
-  "description": "Единое хранилище находок из OSINT-модулей с фильтрами, источниками, оценкой достоверности и экспортом.",
+  "description": "Центральная локальная база запусков, результатов OSINT, находок, расследований и связей.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
@@ -19,6 +19,10 @@
   },
   "capabilities": [
     "investigation-scoped-findings",
+    "database-overview",
+    "run-history-search",
+    "case-management",
+    "local-data-export",
     "cross-module-result-collection",
     "source-provenance",
     "finding-deduplication",
