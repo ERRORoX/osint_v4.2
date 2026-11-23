@@ -181,18 +181,18 @@ def get_instagram_found_list(limit: int = 50) -> list[dict]:
         return [{"username": r["username"], "password": r["password"], "found_at": r["found_at"]} for r in rows]
 
 
-def get_run_history(tool_id: Optional[str] = None, limit: int = 50) -> list[dict]:
+def get_run_history(tool_id: Optional[str] = None, limit: int = 50, offset: int = 0) -> list[dict]:
     """История запусков. Если tool_id задан — только по этому инструменту."""
     with get_db() as conn:
         if tool_id:
             rows = conn.execute(
-                "SELECT id, tool_id, params_json, result_json, error_text, created_at, investigation_id FROM runs WHERE tool_id = ? ORDER BY created_at DESC LIMIT ?",
-                (tool_id, limit),
+                "SELECT id, tool_id, params_json, result_json, error_text, created_at, investigation_id FROM runs WHERE tool_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                (tool_id, limit, offset),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT id, tool_id, params_json, result_json, error_text, created_at, investigation_id FROM runs ORDER BY created_at DESC LIMIT ?",
-                (limit,),
+                "SELECT id, tool_id, params_json, result_json, error_text, created_at, investigation_id FROM runs ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                (limit, offset),
             ).fetchall()
         items = []
         for r in rows:
