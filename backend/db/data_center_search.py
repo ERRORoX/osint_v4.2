@@ -95,9 +95,17 @@ def search_data_center(query: str, limit: int = 100) -> dict:
 
     pattern = _like(query)
     results = []
-    totals = {"runs": 0, "findings": 0, "attachments": 0, "investigations": 0, "graph_nodes": 0}
+    totals = {"runs": 0, "findings": 0, "attachments": 0, "document_text": 0, "investigations": 0, "graph_nodes": 0}
 
     with get_db() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS attachment_text_index (
+                attachment_id TEXT PRIMARY KEY, investigation_id TEXT,
+                extracted_text TEXT NOT NULL DEFAULT '', extractor TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending', error_text TEXT NOT NULL DEFAULT '',
+                indexed_at TEXT NOT NULL DEFAULT (datetime('now'))
+            )
+        """)
         case_rows = conn.execute("SELECT id, name FROM investigations").fetchall()
         case_names = {row["id"]: row["name"] for row in case_rows}
 
@@ -169,6 +177,25 @@ def search_data_center(query: str, limit: int = 100) -> dict:
             results.append(item)
         totals["attachments"] = len(rows)
 
+        rows = conn.execute(
+            """SELECT attachment_id, investigation_id, extracted_text, extractor, indexed_at
+               FROM attachment_text_index
+               WHERE status = 'indexed' AND extracted_text LIKE ? ESCAPE '\\'
+               ORDER BY indexed_at DESC LIMIT ?""",
+            (pattern, limit),
+        ).fetchall()
+        for row in rows:
+            excerpt = _excerpt(row["extracted_text"], query, 360)
+            results.append({
+                "type": "document_text", "id": row["attachment_id"],
+                "title": "Текст документа: " + row["attachment_id"],
+                "value": excerpt, "created_at": row["indexed_at"],
+                "investigation_id": row["investigation_id"],
+                "investigation_name": case_names.get(row["investigation_id"], "Без расследования"),
+                "matches": [{"field": "extracted_text", "excerpt": excerpt}],
+                "extractor": row["extractor"],
+            })
+        totals["document_text"] = len(rows)
         rows = conn.execute(
             "SELECT id, name, created_at, updated_at FROM investigations "
             "WHERE name LIKE ? ESCAPE '\\' ORDER BY updated_at DESC LIMIT ?",
