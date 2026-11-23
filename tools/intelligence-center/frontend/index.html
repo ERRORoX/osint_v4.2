@@ -25,7 +25,7 @@
     .dc-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr);gap:12px}.dc-panel{min-width:0;padding:15px;border:1px solid var(--dc-line);border-radius:11px;background:var(--dc-panel)}.dc-panel h2{margin:0 0 12px;font-size:13px}.dc-panel-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px}.dc-panel-head h2{margin:0}.dc-muted{color:var(--dc-muted);font-size:10px}
     .dc-recent-row{display:grid;grid-template-columns:minmax(0,1fr) auto 8px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #1c2b3a;font-size:11px}.dc-recent-row:last-child{border-bottom:0}.dc-recent-row small{color:var(--dc-muted);font-size:10px}.dc-dot{width:7px;height:7px;border-radius:50%;background:#8796a6}.dc-dot.good{background:var(--dc-green)}.dc-dot.bad{background:var(--dc-red)}
     .dc-case-list,.dc-list{display:grid;gap:8px}.dc-case,.dc-record{padding:12px;border:1px solid #23364a;border-radius:9px;background:#0a131e;min-width:0}.dc-case{display:flex;justify-content:space-between;align-items:center;gap:12px}.dc-case.active{border-color:#367ca7}.dc-case strong{display:block;font-size:12px}.dc-case small{display:block;color:var(--dc-muted);font-size:10px;margin-top:3px}.dc-case-actions{flex-shrink:0}.dc-record-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.dc-record-head strong{font-size:12px;overflow-wrap:anywhere}.dc-record-head time{color:var(--dc-muted);font-size:10px;white-space:nowrap}.dc-pill{display:inline-block;margin-left:7px;padding:2px 6px;border:1px solid #35475b;border-radius:5px;color:#b5c4d2;font-size:9px}.dc-pill.good{color:var(--dc-green);border-color:#286349}.dc-pill.bad{color:var(--dc-red);border-color:#6b3943}.dc-record-meta{margin-top:6px;color:var(--dc-muted);font-size:10px;overflow-wrap:anywhere}.dc-value{margin-top:8px;color:#9ed8ff;font:11px ui-monospace,monospace;overflow-wrap:anywhere}.dc-record p{color:#b4c4d4;font-size:11px}.dc-record a{display:inline-block;margin-top:8px;color:var(--dc-blue);font-size:10px}.dc-record details{margin-top:10px;border-top:1px solid #203144;padding-top:8px}.dc-record summary{cursor:pointer;color:#a9c4dc;font-size:10px}.dc-record h4{margin:10px 0 4px;color:#91a8bd;font:700 9px ui-monospace,monospace;letter-spacing:.08em}.dc-record pre{max-height:360px;overflow:auto;padding:10px;border:1px solid #203144;border-radius:7px;background:#060d15;color:#c4d5e5;font:10px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-    .dc-empty{padding:26px;text-align:center;border:1px dashed #2a3d51;border-radius:9px;color:var(--dc-muted);font-size:11px}.dc-empty.compact{padding:12px}.dc-count{color:var(--dc-muted);font-size:10px}
+    .dc-search-summary{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px}.dc-search-chip{padding:4px 8px;border:1px solid #29445d;border-radius:6px;color:#a9cce6;font-size:10px}.dc-search-match{margin-top:6px;color:#b5c5d5;font-size:10px;overflow-wrap:anywhere}.dc-search-match code{color:#9ed8ff}.dc-search-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.dc-empty{padding:26px;text-align:center;border:1px dashed #2a3d51;border-radius:9px;color:var(--dc-muted);font-size:11px}.dc-empty.compact{padding:12px}.dc-count{color:var(--dc-muted);font-size:10px}
     .dc-notice{margin-top:13px;padding:11px 13px;border:1px solid #5b4b2c;border-radius:9px;background:#1b1710;color:#cdbd9b;font-size:10px;line-height:1.55}
     [hidden]{display:none!important}
     @media(max-width:980px){.dc-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.dc-grid{grid-template-columns:1fr}}
@@ -66,11 +66,20 @@
         <button class="dc-tab" data-dc-tab="attachments" type="button">Файлы и фото</button>
       </nav>
       <span class="dc-spacer"></span>
-      <input class="dc-search" id="dc-query" type="search" placeholder="Поиск по сохранённым запросам и находкам…">
+      <input class="dc-search" id="dc-query" type="search" placeholder="Глобальный поиск: IP, телефон, email, ФИО, домен…">
+      <button class="dc-btn primary" id="dc-search-submit" type="button">Найти</button>
       <button class="dc-btn secondary" id="dc-refresh" type="button">Обновить</button>
       <button class="dc-btn primary" id="dc-export" type="button">Экспорт JSON</button>
     </div>
     <div class="dc-status" id="dc-status" role="status">Подключение к базе…</div>
+
+    <section data-dc-panel="search" hidden>
+      <div class="dc-panel">
+        <div class="dc-panel-head"><h2>Глобальный поиск по базе</h2><span class="dc-count" id="dc-search-count">Введите запрос</span></div>
+        <div class="dc-search-summary" id="dc-search-summary"></div>
+        <div class="dc-list" id="dc-search-results"><div class="dc-empty">Поиск охватывает историю запусков, ответы, находки, файлы, расследования и узлы графа.</div></div>
+      </div>
+    </section>
 
     <section data-dc-panel="overview">
       <div class="dc-grid">
@@ -112,7 +121,7 @@
       </div>
     </section>
   </main>
-  <script src="/modules/intelligence-center/data-center.js?v=1.0.2"></script>
+  <script src="/modules/intelligence-center/data-center.js?v=1.0.3"></script>
   <script defer src="/js/shared-profile.js?v=1.0.0"></script>
 </body>
 </html>
