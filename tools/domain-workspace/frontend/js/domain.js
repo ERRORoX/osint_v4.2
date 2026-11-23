@@ -136,6 +136,7 @@ function buildReportData() {
       success: !!r.success,
       output: String(r.output || ""),
       stats: r.stats || null,
+      sections: r.sections || {},
     };
   });
   const indicatorsByTool = tools.map((t) => extractIndicators(domain, t.output, t.id));
@@ -273,7 +274,7 @@ function applyReport(rep) {
   TOOL_SOURCES_UI.theharvester = rep.theharvester || TOOL_SOURCES_UI.theharvester;
   lastWallSeconds = rep.wall_seconds || 0;
   (rep.tools || []).forEach((t) => {
-    results[t.id] = { success: !!t.success, output: String(t.output || ""), stats: t.stats || null };
+    results[t.id] = { success: !!t.success, output: String(t.output || ""), stats: t.stats || null, sections: t.sections || {} };
   });
   lastReport = rep;
   render();
@@ -546,7 +547,9 @@ function parseDomainSearchOutput(text) {
   }
   const dnsRows = [];
   const whoisRows = [];
+  const nicWhoisRows = [];
   let inWhois = false;
+  let inNicWhois = false;
   let inDns = false;
   for (const line of t.split("\n")) {
     if (line.includes("=== WHOIS ===")) {
@@ -554,9 +557,16 @@ function parseDomainSearchOutput(text) {
       inDns = false;
       continue;
     }
+    if (line.includes("=== NIC.TJ WHOIS ===")) {
+      inNicWhois = true;
+      inWhois = false;
+      inDns = false;
+      continue;
+    }
     if (line.includes("=== DNS записи ===")) {
       inDns = true;
       inWhois = false;
+      inNicWhois = false;
       continue;
     }
     if (inWhois && line.includes("Полный текст WHOIS")) {
@@ -565,6 +575,7 @@ function parseDomainSearchOutput(text) {
     }
     if (line.trim().startsWith("===")) {
       inWhois = false;
+      inNicWhois = false;
       inDns = false;
       continue;
     }
@@ -840,7 +851,7 @@ async function runTool(id, session = runSession) {
     } else {
       data = await apiRun(id, { domain });
     }
-    result = { success: !!data.success, output: String(data.output || data.error || "").trim() || "(нет вывода)", stats: data.stats || null };
+    result = { success: !!data.success, output: String(data.output || data.error || "").trim() || "(нет вывода)", stats: data.stats || null, sections: data.sections || {} };
   } catch (e) {
     result = { success: false, output: e.message || "Ошибка", stats: null };
   }
@@ -1216,6 +1227,11 @@ function renderToolParsedTables(tool, d) {
         p.dnsRows.map((r) => [r.type, r.value]),
         "dt-table--dns"
       );
+    }
+    if (p.nicWhoisRows.length) {
+      html += `<div class="section-label">WHOIS · Реестр NIC.TJ</div>`;
+      html += renderDataTable(["Поле", "Значение"], p.nicWhoisRows, "dt-table--whois");
+      html += `<p class="dt-table-note">Источник: <a href="https://www.nic.tj/whois.html" target="_blank" rel="noopener">nic.tj</a>. Скрытые или пустые контактные поля не восстанавливаются.</p>`;
     }
     if (p.whoisRows.length) {
       html += `<div class="section-label">WHOIS (первые поля)</div>`;
