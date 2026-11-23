@@ -415,6 +415,8 @@
         formatNumber(data.processed || 0) + " файлов; ошибок: " + formatNumber(errors) + ".";
       state.storageHealth = null;
       await checkStorage();
+      status.textContent = "Переиндексация завершена: обработано " +
+        formatNumber(data.processed || 0) + " файлов; ошибок: " + formatNumber(errors) + ".";
     } catch (error) {
       status.textContent = error.message || "Не удалось выполнить переиндексацию.";
     } finally {
