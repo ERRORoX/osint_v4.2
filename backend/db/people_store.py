@@ -234,11 +234,19 @@ def create_person(data, investigation_id=None):
     confidence = data.get("confidence") if data.get("confidence") in ("confirmed", "probable", "unverified") else "unverified"
     identifiers = data.get("identifiers") if isinstance(data.get("identifiers"), list) else []
     with get_db() as conn:
+        primary_phone = _clean(data.get("phone") or next((x.get("value") for x in identifiers if isinstance(x, dict) and x.get("kind") == "phone"), ""), 80)
+        primary_email = _clean(data.get("email") or next((x.get("value") for x in identifiers if isinstance(x, dict) and x.get("kind") == "email"), ""), 180)
         cur = conn.execute(
-            """INSERT INTO people (investigation_id, full_name, birth_date, city, country, notes)
-               VALUES (?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO people
+               (investigation_id, full_name, birth_date, city, country, notes, phone, email,
+                operator, address, region, legacy_max, bank, age, is_favorite)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (investigation_id, name, _clean(data.get("birth_date"), 20), _clean(data.get("city"), 120),
-             _clean(data.get("country"), 120), _clean(data.get("notes"), 5000)),
+             _clean(data.get("country"), 120), _clean(data.get("notes"), 5000), primary_phone,
+             primary_email, _clean(data.get("operator"), 120), _clean(data.get("address"), 500),
+             _clean(data.get("region"), 120), _clean(data.get("legacy_max"), 500),
+             _clean(data.get("bank"), 120), data.get("age") if str(data.get("age") or "").isdigit() else None,
+             int(bool(data.get("is_favorite")))),
         )
         person_id = cur.lastrowid
         for item in identifiers[:30]:
@@ -271,7 +279,7 @@ def create_person(data, investigation_id=None):
 
 def update_person(person_id, data, investigation_id=None):
     data = data if isinstance(data, dict) else {}
-    allowed = {"full_name": 180, "birth_date": 20, "city": 120, "country": 120, "notes": 5000}
+    allowed = {"full_name": 180, "birth_date": 20, "city": 120, "country": 120, "notes": 5000, "phone": 80, "email": 180, "operator": 120, "address": 500, "region": 120, "legacy_max": 500, "bank": 120}
     fields, values = [], []
     for key, limit in allowed.items():
         if key in data:
@@ -280,6 +288,15 @@ def update_person(person_id, data, investigation_id=None):
                 raise ValueError("ФИО не может быть пустым.")
             fields.append(f"{key}=?")
             values.append(value)
+    if "age" in data:
+        try:
+            fields.append("age=?")
+            values.append(int(data["age"]) if str(data["age"]).strip() else None)
+        except (TypeError, ValueError):
+            raise ValueError("Возраст должен быть числом.")
+    if "is_favorite" in data:
+        fields.append("is_favorite=?")
+        values.append(int(bool(data["is_favorite"])))
     if not fields:
         return get_person(person_id, investigation_id)
     fields.append("updated_at=datetime('now')")
