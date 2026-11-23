@@ -189,3 +189,28 @@ def delete_attachment(item_id, investigation_id=None):
     except OSError:
         pass
     return {"deleted": True, "id": item_id}
+
+
+def delete_attachments_for_investigation(investigation_id):
+    """Remove file metadata and local files when their parent case is deleted."""
+    with get_db() as conn:
+        _ensure(conn)
+        rows = conn.execute(
+            "SELECT id, stored_name FROM data_attachments WHERE investigation_id = ?",
+            (investigation_id,),
+        ).fetchall()
+        conn.execute(
+            "DELETE FROM data_attachments WHERE investigation_id = ?",
+            (investigation_id,),
+        )
+    removed = 0
+    root = STORAGE_DIR.resolve()
+    for row in rows:
+        target = (STORAGE_DIR / row["stored_name"]).resolve()
+        if target.parent == root:
+            try:
+                target.unlink(missing_ok=True)
+                removed += 1
+            except OSError:
+                pass
+    return removed
