@@ -117,7 +117,7 @@ def _safe_value(value: Any, key: str, tool_id: str, investigation_id: str | None
         is_raw_base64_image = (
             key_norm == "imageurl"
             and len(stripped) >= 256
-            and re.fullmatch(r"[A-Za-z0-9+/=\\s]+", stripped) is not None
+            and re.fullmatch(r"[A-Za-z0-9+/=\s]+", stripped) is not None
         )
         if stripped and (key_norm == "imagebase64" or is_data_image or is_raw_base64_image):
             stored = _store_image(value, filename, tool_id, investigation_id)
