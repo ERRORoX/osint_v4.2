@@ -43,7 +43,7 @@ from db import init_db, save_run, get_run_history, get_last_successful_run, dele
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes)
 from db.intelligence_store import list_findings, save_finding, delete_finding
 from db.database import get_db, DB_PATH
-from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment)
+from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
 from tools import get_all_tools, get_tool, run_tool
 from tools.tool_formgrab import add_capture, get_captures, get_grab_page_html, get_or_create_token
 from settings_keys import get_keys_for_api, save_keys_from_api, load_env_into_os
@@ -1437,6 +1437,7 @@ def api_investigation_item(investigation_id):
         if request.method == "PATCH":
             return jsonify(rename_investigation(investigation_id, data.get("name")))
         result = delete_investigation(investigation_id)
+        result["deleted_attachments"] = delete_attachments_for_investigation(investigation_id)
         result["investigations"] = list_investigations()
         return jsonify(result)
     except ValueError as exc:
