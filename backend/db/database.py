@@ -48,6 +48,13 @@ def init_db() -> None:
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_runs_tool_id ON runs(tool_id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_runs_created_at ON runs(created_at)")
+        run_columns = {row["name"] for row in conn.execute("PRAGMA table_info(runs)").fetchall()}
+        if "investigation_id" not in run_columns:
+            conn.execute("ALTER TABLE runs ADD COLUMN investigation_id TEXT")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_runs_investigation_created "
+            "ON runs(investigation_id, created_at)"
+        )
         conn.execute("""
             CREATE TABLE IF NOT EXISTS instagram_tried (
                 username TEXT NOT NULL,
@@ -68,15 +75,27 @@ def init_db() -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_instagram_found_username ON instagram_found(username)")
 
 
-def save_run(tool_id: str, params: dict[str, Any], result: Optional[dict] = None, error: Optional[str] = None) -> int:
-    """Сохраняет один запуск инструмента. Возвращает id записи."""
+def save_run(
+    tool_id: str,
+    params: dict[str, Any],
+    result: Optional[dict] = None,
+    error: Optional[str] = None,
+    investigation_id: Optional[str] = None,
+) -> int:
+    """Сохраняет запуск и связывает его с активным расследованием, если оно задано."""
     with get_db() as conn:
         cur = conn.execute(
             """
-            INSERT INTO runs (tool_id, params_json, result_json, error_text)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO runs (tool_id, params_json, result_json, error_text, investigation_id)
+            VALUES (?, ?, ?, ?, ?)
             """,
-            (tool_id, json.dumps(params, ensure_ascii=False), json.dumps(result, ensure_ascii=False) if result else None, error),
+            (
+                tool_id,
+                json.dumps(params, ensure_ascii=False),
+                json.dumps(result, ensure_ascii=False) if result else None,
+                error,
+                investigation_id,
+            ),
         )
         return cur.lastrowid or 0
 
@@ -211,6 +230,7 @@ def get_run_history(tool_id: Optional[str] = None, limit: int = 50) -> list[dict
                 "result": result or None,
                 "error": error,
                 "created_at": r["created_at"],
+                "investigation_id": r["investigation_id"] if "investigation_id" in r.keys() else None,
                 "status": status,
                 "duration_ms": duration_ms,
                 "result_count": result_count,
