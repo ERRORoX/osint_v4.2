@@ -179,42 +179,58 @@ def commit_people_import(items, investigation_id):
         raise ValueError("Передайте от 1 до 500 подготовленных записей.")
     stats = {"created": 0, "updated": 0, "records_added": 0, "identifiers_added": 0,
              "social_profiles_added": 0, "aliases_added": 0}
-    with get_db() as conn:
-        for item in items:
-            profile = item.get("profile") if isinstance(item, dict) else None
-            if not isinstance(profile, dict):
-                continue
-            target_id = item.get("person_id")
-            force_new = bool(item.get("force_new"))
-            if target_id:
+    prepared = []
+    for item in items:
+        profile = item.get("profile") if isinstance(item, dict) else None
+        if not isinstance(profile, dict):
+            continue
+        target_id = item.get("person_id")
+        force_new = bool(item.get("force_new"))
+        candidates = find_import_candidates(profile, investigation_id)
+        if target_id:
+            with get_db() as conn:
                 row = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
                                    (int(target_id), investigation_id)).fetchone()
-                if not row:
-                    raise ValueError("Выбранный профиль не найден в текущем расследовании.")
-            elif not force_new and find_import_candidates(profile, investigation_id):
-                raise ValueError("Для совпадающих данных выберите существующий профиль или явно создайте новый.")
+            if not row:
+                raise ValueError("Выбранный профиль не найден в текущем расследовании.")
+        elif not force_new and candidates:
+            raise ValueError("Для совпадающих данных выберите существующий профиль или явно создайте новый.")
+        prepared.append((profile, int(target_id) if target_id else None))
+
+    with get_db() as conn:
+        for profile, target_id in prepared:
             if target_id:
-                current = conn.execute("SELECT * FROM people WHERE id=?", (int(target_id),)).fetchone()
+                current = conn.execute("SELECT * FROM people WHERE id=? AND investigation_id=?",
+                                       (target_id, investigation_id)).fetchone()
                 changes = {}
                 for field in ("full_name", "birth_date", "city", "country", "notes"):
                     if profile.get(field) and not current[field]:
-                        changes[field] = profile[field]
+                        changes[field] = str(profile[field])[:5000]
                 if changes:
-                    update_person(target_id, changes, investigation_id)
-                person_id = int(target_id)
+                    assignments = ", ".join(f"{field}=?" for field in changes)
+                    conn.execute(f"UPDATE people SET {assignments}, updated_at=datetime('now') WHERE id=?",
+                                 (*changes.values(), target_id))
+                person_id = target_id
                 stats["updated"] += 1
             else:
                 name = profile.get("full_name") or profile.get("phone") or profile.get("email") or "Неизвестный контакт"
-                person_id = create_person({"full_name": name, "birth_date": profile.get("birth_date", ""),
-                    "city": profile.get("city", ""), "country": profile.get("country", ""),
-                    "notes": profile.get("notes", "")}, investigation_id)
+                cur = conn.execute(
+                    """INSERT INTO people
+                       (investigation_id, full_name, birth_date, city, country, notes)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (investigation_id, str(name)[:180], str(profile.get("birth_date") or "")[:20],
+                     str(profile.get("city") or "")[:120], str(profile.get("country") or "")[:120],
+                     str(profile.get("notes") or "")[:5000]),
+                )
+                person_id = cur.lastrowid
                 stats["created"] += 1
-            identifiers = []
-            for phone in profile.get("phones", [])[:30]:
-                identifiers.append(("phone", phone))
+            identifiers = [("phone", value) for value in profile.get("phones", [])[:30]]
             if profile.get("email"):
                 identifiers.append(("email", profile["email"]))
             for kind, value in identifiers:
+                value = str(value or "").strip()[:500]
+                if not value:
+                    continue
                 normalized = _normalize(kind, value)
                 cur = conn.execute(
                     """INSERT OR IGNORE INTO person_identifiers
@@ -231,14 +247,17 @@ def commit_people_import(items, investigation_id):
                     """INSERT INTO person_social_profiles
                        (person_id, platform, title, url, extra, raw)
                        VALUES (?, ?, ?, ?, ?, ?)""",
-                    (person_id, social.get("platform", ""), social.get("title", ""),
-                     social.get("url", ""), social.get("extra", ""), social.get("raw", "")),
+                    (person_id, str(social.get("platform") or "")[:40],
+                     str(social.get("title") or "")[:180], str(social.get("url") or "")[:1500],
+                     str(social.get("extra") or "")[:500], str(social.get("raw") or "")[:2000]),
                 )
                 stats["social_profiles_added"] += 1
             for alias in profile.get("aliases", [])[:50]:
-                conn.execute("INSERT INTO person_aliases (person_id, alias, source) VALUES (?, ?, 'импорт текста')",
-                             (person_id, alias))
-                stats["aliases_added"] += 1
+                alias = str(alias or "").strip()[:180]
+                if alias:
+                    conn.execute("INSERT INTO person_aliases (person_id, alias, source) VALUES (?, ?, 'импорт текста')",
+                                 (person_id, alias))
+                    stats["aliases_added"] += 1
             raw = str(profile.get("raw") or "").strip()
             if raw:
                 conn.execute(
