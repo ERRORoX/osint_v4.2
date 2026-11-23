@@ -161,6 +161,31 @@ def list_findings(investigation_id, module_id=None, category=None, query=None, l
         return {"items": items, "count": len(items), "investigation_id": investigation_id}
 
 
+
+def list_all_findings(limit=500):
+    """List normalized findings across every investigation for the central Data Center."""
+    try:
+        limit = max(1, min(1000, int(limit)))
+    except (TypeError, ValueError):
+        limit = 500
+    with get_db() as conn:
+        _ensure(conn)
+        rows = conn.execute("""
+            SELECT f.*, i.name AS investigation_name
+            FROM intelligence_findings f
+            LEFT JOIN investigations i ON i.id = f.investigation_id
+            ORDER BY f.created_at DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+        items = []
+        for row in rows:
+            item = dict(row)
+            item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+            items.append(item)
+        total = int(conn.execute("SELECT COUNT(*) FROM intelligence_findings").fetchone()[0])
+        return {"items": items, "count": len(items), "total": total}
+
+
 def delete_finding(finding_id, investigation_id):
     with get_db() as conn:
         _ensure(conn)
