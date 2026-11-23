@@ -44,7 +44,8 @@ from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data
 from db.intelligence_store import list_findings, save_finding, delete_finding
 from db.database import get_db, DB_PATH
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
-from tools import get_all_tools, get_tool, run_tool
+from tools import get_all_tools, get_tool, run_tool as _run_tool
+from db.run_recorder import record_tool_run
 from tools.tool_formgrab import add_capture, get_captures, get_grab_page_html, get_or_create_token
 from settings_keys import get_keys_for_api, save_keys_from_api, load_env_into_os
 
@@ -86,6 +87,42 @@ CORS(app)
 # Инициализация БД и загрузка ключей из .env при старте
 init_db()
 load_env_into_os()
+
+
+def run_tool(tool_id, params):
+    """Execute a registered tool and centrally persist its completed result."""
+    investigation_id = list_investigations().get("active_id")
+    result = _run_tool(tool_id, params)
+    if isinstance(result, dict) and not result.get("started"):
+        try:
+            saved_result = result
+            saved_params = params if isinstance(params, dict) else {}
+            if tool_id == "google-osint" and result.get("success"):
+                sources = result.get("results") if isinstance(result.get("results"), dict) else {}
+                saved_result = {
+                    "success": True,
+                    "summary": result.get("summary") or {},
+                    "results": {
+                        name: {
+                            "success": bool(item.get("success")),
+                            "status": item.get("status"),
+                            "stats": item.get("stats") or {},
+                        }
+                        for name, item in sources.items() if isinstance(item, dict)
+                    },
+                    "privacy_note": "Сохранены только статусы источников; подробные результаты не копируются.",
+                }
+                saved_params = {"email": str(saved_params.get("email") or ""), "authorized": True}
+            record_tool_run(
+                tool_id,
+                saved_params,
+                saved_result if result.get("success") else None,
+                result.get("error"),
+                investigation_id=investigation_id,
+            )
+        except Exception:
+            app.logger.exception("Could not persist completed tool run: %s", tool_id)
+    return result
 
 
 def _nominatim_reverse_geocode(lat: float, lon: float):
@@ -425,7 +462,7 @@ def api_photo_exif():
             safe_filename = base[:240]
 
     # Приводим к формату инструмента
-    res = run_tool(
+    res = _run_tool(
         "photo-search",
         {
             "image_base64": image_b64,
@@ -1644,7 +1681,7 @@ def api_tool_run(tool_id):
     data = request.get_json(silent=True) or {}
     # Bind the execution to the investigation that was active when it started.
     investigation_id = list_investigations().get("active_id")
-    result = run_tool(tool_id, data)
+    result = _run_tool(tool_id, data)
     if not result.get("started"):
         history_result = result if result.get("success") else None
         history_params = data
