@@ -1362,6 +1362,9 @@ def api_data_center_overview():
             "runs", "investigations", "intelligence_findings",
             "investigation_evidence", "graph_snapshots", "investigation_notes", "data_attachments",
             "people", "person_identifiers", "person_relationships", "person_sources",
+            "person_extra_phones", "person_records", "person_media", "person_tag_catalog",
+            "person_tags", "person_social_profiles", "person_aliases", "person_reminders",
+            "person_audit_log", "person_search_presets", "people_migrations",
         )
         investigations = list_investigations()
         cases = investigations.get("items", [])
@@ -1406,6 +1409,11 @@ def api_data_center_overview():
                 "person_identifiers": counts["person_identifiers"],
                 "person_relationships": counts["person_relationships"],
                 "person_sources": counts["person_sources"],
+                "person_records": counts["person_records"],
+                "person_media": counts["person_media"],
+                "person_social_profiles": counts["person_social_profiles"],
+                "person_aliases": counts["person_aliases"],
+                "person_reminders": counts["person_reminders"],
                 "graph_nodes": graph_nodes,
                 "graph_edges": graph_edges,
             },
@@ -1569,6 +1577,17 @@ def people_database_module_assets(filename):
     response = send_from_directory(_PEOPLE_DATABASE_FRONTEND_DIR, filename)
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
+
+
+@app.route("/api/people/migration-status", methods=["GET"])
+def api_people_migration_status():
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT completed_at, stats_json FROM people_migrations WHERE migration_key='people-db-v1'"
+        ).fetchone()
+    if not row:
+        return jsonify({"status": "pending"})
+    return jsonify({"status": "migrated", "completed_at": row["completed_at"], "stats": json.loads(row["stats_json"])})
 
 
 @app.route("/api/people", methods=["GET", "POST"])
