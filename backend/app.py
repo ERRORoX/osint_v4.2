@@ -1794,6 +1794,152 @@ def api_people_media_delete(media_id):
     return jsonify({"success": True})
 
 
+@app.route("/api/people/tags", methods=["GET"])
+def api_people_tags_list():
+    active_id = list_investigations().get("active_id")
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT t.*, COUNT(pt.person_id) AS people_count
+               FROM person_tag_catalog t
+               LEFT JOIN person_tags pt ON pt.tag_id=t.id
+               LEFT JOIN people p ON p.id=pt.person_id AND p.investigation_id=?
+               GROUP BY t.id ORDER BY t.name""", (active_id,)
+        ).fetchall()
+    return jsonify({"items": [dict(row) for row in rows]})
+
+
+@app.route("/api/people/<int:person_id>/tags", methods=["POST"])
+def api_people_tag_assign(person_id):
+    active_id = list_investigations().get("active_id")
+    payload = request.get_json(silent=True) or {}
+    name = str(payload.get("name") or "").strip()[:80]
+    if not name:
+        return jsonify({"error": "Укажите название тега."}), 400
+    with get_db() as conn:
+        person = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
+                              (person_id, active_id)).fetchone()
+        if not person:
+            return jsonify({"error": "Профиль не найден."}), 404
+        tag = conn.execute("SELECT id FROM person_tag_catalog WHERE name=? COLLATE NOCASE", (name,)).fetchone()
+        if tag:
+            tag_id = tag["id"]
+        else:
+            color = str(payload.get("color") or "#3b82f6")[:20]
+            tag_id = conn.execute(
+                "INSERT INTO person_tag_catalog (name, color, created_at) VALUES (?, ?, ?)",
+                (name, color, datetime.now(timezone.utc).isoformat(timespec="seconds")),
+            ).lastrowid
+        conn.execute("INSERT OR IGNORE INTO person_tags (person_id, tag_id) VALUES (?, ?)", (person_id, tag_id))
+    return jsonify({"success": True, "tag_id": tag_id}), 201
+
+
+@app.route("/api/people/<int:person_id>/tags/<int:tag_id>", methods=["DELETE"])
+def api_people_tag_remove(person_id, tag_id):
+    active_id = list_investigations().get("active_id")
+    with get_db() as conn:
+        exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
+                              (person_id, active_id)).fetchone()
+        if not exists:
+            return jsonify({"error": "Профиль не найден."}), 404
+        conn.execute("DELETE FROM person_tags WHERE person_id=? AND tag_id=?", (person_id, tag_id))
+    return jsonify({"success": True})
+
+
+@app.route("/api/people/<int:person_id>/phones", methods=["POST"])
+def api_people_phone_add(person_id):
+    active_id = list_investigations().get("active_id")
+    payload = request.get_json(silent=True) or {}
+    phone = str(payload.get("phone") or "").strip()[:80]
+    if len(re.sub(r"\\D", "", phone)) < 7:
+        return jsonify({"error": "Укажите корректный телефон."}), 400
+    normalized = re.sub(r"[^0-9+]", "", phone)
+    with get_db() as conn:
+        exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
+                              (person_id, active_id)).fetchone()
+        if not exists:
+            return jsonify({"error": "Профиль не найден."}), 404
+        conn.execute("INSERT OR IGNORE INTO person_extra_phones (person_id, phone, label, created_at) VALUES (?, ?, ?, ?)",
+                     (person_id, phone, str(payload.get("label") or "")[:80],
+                      datetime.now(timezone.utc).isoformat(timespec="seconds")))
+        conn.execute(
+            """INSERT OR IGNORE INTO person_identifiers
+               (person_id, kind, value, normalized_value, confidence)
+               VALUES (?, 'phone', ?, ?, 'unverified')""", (person_id, phone, normalized)
+        )
+    return jsonify({"success": True}), 201
+
+
+@app.route("/api/people/<int:person_id>/aliases", methods=["POST"])
+def api_people_alias_add(person_id):
+    active_id = list_investigations().get("active_id")
+    payload = request.get_json(silent=True) or {}
+    alias = str(payload.get("alias") or "").strip()[:180]
+    if not alias:
+        return jsonify({"error": "Укажите псевдоним."}), 400
+    with get_db() as conn:
+        exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
+                              (person_id, active_id)).fetchone()
+        if not exists:
+            return jsonify({"error": "Профиль не найден."}), 404
+        conn.execute("INSERT INTO person_aliases (person_id, alias, source, created_at) VALUES (?, ?, ?, ?)",
+                     (person_id, alias, str(payload.get("source") or "manual")[:180],
+                      datetime.now(timezone.utc).isoformat(timespec="seconds")))
+        conn.execute(
+            """INSERT OR IGNORE INTO person_identifiers
+               (person_id, kind, value, normalized_value, confidence)
+               VALUES (?, 'username', ?, ?, 'unverified')""", (person_id, alias, alias.casefold())
+        )
+    return jsonify({"success": True}), 201
+
+
+@app.route("/api/people/<int:person_id>/social", methods=["POST"])
+def api_people_social_add(person_id):
+    active_id = list_investigations().get("active_id")
+    payload = request.get_json(silent=True) or {}
+    platform = str(payload.get("platform") or "").strip()[:40]
+    url = str(payload.get("url") or "").strip()[:1500]
+    title = str(payload.get("title") or "").strip()[:180]
+    if not platform or not (url or title):
+        return jsonify({"error": "Укажите платформу и ссылку или имя профиля."}), 400
+    with get_db() as conn:
+        exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
+                              (person_id, active_id)).fetchone()
+        if not exists:
+            return jsonify({"error": "Профиль не найден."}), 404
+        conn.execute(
+            """INSERT INTO person_social_profiles
+               (person_id, platform, title, url, extra, raw, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (person_id, platform, title, url, str(payload.get("extra") or "")[:500],
+             str(payload.get("raw") or "")[:2000], datetime.now(timezone.utc).isoformat(timespec="seconds")),
+        )
+    return jsonify({"success": True}), 201
+
+
+@app.route("/api/people/<int:person_id>/reminders", methods=["POST"])
+def api_people_reminder_add(person_id):
+    active_id = list_investigations().get("active_id")
+    payload = request.get_json(silent=True) or {}
+    title = str(payload.get("title") or "").strip()[:180]
+    if not title:
+        return jsonify({"error": "Укажите название напоминания."}), 400
+    with get_db() as conn:
+        exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
+                              (person_id, active_id)).fetchone()
+        if not exists:
+            return jsonify({"error": "Профиль не найден."}), 404
+        reminder_id = conn.execute(
+            """INSERT INTO person_reminders
+               (person_id, reminder_type, reminder_date, reminder_time, title, notes, is_completed, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, 0, ?)""",
+            (person_id, str(payload.get("reminder_type") or "custom")[:40],
+             str(payload.get("reminder_date") or "")[:20], str(payload.get("reminder_time") or "")[:20],
+             title, str(payload.get("notes") or "")[:2000],
+             datetime.now(timezone.utc).isoformat(timespec="seconds")),
+        ).lastrowid
+    return jsonify({"success": True, "reminder_id": reminder_id}), 201
+
+
 @app.route("/api/people/<int:person_id>/relationships", methods=["POST"])
 def api_people_relationships(person_id):
     active_id = list_investigations().get("active_id")
