@@ -1500,6 +1500,25 @@ def api_data_center_attachments():
         return jsonify({"success": False, "error": "Не удалось сохранить файл."}), 500
 
 
+@app.route("/api/data-center/attachments/bulk-delete", methods=["POST"])
+def api_data_center_attachments_bulk_delete():
+    """Delete a user-selected batch of local evidence files."""
+    payload = request.get_json(silent=True) or {}
+    ids = payload.get("ids")
+    if not isinstance(ids, list) or not ids:
+        return jsonify({"success": False, "error": "Не выбраны файлы для удаления."}), 400
+    if len(ids) > 500:
+        return jsonify({"success": False, "error": "За один раз можно удалить не более 500 файлов."}), 400
+    deleted, errors = [], []
+    for attachment_id in dict.fromkeys(str(value) for value in ids):
+        try:
+            delete_attachment(attachment_id)
+            deleted.append(attachment_id)
+        except ValueError as exc:
+            errors.append({"id": attachment_id, "error": str(exc)})
+    return jsonify({"success": not errors, "deleted_count": len(deleted), "deleted_ids": deleted, "errors": errors}), (207 if errors else 200)
+
+
 @app.route("/api/data-center/attachments/<attachment_id>/download", methods=["GET"])
 def api_data_center_attachment_download(attachment_id):
     try:
