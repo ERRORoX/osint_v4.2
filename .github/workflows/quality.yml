@@ -46,6 +46,9 @@ jobs:
       - name: Check Data Center search JavaScript syntax
         run: node --check tools/intelligence-center/frontend/data-center.js
 
+      - name: Compile database and admin backend modules
+        run: python -m py_compile backend/app.py backend/db/attachment_store.py backend/db/data_center_search.py backend/db/document_indexer.py
+
       - name: Test Data Center global search
         run: python -m unittest discover -s backend/tests -p "test_data_center_search.py" -v
 
