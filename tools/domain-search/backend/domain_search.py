@@ -65,15 +65,15 @@ def _validate_domain(domain: str) -> tuple[bool, str | None]:
     return True, None
 
 def _get_ip(domain: str) -> str | None:
-    """Получение IP адреса домена через DNS или socket."""
+    """Получение IP с ограниченным временем DNS-запроса."""
+    if not dns:
+        return None
     try:
-        if dns:
-            answers = dns.resolver.resolve(domain, "A")
-            return str(answers[0]) if answers else None
-    except Exception:
-        pass
-    try:
-        return socket.gethostbyname(domain)
+        resolver = dns.resolver.Resolver()
+        resolver.timeout = 2
+        resolver.lifetime = 4
+        answers = resolver.resolve(domain, "A", lifetime=4)
+        return str(answers[0]) if answers else None
     except Exception:
         return None
 
@@ -196,7 +196,7 @@ def _dns_records(domain: str) -> dict[str, Any]:
     records = {}
     for rtype in ("A", "AAAA", "NS", "MX", "TXT"):
         try:
-            answers = dns.resolver.resolve(domain, rtype)
+            answers = dns.resolver.resolve(domain, rtype, lifetime=4)
             if rtype == "MX":
                 records[rtype] = [{"host": str(r.exchange), "priority": r.preference} for r in answers]
             elif rtype == "TXT":
