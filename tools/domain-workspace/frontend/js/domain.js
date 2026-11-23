@@ -2,7 +2,7 @@ const API = "/api";
 
 const TOOLS = [
   { id: "domain-search", name: "Информация о домене", desc: "WHOIS, DNS, SSL, crt.sh", cat: "Основное", color: "var(--sky)", sources: ["WHOIS", "DNS", "SSL", "crt.sh"] },
-  { id: "theharvester", name: "theHarvester", desc: "Emails, поддомены, хосты", cat: "Сбор данных", color: "var(--amber)", sources: ["DuckDuckGo", "Brave", "Crt.sh", "RapidDNS", "HackerTarget", "ThreatCrowd", "VirusTotal", "Shodan", "Hunter", "Google", "Bing"] },
+  { id: "theharvester", name: "theHarvester", desc: "Emails, поддомены, хосты", cat: "Сбор данных", color: "var(--amber)", sources: ["DuckDuckGo", "Crt.sh", "RapidDNS", "HackerTarget", "ThreatCrowd"] },
   { id: "shodan", name: "Shodan", desc: "Поиск хостов по домену (API)", cat: "Сканирование", color: "var(--red)", sources: ["Shodan API", "InternetDB"] },
   { id: "subfinder", name: "Subfinder", desc: "Пассивный поиск поддоменов", cat: "Обнаружение", color: "var(--violet)", sources: ["CT Logs", "Passive DNS"] },
   { id: "dnsx", name: "dnsx", desc: "DNS A/AAAA/CNAME", cat: "DNS", color: "var(--emerald)", sources: ["A", "AAAA", "CNAME", "MX", "NS", "TXT"] },
@@ -10,16 +10,10 @@ const TOOLS = [
 
 const SOURCE_OPTIONS = [
   { id: "duckduckgo", label: "DuckDuckGo" },
-  { id: "brave", label: "Brave Search" },
   { id: "crtsh", label: "Crt.sh" },
   { id: "rapiddns", label: "RapidDNS" },
   { id: "hackertarget", label: "HackerTarget" },
   { id: "threatcrowd", label: "ThreatCrowd" },
-  { id: "virustotal", label: "VirusTotal (API)" },
-  { id: "shodan", label: "Shodan (API)" },
-  { id: "hunter", label: "Hunter (API)" },
-  { id: "google", label: "Google" },
-  { id: "bing", label: "Bing" },
 ];
 
 const CATEGORIES = [...new Set(TOOLS.map((t) => t.cat))];
@@ -644,12 +638,12 @@ function formatTableCell(value) {
 
   const text = String(value).trim();
   // Normalize Python-style list output, e.g. ['1.2.3.4', '5.6.7.8'].
-  const list = text.match(/^\\[(.*)\\]$/s);
+  const list = text.match(/^\[(.*)\]$/s);
   if (list) {
     return list[1].split(",").map((item) => item.trim().replace(/^['"]|['"]$/g, "")).filter(Boolean).join(", ") || "—";
   }
   // Normalize Python-style MX dict output, e.g. {'host': 'mail.example', 'priority': 10}.
-  const mx = text.match(/^\\{\\s*['"]host['"]\\s*:\\s*['"]([^'"]+)['"]\\s*,\\s*['"]priority['"]\\s*:\\s*(\\d+)\\s*\\}$/);
+  const mx = text.match(/^\{\s*['"]host['"]\s*:\s*['"]([^'"]+)['"]\s*,\s*['"]priority['"]\s*:\s*(\d+)\s*\}$/);
   if (mx) return `${mx[1]} (приоритет ${mx[2]})`;
   return text || "—";
 }
