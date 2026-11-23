@@ -60,3 +60,13 @@
 - Локальные read-only API: `/api/admin/database/overview`, `/api/admin/database/table/<table>`
 - Резервная копия SQLite создаётся через SQLite online backup API.
 - Admin-страница и её API принимают запросы только с loopback-интерфейса (127.0.0.1 / ::1).
+
+
+Для OCR изображений и сканированных PDF в Kali установите системный Tesseract:
+
+```bash
+sudo apt update
+sudo apt install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-rus
+```
+
+Затем обновите Python-зависимости из корня проекта: `pip install -r requirements.txt`.
