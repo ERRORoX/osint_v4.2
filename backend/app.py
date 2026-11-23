@@ -1588,7 +1588,16 @@ def api_people_migration_status():
         ).fetchone()
     if not row:
         return jsonify({"status": "pending"})
-    return jsonify({"status": "migrated", "completed_at": row["completed_at"], "stats": json.loads(row["stats_json"])})
+    stats = json.loads(row["stats_json"])
+    # People Database is scoped to the active investigation. Restore the
+    # investigation that owns the legacy import before its list is requested.
+    imported_case_id = stats.get("investigation_id")
+    if imported_case_id:
+        try:
+            activate_investigation(imported_case_id)
+        except ValueError:
+            app.logger.warning("PeopleDB import investigation no longer exists: %s", imported_case_id)
+    return jsonify({"status": "migrated", "completed_at": row["completed_at"], "stats": stats})
 
 
 @app.route("/api/people/migrate", methods=["POST"])
