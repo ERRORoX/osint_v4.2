@@ -15,6 +15,8 @@ import zipfile
 from urllib.parse import quote, urlparse
 import ipaddress
 import socket
+import sqlite3
+import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # Запуск из корня проекта: python backend/app.py
@@ -146,6 +148,14 @@ def _nominatim_reverse_geocode(lat: float, lon: float):
     except Exception:
         return None
 
+
+@app.route("/admin/database/", methods=["GET"])
+def admin_database_page():
+    if request.remote_addr not in {"127.0.0.1", "::1"}:
+        return jsonify({"error": "Администрирование базы доступно только локально."}), 403
+    response = send_from_directory(os.path.join(app.static_folder, "admin"), "database.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
 
 @app.route("/")
 def index():
