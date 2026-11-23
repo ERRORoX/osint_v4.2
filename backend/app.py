@@ -2,6 +2,7 @@
 Точка входа backend: API для панели. Не содержит логики инструментов — только маршруты и вызовы.
 """
 import io
+import base64
 import json
 import os
 import re
@@ -42,6 +43,7 @@ from db import init_db, save_run, get_run_history, get_last_successful_run, dele
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes)
 from db.intelligence_store import list_findings, save_finding, delete_finding
 from db.database import get_db, DB_PATH
+from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment)
 from tools import get_all_tools, get_tool, run_tool
 from tools.tool_formgrab import add_capture, get_captures, get_grab_page_html, get_or_create_token
 from settings_keys import get_keys_for_api, save_keys_from_api, load_env_into_os
@@ -433,6 +435,39 @@ def api_photo_exif():
     if not res.get("success"):
         return jsonify({"success": False, "error": res.get("error") or "EXIF ошибка"}), 400
 
+    # Keep the original uploaded photo in the local evidence store.
+    saved_photo = None
+    try:
+        encoded = image_b64.split(",", 1)[1] if image_b64.startswith("data:") and "," in image_b64 else image_b64
+        if not isinstance(encoded, str) or len(encoded) > (MAX_FILE_BYTES * 4 // 3 + 4096):
+            raise ValueError("Размер исходного изображения превышает лимит хранилища.")
+        photo_bytes = base64.b64decode(encoded, validate=True)
+        extension = os.path.splitext(safe_filename or "")[1].lower()
+        if extension not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}:
+            if photo_bytes.startswith(b"\\xff\\xd8\\xff"):
+                extension = ".jpg"
+            elif photo_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                extension = ".png"
+            elif photo_bytes.startswith((b"GIF87a", b"GIF89a")):
+                extension = ".gif"
+            elif len(photo_bytes) >= 12 and photo_bytes[:4] == b"RIFF" and photo_bytes[8:12] == b"WEBP":
+                extension = ".webp"
+            elif photo_bytes.startswith(b"BM"):
+                extension = ".bmp"
+            else:
+                extension = ""
+        if not extension:
+            raise ValueError("Не удалось определить формат исходного изображения.")
+        investigation_id = list_investigations().get("active_id")
+        saved_photo = save_attachment_bytes(
+            photo_bytes,
+            (os.path.splitext(safe_filename or "photo")[0] or "photo") + extension,
+            investigation_id=investigation_id,
+            source_tool="photo-search",
+        )
+    except Exception as exc:
+        app.logger.warning("Original photo was not saved to Data Center: %s", exc)
+
     gps = res.get("gps") if isinstance(res.get("gps"), dict) else None
     gps_out = None
     if gps and "latitude" in gps and "longitude" in gps:
@@ -579,6 +614,7 @@ def api_photo_exif():
             "file_stats": res.get("file_stats"),
             "exiftool_tag_count": exiftool_tag_count,
             "exiftool": exiftool_lite if exiftool_lite else None,
+            "attachment": saved_photo,
         }
     )
 
@@ -1180,7 +1216,7 @@ def api_data_center_overview():
     try:
         known_tables = (
             "runs", "investigations", "intelligence_findings",
-            "investigation_evidence", "graph_snapshots", "investigation_notes",
+            "investigation_evidence", "graph_snapshots", "investigation_notes", "data_attachments",
         )
         investigations = list_investigations()
         cases = investigations.get("items", [])
@@ -1232,6 +1268,60 @@ def api_data_center_overview():
     except Exception:
         app.logger.exception("Data Center overview failed")
         return jsonify({"success": False, "error": "Не удалось получить статистику базы данных."}), 500
+
+
+@app.route("/api/data-center/attachments", methods=["GET", "POST"])
+def api_data_center_attachments():
+    """List or upload local source files for the active investigation."""
+    active_id = list_investigations().get("active_id")
+    if request.method == "GET":
+        return jsonify(list_attachments(active_id, limit=request.args.get("limit", 500)))
+    uploaded = request.files.get("file")
+    if uploaded is None or not uploaded.filename:
+        return jsonify({"success": False, "error": "Выбери файл для загрузки."}), 400
+    content = uploaded.stream.read(MAX_FILE_BYTES + 1)
+    try:
+        item = save_attachment_bytes(
+            content,
+            uploaded.filename,
+            investigation_id=active_id,
+            source_tool=request.form.get("source_tool", "manual-upload"),
+        )
+        return jsonify({"success": True, "attachment": item}), 201
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Data Center attachment upload failed")
+        return jsonify({"success": False, "error": "Не удалось сохранить файл."}), 500
+
+
+@app.route("/api/data-center/attachments/<attachment_id>/download", methods=["GET"])
+def api_data_center_attachment_download(attachment_id):
+    try:
+        item = get_attachment(attachment_id)
+        active_id = list_investigations().get("active_id")
+        if item.get("investigation_id") and item.get("investigation_id") != active_id:
+            return jsonify({"error": "Файл не относится к активному расследованию."}), 404
+        return send_file(
+            item["path"],
+            mimetype=item.get("media_type") or "application/octet-stream",
+            as_attachment=True,
+            download_name=item.get("original_name") or "evidence",
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 404
+
+
+@app.route("/api/data-center/attachments/<attachment_id>", methods=["DELETE"])
+def api_data_center_attachment_delete(attachment_id):
+    active_id = list_investigations().get("active_id")
+    try:
+        item = get_attachment(attachment_id)
+        if item.get("investigation_id") != active_id:
+            return jsonify({"error": "Файл не относится к активному расследованию."}), 404
+        return jsonify(delete_attachment(attachment_id, active_id))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 404
 
 
 @app.route("/modules/person-intelligence/", methods=["GET"])
