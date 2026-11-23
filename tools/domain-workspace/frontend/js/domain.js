@@ -632,9 +632,13 @@ function groupUrlsByHost(urls) {
 }
 
 function renderDataTable(columns, rows, className) {
-  if (!rows || !rows.length) return "";
+  // Table data may come from parsers with different row shapes. Never let
+  // malformed data break rendering of the entire tool card.
+  const safeColumns = Array.isArray(columns) ? columns : [];
+  const safeRows = Array.isArray(rows) ? rows.filter(Array.isArray) : [];
+  if (!safeColumns.length || !safeRows.length) return "";
   const cn = className ? ` ${className}` : "";
-  return `<div class="dt-table-wrap${cn}"><table class="dt-table"><thead><tr>${columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows
+  return `<div class="dt-table-wrap${cn}"><table class="dt-table"><thead><tr>${safeColumns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${safeRows
     .map((r) => `<tr>${r.map((cell) => `<td>${esc(String(cell ?? "—"))}</td>`).join("")}</tr>`)
     .join("")}</tbody></table></div>`;
 }
@@ -1256,7 +1260,11 @@ function renderToolParsedTables(tool, d) {
     }
     if (p.nicWhoisRows.length) {
       html += `<div class="section-label">WHOIS · Реестр NIC.TJ</div>`;
-      html += renderDataTable(["Поле", "Значение"], p.nicWhoisRows, "dt-table--whois");
+      html += renderDataTable(
+        ["Поле", "Значение"],
+        p.nicWhoisRows.map((row) => [row.key, row.value]),
+        "dt-table--whois"
+      );
       html += `<p class="dt-table-note">Источник: <a href="https://www.nic.tj/whois.html" target="_blank" rel="noopener">nic.tj</a>. Скрытые или пустые контактные поля не восстанавливаются.</p>`;
     }
     if (p.whoisRows.length) {
