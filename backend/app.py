@@ -1461,6 +1461,8 @@ def api_public_person_search():
 def api_tool_run(tool_id):
     """Run a tool and automatically persist normalized phone/email findings."""
     data = request.get_json(silent=True) or {}
+    # Bind the execution to the investigation that was active when it started.
+    investigation_id = list_investigations().get("active_id")
     result = run_tool(tool_id, data)
     if not result.get("started"):
         history_result = result if result.get("success") else None
@@ -1482,7 +1484,13 @@ def api_tool_run(tool_id):
                 "privacy_note": "В истории сохранены только статусы источников; подробный вывод проверок не копируется.",
             }
             history_params = {"email": str(data.get("email") or ""), "authorized": True}
-        save_run(tool_id, history_params, history_result, result.get("error"))
+        save_run(
+            tool_id,
+            history_params,
+            history_result,
+            result.get("error"),
+            investigation_id=investigation_id,
+        )
     saved_count = 0
     if result.get("success") and tool_id == "phone-lookup":
         saved_count = _save_module_findings(tool_id, _findings_from_phone_report(result))
