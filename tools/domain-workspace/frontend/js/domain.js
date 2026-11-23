@@ -301,17 +301,33 @@ function isValidDomain(value) {
 }
 
 async function apiRun(toolId, params) {
-  const res = await fetch(`${API}/tools/${encodeURIComponent(toolId)}/run`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params || {}),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = data.error || data.message || res.statusText || "Ошибка запроса";
-    throw new Error(msg);
+  // A network/source that never responds must not leave a card in "анализ..." forever.
+  // theHarvester can run several sources sequentially (up to 120 s per source).
+  const timeoutMs = toolId === "theharvester" ? 25 * 60 * 1000 : 90 * 1000;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API}/tools/${encodeURIComponent(toolId)}/run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params || {}),
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data.error || data.message || res.statusText || "Ошибка запроса";
+      throw new Error(msg);
+    }
+    return data;
+  } catch (error) {
+    if (error && error.name === "AbortError") {
+      const seconds = Math.round(timeoutMs / 1000);
+      throw new Error(`Превышено время ожидания инструмента (${seconds} сек.). Проверьте доступность сети и внешних источников.`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
-  return data;
 }
 
 function graphStableId(type, value) {
@@ -863,6 +879,8 @@ async function runTool(id, session = runSession) {
   } catch (e) {
     result = { success: false, output: e.message || "Ошибка", stats: null };
   }
+  // Always release the running state for the active session, including failures/timeouts.
+  // A result from an older session must never overwrite the newer scan.
   if (session !== runSession) return;
   results[id] = result;
   running.delete(id);
