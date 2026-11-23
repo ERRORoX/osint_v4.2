@@ -568,10 +568,7 @@ function graphSvg(tag,attrs,parent){const el=document.createElementNS("http://ww
 function graphPointerPosition(svg,event){const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;const matrix=svg.getScreenCTM();if(!matrix)return{x:event.clientX,y:event.clientY};const local=point.matrixTransform(matrix.inverse());return{x:local.x,y:local.y};}
 function graphApplyTransform(){const viewport=document.getElementById("graph-viewport");if(viewport)viewport.setAttribute("transform","translate("+graphPan.x+" "+graphPan.y+") scale("+graphScale+")");const reset=document.getElementById("graph-zoom-reset");if(reset)reset.textContent=Math.round(graphScale*100)+"%";}
 function graphVisibleNodes(){const enabled=new Set([...document.querySelectorAll("[data-graph-filter]:checked")].map(input=>input.dataset.graphFilter));return graphData.nodes.filter(node=>enabled.has(node.type));}
-function graphVisibleEdges(){
- const enabled=new Set([...document.querySelectorAll("[data-graph-confidence-filter]:checked")].map(input=>input.dataset.graphConfidenceFilter));
- return graphData.edges.filter(edge=>enabled.has(graphEdgeConfidence(edge).key));
-}
+function graphVisibleEdges(){return graphData.edges;}
 const GRAPH_TRANSFORMS={
  domain:[
   {id:"domain-search",label:"Полный анализ домена",params:value=>({domain:value})},
@@ -1076,87 +1073,6 @@ async function graphWire(){
   if(!response.ok)throw new Error(data.error||"Не удалось обратиться к хранилищу графа.");
   return data;
  };
- const compareButton=document.getElementById("graph-compare-changes");
- const compareResults=document.getElementById("graph-change-results");
- const renderGraphChanges=result=>{
-  if(!compareResults)return;
-  compareResults.replaceChildren();
-  if(!result.available){
-   const message=document.createElement("p");message.className="graph-change-empty";message.textContent=result.reason||"Пока недостаточно данных для сравнения.";compareResults.append(message);return;
-  }
-  const range=document.createElement("p");range.className="graph-change-range";
-  range.textContent="Сравнение: "+new Date(result.from.captured_at).toLocaleString("ru-RU")+" → "+new Date(result.to.captured_at).toLocaleString("ru-RU");
-  compareResults.append(range);
-  const summary=document.createElement("div");summary.className="graph-change-summary";
-  const metrics=[
-   ["+ Узлов",result.summary.added_nodes,"added"],["− Узлов",result.summary.removed_nodes,"removed"],
-   ["Изменено узлов",result.summary.changed_nodes,"changed"],["+ Связей",result.summary.added_edges,"added"],
-   ["− Связей",result.summary.removed_edges,"removed"],["Изменено связей",result.summary.changed_edges,"changed"]
-  ];
-  metrics.forEach(([label,value,kind])=>{const card=document.createElement("div");card.className="graph-change-metric is-"+kind;const number=document.createElement("strong");number.textContent=String(value);const caption=document.createElement("small");caption.textContent=label;card.append(number,caption);summary.append(card);});
-  compareResults.append(summary);
-  const operations = Array.isArray(result.operations) ? result.operations : [];
-  const operationSection = document.createElement("div");
-  operationSection.className = "graph-change-section graph-change-operations";
-  const operationHeading = document.createElement("strong");
-  operationHeading.textContent = "ЗАПУСКИ ИНСТРУМЕНТОВ МЕЖДУ СНИМКАМИ · " + operations.length;
-  operationSection.append(operationHeading);
-  if (!operations.length) {
-   const empty = document.createElement("p");
-   empty.className = "graph-change-empty";
-   empty.textContent = "В этом интервале нет запусков, связанных с текущим расследованием.";
-   operationSection.append(empty);
-  } else {
-   const operationList = document.createElement("ul");
-   operations.forEach(operation => {
-    const item = document.createElement("li");
-    const status = operation.status === "success" ? "успешно" : operation.status === "error" ? "ошибка" : "статус неизвестен";
-    const metrics = [];
-    if (Number.isFinite(Number(operation.duration_ms))) metrics.push((Number(operation.duration_ms) / 1000).toFixed(1) + " с");
-    if (operation.unique_urls != null) metrics.push(operation.unique_urls + " URL");
-    if (operation.unique_hosts != null) metrics.push(operation.unique_hosts + " хостов");
-    item.textContent = (operation.tool_id || "Инструмент") + " · " + status +
-     " · " + new Date(operation.created_at).toLocaleString("ru-RU") +
-     (metrics.length ? " · " + metrics.join(" · ") : "");
-    operationList.append(item);
-   });
-   operationSection.append(operationList);
-  }
-  compareResults.append(operationSection);
-  const sections=[
-   ["Новые узлы",result.nodes.added,item=>item.label||item.id],
-   ["Исчезнувшие узлы",result.nodes.removed,item=>item.label||item.id],
-   ["Изменённые узлы",result.nodes.changed,item=>(item.after.label||item.after.id)+" · обновлены сведения"],
-   ["Новые связи",result.edges.added,item=>(item.label||"Связь")+": "+item.source+" → "+item.target],
-   ["Исчезнувшие связи",result.edges.removed,item=>(item.label||"Связь")+": "+item.source+" → "+item.target],
-   ["Изменённые связи",result.edges.changed,item=>{
-    const before=item.before.provenance?.confidence,after=item.after.provenance?.confidence;
-    const confidenceChange=typeof before==="number"&&typeof after==="number"?" · достоверность "+Math.round(before*100)+"% → "+Math.round(after*100)+"%":" · обновлены доказательства";
-    return (item.after.label||"Связь")+": "+item.after.source+" → "+item.after.target+confidenceChange;
-   }]
-  ];
-  sections.forEach(([title,items,format])=>{
-   if(!items.length)return;
-   const section=document.createElement("div");section.className="graph-change-section";
-   const heading=document.createElement("strong");heading.textContent=title+" · "+items.length;section.append(heading);
-   const list=document.createElement("ul");
-   items.slice(0,8).forEach(item=>{const li=document.createElement("li");li.textContent=format(item);list.append(li);});
-   if(items.length>8){const more=document.createElement("li");more.className="graph-change-more";more.textContent="И ещё "+(items.length-8)+"…";list.append(more);}
-   section.append(list);compareResults.append(section);
-  });
-  if(!metrics.some(([,value])=>value>0)){const unchanged=document.createElement("p");unchanged.className="graph-change-empty";unchanged.textContent="Между этими состояниями изменений не обнаружено.";compareResults.append(unchanged);}
- };
- compareButton?.addEventListener("click",async()=>{
-  if(compareButton.disabled)return;
-  compareButton.disabled=true;compareButton.textContent="Сравнение…";
-  if(compareResults)compareResults.textContent="Загружаю историю состояний графа…";
-  try{
-   const suffix=activeInvestigationId?"?investigation_id="+encodeURIComponent(activeInvestigationId):"";
-   const result=await requestGraph("GET",null,"/graph/changes"+suffix);
-   renderGraphChanges(result);
-  }catch(error){if(compareResults)compareResults.textContent="Не удалось сравнить граф: "+(error.message||"ошибка");}
-  finally{compareButton.disabled=false;compareButton.textContent="Сравнить с предыдущим";}
- });
  try{
   const loaded=await requestGraph("GET");
   serverGraph=graphValidate(loaded);
@@ -1402,7 +1318,6 @@ async function graphWire(){
  window.addEventListener("pageshow",refreshServerGraph);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshServerGraph();});
  document.querySelectorAll("[data-graph-filter]").forEach(control=>control.addEventListener("change",graphRender));
- document.querySelectorAll("[data-graph-confidence-filter]").forEach(control=>control.addEventListener("change",graphRender));
  document.getElementById("graph-auto-layout")?.addEventListener("click",async()=>{
   if(!graphData.nodes.length){if(status)status.textContent="В графе пока нет узлов для расположения.";return;}
   autoLayout();
