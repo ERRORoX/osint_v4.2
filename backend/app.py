@@ -27,6 +27,7 @@ _GRABCAM_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "grabcam", "fronten
 _IP_RDAP_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ip-rdap", "frontend")
 _PHONE_LOOKUP_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "phone-lookup", "frontend")
 _PERSON_INTELLIGENCE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "person-intelligence", "frontend")
+_PEOPLE_DATABASE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "people-database", "frontend")
 _INTELLIGENCE_CENTER_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "intelligence-center", "frontend")
 _DOMAIN_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "domain-workspace", "frontend")
 _USERNAME_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "username-workspace", "frontend")
@@ -44,6 +45,7 @@ from datetime import datetime, timezone, timedelta
 from db import init_db, save_run, get_run_history, get_last_successful_run, delete_run, clear_runs
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
+from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person
 from db.database import get_db, DB_PATH
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
 from tools import get_all_tools, get_tool, run_tool as _run_tool
@@ -89,6 +91,7 @@ CORS(app)
 
 # Инициализация БД и загрузка ключей из .env при старте
 init_db()
+init_people_schema()
 load_env_into_os()
 
 
@@ -1540,6 +1543,63 @@ def api_data_center_attachment_delete(attachment_id):
         return jsonify(delete_attachment(attachment_id))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 404
+
+
+@app.route("/modules/people-database/", methods=["GET"])
+def people_database_module_page():
+    response = send_from_directory(_PEOPLE_DATABASE_FRONTEND_DIR, "index.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+@app.route("/modules/people-database/<path:filename>", methods=["GET"])
+def people_database_module_assets(filename):
+    response = send_from_directory(_PEOPLE_DATABASE_FRONTEND_DIR, filename)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+@app.route("/api/people", methods=["GET", "POST"])
+def api_people_collection():
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
+    if request.method == "GET":
+        return jsonify({"items": list_people(active_id, request.args.get("q", ""), request.args.get("limit", 200))})
+    try:
+        person_id = create_person(request.get_json(silent=True) or {}, active_id)
+        return jsonify({"success": True, "person": get_person(person_id, active_id)}), 201
+    except (ValueError, TypeError) as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
+@app.route("/api/people/<int:person_id>", methods=["GET", "PATCH", "DELETE"])
+def api_people_item(person_id):
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 400
+    if request.method == "GET":
+        person = get_person(person_id, active_id)
+        return (jsonify(person), 200) if person else (jsonify({"error": "Профиль не найден."}), 404)
+    if request.method == "PATCH":
+        try:
+            person = update_person(person_id, request.get_json(silent=True) or {}, active_id)
+            return (jsonify({"success": True, "person": person}), 200) if person else (jsonify({"error": "Профиль не найден."}), 404)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+    return jsonify({"success": delete_person(person_id, active_id)})
+
+
+@app.route("/api/people/<int:person_id>/relationships", methods=["POST"])
+def api_people_relationships(person_id):
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 400
+    try:
+        relation_id = add_person_relationship(person_id, request.get_json(silent=True) or {}, active_id)
+        return jsonify({"success": True, "relationship_id": relation_id}), 201
+    except (ValueError, TypeError) as exc:
+        return jsonify({"error": str(exc)}), 400
 
 
 @app.route("/modules/person-intelligence/", methods=["GET"])
