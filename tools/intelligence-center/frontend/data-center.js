@@ -1,0 +1,264 @@
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const state = {
+    overview: null,
+    runs: [],
+    findings: [],
+    cases: [],
+    activeTab: "overview",
+    query: "",
+    loading: false,
+  };
+
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
+
+  const formatNumber = (value) => new Intl.NumberFormat("ru-RU").format(Number(value || 0));
+  const formatSize = (bytes) => {
+    const size = Number(bytes || 0);
+    if (size < 1024) return size + " Б";
+    if (size < 1024 * 1024) return (size / 1024).toFixed(1) + " КБ";
+    if (size < 1024 * 1024 * 1024) return (size / 1024 / 1024).toFixed(1) + " МБ";
+    return (size / 1024 / 1024 / 1024).toFixed(2) + " ГБ";
+  };
+  const formatDate = (value) => {
+    if (!value) return "—";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("ru-RU");
+  };
+  const pretty = (value) => {
+    try { return JSON.stringify(value ?? {}, null, 2); } catch (_) { return String(value); }
+  };
+
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      headers: { Accept: "application/json", ...(options.headers || {}) },
+      ...options,
+    });
+    let data = {};
+    try { data = await response.json(); } catch (_) {}
+    if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
+    return data;
+  }
+
+  function setStatus(message, error = false) {
+    const node = $("dc-status");
+    node.textContent = message || "";
+    node.dataset.state = error ? "error" : "idle";
+  }
+
+  function setTab(tab) {
+    state.activeTab = tab;
+    document.querySelectorAll("[data-dc-tab]").forEach((button) => {
+      button.classList.toggle("is-active", button.dataset.dcTab === tab);
+    });
+    document.querySelectorAll("[data-dc-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.dcPanel !== tab;
+    });
+  }
+
+  function renderStats() {
+    const counts = state.overview?.counts || {};
+    const stats = [
+      ["ЗАПУСКИ", counts.runs],
+      ["РАССЛЕДОВАНИЯ", counts.investigations],
+      ["НАХОДКИ", counts.findings],
+      ["УЗЛЫ ГРАФА", counts.graph_nodes],
+      ["МАТЕРИАЛЫ", counts.evidence],
+      ["РАЗМЕР БД", formatSize(state.overview?.database?.size_bytes)],
+    ];
+    $("dc-stats").innerHTML = stats.map(([label, value]) =>
+      `<article class="dc-stat"><span>${esc(label)}</span><strong>${typeof value === "string" ? value : formatNumber(value)}</strong></article>`
+    ).join("");
+
+    const active = state.overview?.active_investigation;
+    $("dc-active-case").textContent = active ? active.name : "Нет активного расследования";
+    $("dc-active-meta").textContent = active
+      ? `Обновлено: ${formatDate(active.updated_at)} · Узлов: ${formatNumber(active.node_count)} · Связей: ${formatNumber(active.edge_count)}`
+      : "Создайте расследование, чтобы группировать результаты.";
+    $("dc-db-meta").textContent = `${state.overview?.database?.engine || "SQLite"} · ${state.overview?.database?.path || "локальное хранилище"}`;
+  }
+
+  function runText(item) {
+    return [
+      item.tool_id, item.created_at, item.status, pretty(item.params), pretty(item.result), item.error
+    ].join(" ").toLocaleLowerCase();
+  }
+
+  function renderRun(item) {
+    const status = item.status === "success" ? "Успешно" : item.status === "error" ? "Ошибка" : "Неизвестно";
+    const params = pretty(item.params);
+    const result = item.result ? pretty(item.result) : "";
+    return `
+      <article class="dc-record">
+        <div class="dc-record-head">
+          <div><strong>${esc(item.tool_id || "Инструмент")}</strong><span class="dc-pill ${item.status === "success" ? "good" : item.status === "error" ? "bad" : ""}">${status}</span></div>
+          <time>${esc(formatDate(item.created_at))}</time>
+        </div>
+        <div class="dc-record-meta">ID ${esc(item.id)} · Расследование: ${esc(item.investigation_id || "не указано")}</div>
+        <details><summary>Исходные параметры и ответ</summary>
+          <h4>ЗАПРОС / ПАРАМЕТРЫ</h4><pre>${esc(params)}</pre>
+          ${result ? `<h4>ОТВЕТ ИНСТРУМЕНТА</h4><pre>${esc(result)}</pre>` : ""}
+          ${item.error ? `<h4>ОШИБКА</h4><pre>${esc(item.error)}</pre>` : ""}
+        </details>
+      </article>`;
+  }
+
+  function renderFinding(item) {
+    return `
+      <article class="dc-record">
+        <div class="dc-record-head"><strong>${esc(item.title || "Находка")}</strong><time>${esc(formatDate(item.observed_at))}</time></div>
+        <div class="dc-value">${esc(item.value || "—")}</div>
+        <div class="dc-record-meta">${esc(item.entity_type || item.category || "Данные")} · ${esc(item.source_name || item.module_id || "Источник не указан")}${item.confidence == null ? "" : " · Уверенность " + Math.round(item.confidence * 100) + "%"}</div>
+        ${item.summary ? `<p>${esc(item.summary)}</p>` : ""}
+        ${item.source_url ? `<a href="${esc(item.source_url)}" target="_blank" rel="noopener noreferrer">Открыть источник</a>` : ""}
+      </article>`;
+  }
+
+  function renderCases() {
+    const host = $("dc-cases");
+    if (!state.cases.length) {
+      host.innerHTML = '<div class="dc-empty">Расследований пока нет.</div>';
+      return;
+    }
+    host.innerHTML = state.cases.map((item) => `
+      <article class="dc-case ${item.id === state.overview?.active_investigation_id ? "active" : ""}">
+        <div><strong>${esc(item.name)}</strong><small>${esc(formatDate(item.updated_at))}</small>
+          <div class="dc-record-meta">Узлов: ${formatNumber(item.node_count)} · Связей: ${formatNumber(item.edge_count)}</div>
+        </div>
+        <div class="dc-case-actions">
+          ${item.id === state.overview?.active_investigation_id
+            ? '<span class="dc-pill good">Активно</span>'
+            : `<button class="dc-btn secondary" data-activate-case="${esc(item.id)}">Открыть</button>`}
+        </div>
+      </article>`).join("");
+  }
+
+  function renderRuns() {
+    const query = state.query.trim().toLocaleLowerCase();
+    const items = state.runs.filter((item) => !query || runText(item).includes(query));
+    $("dc-runs").innerHTML = items.length
+      ? items.map(renderRun).join("")
+      : '<div class="dc-empty">По запросу ничего не найдено.</div>';
+    $("dc-run-count").textContent = `Показано ${items.length} из ${state.runs.length}`;
+  }
+
+  function renderFindings() {
+    const query = state.query.trim().toLocaleLowerCase();
+    const items = state.findings.filter((item) =>
+      !query || [item.title, item.value, item.summary, item.source_name, item.module_id, item.entity_type]
+        .some((value) => String(value || "").toLocaleLowerCase().includes(query))
+    );
+    $("dc-findings").innerHTML = items.length
+      ? items.map(renderFinding).join("")
+      : '<div class="dc-empty">В активном расследовании нет подходящих находок.</div>';
+    $("dc-finding-count").textContent = `Показано ${items.length} из ${state.findings.length}`;
+  }
+
+  function renderOverview() {
+    const recent = [...state.runs].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 6);
+    $("dc-recent").innerHTML = recent.length
+      ? recent.map((item) => `
+        <div class="dc-recent-row"><span>${esc(item.tool_id)}</span><small>${esc(formatDate(item.created_at))}</small><b class="dc-dot ${item.status === "success" ? "good" : item.status === "error" ? "bad" : ""}"></b></div>
+      `).join("")
+      : '<div class="dc-empty compact">Запусков пока нет.</div>';
+    renderCases();
+  }
+
+  async function load() {
+    if (state.loading) return;
+    state.loading = true;
+    setStatus("Синхронизация локальной базы…");
+    try {
+      const [overview, runs] = await Promise.all([
+        api("/api/data-center/overview"),
+        api("/api/history?limit=200"),
+      ]);
+      state.overview = overview;
+      state.runs = Array.isArray(runs) ? runs : [];
+      state.cases = Array.isArray(overview.investigations) ? overview.investigations : [];
+      try {
+        const findings = await api("/api/intelligence/findings?limit=500");
+        state.findings = Array.isArray(findings.items) ? findings.items : [];
+      } catch (error) {
+        state.findings = [];
+        if (!String(error.message).includes("404")) throw error;
+      }
+      renderStats();
+      renderOverview();
+      renderRuns();
+      renderFindings();
+      setStatus("База синхронизирована · " + formatDate(new Date().toISOString()));
+    } catch (error) {
+      setStatus(error.message || "Ошибка чтения базы данных", true);
+    } finally {
+      state.loading = false;
+    }
+  }
+
+  async function createCase() {
+    const name = window.prompt("Название нового расследования:");
+    if (!name || !name.trim()) return;
+    try {
+      await api("/api/investigations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      await load();
+      setTab("cases");
+      setStatus("Расследование создано и активировано.");
+    } catch (error) {
+      setStatus(error.message || "Не удалось создать расследование", true);
+    }
+  }
+
+  async function activateCase(id) {
+    try {
+      await api("/api/investigations/" + encodeURIComponent(id) + "/activate", { method: "POST" });
+      await load();
+      setTab("cases");
+      setStatus("Активное расследование изменено.");
+    } catch (error) {
+      setStatus(error.message || "Не удалось открыть расследование", true);
+    }
+  }
+
+  document.querySelectorAll("[data-dc-tab]").forEach((button) =>
+    button.addEventListener("click", () => setTab(button.dataset.dcTab))
+  );
+  $("dc-refresh").addEventListener("click", load);
+  $("dc-create-case").addEventListener("click", createCase);
+  $("dc-query").addEventListener("input", (event) => {
+    state.query = event.target.value;
+    renderRuns();
+    renderFindings();
+  });
+  $("dc-cases").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-activate-case]");
+    if (button) activateCase(button.dataset.activateCase);
+  });
+  $("dc-export").addEventListener("click", () => {
+    const payload = {
+      exported_at: new Date().toISOString(),
+      database: state.overview?.database || {},
+      investigations: state.cases,
+      runs: state.runs,
+      findings: state.findings,
+      note: "Экспорт содержит локальную историю запусков и находки активного расследования. Проверьте содержимое перед передачей третьим лицам.",
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "osint-data-center-export.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  });
+
+  setTab("overview");
+  load();
+})();
