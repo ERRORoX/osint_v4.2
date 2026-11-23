@@ -195,13 +195,14 @@
       '<span class="dc-search-chip">История: ' + formatNumber(totals.runs) + '</span>' +
       '<span class="dc-search-chip">Находки: ' + formatNumber(totals.findings) + '</span>' +
       '<span class="dc-search-chip">Файлы: ' + formatNumber(totals.attachments) + '</span>' +
+      '<span class="dc-search-chip">Текст файлов: ' + formatNumber(totals.document_text) + '</span>' +
       '<span class="dc-search-chip">Расследования: ' + formatNumber(totals.investigations) + '</span>' +
       '<span class="dc-search-chip">Узлы графа: ' + formatNumber(totals.graph_nodes) + '</span>';
     $("dc-search-results").innerHTML = results.length ? results.map((item) => {
       const matches = (item.matches || []).map((match) =>
         '<div class="dc-search-match"><code>' + esc(match.field) + '</code> · ' + esc(match.excerpt) + '</div>'
       ).join("");
-      const kind = ({run:"Запуск",finding:"Находка",attachment:"Файл",investigation:"Расследование",graph_node:"Узел графа"})[item.type] || "Запись";
+      const kind = ({run:"Запуск",finding:"Находка",attachment:"Файл",document_text:"Текст файла",investigation:"Расследование",graph_node:"Узел графа"})[item.type] || "Запись";
       const detail = item.type === "run"
         ? '<details><summary>Параметры и ответ</summary>' +
           (item.params_preview ? '<h4>ПАРАМЕТРЫ</h4><pre>' + esc(item.params_preview) + '</pre>' : '') +
