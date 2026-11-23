@@ -46,6 +46,7 @@ from db import init_db, save_run, get_run_history, get_last_successful_run, dele
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person
+from db.people_migration import migrate_legacy_people_db
 from db.database import get_db, DB_PATH
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
 from tools import get_all_tools, get_tool, run_tool as _run_tool
@@ -92,6 +93,12 @@ CORS(app)
 # Инициализация БД и загрузка ключей из .env при старте
 init_db()
 init_people_schema()
+try:
+    PEOPLE_MIGRATION_RESULT = migrate_legacy_people_db()
+    app.logger.info("PeopleDB migration: %s", PEOPLE_MIGRATION_RESULT)
+except Exception:
+    PEOPLE_MIGRATION_RESULT = {"status": "error"}
+    app.logger.exception("Legacy PeopleDB migration failed; source data was not deleted.")
 load_env_into_os()
 
 
