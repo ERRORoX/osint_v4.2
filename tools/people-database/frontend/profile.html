@@ -68,6 +68,96 @@ button,input,textarea,select{font:inherit}
 .pd-detail-item strong{white-space:pre-wrap;font-weight:550}
 @media(max-width:760px){.pd-profile-top{align-items:flex-start;flex-direction:column}.pd-profile-hero{grid-template-columns:100px minmax(0,1fr);padding:13px;gap:13px}.pd-avatar{width:100px;height:125px}.pd-media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.pd-profile-hero{grid-template-columns:1fr}.pd-avatar{width:100%;height:180px;max-width:220px}.pd-media-grid{grid-template-columns:1fr}}
+</style><style>
+
+/* Profile page redesign */
+.pd-profile-page{display:block!important}
+.pd-profile-top{padding:0 2px 13px;margin:0 0 12px;border-bottom:1px solid #1c3852;flex-direction:row!important;align-items:center!important}
+.pd-profile-meta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pd-id{padding:6px 12px;border:1px solid #124c76;border-radius:9px;background:#09233a;color:#42c7ff;font-weight:750;font-size:12px}
+.pd-updated{font-size:10px;color:#9bb1c7}
+.pd-profile-hero{display:grid!important;grid-template-columns:180px minmax(0,1fr) 170px;gap:20px;align-items:center;padding:14px!important;margin:0 0 13px;border-color:#174b75;background:radial-gradient(ellipse at 72% 10%,#0b3152 0,transparent 48%),linear-gradient(110deg,#0c1b2c,#071321 75%)}
+.pd-avatar{width:180px;height:180px;border-color:#1673ad;border-radius:12px;box-shadow:0 0 28px #087ac533}
+.pd-profile-summary{min-width:0}.pd-profile-title{font-size:clamp(27px,3.2vw,40px);margin:7px 0 6px}
+.pd-profile-subtitle{margin:0 0 12px;color:#a8c1d8;font-size:13px}
+.pd-profile-pills{gap:8px}.pd-pill{border-color:#244e70;border-radius:20px;padding:6px 10px;background:#0c2942;font-size:11px}
+.pd-hero-side{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px solid #204d6c;border-radius:12px;background:#071a2a}
+.pd-hero-side-label{font:700 9px ui-monospace,monospace;letter-spacing:.12em;color:#8eb5d2}
+.pd-hero-side strong{font-size:32px;line-height:1.25;color:#55caff;margin-top:8px}
+.pd-hero-side small{font-size:10px;color:#91a9bd}
+.pd-profile-columns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,.85fr);gap:14px;align-items:start}
+.pd-profile-column{display:grid;gap:13px;min-width:0}
+.pd-profile-column .pd-profile-section{margin:0}
+.pd-profile-section{padding:15px;border-radius:12px;background:linear-gradient(145deg,#0d1b2b,#091421);border-color:#1b3b57}
+.pd-profile-section h2{display:flex;align-items:center;gap:9px;font-size:14px;margin:0 0 12px}
+.pd-profile-section h2:before{content:"";display:inline-block;width:3px;height:16px;border-radius:3px;background:#19a9f4}
+.pd-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:0}
+.pd-detail-item{padding:9px 11px;border-color:#1b3851;background:#091827}
+.pd-detail-item small{font-size:9px;color:#87a7c2}.pd-detail-item strong{font-size:11px;color:#e2edf7}
+.pd-data-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pd-data-row strong{min-width:0;overflow-wrap:anywhere}
+.pd-data-row small{color:#88a5bf}
+.pd-media-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.pd-media-card{padding:7px;border-color:#1c3b57;background:#081725}
+.pd-media-card img,.pd-media-card video{height:145px}
+.pd-media-card p{margin:7px 2px 3px}
+.pd-media-card a{font-size:10px}
+.pd-count-badge{min-width:24px;height:24px;display:grid;place-items:center;border-radius:20px;background:#0b4772;color:#bfeaff;font-size:11px;font-weight:700}
+.pd-empty{padding:18px 12px}
+@media(max-width:900px){.pd-profile-hero{grid-template-columns:130px minmax(0,1fr)}.pd-avatar{width:130px;height:150px}.pd-hero-side{grid-column:1/-1;min-height:65px;flex-direction:row;gap:12px}.pd-hero-side strong{margin:0}.pd-profile-columns{grid-template-columns:1fr}}
+@media(max-width:560px){.pd-profile-top{align-items:flex-start!important;flex-direction:column!important}.pd-profile-hero{grid-template-columns:1fr;padding:12px!important}.pd-avatar{width:100%;max-width:220px;height:190px}.pd-detail-grid{grid-template-columns:1fr}.pd-media-grid{grid-template-columns:1fr 1fr}.pd-data-row{align-items:flex-start;flex-direction:column;gap:4px}}
+
+
+/* Основная информация: двухколоночная таблица строк, как в макете профиля */
+.pd-info-table{display:grid;grid-template-columns:1fr 1.15fr;gap:0;margin-top:2px}
+.pd-info-column{min-width:0;padding:0 17px}
+.pd-info-column:first-child{padding-left:2px}
+.pd-info-column+ .pd-info-column{border-left:1px solid #1d3852}
+.pd-info-row{display:grid;grid-template-columns:minmax(112px,42%) minmax(0,1fr);gap:12px;align-items:start;padding:9px 0;border-bottom:1px solid #172d42;min-height:39px}
+.pd-info-row:last-child{border-bottom:0}
+.pd-info-label{color:#9bb6ce;font-size:11px}
+.pd-info-value{color:#e5eef8;font-size:12px;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}
+.pd-info-created{display:flex;align-items:flex-start;gap:16px;padding:11px 2px 0;margin-top:9px;border-top:1px solid #1d3852}
+@media(max-width:680px){.pd-info-table{grid-template-columns:1fr}.pd-info-column{padding:0 2px}.pd-info-column+ .pd-info-column{border-left:0;border-top:1px solid #1d3852;padding-top:5px}.pd-info-row{grid-template-columns:minmax(105px,38%) minmax(0,1fr)}}
+
+
+/* Значки полей и социальных платформ */
+.pd-info-label{display:flex;align-items:center;gap:8px}
+.pd-info-icon{width:20px;height:20px;flex:0 0 20px;display:inline-grid;place-items:center;border:1px solid #244866;border-radius:6px;background:#0c263c;font-size:12px}
+.pd-social-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 12px}
+.pd-social-heading{display:flex;align-items:center;gap:9px;min-width:0}
+.pd-social-heading strong{overflow-wrap:anywhere}
+.pd-social-icon{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;border:1px solid #28516e;border-radius:9px;background:linear-gradient(145deg,#10314b,#0b1d2e);font-size:17px}
+.pd-social-row small{grid-column:1/-1}
+@media(max-width:560px){.pd-social-row{grid-template-columns:1fr}.pd-social-row small{grid-column:auto}}
+
+
+/* Круговой индикатор уровня уверенности вместо счётчика заметок */
+.pd-confidence-card{align-self:stretch;min-width:170px;display:flex;align-items:center;justify-content:center;gap:12px;padding:14px;border:1px solid #204d6c;border-radius:12px;background:linear-gradient(145deg,#0b2235,#071725)}
+.pd-confidence-ring{--confidence:0%;width:92px;height:92px;flex:0 0 92px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#38bdf8 var(--confidence),#1a3449 var(--confidence));position:relative}
+.pd-confidence-ring:before{content:"";position:absolute;inset:7px;border-radius:50%;background:#091827;border:1px solid #24445e}
+.pd-confidence-ring strong{position:relative;color:#e8f6ff;font-size:20px;font-weight:800}
+.pd-confidence-info{min-width:0;display:grid;gap:5px}.pd-confidence-info>strong{font-size:14px;color:#dff3ff}.pd-confidence-info small{max-width:145px;color:#91a9bd;font-size:9px;line-height:1.4}
+@media(max-width:900px){.pd-confidence-card{grid-column:1/-1;min-height:110px}.pd-confidence-info small{max-width:none}}
+@media(max-width:560px){.pd-confidence-card{justify-content:flex-start}.pd-confidence-ring{width:78px;height:78px;flex-basis:78px}}
+
+
+/* Единая профессиональная система линейных иконок основной информации */
+.pd-info-icon{width:24px;height:24px;flex:0 0 24px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:0;background:transparent;color:#68baff;font-size:18px}
+.pd-info-icon svg{display:block;width:19px;height:19px}
+.pd-info-label{display:flex;align-items:center;gap:9px}
+.pd-info-row{align-items:center}
+.pd-country-flag{display:inline-flex;align-items:center;justify-content:center;font-size:23px;line-height:1;margin-right:8px;filter:saturate(.95)}
+.pd-info-row .pd-info-value{display:flex;align-items:center;gap:7px}
+
+</style>
+<style>
+.pd-action-btn{border:1px solid #28516e;background:#0b263c;color:#bfe7ff;border-radius:7px;padding:7px 10px;font:600 11px inherit;cursor:pointer}.pd-action-btn:hover{border-color:#46b8f5;background:#103550}.pd-action-btn.danger{color:#ff9eaa;border-color:#69404b;background:#24151d}
+.pd-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.pd-media-actions{display:flex;gap:7px;flex-wrap:wrap}.pd-record-actions{display:flex;gap:7px;margin-top:8px}
+.pd-confidence-details{margin-top:8px;font-size:10px;color:#a9bfd2}.pd-confidence-details summary{cursor:pointer;color:#7fcfff}.pd-confidence-breakdown{display:grid;gap:5px;margin-top:8px}.pd-confidence-method{line-height:1.5;max-width:270px}.pd-confidence-item{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:6px 0;border-top:1px solid #244158}.pd-confidence-item small{grid-column:1/-1;color:#8ca9c2}
+.pd-country-globe{font-size:16px;line-height:1}.pd-country-flag{font-size:19px}
+.pd-gallery-overlay{position:fixed;inset:0;z-index:9999;background:#020812ed;display:grid;place-items:center;padding:24px}.pd-gallery-panel{width:min(1100px,100%);max-height:90vh;overflow:auto;background:#0b1725;border:1px solid #28516e;border-radius:14px;padding:16px}.pd-gallery-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.pd-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.pd-gallery-item{padding:6px;background:#0d2235;border:1px solid #24445e;border-radius:9px;color:#bfe7ff;cursor:pointer;text-align:left}.pd-gallery-item img{width:100%;height:140px;object-fit:cover;border-radius:5px;display:block}.pd-gallery-item span{display:block;padding:7px 2px 2px;font-size:11px}.pd-gallery-viewer{position:fixed;inset:0;z-index:2;background:#02060df5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px}.pd-gallery-viewer img{max-width:95%;max-height:82vh;object-fit:contain}
+@media(max-width:560px){.pd-gallery-overlay{padding:8px}.pd-gallery-panel{padding:10px}.pd-media-actions{width:100%}}
 </style></head><body><header class="pd-header"><a href="/" style="color:#62b9f4;text-decoration:none;font-size:20px">⌂</a><div class="pd-brand"><strong><span style="color:#62b9f4">OSINT</span> БАЗА ЛЮДЕЙ</strong><small>Профили · идентификаторы · источники · связи</small></div><nav class="pd-nav"><a href="/">Главная</a><a class="active" href="/modules/people-database/">База людей</a></nav><div class="app-header-right"></div></header><main class="pd-wrap"><div id="root" class="pd-status">Загружаю профиль…</div></main>
 <script>(()=>{"use strict";const root=document.getElementById("root"),id=new URLSearchParams(location.search).get("id"),el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n},url=x=>x.attachment_id?"/api/data-center/attachments/"+encodeURIComponent(x.attachment_id)+"/download":"",image=x=>{const t=String(x.stored_media_type||"").toLowerCase(),k=(String(x.media_type||"")+" "+String(x.caption||"")).toLowerCase(),n=String(x.stored_original_name||x.original_name||"").toLowerCase();return t.startsWith("image/")||/photo|image|avatar|аватар|фото|изображение/.test(k)||/\.(png|jpe?g|gif|webp|bmp|avif|heic)$/.test(n)},video=x=>String(x.stored_media_type||"").toLowerCase().startsWith("video/")||/video/.test(String(x.media_type||"").toLowerCase())||/\.(mp4|webm|mov|m4v|avi)$/i.test(x.original_name||"");function section(title,items,render){const s=el("section","pd-panel pd-profile-section");s.append(el("h2","",title));const list=el("div","pd-side-stack");if(!items?.length)list.append(el("div","pd-empty","Нет данных"));else items.forEach(x=>list.append(render(x)));s.append(list);return s}function countryFlag(country){const s=String(country||"").trim().toLowerCase();const flags=[[/росси|russia|россия/,"🇷🇺"],[/таджик|tajikistan/,"🇹🇯"],[/казах|kazakh/,"🇰🇿"],[/узбек|uzbek/,"🇺🇿"],[/киргиз|кыргыз|kyrgyz/,"🇰🇬"],[/украин|ukrain/,"🇺🇦"],[/беларус|belarus/,"🇧🇾"],[/герман|german|deutsch/,"🇩🇪"],[/франц|france/,"🇫🇷"],[/сша|united states|america/,"🇺🇸"],[/британ|united kingdom|england/,"🇬🇧"],[/китай|china/,"🇨🇳"],[/турц|turkey|türkiye/,"🇹🇷"],[/нидерланд|netherlands|holland/,"🇳🇱"]];return (flags.find(([re])=>re.test(s))||[])[1]||"🏳️"}
  function makeInfoIcon(name,flag){if(flag){const f=el("span","pd-country-flag",flag);f.setAttribute("aria-label","Флаг страны");return f}const paths={calendar:["M8 2v4","M16 2v4","M3 10h18","M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2Z"],cake:["M6 10h12a2 2 0 0 1 2 2v8H4v-8a2 2 0 0 1 2-2Z","M12 10V6","M8 6c-2-2 2-3 0-5","M16 6c-2-2 2-3 0-5","M4 15h16"],phone:["M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.7L7.1 10a16 16 0 0 0 6 6l1.6-1.9a2 2 0 0 1 1.7-.6l3 .5a2 2 0 0 1 1.6 1.9Z"],mail:["M3 5h18v14H3z","m3 6 9 7 9-7"],radio:["M12 2v20","M7 7a7 7 0 0 0 0 10","M17 7a7 7 0 0 1 0 10","M3 4a12 12 0 0 0 0 16","M21 4a12 12 0 0 1 0 16"],pin:["M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z","M12 10h.01"],building:["M3 22h18","M5 22V4h14v18","M9 8h2","M13 8h2","M9 12h2","M13 12h2","M9 16h2","M13 16h2"],home:["m3 10 9-7 9 7","M5 9v12h14V9","M9 21v-7h6v7"],landmark:["m3 10 9-7 9 7","M4 10h16","M6 10v9","M10 10v9","M14 10v9","M18 10v9","M3 22h18"],info:["M12 16v-4","M12 8h.01","M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0"]};const s=el("span","pd-info-icon");s.setAttribute("aria-hidden","true");const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","18");svg.setAttribute("height","18");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.8");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");(paths[name]||paths.info).forEach(d=>{const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);svg.append(p)});s.append(svg);return s}function field(k,v){if(v==null||v==="")return null;const d=el("div","pd-detail-item");d.append(el("small","",k),el("strong","",String(v)));return d}function linkify(host,text){const re=/(https?:\/\/[^\s<>"']+)/g,s=String(text||"");let last=0,m;while((m=re.exec(s))){host.append(document.createTextNode(s.slice(last,m.index)));const a=el("a","",m[0]);a.href=m[0];a.target="_blank";a.rel="noopener noreferrer";host.append(a);last=re.lastIndex}host.append(document.createTextNode(s.slice(last)))}function render(p){
@@ -119,19 +209,25 @@ button,input,textarea,select{font:inherit}
  confidenceRing.style.setProperty("--confidence",String(confidenceScore===null?0:confidenceScore)+"%");
  confidenceRing.append(el("strong","",confidenceScore===null?"—":confidenceScore+"%"));
  const confidenceInfo=el("div","pd-confidence-info");
- confidenceInfo.append(el("div","pd-hero-side-label","УРОВЕНЬ УВЕРЕННОСТИ"),el("strong","",confidenceScore===null?"Недостаточно данных":confidenceScore>=80?"Высокий":confidenceScore>=50?"Средний":"Низкий"),el("small","",confidenceScore===null?"Нет оценок достоверности источников":"По "+confidenceItems.length+" оценкам данных"));
+ confidenceInfo.append(el("div","pd-hero-side-label","УРОВЕНЬ УВЕРЕННОСТИ"),el("strong","",confidenceScore===null?"Нет оценок":confidenceScore>=80?"Высокий":confidenceScore>=50?"Средний":"Низкий"),el("small","",confidenceScore===null?"Нет оценок достоверности":confidenceScore+"% — средняя оценка "+confidenceItems.length+" записей"));
+ const confidenceDetails=el("details","pd-confidence-details");
+ const confidenceSummary=el("summary","","Как рассчитан показатель?");
+ const confidenceList=el("div","pd-confidence-breakdown");
+ confidenceItems.forEach(x=>{const status=String(x.confidence||"").toLowerCase();const item=el("div","pd-confidence-item");item.append(el("span","",x.kind||x.source_type||x.relationship_type||"Сведения"),el("strong","",({confirmed:"100%",probable:"65%",unverified:"25%"})[status]||"—"),el("small","",({confirmed:"Подтверждено",probable:"Вероятно",unverified:"Не проверено"})[status]||status));confidenceList.append(item)});
+ confidenceList.prepend(el("p","pd-confidence-method","Подтверждено — 100 баллов; вероятно — 65; не проверено — 25. Итог — среднее арифметическое. Это оценка статусов записей, а не вероятность того, что профиль принадлежит конкретному человеку."));
+ confidenceDetails.append(confidenceSummary,confidenceList);confidenceInfo.append(confidenceDetails);
  heroSide.append(confidenceRing,confidenceInfo);
  hero.append(pic,summary,heroSide);root.append(hero);
  const layout=el("div","pd-profile-columns"),left=el("div","pd-profile-column"),right=el("div","pd-profile-column");
  const info=el("section","pd-panel pd-profile-section");
- const infoHead=el("div","pd-panel-head");infoHead.append(el("h2","","Основная информация"));info.append(infoHead);
+ const infoHead=el("div","pd-panel-head");infoHead.append(el("h2","","Основная информация"));const editProfile=el("button","pd-action-btn","Редактировать");editProfile.type="button";editProfile.addEventListener("click",()=>editPerson(p));infoHead.append(editProfile);info.append(infoHead);
  const grid=el("div","pd-info-table");
  const infoColumns=[
   [["Дата рождения",p.birth_date],["Возраст",p.age],["Телефон",p.phone],["Email",p.email],["Оператор",p.operator]],
   [["Регион",p.region],["Страна",p.country],["Город",p.city],["Адрес",p.address],["Банк",p.bank],["Дополнительная информация",p.notes||p.legacy_max]]
  ];
  let infoCount=0;
- infoColumns.forEach((entries,index)=>{const col=el("div","pd-info-column");entries.forEach(([k,v])=>{if(v===null||v===undefined||v==="")return;infoCount++;const row=el("div","pd-info-row");const infoIcons={"Дата рождения":"calendar","Возраст":"cake","Телефон":"phone","Email":"mail","Оператор":"radio","Регион":"pin","Страна":"flag","Город":"building","Адрес":"home","Банк":"landmark","Дополнительная информация":"info"};const label=el("span","pd-info-label");label.append(makeInfoIcon(infoIcons[k]||"info",k==="Страна"?countryFlag(v):""),document.createTextNode(k==="Страна"?"":k));row.append(label);const value=el("strong","pd-info-value",k==="Страна"?String(v):String(v));if(k==="Страна"){const flag=makeInfoIcon("flag",countryFlag(v));value.prepend(flag)}row.append(value);col.append(row)});grid.append(col)});
+ infoColumns.forEach((entries,index)=>{const col=el("div","pd-info-column");entries.forEach(([k,v])=>{if(v===null||v===undefined||v==="")return;infoCount++;const row=el("div","pd-info-row");const infoIcons={"Дата рождения":"calendar","Возраст":"cake","Телефон":"phone","Email":"mail","Оператор":"radio","Регион":"pin","Страна":"flag","Город":"building","Адрес":"home","Банк":"landmark","Дополнительная информация":"info"};const label=el("span","pd-info-label");label.append(makeInfoIcon(infoIcons[k]||"info"),document.createTextNode(k==="Страна"?"Страна":k));row.append(label);const value=el("strong","pd-info-value",k==="Страна"?String(v):String(v));if(k==="Страна"){const globe=el("span","pd-country-globe","🌐");const flag=el("span","pd-country-flag",countryFlag(v));value.prepend(flag);label.prepend(globe)}row.append(value);col.append(row)});grid.append(col)});
  if(!infoCount)grid.append(el("div","pd-empty","Основные сведения пока не заполнены"));
  info.append(grid);
  if(p.created_at){const created=el("div","pd-info-created");created.append(el("span","pd-info-label","Создано"),el("strong","pd-info-value",String(p.created_at)));info.append(created)}
@@ -142,10 +238,20 @@ button,input,textarea,select{font:inherit}
   if(x.source_url){const a=el("a","","Источник ↗");a.href=x.source_url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}return d
  }));
  const socialFromRecords=(p.records||[]).map(x=>({record:x,profile:detectSocialRecord(x)})).filter(x=>x.profile);
- const ordinaryRecords=(p.records||[]).filter(x=>!detectSocialRecord(x));
- left.append(section("Записи и заметки",ordinaryRecords,x=>{const d=el("div","pd-source");linkify(d,x.text||x.raw_text||"");if(x.category||x.record_date)d.append(el("small","",[x.category,x.record_date,x.record_time].filter(Boolean).join(" · ")));return d}));
+ const classified=(p.records||[]).filter(x=>!detectSocialRecord(x)).map(x=>{const raw=String(x.text||x.raw_text||"");const low=raw.toLowerCase();let group="notes";if(/возможные имена|варианты имен|варианты написания|псевдоним/i.test(raw))group="names";else if(/профили в интернете|интернет-профил|найденные сайты|сервис\s*:/i.test(raw))group="web";else if(/оператор\s*[:：]|страна\s*[:：]/i.test(raw))group="facts";else if(/книги\s*[:：]|упоминан|найденные сведения/i.test(raw))group="evidence";return {...x,_group:group}});
+ const ordinaryRecords=classified.filter(x=>x._group==="notes");
+ const evidenceRecords=classified.filter(x=>x._group==="evidence");
+ const webRecords=classified.filter(x=>x._group==="web");
+ const nameRecords=classified.filter(x=>x._group==="names");
+ const factRecords=classified.filter(x=>x._group==="facts");
+ function recordCard(x){const d=el("div","pd-source pd-record-card");linkify(d,x.text||x.raw_text||"");if(x.category||x.record_date)d.append(el("small","","Источник записи: "+[x.category,x.record_date,x.record_time].filter(Boolean).join(" · ")));const actions=el("div","pd-record-actions");const edit=el("button","pd-action-btn","Изменить");edit.type="button";edit.addEventListener("click",async()=>{const value=prompt("Изменить исходную запись:",x.text||x.raw_text||"");if(value===null)return;if(!value.trim())return alert("Текст записи не может быть пустым.");try{await api("/api/people/records/"+x.id,{method:"PATCH",body:JSON.stringify({text:value,raw_text:value})});await reloadProfile()}catch(e){alert(e.message)}});const del=el("button","pd-action-btn danger","Удалить");del.type="button";del.addEventListener("click",async()=>{if(!confirm("Удалить эту запись? Исходная запись будет удалена из базы."))return;try{await api("/api/people/records/"+x.id,{method:"DELETE"});await reloadProfile()}catch(e){alert(e.message)}});actions.append(edit,del);d.append(actions);return d}
+ left.append(section("Возможные имена",nameRecords,recordCard));
+ left.append(section("Профили в интернете",webRecords,recordCard));
+ left.append(section("Найденные сведения",evidenceRecords,recordCard));
+ left.append(section("Записи и заметки",ordinaryRecords,recordCard));
+ if(factRecords.length)left.append(section("Дополнительные факты",factRecords,recordCard));
  left.append(section("Связи",p.relationships||[],x=>{const d=el("div","pd-source pd-data-row");d.append(el("strong","",x.related_name||"Связанный профиль"),el("small","",[x.relationship_type,x.notes].filter(Boolean).join(" · ")));return d}));
- const media=el("section","pd-panel pd-profile-section"),mh=el("div","pd-panel-head");mh.append(el("h2","","Фотографии, видео и файлы"),el("span","pd-count-badge",String(files.length)));media.append(mh);
+ const media=el("section","pd-panel pd-profile-section"),mh=el("div","pd-panel-head");mh.append(el("h2","","Фотографии, видео и файлы"),el("span","pd-count-badge",String(files.length)));const mediaActions=el("div","pd-media-actions");const uploadBtn=el("button","pd-action-btn","Добавить фото");uploadBtn.type="button";uploadBtn.addEventListener("click",()=>document.getElementById("pd-profile-upload").click());const galleryBtn=el("button","pd-action-btn","Открыть все фотографии");galleryBtn.type="button";galleryBtn.addEventListener("click",()=>openGallery(photos));mediaActions.append(uploadBtn,galleryBtn);mh.append(mediaActions);media.append(mh);
  const mg=el("div","pd-media-grid");
  if(!files.length)mg.append(el("div","pd-empty","Нет прикреплённых файлов"));
  files.forEach(x=>{const d=el("div","pd-media-card"),u=url(x),name=x.caption||x.original_name||x.stored_original_name||"Файл";
@@ -153,7 +259,7 @@ button,input,textarea,select{font:inherit}
   else if(u&&video(x)){const v=el("video");v.src=u;v.controls=true;v.preload="metadata";d.append(v)}
   else if(u&&["audio","voice"].includes(String(x.media_type||"").toLowerCase())){const au=el("audio");au.src=u;au.controls=true;d.append(au)}
   d.append(el("p","",name));if(u){const a=el("a","","Открыть / скачать ↗");a.href=u;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}mg.append(d)
- });media.append(mg);right.append(media);
+ });media.append(mg);const hiddenUpload=el("input","");hiddenUpload.type="file";hiddenUpload.id="pd-profile-upload";hiddenUpload.accept="image/*";hiddenUpload.multiple=true;hiddenUpload.hidden=true;hiddenUpload.addEventListener("change",async()=>{const chosen=[...hiddenUpload.files];for(const file of chosen){const form=new FormData();form.append("file",file);form.append("caption",file.name);try{const response=await fetch("/api/people/"+p.id+"/media",{method:"POST",body:form});const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка загрузки");}catch(e){alert("Не удалось загрузить "+file.name+": "+e.message);break;}}await reloadProfile()});media.append(hiddenUpload);right.append(media);
  const allSocial=[...(p.social_profiles||[]),...socialFromRecords.map(x=>x.profile)];
  const seenSocial=new Set();
  const uniqueSocial=allSocial.filter(x=>{const key=[x.platform,x.url,x.title].join("|").toLowerCase();if(seenSocial.has(key))return false;seenSocial.add(key);return true});
@@ -161,75 +267,9 @@ button,input,textarea,select{font:inherit}
  right.append(section("Псевдонимы",p.aliases||[],x=>el("div","pd-source",x.alias||"—")));
  layout.append(left,right);root.append(layout)
 }
-async function start(){if(!id||!/^\d+$/.test(id)){root.textContent="Не указан корректный ID профиля.";return}try{const r=await fetch("/api/people/"+encodeURIComponent(id),{cache:"no-store",headers:{Accept:"application/json"}}),p=await r.json();if(!r.ok)throw new Error(p.error||"Не удалось загрузить профиль");render(p)}catch(e){root.textContent=e.message||"Ошибка загрузки профиля."}}start()})();</script></body></html>
-<style>
-/* Profile page redesign */
-.pd-profile-page{display:block!important}
-.pd-profile-top{padding:0 2px 13px;margin:0 0 12px;border-bottom:1px solid #1c3852;flex-direction:row!important;align-items:center!important}
-.pd-profile-meta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.pd-id{padding:6px 12px;border:1px solid #124c76;border-radius:9px;background:#09233a;color:#42c7ff;font-weight:750;font-size:12px}
-.pd-updated{font-size:10px;color:#9bb1c7}
-.pd-profile-hero{display:grid!important;grid-template-columns:180px minmax(0,1fr) 170px;gap:20px;align-items:center;padding:14px!important;margin:0 0 13px;border-color:#174b75;background:radial-gradient(ellipse at 72% 10%,#0b3152 0,transparent 48%),linear-gradient(110deg,#0c1b2c,#071321 75%)}
-.pd-avatar{width:180px;height:180px;border-color:#1673ad;border-radius:12px;box-shadow:0 0 28px #087ac533}
-.pd-profile-summary{min-width:0}.pd-profile-title{font-size:clamp(27px,3.2vw,40px);margin:7px 0 6px}
-.pd-profile-subtitle{margin:0 0 12px;color:#a8c1d8;font-size:13px}
-.pd-profile-pills{gap:8px}.pd-pill{border-color:#244e70;border-radius:20px;padding:6px 10px;background:#0c2942;font-size:11px}
-.pd-hero-side{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px solid #204d6c;border-radius:12px;background:#071a2a}
-.pd-hero-side-label{font:700 9px ui-monospace,monospace;letter-spacing:.12em;color:#8eb5d2}
-.pd-hero-side strong{font-size:32px;line-height:1.25;color:#55caff;margin-top:8px}
-.pd-hero-side small{font-size:10px;color:#91a9bd}
-.pd-profile-columns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,.85fr);gap:14px;align-items:start}
-.pd-profile-column{display:grid;gap:13px;min-width:0}
-.pd-profile-column .pd-profile-section{margin:0}
-.pd-profile-section{padding:15px;border-radius:12px;background:linear-gradient(145deg,#0d1b2b,#091421);border-color:#1b3b57}
-.pd-profile-section h2{display:flex;align-items:center;gap:9px;font-size:14px;margin:0 0 12px}
-.pd-profile-section h2:before{content:"";display:inline-block;width:3px;height:16px;border-radius:3px;background:#19a9f4}
-.pd-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:0}
-.pd-detail-item{padding:9px 11px;border-color:#1b3851;background:#091827}
-.pd-detail-item small{font-size:9px;color:#87a7c2}.pd-detail-item strong{font-size:11px;color:#e2edf7}
-.pd-data-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.pd-data-row strong{min-width:0;overflow-wrap:anywhere}
-.pd-data-row small{color:#88a5bf}
-.pd-media-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.pd-media-card{padding:7px;border-color:#1c3b57;background:#081725}
-.pd-media-card img,.pd-media-card video{height:145px}
-.pd-media-card p{margin:7px 2px 3px}
-.pd-media-card a{font-size:10px}
-.pd-count-badge{min-width:24px;height:24px;display:grid;place-items:center;border-radius:20px;background:#0b4772;color:#bfeaff;font-size:11px;font-weight:700}
-.pd-empty{padding:18px 12px}
-@media(max-width:900px){.pd-profile-hero{grid-template-columns:130px minmax(0,1fr)}.pd-avatar{width:130px;height:150px}.pd-hero-side{grid-column:1/-1;min-height:65px;flex-direction:row;gap:12px}.pd-hero-side strong{margin:0}.pd-profile-columns{grid-template-columns:1fr}}
-@media(max-width:560px){.pd-profile-top{align-items:flex-start!important;flex-direction:column!important}.pd-profile-hero{grid-template-columns:1fr;padding:12px!important}.pd-avatar{width:100%;max-width:220px;height:190px}.pd-detail-grid{grid-template-columns:1fr}.pd-media-grid{grid-template-columns:1fr 1fr}.pd-data-row{align-items:flex-start;flex-direction:column;gap:4px}}
-</style>
-<style>
-/* Основная информация: двухколоночная таблица строк, как в макете профиля */
-.pd-info-table{display:grid;grid-template-columns:1fr 1.15fr;gap:0;margin-top:2px}
-.pd-info-column{min-width:0;padding:0 17px}
-.pd-info-column:first-child{padding-left:2px}
-.pd-info-column+ .pd-info-column{border-left:1px solid #1d3852}
-.pd-info-row{display:grid;grid-template-columns:minmax(112px,42%) minmax(0,1fr);gap:12px;align-items:start;padding:9px 0;border-bottom:1px solid #172d42;min-height:39px}
-.pd-info-row:last-child{border-bottom:0}
-.pd-info-label{color:#9bb6ce;font-size:11px}
-.pd-info-value{color:#e5eef8;font-size:12px;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}
-.pd-info-created{display:flex;align-items:flex-start;gap:16px;padding:11px 2px 0;margin-top:9px;border-top:1px solid #1d3852}
-@media(max-width:680px){.pd-info-table{grid-template-columns:1fr}.pd-info-column{padding:0 2px}.pd-info-column+ .pd-info-column{border-left:0;border-top:1px solid #1d3852;padding-top:5px}.pd-info-row{grid-template-columns:minmax(105px,38%) minmax(0,1fr)}}
-</style>
-\n<style>\n/* Значки полей и социальных платформ */\n.pd-info-label{display:flex;align-items:center;gap:8px}\n.pd-info-icon{width:20px;height:20px;flex:0 0 20px;display:inline-grid;place-items:center;border:1px solid #244866;border-radius:6px;background:#0c263c;font-size:12px}\n.pd-social-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 12px}\n.pd-social-heading{display:flex;align-items:center;gap:9px;min-width:0}\n.pd-social-heading strong{overflow-wrap:anywhere}\n.pd-social-icon{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;border:1px solid #28516e;border-radius:9px;background:linear-gradient(145deg,#10314b,#0b1d2e);font-size:17px}\n.pd-social-row small{grid-column:1/-1}\n@media(max-width:560px){.pd-social-row{grid-template-columns:1fr}.pd-social-row small{grid-column:auto}}\n</style>\n
-<style>
-/* Круговой индикатор уровня уверенности вместо счётчика заметок */
-.pd-confidence-card{align-self:stretch;min-width:170px;display:flex;align-items:center;justify-content:center;gap:12px;padding:14px;border:1px solid #204d6c;border-radius:12px;background:linear-gradient(145deg,#0b2235,#071725)}
-.pd-confidence-ring{--confidence:0%;width:92px;height:92px;flex:0 0 92px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#38bdf8 var(--confidence),#1a3449 var(--confidence));position:relative}
-.pd-confidence-ring:before{content:"";position:absolute;inset:7px;border-radius:50%;background:#091827;border:1px solid #24445e}
-.pd-confidence-ring strong{position:relative;color:#e8f6ff;font-size:20px;font-weight:800}
-.pd-confidence-info{min-width:0;display:grid;gap:5px}.pd-confidence-info>strong{font-size:14px;color:#dff3ff}.pd-confidence-info small{max-width:145px;color:#91a9bd;font-size:9px;line-height:1.4}
-@media(max-width:900px){.pd-confidence-card{grid-column:1/-1;min-height:110px}.pd-confidence-info small{max-width:none}}
-@media(max-width:560px){.pd-confidence-card{justify-content:flex-start}.pd-confidence-ring{width:78px;height:78px;flex-basis:78px}}
-</style>
-\n<style>
-/* Единая профессиональная система линейных иконок основной информации */
-.pd-info-icon{width:24px;height:24px;flex:0 0 24px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:0;background:transparent;color:#68baff;font-size:18px}
-.pd-info-icon svg{display:block;width:19px;height:19px}
-.pd-info-label{display:flex;align-items:center;gap:9px}
-.pd-info-row{align-items:center}
-.pd-country-flag{display:inline-flex;align-items:center;justify-content:center;font-size:23px;line-height:1;margin-right:8px;filter:saturate(.95)}
-.pd-info-row .pd-info-value{display:flex;align-items:center;gap:7px}
-</style>\n
+async function api(url,options={}){const r=await fetch(url,{...options,headers:{Accept:"application/json",...(options.body&&!(options.body instanceof FormData)?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Ошибка запроса");return d}
+async function reloadProfile(){const r=await api("/api/people/"+encodeURIComponent(id));render(r)}
+async function editPerson(p){const fields=[["full_name","ФИО",p.full_name],["birth_date","Дата рождения",p.birth_date],["age","Возраст",p.age],["phone","Телефон",p.phone],["email","Email",p.email],["operator","Оператор",p.operator],["region","Регион",p.region],["country","Страна",p.country],["city","Город",p.city],["address","Адрес",p.address],["bank","Банк",p.bank],["notes","Дополнительная информация",p.notes]];const data={};for(const [key,label,current] of fields){const value=prompt(label+":",current==null?"":String(current));if(value===null)return;data[key]=value}try{await api("/api/people/"+p.id,{method:"PATCH",body:JSON.stringify(data)});await reloadProfile();}catch(e){alert("Не удалось сохранить профиль: "+e.message)}}
+function openGallery(items){const modal=el("div","pd-gallery-overlay"),panel=el("div","pd-gallery-panel"),head=el("div","pd-gallery-head");head.append(el("strong","","Фотографии ("+items.length+")"));const close=el("button","pd-action-btn","Закрыть");close.type="button";close.addEventListener("click",()=>modal.remove());head.append(close);const grid=el("div","pd-gallery-grid");items.forEach((x,i)=>{const card=el("button","pd-gallery-item");card.type="button";const im=el("img");im.src=url(x);im.alt=x.caption||x.original_name||"Фото "+(i+1);card.append(im,el("span","","Открыть фото "+(i+1)));card.addEventListener("click",()=>{const viewer=el("div","pd-gallery-viewer"),image=el("img");image.src=url(x);image.alt=im.alt;const done=el("button","pd-action-btn","Закрыть");done.type="button";done.addEventListener("click",()=>viewer.remove());viewer.append(done,image);modal.append(viewer)});grid.append(card)});panel.append(head,grid);modal.append(panel);modal.addEventListener("click",e=>{if(e.target===modal)modal.remove()});document.body.append(modal)}
+async function start(){if(!id||!/^\d+$/.test(id)){root.textContent="Не указан корректный ID профиля.";return}try{const r=await fetch("/api/people/"+encodeURIComponent(id),{cache:"no-store",headers:{Accept:"application/json"}}),p=await r.json();if(!r.ok)throw new Error(p.error||"Не удалось загрузить профиль");render(p)}catch(e){root.textContent=e.message||"Ошибка загрузки профиля."}}start()})();</script></body>
+</html>
