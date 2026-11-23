@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070b12"><title>Database Admin — OSINT Panel</title>
+<style>
+:root{color-scheme:dark;--bg:#070b12;--panel:#0d1622;--line:#26394d;--muted:#8fa4b9;--text:#e5edf6;--blue:#65baf4;--green:#65d3a0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:14px clamp(16px,3vw,32px);border-bottom:1px solid var(--line);background:#0a111b}
+header a{color:var(--blue);text-decoration:none}header strong{font:700 13px ui-monospace,monospace;letter-spacing:.12em}header small{margin-left:auto;color:var(--muted);font-size:10px}
+main{width:min(1500px,calc(100% - 32px));margin:24px auto 60px}.hero,.panel{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:17px;margin-bottom:13px}
+.kicker{color:var(--blue);font:700 10px ui-monospace,monospace;letter-spacing:.16em}.hero h1{margin:6px 0;font-size:25px}.hero p,.muted{color:var(--muted);font-size:11px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}.stat{border:1px solid var(--line);background:#0b131e;border-radius:9px;padding:12px}.stat small{display:block;color:var(--muted);font-size:9px}.stat strong{font-size:19px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}.btn{padding:8px 11px;border:1px solid #34516c;border-radius:7px;background:#102235;color:#d9e9f7;font-size:11px;cursor:pointer}.btn:hover{border-color:var(--blue)}.btn:disabled{opacity:.5;cursor:wait}
+.layout{display:grid;grid-template-columns:minmax(230px,.3fr) minmax(0,1fr);gap:12px}.tables{display:grid;gap:6px;align-content:start}.table-btn{display:flex;justify-content:space-between;gap:8px;text-align:left;padding:10px;border:1px solid var(--line);border-radius:7px;background:#0a131e;color:var(--text);cursor:pointer;font-size:11px}.table-btn.active{border-color:var(--blue);background:#102337}.table-btn small{color:var(--muted)}
+.table-wrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:8px}table{width:100%;border-collapse:collapse;font-size:10px;min-width:700px}th,td{text-align:left;vertical-align:top;padding:9px;border-bottom:1px solid #203143;max-width:440px;overflow-wrap:anywhere}th{position:sticky;top:0;background:#142235;color:#b7cce0}td{color:#d0dce8}pre{white-space:pre-wrap;max-height:180px;overflow:auto;margin:0;font:10px ui-monospace,monospace}
+.status{min-height:22px;color:var(--muted);font-size:11px}.status.error{color:#ef8795}.empty{padding:30px;text-align:center;color:var(--muted);font-size:11px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.tables{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><a href="/">← Панель</a><strong>OSINT / DATABASE ADMIN</strong><small>LOCAL READ-ONLY CONSOLE</small></header>
+<main>
+<section class="hero"><div class="kicker">ADMINISTRATION / SQLITE</div><h1>База данных</h1><p>Просмотр структуры SQLite, записей и состояния индекса документов. Редактирование и удаление записей из этой страницы отключены.</p></section>
+<div class="stats">
+<div class="stat"><small>ДВИЖОК</small><strong id="engine">—</strong></div>
+<div class="stat"><small>ТАБЛИЦ</small><strong id="table-count">—</strong></div>
+<div class="stat"><small>РАЗМЕР БД</small><strong id="db-size">—</strong></div>
+<div class="stat"><small>ВСЕГО ЗАПИСЕЙ</small><strong id="row-count">—</strong></div>
+</div>
+<div class="toolbar">
+<button class="btn" id="refresh">Обновить</button>
+<button class="btn" id="reindex">Индексировать старые файлы</button>
+<button class="btn" id="backup">Скачать резервную копию SQLite</button>
+<a class="btn" href="/modules/intelligence-center/">Открыть Data Center</a>
+</div>
+<div class="status" id="status">Загрузка структуры базы…</div>
+<div class="layout">
+<section class="panel"><h2>Таблицы</h2><div class="tables" id="tables"><div class="empty">Загрузка…</div></div></section>
+<section class="panel"><div class="toolbar"><h2 id="table-title" style="margin:0">Выберите таблицу</h2><span class="muted" id="table-total"></span><span style="flex:1"></span><button class="btn" id="prev" disabled>← Назад</button><button class="btn" id="next" disabled>Далее →</button></div><div id="records" class="empty">Выберите таблицу слева, чтобы посмотреть её записи.</div></section>
+</div>
+<p class="muted">Конфиденциальные столбцы (пароли, токены, CVV/PIN и секреты) не отображаются. Резервная копия содержит полную базу; храните её в безопасном месте. Административные API доступны только с localhost.</p>
+</main>
+<script>
+(() => {
+"use strict";
+const $=id=>document.getElementById(id);
+const state={tables:[],selected:"",offset:0,limit:50,total:0};
+const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const size=value=>{let n=Number(value)||0;for(const unit of ["Б","КБ","МБ","ГБ"]){if(n<1024||unit==="ГБ")return n.toFixed(unit==="Б"?0:1)+" "+unit;n/=1024;}return n+" Б";};
+const status=(message,error=false)=>{$("status").textContent=message;$("status").classList.toggle("error",error);};
+async function api(url,options={}){const r=await fetch(url,{cache:"no-store",...options,headers:{Accept:"application/json",...(options.headers||{})}});let data={};try{data=await r.json();}catch(_){}if(!r.ok)throw new Error(data.error||("HTTP "+r.status));return data;}
+async function loadOverview(){
+ status("Читаю структуру SQLite…");
+ try{
+  const data=await api("/api/admin/database/overview");state.tables=data.tables||[];
+  $("engine").textContent=data.engine||"SQLite";$("table-count").textContent=data.table_count??state.tables.length;$("db-size").textContent=size(data.size_bytes);
+  $("row-count").textContent=state.tables.reduce((sum,item)=>sum+item.count,0).toLocaleString("ru-RU");
+  $("tables").innerHTML=state.tables.length?state.tables.map(item=>'<button class="table-btn '+(state.selected===item.name?"active":"")+'" data-table="'+esc(item.name)+'"><span>'+esc(item.name)+'<small style="display:block">'+item.columns+' столбцов</small></span><strong>'+Number(item.count).toLocaleString("ru-RU")+'</strong></button>').join(""):'<div class="empty">Таблицы не найдены.</div>';
+  status("База доступна · "+state.tables.length+" таблиц");
+ }catch(error){status(error.message,true);$("tables").innerHTML='<div class="empty">Не удалось получить структуру базы.</div>';}
+}
+async function loadTable(){
+ if(!state.selected)return;
+ status("Загружаю "+state.selected+"…");
+ try{
+  const data=await api("/api/admin/database/table/"+encodeURIComponent(state.selected)+"?limit="+state.limit+"&offset="+state.offset);
+  state.total=data.total||0;$("table-title").textContent=data.table;$("table-total").textContent=state.total.toLocaleString("ru-RU")+" записей";
+  $("prev").disabled=state.offset<=0;$("next").disabled=state.offset+state.limit>=state.total;
+  if(!data.columns.length||!data.rows.length){$("records").innerHTML='<div class="empty">В этой таблице пока нет отображаемых записей.</div>';status("Таблица загружена.");return;}
+  $("records").innerHTML='<div class="table-wrap"><table><thead><tr>'+data.columns.map(col=>"<th>"+esc(col)+"</th>").join("")+'</tr></thead><tbody>'+data.rows.map(row=>"<tr>"+data.columns.map(col=>{const value=row[col];const text=typeof value==="object"&&value!==null?JSON.stringify(value,null,2):String(value??"");return "<td>"+(text.length>1200?"<pre>"+esc(text.slice(0,1200))+"…</pre>":esc(text))+"</td>";}).join("")+"</tr>").join("")+'</tbody></table></div>';
+  status("Показаны записи "+(state.offset+1)+"–"+Math.min(state.offset+data.rows.length,state.total)+" из "+state.total);
+ }catch(error){status(error.message,true);$("records").innerHTML='<div class="empty">Не удалось прочитать таблицу.</div>';}
+}
+$("tables").addEventListener("click",event=>{const button=event.target.closest("[data-table]");if(!button)return;state.selected=button.dataset.table;state.offset=0;loadOverview().then(loadTable);});
+$("refresh").addEventListener("click",()=>loadOverview().then(loadTable));
+$("prev").addEventListener("click",()=>{state.offset=Math.max(0,state.offset-state.limit);loadTable();});
+$("next").addEventListener("click",()=>{state.offset+=state.limit;loadTable();});
+$("backup").addEventListener("click",()=>{window.location.href="/api/admin/database/backup";});
+$("reindex").addEventListener("click",async()=>{const button=$("reindex");button.disabled=true;status("Индексирую ранее сохранённые материалы…");try{const data=await api("/api/admin/database/reindex",{method:"POST"});status("Готово: обработано "+data.processed+" файлов. Ошибок: "+(data.errors||0));await loadOverview();if(state.selected)await loadTable();}catch(error){status(error.message,true);}finally{button.disabled=false;}});
+loadOverview();
+})();
+</script>
+</body>
+</html>
