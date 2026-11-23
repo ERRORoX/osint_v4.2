@@ -46,6 +46,7 @@ from db.database import get_db, DB_PATH
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
 from tools import get_all_tools, get_tool, run_tool as _run_tool
 from db.run_recorder import record_tool_run
+from db.data_center_search import search_data_center
 from tools.tool_formgrab import add_capture, get_captures, get_grab_page_html, get_or_create_token
 from settings_keys import get_keys_for_api, save_keys_from_api, load_env_into_os
 
@@ -1334,6 +1335,19 @@ def api_data_center_overview():
     except Exception:
         app.logger.exception("Data Center overview failed")
         return jsonify({"success": False, "error": "Не удалось получить статистику базы данных."}), 500
+
+
+@app.route("/api/data-center/search", methods=["GET"])
+def api_data_center_search():
+    """Search the complete local archive, not only the currently loaded page."""
+    query = request.args.get("q", "")
+    try:
+        return jsonify(search_data_center(query, limit=request.args.get("limit", 100)))
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Data Center global search failed")
+        return jsonify({"success": False, "error": "Не удалось выполнить поиск по базе данных."}), 500
 
 
 @app.route("/api/data-center/attachments", methods=["GET", "POST"])
