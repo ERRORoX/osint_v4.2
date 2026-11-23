@@ -30,6 +30,10 @@
     "search-and-filter",
     "json-export",
     "evidence-file-storage",
-    "original-photo-retention"
+    "original-photo-retention",
+    "central-run-history",
+    "automatic-image-archiving",
+    "sensitive-data-redaction",
+    "evidence-deduplication"
   ]
 }
