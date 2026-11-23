@@ -181,6 +181,8 @@ button,input,textarea,select{font:inherit}
   if(/(?:telegram|телеграм)/i.test(category+" "+raw)){
    const at=raw.match(/@([a-z0-9_]{3,})/i);
    if(at)return {platform:"Telegram",title:"@"+at[1],url:"https://t.me/"+at[1],extra:[raw,x.record_date].filter(Boolean).join(" · "),raw};
+   const numeric=raw.match(/(?:telegram|телеграм)\s*[:：#№-]?\s*(\d{5,})/i);
+   if(numeric)return {platform:"Telegram ID",title:numeric[1],extra:[raw,x.record_date,"Идентификатор не является ссылкой на профиль"].filter(Boolean).join(" · "),raw};
   }
   return null;
  }
@@ -220,11 +222,14 @@ button,input,textarea,select{font:inherit}
  hero.append(pic,summary,heroSide);root.append(hero);
  const layout=el("div","pd-profile-columns"),left=el("div","pd-profile-column"),right=el("div","pd-profile-column");
  const info=el("section","pd-panel pd-profile-section");
- const infoHead=el("div","pd-panel-head");infoHead.append(el("h2","","Основная информация"));const editProfile=el("button","pd-action-btn","Редактировать");editProfile.type="button";editProfile.addEventListener("click",()=>editPerson(p));infoHead.append(editProfile);info.append(infoHead);
+ const infoHead=el("div","pd-panel-head");infoHead.append(el("h2","","Основная информация"));const editProfile=el("button","pd-action-btn","Редактировать");editProfile.type="button";editProfile.addEventListener("click",()=>editPerson(p));const deleteProfile=el("button","pd-action-btn danger","Удалить профиль");deleteProfile.type="button";deleteProfile.addEventListener("click",async()=>{if(!confirm("Удалить профиль и все связанные с ним записи из текущего расследования? Это действие нельзя отменить."))return;try{await api("/api/people/"+p.id,{method:"DELETE"});location.href="/modules/people-database/"}catch(e){alert("Не удалось удалить профиль: "+e.message)}});infoHead.append(editProfile,deleteProfile);info.append(infoHead);
  const grid=el("div","pd-info-table");
+ const rawRecords=(p.records||[]).map(x=>String(x.text||x.raw_text||"")).join("\n");
+ const extractedOperator=rawRecords.match(/оператор\s*[:：]\s*([^\n,;]+)/i);
+ const extractedCountry=rawRecords.match(/страна\s*[:：]\s*([^\n,;]+)/i);
  const infoColumns=[
-  [["Дата рождения",p.birth_date],["Возраст",p.age],["Телефон",p.phone],["Email",p.email],["Оператор",p.operator]],
-  [["Регион",p.region],["Страна",p.country],["Город",p.city],["Адрес",p.address],["Банк",p.bank],["Дополнительная информация",p.notes||p.legacy_max]]
+  [["Дата рождения",p.birth_date],["Возраст",p.age],["Телефон",p.phone],["Email",p.email],["Оператор",p.operator||(extractedOperator&&extractedOperator[1].trim())]],
+  [["Регион",p.region],["Страна",p.country||(extractedCountry&&extractedCountry[1].trim())],["Город",p.city],["Адрес",p.address],["Банк",p.bank],["Дополнительная информация",p.notes||p.legacy_max]]
  ];
  let infoCount=0;
  infoColumns.forEach((entries,index)=>{const col=el("div","pd-info-column");entries.forEach(([k,v])=>{if(v===null||v===undefined||v==="")return;infoCount++;const row=el("div","pd-info-row");const infoIcons={"Дата рождения":"calendar","Возраст":"cake","Телефон":"phone","Email":"mail","Оператор":"radio","Регион":"pin","Страна":"flag","Город":"building","Адрес":"home","Банк":"landmark","Дополнительная информация":"info"};const label=el("span","pd-info-label");label.append(makeInfoIcon(infoIcons[k]||"info"),document.createTextNode(k==="Страна"?"Страна":k));row.append(label);const value=el("strong","pd-info-value",k==="Страна"?String(v):String(v));if(k==="Страна"){const globe=el("span","pd-country-globe","🌐");const flag=el("span","pd-country-flag",countryFlag(v));value.prepend(flag);label.prepend(globe)}row.append(value);col.append(row)});grid.append(col)});
