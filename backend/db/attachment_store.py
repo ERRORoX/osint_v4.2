@@ -120,8 +120,9 @@ def save_attachment_bytes(content, filename, investigation_id=None, source_tool=
         _ensure(conn)
         if investigation_id:
             exists = conn.execute(
-                "SELECT id, original_name, media_type, size_bytes, sha256, source_tool, created_at "
-                "FROM data_attachments WHERE sha256 = ? AND investigation_id = ? LIMIT 1",
+                "SELECT id, original_name, media_type, size_bytes, sha256, source_tool, created_at, "
+                "parent_attachment_id, relationship_type FROM data_attachments "
+                "WHERE sha256 = ? AND investigation_id = ? LIMIT 1",
                 (digest, investigation_id),
             ).fetchone()
         else:
@@ -201,7 +202,7 @@ def list_attachments(investigation_id=None, limit=500):
         else:
             rows = conn.execute(
                 "SELECT id, investigation_id, original_name, media_type, size_bytes, "
-                "sha256, source_tool, created_at FROM data_attachments "
+                "sha256, source_tool, created_at, parent_attachment_id, relationship_type FROM data_attachments "
                 "ORDER BY created_at DESC LIMIT ?",
                 (limit,),
             ).fetchall()
