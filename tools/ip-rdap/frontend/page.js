@@ -109,23 +109,69 @@
   }
 
   async function saveToGraph(ip, output) {
-    const organization = extractField(output, "Организация");
-    const network = extractField(output, "Сеть");
-    const country = extractField(output, "Страна");
-    const cidr = extractField(output, "CIDR");
+    const fields = parseOutput(output);
+    const value = (label) => {
+      const raw = String(fields[label] || "").trim();
+      return raw && raw !== "—" && raw.toLowerCase() !== "не указана" ? raw : "";
+    };
+    const organization = value("Организация");
+    const network = value("Сеть");
+    const cidr = value("CIDR");
+    const networkName = value("Название сети");
+    const allocationType = value("Тип");
+    const country = value("Страна");
+    const version = value("Версия");
+    const registered = value("Регистрация");
+    const changed = value("Изменено");
+    const source = value("Источник") || "RDAP";
     const ipId = stableId("ip", ip);
+
+    const ipDetails = [
+      "Источник: IP Registry / " + source,
+      version && "Версия: " + version,
+      network && "Диапазон сети: " + network,
+      cidr && "CIDR: " + cidr,
+      networkName && "Название сети: " + networkName,
+      allocationType && "Тип выделения: " + allocationType,
+      country && "Страна: " + country,
+      organization && "Организация: " + organization,
+      registered && "Дата регистрации: " + registered,
+      changed && "Последнее изменение: " + changed
+    ].filter(Boolean).join("\\n");
+
     const nodes = [{
-      id: ipId, type: "ip", label: ip,
-      details: ["Источник: IP Registry / RDAP", network && "Сеть: " + network, cidr && "CIDR: " + cidr, country && "Страна: " + country, organization && organization !== "не указана" && "Организация: " + organization].filter(Boolean).join("\n")
+      id: ipId,
+      type: "ip",
+      label: ip,
+      details: ipDetails
     }];
     const edges = [];
-    if (organization && organization !== "не указана" && organization !== "—") {
+
+    if (organization) {
       const orgId = stableId("organization", organization);
-      nodes.push({ id: orgId, type: "organization", label: organization.slice(0, 180), details: "Организация-владелец сети по данным RDAP. Страна: " + (country || "—") + "." });
+      const organizationDetails = [
+        "Организация-владелец сети по данным RDAP.",
+        country && "Страна: " + country,
+        network && "Диапазон сети: " + network,
+        cidr && "CIDR: " + cidr,
+        networkName && "Название сети: " + networkName,
+        allocationType && "Тип выделения: " + allocationType,
+        registered && "Дата регистрации: " + registered,
+        changed && "Последнее изменение: " + changed,
+        "Источник: " + source
+      ].filter(Boolean).join("\\n");
+      nodes.push({
+        id: orgId,
+        type: "organization",
+        label: organization.slice(0, 180),
+        details: organizationDetails
+      });
       edges.push({ source: ipId, target: orgId, label: "регистрация сети" });
     }
+
     const response = await fetch("/api/graph/merge", {
-      method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({ nodes, edges })
     });
     const data = await response.json().catch(() => ({}));
