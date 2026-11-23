@@ -1590,6 +1590,39 @@ def api_people_migration_status():
     return jsonify({"status": "migrated", "completed_at": row["completed_at"], "stats": json.loads(row["stats_json"])})
 
 
+@app.route("/api/people/import/preview", methods=["POST"])
+def api_people_import_preview():
+    from db.people_import import preview_people_import
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
+    payload = request.get_json(silent=True) or {}
+    try:
+        return jsonify(preview_people_import(payload.get("text", ""), active_id))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("People text import preview failed")
+        return jsonify({"error": "Не удалось разобрать импортируемый текст."}), 500
+
+
+@app.route("/api/people/import", methods=["POST"])
+def api_people_import_commit():
+    from db.people_import import commit_people_import
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
+    payload = request.get_json(silent=True) or {}
+    try:
+        stats = commit_people_import(payload.get("items"), active_id)
+        return jsonify({"success": True, "stats": stats})
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("People text import failed")
+        return jsonify({"error": "Не удалось сохранить импортируемые данные."}), 500
+
+
 @app.route("/api/people", methods=["GET", "POST"])
 def api_people_collection():
     active_id = list_investigations().get("active_id")
