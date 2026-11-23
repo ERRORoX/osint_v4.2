@@ -27,6 +27,81 @@
     return type + ":" + (hash >>> 0).toString(16).padStart(8, "0");
   }
 
+  function parseOutput(output) {
+    const fields = {};
+    String(output || "").split("\n").forEach((line) => {
+      const separator = line.indexOf(":");
+      if (separator < 0) return;
+      fields[line.slice(0, separator).trim()] = line.slice(separator + 1).trim();
+    });
+    return fields;
+  }
+
+  function formatDate(value) {
+    if (!value || value === "—") return "Нет данных";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    const formatted = new Intl.DateTimeFormat("ru-RU", {
+      day: "2-digit", month: "long", year: "numeric",
+      hour: "2-digit", minute: "2-digit", timeZone: "UTC"
+    }).format(date);
+    const match = value.match(/([+-])(\d{2}):(\d{2})$/);
+    const zone = match ? " UTC" + (match[1] === "+" ? "+" : "−") + match[2] + ":" + match[3] : " UTC";
+    return formatted + zone;
+  }
+
+  function createValue(label, value, options = {}) {
+    const item = document.createElement("div");
+    item.className = "iprdap-field" + (options.wide ? " is-wide" : "") + (options.emphasis ? " is-emphasis" : "");
+    const name = document.createElement("span");
+    name.className = "iprdap-field-label";
+    name.textContent = label;
+    const content = document.createElement("strong");
+    content.className = "iprdap-field-value" + (options.mono ? " is-mono" : "");
+    content.textContent = value && value !== "—" ? value : "Не указана регистратором";
+    item.append(name, content);
+    return item;
+  }
+
+  function renderResult(output) {
+    const data = parseOutput(output);
+    const sections = [
+      { title: "Основные сведения", className: "primary", fields: [
+        ["IP-адрес", data.IP, { emphasis: true, mono: true }],
+        ["Версия протокола", data.Версия],
+        ["Организация", data.Организация, { wide: true }],
+        ["Страна", data.Страна]
+      ]},
+      { title: "Сетевая информация", className: "", fields: [
+        ["Диапазон сети", data.Сеть, { wide: true, mono: true }],
+        ["CIDR", data.CIDR, { wide: true, mono: true }],
+        ["Название сети", data["Название сети"], { wide: true }],
+        ["Тип выделения", data.Тип, { wide: true }]
+      ]},
+      { title: "Регистрационные события", className: "", fields: [
+        ["Дата регистрации", formatDate(data.Регистрация)],
+        ["Последнее изменение", formatDate(data.Изменено)],
+        ["Источник данных", data.Источник || "RDAP"]
+      ]}
+    ];
+
+    result.replaceChildren();
+    sections.forEach((section) => {
+      const group = document.createElement("section");
+      group.className = "iprdap-data-section" + (section.className ? " " + section.className : "");
+      const heading = document.createElement("h3");
+      heading.className = "iprdap-data-title";
+      heading.textContent = section.title;
+      const grid = document.createElement("div");
+      grid.className = "iprdap-data-grid";
+      section.fields.forEach(([label, value, options]) => {
+        grid.appendChild(createValue(label, value, options || {}));
+      });
+      group.append(heading, grid);
+      result.appendChild(group);
+    });
+  }
+
   function extractField(output, label) {
     const prefix = label.toLowerCase() + ":";
     const line = String(output || "").split("\n").find((item) => item.trim().toLowerCase().startsWith(prefix));
@@ -40,40 +115,28 @@
     const cidr = extractField(output, "CIDR");
     const ipId = stableId("ip", ip);
     const nodes = [{
-      id: ipId,
-      type: "ip",
-      label: ip,
+      id: ipId, type: "ip", label: ip,
       details: ["Источник: IP Registry / RDAP", network && "Сеть: " + network, cidr && "CIDR: " + cidr, country && "Страна: " + country, organization && organization !== "не указана" && "Организация: " + organization].filter(Boolean).join("\n")
     }];
     const edges = [];
     if (organization && organization !== "не указана" && organization !== "—") {
       const orgId = stableId("organization", organization);
-      nodes.push({
-        id: orgId,
-        type: "organization",
-        label: organization.slice(0, 180),
-        details: "Организация-владелец сети по данным RDAP. Страна: " + (country || "—") + "."
-      });
+      nodes.push({ id: orgId, type: "organization", label: organization.slice(0, 180), details: "Организация-владелец сети по данным RDAP. Страна: " + (country || "—") + "." });
       edges.push({ source: ipId, target: orgId, label: "регистрация сети" });
     }
     const response = await fetch("/api/graph/merge", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({ nodes, edges })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Не удалось сохранить IP в графе.");
-    return { nodes: nodes.length, edges: edges.length, total: Array.isArray(data.nodes) ? data.nodes.length : null };
+    return { edges: edges.length, total: Array.isArray(data.nodes) ? data.nodes.length : null };
   }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const ip = input.value.trim();
-    if (!ip) {
-      setStatus("Введите IP-адрес.", "error");
-      input.focus();
-      return;
-    }
+    if (!ip) { setStatus("Введите IP-адрес.", "error"); input.focus(); return; }
     const currentRequest = ++requestId;
     button.disabled = true;
     copyButton.disabled = true;
@@ -84,8 +147,7 @@
 
     try {
       const response = await fetch("/api/tools/ip-rdap/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify({ ip })
       });
       const data = await response.json().catch(() => ({}));
@@ -93,7 +155,7 @@
       if (currentRequest !== requestId) return;
 
       lastOutput = String(data.output || "").trim() || "RDAP вернул пустой ответ.";
-      result.textContent = lastOutput;
+      renderResult(lastOutput);
       copyButton.disabled = !lastOutput;
       setStatus("Регистрационные сведения получены", "success");
 
