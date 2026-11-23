@@ -69,4 +69,95 @@ button,input,textarea,select{font:inherit}
 @media(max-width:760px){.pd-profile-top{align-items:flex-start;flex-direction:column}.pd-profile-hero{grid-template-columns:100px minmax(0,1fr);padding:13px;gap:13px}.pd-avatar{width:100px;height:125px}.pd-media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.pd-profile-hero{grid-template-columns:1fr}.pd-avatar{width:100%;height:180px;max-width:220px}.pd-media-grid{grid-template-columns:1fr}}
 </style></head><body><header class="pd-header"><a href="/" style="color:#62b9f4;text-decoration:none;font-size:20px">⌂</a><div class="pd-brand"><strong><span style="color:#62b9f4">OSINT</span> БАЗА ЛЮДЕЙ</strong><small>Профили · идентификаторы · источники · связи</small></div><nav class="pd-nav"><a href="/">Главная</a><a class="active" href="/modules/people-database/">База людей</a></nav><div class="app-header-right"></div></header><main class="pd-wrap"><div class="pd-profile-top"><a class="pd-btn" href="/modules/people-database/">← К базе людей</a><span class="pd-kicker">PEOPLE INTELLIGENCE / PROFILE VIEW</span></div><div id="root" class="pd-status">Загружаю профиль…</div></main>
-<script>(()=>{"use strict";const root=document.getElementById("root"),id=new URLSearchParams(location.search).get("id"),el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n},url=x=>x.attachment_id?"/api/data-center/attachments/"+encodeURIComponent(x.attachment_id)+"/download":"",image=x=>{const t=String(x.stored_media_type||"").toLowerCase(),k=(String(x.media_type||"")+" "+String(x.caption||"")).toLowerCase(),n=String(x.stored_original_name||x.original_name||"").toLowerCase();return t.startsWith("image/")||/photo|image|avatar|аватар|фото|изображение/.test(k)||/\.(png|jpe?g|gif|webp|bmp|avif|heic)$/.test(n)},video=x=>String(x.stored_media_type||"").toLowerCase().startsWith("video/")||/video/.test(String(x.media_type||"").toLowerCase())||/\.(mp4|webm|mov|m4v|avi)$/i.test(x.original_name||"");function section(title,items,render){const s=el("section","pd-panel pd-profile-section");s.append(el("h2","",title));const list=el("div","pd-side-stack");if(!items?.length)list.append(el("div","pd-empty","Нет данных"));else items.forEach(x=>list.append(render(x)));s.append(list);return s}function field(k,v){if(v==null||v==="")return null;const d=el("div","pd-detail-item");d.append(el("small","",k),el("strong","",String(v)));return d}function linkify(host,text){const re=/(https?:\/\/[^\s<>"']+)/g,s=String(text||"");let last=0,m;while((m=re.exec(s))){host.append(document.createTextNode(s.slice(last,m.index)));const a=el("a","",m[0]);a.href=m[0];a.target="_blank";a.rel="noopener noreferrer";host.append(a);last=re.lastIndex}host.append(document.createTextNode(s.slice(last)))}function render(p){root.className="";root.replaceChildren();const files=p.media||[],photos=files.filter(x=>image(x)&&url(x)),avatar=photos.find(x=>/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")))||photos[0],hero=el("section","pd-panel pd-profile-hero"),pic=el("div","pd-avatar");if(avatar){const img=el("img");img.src=url(avatar);img.alt=avatar.caption||"Фото профиля";img.onerror=()=>pic.textContent="Изображение недоступно";pic.append(img)}else pic.textContent="Фотография не прикреплена";const summary=el("div");summary.append(el("div","pd-kicker","PERSON PROFILE / #"+p.id),el("h1","",p.full_name||"Имя не указано"));const pills=el("div","pd-profile-pills");[p.phone,p.operator,p.region,p.country].filter(Boolean).forEach(v=>pills.append(el("span","pd-pill",v)));summary.append(pills);hero.append(pic,summary);root.append(hero);const info=el("section","pd-panel pd-profile-section");info.append(el("h2","","Основная информация"));const grid=el("div","pd-detail-grid");[["Дата рождения",p.birth_date],["Возраст",p.age],["Телефон",p.phone],["Email",p.email],["Оператор",p.operator],["Регион",p.region],["Страна",p.country],["Адрес",p.address],["Банк",p.bank],["Дополнительная информация",p.notes||p.legacy_max],["Создано",p.created_at],["Обновлено",p.updated_at]].forEach(([k,v])=>{const f=field(k,v);if(f)grid.append(f)});info.append(grid);root.append(info);root.append(section("Идентификаторы и контакты",[...(p.identifiers||[]),...(p.extra_phones||[]).map(x=>({kind:x.label||"Дополнительный телефон",value:x.phone}))],x=>{const d=el("div","pd-source");d.append(el("strong","",(x.kind||"Контакт")+": "+(x.value||"")));if(x.confidence)d.append(el("small","","Достоверность: "+x.confidence));if(x.source_url){const a=el("a","","Источник ↗");a.href=x.source_url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}return d}));const ms=el("section","pd-panel pd-profile-section");ms.append(el("h2","","Фотографии, видео и файлы"));const mg=el("div","pd-media-grid");if(!files.length)mg.append(el("div","pd-empty","Нет прикреплённых файлов"));files.forEach(x=>{const d=el("div","pd-media-card"),u=url(x),name=x.caption||x.original_name||x.stored_original_name||"Файл";if(u&&image(x)){const im=el("img");im.src=u;im.alt=name;im.loading="lazy";im.onerror=()=>im.replaceWith(el("div","pd-empty","Изображение недоступно"));d.append(im)}else if(u&&video(x)){const v=el("video");v.src=u;v.controls=true;v.preload="metadata";d.append(v)}else if(u&&["audio","voice"].includes(String(x.media_type||"").toLowerCase())){const au=el("audio");au.src=u;au.controls=true;d.append(au)}d.append(el("p","",name));if(u){const a=el("a","","Открыть / скачать ↗");a.href=u;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}mg.append(d)});ms.append(mg);root.append(ms);root.append(section("Записи и заметки",p.records||[],x=>{const d=el("div","pd-source");linkify(d,x.text||x.raw_text||"");if(x.category||x.record_date)d.append(el("small","",[x.category,x.record_date,x.record_time].filter(Boolean).join(" · ")));return d}));root.append(section("Профили в социальных сетях",p.social_profiles||[],x=>{const d=el("div","pd-source");d.append(el("strong","",[x.platform,x.title].filter(Boolean).join(" · ")||"Профиль"));if(x.url){const a=el("a","","Открыть профиль ↗");a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}if(x.extra)d.append(el("small","",x.extra));return d}));root.append(section("Псевдонимы",p.aliases||[],x=>el("div","pd-source",x.alias||"—")));root.append(section("Источники информации",p.sources||[],x=>{const d=el("div","pd-source");d.append(el("div","",x.source_note||x.source_type||"Источник"));if(x.source_url){const a=el("a","","Открыть источник ↗");a.href=x.source_url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}if(x.confidence)d.append(el("small","","Достоверность: "+x.confidence));return d}));root.append(section("Связи",p.relationships||[],x=>{const d=el("div","pd-source");d.append(el("strong","",x.related_name||"Связанный профиль"),el("small","",[x.relationship_type,x.notes].filter(Boolean).join(" · ")));return d}));root.append(section("Теги",p.tags||[],x=>el("div","pd-source",x.name||"—")));root.append(section("Напоминания",p.reminders||[],x=>el("div","pd-source",[x.title,x.reminder_date,x.reminder_time,x.is_completed?"Выполнено":"Ожидает"].filter(Boolean).join(" · "))))}async function start(){if(!id||!/^\d+$/.test(id)){root.textContent="Не указан корректный ID профиля.";return}try{const r=await fetch("/api/people/"+encodeURIComponent(id),{cache:"no-store",headers:{Accept:"application/json"}}),p=await r.json();if(!r.ok)throw new Error(p.error||"Не удалось загрузить профиль");render(p)}catch(e){root.textContent=e.message||"Ошибка загрузки профиля."}}start()})();</script></body></html>
+<script>(()=>{"use strict";const root=document.getElementById("root"),id=new URLSearchParams(location.search).get("id"),el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n},url=x=>x.attachment_id?"/api/data-center/attachments/"+encodeURIComponent(x.attachment_id)+"/download":"",image=x=>{const t=String(x.stored_media_type||"").toLowerCase(),k=(String(x.media_type||"")+" "+String(x.caption||"")).toLowerCase(),n=String(x.stored_original_name||x.original_name||"").toLowerCase();return t.startsWith("image/")||/photo|image|avatar|аватар|фото|изображение/.test(k)||/\.(png|jpe?g|gif|webp|bmp|avif|heic)$/.test(n)},video=x=>String(x.stored_media_type||"").toLowerCase().startsWith("video/")||/video/.test(String(x.media_type||"").toLowerCase())||/\.(mp4|webm|mov|m4v|avi)$/i.test(x.original_name||"");function section(title,items,render){const s=el("section","pd-panel pd-profile-section");s.append(el("h2","",title));const list=el("div","pd-side-stack");if(!items?.length)list.append(el("div","pd-empty","Нет данных"));else items.forEach(x=>list.append(render(x)));s.append(list);return s}function field(k,v){if(v==null||v==="")return null;const d=el("div","pd-detail-item");d.append(el("small","",k),el("strong","",String(v)));return d}function linkify(host,text){const re=/(https?:\/\/[^\s<>"']+)/g,s=String(text||"");let last=0,m;while((m=re.exec(s))){host.append(document.createTextNode(s.slice(last,m.index)));const a=el("a","",m[0]);a.href=m[0];a.target="_blank";a.rel="noopener noreferrer";host.append(a);last=re.lastIndex}host.append(document.createTextNode(s.slice(last)))}function render(p){
+ root.className="pd-profile-page";root.replaceChildren();
+ const files=p.media||[],photos=files.filter(x=>image(x)&&url(x));
+ const avatar=photos.find(x=>/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")))||photos[0];
+ const top=el("div","pd-profile-top");
+ const back=el("a","pd-btn","← К базе людей");back.href="/modules/people-database/";
+ const meta=el("div","pd-profile-meta");meta.append(el("span","pd-id","ID: #"+p.id));
+ if(p.updated_at)meta.append(el("span","pd-updated","◷ Обновлено: "+p.updated_at));
+ top.append(back,meta);root.append(top);
+ const hero=el("section","pd-profile-hero");
+ const pic=el("div","pd-avatar");
+ if(avatar){const im=el("img");im.src=url(avatar);im.alt=avatar.caption||"Фото профиля";im.onerror=()=>pic.textContent="Изображение недоступно";pic.append(im)}
+ else pic.textContent="Фотография не прикреплена";
+ const summary=el("div","pd-profile-summary");
+ summary.append(el("div","pd-kicker","PEOPLE INTELLIGENCE / PROFILE"));
+ summary.append(el("h1","pd-profile-title",p.full_name||"Имя не указано"));
+ const subtitle=[p.city,p.region,p.country].filter(Boolean).join(" · ");
+ if(subtitle)summary.append(el("p","pd-profile-subtitle",subtitle));
+ const pills=el("div","pd-profile-pills");
+ [p.phone,p.email,p.operator].filter(Boolean).forEach(v=>pills.append(el("span","pd-pill",v)));
+ summary.append(pills);
+ const heroSide=el("div","pd-hero-side");
+ heroSide.append(el("div","pd-hero-side-label","ПРОФИЛЬ ЧЕЛОВЕКА"),el("strong","",String(p.records?.length||0)),el("small","","записей и заметок"));
+ hero.append(pic,summary,heroSide);root.append(hero);
+ const layout=el("div","pd-profile-columns"),left=el("div","pd-profile-column"),right=el("div","pd-profile-column");
+ const info=el("section","pd-panel pd-profile-section");
+ const infoHead=el("div","pd-panel-head");infoHead.append(el("h2","","Основная информация"));info.append(infoHead);
+ const grid=el("div","pd-detail-grid");
+ [["Дата рождения",p.birth_date],["Возраст",p.age],["Телефон",p.phone],["Email",p.email],["Оператор",p.operator],["Регион",p.region],["Страна",p.country],["Город",p.city],["Адрес",p.address],["Банк",p.bank],["Дополнительная информация",p.notes||p.legacy_max],["Создано",p.created_at]].forEach(([k,v])=>{const f=field(k,v);if(f)grid.append(f)});
+ if(!grid.children.length)grid.append(el("div","pd-empty","Основные сведения пока не заполнены"));info.append(grid);left.append(info);
+ left.append(section("Идентификаторы и контакты",[...(p.identifiers||[]),...(p.extra_phones||[]).map(x=>({kind:x.label||"Дополнительный телефон",value:x.phone}))],x=>{
+  const d=el("div","pd-source pd-data-row");d.append(el("strong","",((x.kind||"Контакт")+": "+(x.value||"—"))));
+  if(x.confidence)d.append(el("small","","Достоверность: "+x.confidence));
+  if(x.source_url){const a=el("a","","Источник ↗");a.href=x.source_url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}return d
+ }));
+ left.append(section("Записи и заметки",p.records||[],x=>{const d=el("div","pd-source");linkify(d,x.text||x.raw_text||"");if(x.category||x.record_date)d.append(el("small","",[x.category,x.record_date,x.record_time].filter(Boolean).join(" · ")));return d}));
+ left.append(section("Связи",p.relationships||[],x=>{const d=el("div","pd-source pd-data-row");d.append(el("strong","",x.related_name||"Связанный профиль"),el("small","",[x.relationship_type,x.notes].filter(Boolean).join(" · ")));return d}));
+ const media=el("section","pd-panel pd-profile-section"),mh=el("div","pd-panel-head");mh.append(el("h2","","Фотографии, видео и файлы"),el("span","pd-count-badge",String(files.length)));media.append(mh);
+ const mg=el("div","pd-media-grid");
+ if(!files.length)mg.append(el("div","pd-empty","Нет прикреплённых файлов"));
+ files.forEach(x=>{const d=el("div","pd-media-card"),u=url(x),name=x.caption||x.original_name||x.stored_original_name||"Файл";
+  if(u&&image(x)){const im=el("img");im.src=u;im.alt=name;im.loading="lazy";im.onerror=()=>im.replaceWith(el("div","pd-empty","Изображение недоступно"));d.append(im)}
+  else if(u&&video(x)){const v=el("video");v.src=u;v.controls=true;v.preload="metadata";d.append(v)}
+  else if(u&&["audio","voice"].includes(String(x.media_type||"").toLowerCase())){const au=el("audio");au.src=u;au.controls=true;d.append(au)}
+  d.append(el("p","",name));if(u){const a=el("a","","Открыть / скачать ↗");a.href=u;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}mg.append(d)
+ });media.append(mg);right.append(media);
+ right.append(section("Профили в социальных сетях",p.social_profiles||[],x=>{const d=el("div","pd-source pd-data-row");d.append(el("strong","",[x.platform,x.title].filter(Boolean).join(" · ")||"Профиль"));if(x.url){const a=el("a","","Открыть профиль ↗");a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}if(x.extra)d.append(el("small","",x.extra));return d}));
+ right.append(section("Псевдонимы",p.aliases||[],x=>el("div","pd-source",x.alias||"—")));
+ right.append(section("Источники информации",p.sources||[],x=>{const d=el("div","pd-source");d.append(el("div","",x.source_note||x.source_type||"Источник"));if(x.source_url){const a=el("a","","Открыть источник ↗");a.href=x.source_url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}if(x.confidence)d.append(el("small","","Достоверность: "+x.confidence));return d}));
+ right.append(section("Теги",p.tags||[],x=>el("div","pd-source",x.name||"—")));
+ right.append(section("Напоминания",p.reminders||[],x=>el("div","pd-source",[x.title,x.reminder_date,x.reminder_time,x.is_completed?"Выполнено":"Ожидает"].filter(Boolean).join(" · "))));
+ layout.append(left,right);root.append(layout)
+}
+async function start(){if(!id||!/^\d+$/.test(id)){root.textContent="Не указан корректный ID профиля.";return}try{const r=await fetch("/api/people/"+encodeURIComponent(id),{cache:"no-store",headers:{Accept:"application/json"}}),p=await r.json();if(!r.ok)throw new Error(p.error||"Не удалось загрузить профиль");render(p)}catch(e){root.textContent=e.message||"Ошибка загрузки профиля."}}start()})();</script></body></html>
+<style>
+/* Profile page redesign */
+.pd-profile-page{display:block!important}
+.pd-profile-top{padding:0 2px 13px;margin:0 0 12px;border-bottom:1px solid #1c3852;flex-direction:row!important;align-items:center!important}
+.pd-profile-meta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pd-id{padding:6px 12px;border:1px solid #124c76;border-radius:9px;background:#09233a;color:#42c7ff;font-weight:750;font-size:12px}
+.pd-updated{font-size:10px;color:#9bb1c7}
+.pd-profile-hero{display:grid!important;grid-template-columns:180px minmax(0,1fr) 170px;gap:20px;align-items:center;padding:14px!important;margin:0 0 13px;border-color:#174b75;background:radial-gradient(ellipse at 72% 10%,#0b3152 0,transparent 48%),linear-gradient(110deg,#0c1b2c,#071321 75%)}
+.pd-avatar{width:180px;height:180px;border-color:#1673ad;border-radius:12px;box-shadow:0 0 28px #087ac533}
+.pd-profile-summary{min-width:0}.pd-profile-title{font-size:clamp(27px,3.2vw,40px);margin:7px 0 6px}
+.pd-profile-subtitle{margin:0 0 12px;color:#a8c1d8;font-size:13px}
+.pd-profile-pills{gap:8px}.pd-pill{border-color:#244e70;border-radius:20px;padding:6px 10px;background:#0c2942;font-size:11px}
+.pd-hero-side{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px solid #204d6c;border-radius:12px;background:#071a2a}
+.pd-hero-side-label{font:700 9px ui-monospace,monospace;letter-spacing:.12em;color:#8eb5d2}
+.pd-hero-side strong{font-size:32px;line-height:1.25;color:#55caff;margin-top:8px}
+.pd-hero-side small{font-size:10px;color:#91a9bd}
+.pd-profile-columns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,.85fr);gap:14px;align-items:start}
+.pd-profile-column{display:grid;gap:13px;min-width:0}
+.pd-profile-column .pd-profile-section{margin:0}
+.pd-profile-section{padding:15px;border-radius:12px;background:linear-gradient(145deg,#0d1b2b,#091421);border-color:#1b3b57}
+.pd-profile-section h2{display:flex;align-items:center;gap:9px;font-size:14px;margin:0 0 12px}
+.pd-profile-section h2:before{content:"";display:inline-block;width:3px;height:16px;border-radius:3px;background:#19a9f4}
+.pd-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:0}
+.pd-detail-item{padding:9px 11px;border-color:#1b3851;background:#091827}
+.pd-detail-item small{font-size:9px;color:#87a7c2}.pd-detail-item strong{font-size:11px;color:#e2edf7}
+.pd-data-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pd-data-row strong{min-width:0;overflow-wrap:anywhere}
+.pd-data-row small{color:#88a5bf}
+.pd-media-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.pd-media-card{padding:7px;border-color:#1c3b57;background:#081725}
+.pd-media-card img,.pd-media-card video{height:145px}
+.pd-media-card p{margin:7px 2px 3px}
+.pd-media-card a{font-size:10px}
+.pd-count-badge{min-width:24px;height:24px;display:grid;place-items:center;border-radius:20px;background:#0b4772;color:#bfeaff;font-size:11px;font-weight:700}
+.pd-empty{padding:18px 12px}
+@media(max-width:900px){.pd-profile-hero{grid-template-columns:130px minmax(0,1fr)}.pd-avatar{width:130px;height:150px}.pd-hero-side{grid-column:1/-1;min-height:65px;flex-direction:row;gap:12px}.pd-hero-side strong{margin:0}.pd-profile-columns{grid-template-columns:1fr}}
+@media(max-width:560px){.pd-profile-top{align-items:flex-start!important;flex-direction:column!important}.pd-profile-hero{grid-template-columns:1fr;padding:12px!important}.pd-avatar{width:100%;max-width:220px;height:190px}.pd-detail-grid{grid-template-columns:1fr}.pd-media-grid{grid-template-columns:1fr 1fr}.pd-data-row{align-items:flex-start;flex-direction:column;gap:4px}}
+</style>
