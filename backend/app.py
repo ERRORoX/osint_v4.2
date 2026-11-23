@@ -1940,6 +1940,36 @@ def api_people_reminder_add(person_id):
     return jsonify({"success": True, "reminder_id": reminder_id}), 201
 
 
+@app.route("/api/people/reminders/<int:reminder_id>", methods=["PATCH", "DELETE"])
+def api_people_reminder_item(reminder_id):
+    active_id = list_investigations().get("active_id")
+    with get_db() as conn:
+        row = conn.execute(
+            """SELECT r.id FROM person_reminders r JOIN people p ON p.id=r.person_id
+               WHERE r.id=? AND p.investigation_id=?""", (reminder_id, active_id)
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "Напоминание не найдено."}), 404
+        if request.method == "DELETE":
+            conn.execute("DELETE FROM person_reminders WHERE id=?", (reminder_id,))
+            return jsonify({"success": True})
+        payload = request.get_json(silent=True) or {}
+        allowed = {"title": 180, "reminder_date": 20, "reminder_time": 20,
+                   "notes": 2000, "reminder_type": 40}
+        fields, values = [], []
+        for key, limit in allowed.items():
+            if key in payload:
+                fields.append(f"{key}=?")
+                values.append(str(payload[key] or "").strip()[:limit])
+        if "is_completed" in payload:
+            fields.append("is_completed=?")
+            values.append(int(bool(payload["is_completed"])))
+        if fields:
+            conn.execute("UPDATE person_reminders SET " + ", ".join(fields) + " WHERE id=?",
+                         (*values, reminder_id))
+    return jsonify({"success": True})
+
+
 @app.route("/api/people/<int:person_id>/relationships", methods=["POST"])
 def api_people_relationships(person_id):
     active_id = list_investigations().get("active_id")
