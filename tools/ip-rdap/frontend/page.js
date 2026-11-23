@@ -41,12 +41,12 @@
     if (!value || value === "—") return "Нет данных";
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value;
-    const formatted = new Intl.DateTimeFormat("ru-RU", {
-      day: "2-digit", month: "long", year: "numeric",
-      hour: "2-digit", minute: "2-digit", timeZone: "UTC"
-    }).format(date);
-    const match = value.match(/([+-])(\d{2}):(\d{2})$/);
-    const zone = match ? " UTC" + (match[1] === "+" ? "+" : "−") + match[2] + ":" + match[3] : " UTC";
+    const parts = value.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})/);
+    const zoneMatch = value.match(/([+-])(\\d{2}):(\\d{2})$/);
+    const formatted = parts
+      ? new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "long", year: "numeric" }).format(new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])))) + ", " + parts[4] + ":" + parts[5]
+      : new Intl.DateTimeFormat("ru-RU", { dateStyle: "long", timeStyle: "short" }).format(date);
+    const zone = zoneMatch ? " (UTC" + (zoneMatch[1] === "+" ? "+" : "−") + zoneMatch[2] + ":" + zoneMatch[3] + ")" : " (UTC)";
     return formatted + zone;
   }
 
