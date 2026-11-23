@@ -1,7 +1,12 @@
 """Tests for privacy-aware central run recording."""
 import base64
 import unittest
+import sys
+from pathlib import Path
 from unittest.mock import patch
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_DIR))
 
 from db import run_recorder
 
