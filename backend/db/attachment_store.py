@@ -34,12 +34,23 @@ def _ensure(conn):
             size_bytes INTEGER NOT NULL,
             sha256 TEXT NOT NULL,
             source_tool TEXT NOT NULL DEFAULT '',
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            parent_attachment_id TEXT,
+            relationship_type TEXT NOT NULL DEFAULT 'source'
         )
     """)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(data_attachments)")}
+    if "parent_attachment_id" not in columns:
+        conn.execute("ALTER TABLE data_attachments ADD COLUMN parent_attachment_id TEXT")
+    if "relationship_type" not in columns:
+        conn.execute("ALTER TABLE data_attachments ADD COLUMN relationship_type TEXT NOT NULL DEFAULT 'source'")
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_data_attachments_case "
         "ON data_attachments(investigation_id, created_at DESC)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_data_attachments_parent "
+        "ON data_attachments(parent_attachment_id, created_at DESC)"
     )
 
 
@@ -76,7 +87,8 @@ def _validate_content(data, extension):
     return True
 
 
-def save_attachment_bytes(content, filename, investigation_id=None, source_tool=""):
+def save_attachment_bytes(content, filename, investigation_id=None, source_tool="",
+                          parent_attachment_id=None, relationship_type="source"):
     if not isinstance(content, (bytes, bytearray)):
         raise ValueError("Содержимое файла должно быть двоичными данными.")
     original_name = _safe_name(filename)
@@ -114,8 +126,9 @@ def save_attachment_bytes(content, filename, investigation_id=None, source_tool=
             ).fetchone()
         else:
             exists = conn.execute(
-                "SELECT id, original_name, media_type, size_bytes, sha256, source_tool, created_at "
-                "FROM data_attachments WHERE sha256 = ? AND investigation_id IS NULL LIMIT 1",
+                "SELECT id, original_name, media_type, size_bytes, sha256, source_tool, created_at, "
+                "parent_attachment_id, relationship_type FROM data_attachments "
+                "WHERE sha256 = ? AND investigation_id IS NULL LIMIT 1",
                 (digest,),
             ).fetchone()
         if exists:
@@ -145,11 +158,12 @@ def save_attachment_bytes(content, filename, investigation_id=None, source_tool=
             conn.execute("""
                 INSERT INTO data_attachments
                 (id, investigation_id, original_name, stored_name, media_type,
-                 size_bytes, sha256, source_tool, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 size_bytes, sha256, source_tool, created_at, parent_attachment_id, relationship_type)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 item_id, investigation_id, original_name, stored_name, media_type,
                 len(content), digest, str(source_tool or "")[:100], now,
+                parent_attachment_id, str(relationship_type or "source")[:24],
             ))
     except Exception:
         try:
@@ -180,7 +194,7 @@ def list_attachments(investigation_id=None, limit=500):
         if investigation_id:
             rows = conn.execute(
                 "SELECT id, investigation_id, original_name, media_type, size_bytes, "
-                "sha256, source_tool, created_at FROM data_attachments "
+                "sha256, source_tool, created_at, parent_attachment_id, relationship_type FROM data_attachments "
                 "WHERE investigation_id = ? ORDER BY created_at DESC LIMIT ?",
                 (investigation_id, limit),
             ).fetchall()
