@@ -631,6 +631,29 @@ function groupUrlsByHost(urls) {
   return [...map.values()].sort((a, b) => b.count - a.count);
 }
 
+function formatTableCell(value) {
+  if (value == null || value === "") return "—";
+  if (Array.isArray(value)) return value.map(formatTableCell).join(", ");
+  if (typeof value === "object") {
+    if (value.host) {
+      const priority = value.priority != null ? ` (приоритет ${value.priority})` : "";
+      return String(value.host) + priority;
+    }
+    return Object.entries(value).map(([key, item]) => `${key}: ${formatTableCell(item)}`).join("; ");
+  }
+
+  const text = String(value).trim();
+  // Normalize Python-style list output, e.g. ['1.2.3.4', '5.6.7.8'].
+  const list = text.match(/^\\[(.*)\\]$/s);
+  if (list) {
+    return list[1].split(",").map((item) => item.trim().replace(/^['"]|['"]$/g, "")).filter(Boolean).join(", ") || "—";
+  }
+  // Normalize Python-style MX dict output, e.g. {'host': 'mail.example', 'priority': 10}.
+  const mx = text.match(/^\\{\\s*['"]host['"]\\s*:\\s*['"]([^'"]+)['"]\\s*,\\s*['"]priority['"]\\s*:\\s*(\\d+)\\s*\\}$/);
+  if (mx) return `${mx[1]} (приоритет ${mx[2]})`;
+  return text || "—";
+}
+
 function renderDataTable(columns, rows, className) {
   // Table data may come from parsers with different row shapes. Never let
   // malformed data break rendering of the entire tool card.
@@ -639,7 +662,7 @@ function renderDataTable(columns, rows, className) {
   if (!safeColumns.length || !safeRows.length) return "";
   const cn = className ? ` ${className}` : "";
   return `<div class="dt-table-wrap${cn}"><table class="dt-table"><thead><tr>${safeColumns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${safeRows
-    .map((r) => `<tr>${r.map((cell) => `<td>${esc(String(cell ?? "—"))}</td>`).join("")}</tr>`)
+    .map((r) => `<tr>${r.map((cell) => `<td>${esc(formatTableCell(cell))}</td>`).join("")}</tr>`)
     .join("")}</tbody></table></div>`;
 }
 
