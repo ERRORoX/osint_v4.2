@@ -1319,7 +1319,7 @@ def api_admin_database_table(table_name):
                 return jsonify({"error": "Таблица не найдена."}), 404
             quoted = '"' + table_name.replace('"', '""') + '"'
             raw_columns = conn.execute("PRAGMA table_info(" + quoted + ")").fetchall()
-            hidden = ("password", "passwd", "secret", "token", "authorization", "cookie", "cvv", "cvc", "pin", "privatekey")
+            hidden = ("password", "passwd", "secret", "token", "authorization", "cookie", "cvv", "cvc", "pin", "privatekey", "apikey", "bearer")
             columns = [row["name"] for row in raw_columns if not any(part in row["name"].casefold().replace("_", "") for part in hidden)]
             total = int(conn.execute("SELECT COUNT(*) FROM " + quoted).fetchone()[0])
             if not columns:
@@ -1327,7 +1327,19 @@ def api_admin_database_table(table_name):
             selected = ", ".join('"' + name.replace('"', '""') + '"' for name in columns)
             rows = conn.execute("SELECT " + selected + " FROM " + quoted + " ORDER BY rowid DESC LIMIT ? OFFSET ?", (limit, offset)).fetchall()
             from db.data_center_search import _safe_preview
-            output = [{key: _safe_preview(value) if isinstance(value, (dict, list, str)) else value for key, value in dict(row).items()} for row in rows]
+            def safe_admin_value(key, value):
+                if not isinstance(value, str):
+                    return _safe_preview(value)
+                if key.endswith("_json"):
+                    try:
+                        value = _safe_preview(json.loads(value))
+                    except (TypeError, ValueError):
+                        pass
+                value = str(value)
+                value = re.sub(r"(?i)(password|passwd|secret|token|api[_-]?key|authorization)\\s*[:=]\\s*[^\\s,;]+", r"\\1=[REDACTED]", value)
+                value = re.sub(r"(?<!\\d)(?:\\d[ -]?){12,18}\\d(?!\\d)", "[MASKED_PAYMENT_NUMBER]", value)
+                return value[:5000]
+            output = [{key: safe_admin_value(key, value) for key, value in dict(row).items()} for row in rows]
         return jsonify({"success": True, "table": table_name, "columns": columns, "rows": output, "total": total, "limit": limit, "offset": offset})
     except Exception:
         app.logger.exception("Admin database table read failed")
