@@ -203,8 +203,8 @@ def migrate_legacy_people_db():
                        VALUES (?, 'phone', ?, ?, 'unverified')""", (pid, value, normalized)
                 )
                 conn.execute(
-                    "INSERT INTO person_extra_phones (id, person_id, phone, label, created_at) VALUES (?, ?, ?, ?, ?)",
-                    (item.get("id"), pid, value, item.get("label") or "", item.get("created_at") or ""),
+                    "INSERT INTO person_extra_phones (person_id, phone, label, created_at) VALUES (?, ?, ?, ?)",
+                    (pid, value, item.get("label") or "", item.get("created_at") or ""),
                 )
 
         for item in records:
@@ -212,9 +212,9 @@ def migrate_legacy_people_db():
             if pid:
                 conn.execute(
                     """INSERT INTO person_records
-                       (id, person_id, text, record_date, record_time, category, raw_text, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (item.get("id"), pid, item.get("text") or "", item.get("record_date") or "",
+                       (person_id, text, record_date, record_time, category, raw_text, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (pid, item.get("text") or "", item.get("record_date") or "",
                      item.get("record_time") or "", item.get("category") or "info",
                      item.get("raw_text") or "", item.get("created_at") or ""),
                 )
@@ -224,9 +224,9 @@ def migrate_legacy_people_db():
             if pid:
                 conn.execute(
                     """INSERT INTO person_media
-                       (id, person_id, attachment_id, media_type, original_name, caption, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    (item.get("id"), pid, attachment_by_legacy_media.get(item.get("id"), ""),
+                       (person_id, attachment_id, media_type, original_name, caption, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (pid, attachment_by_legacy_media.get(item.get("id"), ""),
                      item.get("media_type") or "", item.get("original_name") or item.get("filename") or "",
                      item.get("caption") or "", item.get("created_at") or ""),
                 )
@@ -242,17 +242,19 @@ def migrate_legacy_people_db():
                     (pid, attachment_id, person.get("avatar") or "", person.get("created_at") or ""),
                 )
 
+        tag_map = {}
         for item in tags:
-            conn.execute(
-                "INSERT INTO person_tag_catalog (id, name, color, created_at) VALUES (?, ?, ?, ?)",
-                (item.get("id"), item.get("name") or "Тег", item.get("color") or "#3b82f6", item.get("created_at") or ""),
+            cur = conn.execute(
+                "INSERT INTO person_tag_catalog (name, color, created_at) VALUES (?, ?, ?)",
+                (item.get("name") or "Тег", item.get("color") or "#3b82f6", item.get("created_at") or ""),
             )
+            tag_map[item.get("id")] = cur.lastrowid
         for item in person_tags:
             pid = person_map.get(item.get("person_id"))
             if pid:
                 conn.execute(
                     "INSERT OR IGNORE INTO person_tags (person_id, tag_id) VALUES (?, ?)",
-                    (pid, item.get("tag_id")),
+                    (pid, tag_map.get(item.get("tag_id"))),
                 )
 
         for item in socials:
@@ -260,9 +262,9 @@ def migrate_legacy_people_db():
             if pid:
                 conn.execute(
                     """INSERT INTO person_social_profiles
-                       (id, person_id, platform, title, url, extra, raw, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (item.get("id"), pid, item.get("platform") or "", item.get("title") or "",
+                       (person_id, platform, title, url, extra, raw, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (pid, item.get("platform") or "", item.get("title") or "",
                      item.get("url") or "", item.get("extra") or "", item.get("raw") or "",
                      item.get("created_at") or ""),
                 )
@@ -278,8 +280,8 @@ def migrate_legacy_people_db():
             pid = person_map.get(item.get("person_id"))
             if pid:
                 conn.execute(
-                    "INSERT INTO person_aliases (id, person_id, alias, source, created_at) VALUES (?, ?, ?, ?, ?)",
-                    (item.get("id"), pid, item.get("alias") or "", item.get("source") or "", item.get("created_at") or ""),
+                    "INSERT INTO person_aliases (person_id, alias, source, created_at) VALUES (?, ?, ?, ?)",
+                    (pid, item.get("alias") or "", item.get("source") or "", item.get("created_at") or ""),
                 )
                 if item.get("alias"):
                     value = str(item["alias"])
@@ -304,29 +306,32 @@ def migrate_legacy_people_db():
             if pid:
                 conn.execute(
                     """INSERT INTO person_reminders
-                       (id, person_id, reminder_type, reminder_date, reminder_time, title, notes, is_completed, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (item.get("id"), pid, item.get("reminder_type") or "custom",
+                       (person_id, reminder_type, reminder_date, reminder_time, title, notes, is_completed, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (pid, item.get("reminder_type") or "custom",
                      item.get("reminder_date") or "", item.get("reminder_time") or "",
                      item.get("title") or "", item.get("notes") or "",
                      int(item.get("is_completed") or 0), item.get("created_at") or ""),
                 )
 
         for item in audit:
+            entity_type = item.get("entity_type") or "person"
+            old_entity_id = item.get("entity_id")
+            mapped_entity_id = person_map.get(old_entity_id, old_entity_id) if entity_type == "person" else old_entity_id
             conn.execute(
                 """INSERT INTO person_audit_log
-                   (id, action, entity_type, entity_id, old_value, new_value, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (item.get("id"), item.get("action") or "import", item.get("entity_type") or "person",
-                 item.get("entity_id"), item.get("old_value"), item.get("new_value"), item.get("created_at") or ""),
+                   (action, entity_type, entity_id, old_value, new_value, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (item.get("action") or "import", entity_type, mapped_entity_id,
+                 item.get("old_value"), item.get("new_value"), item.get("created_at") or ""),
             )
         for item in presets:
             conn.execute(
                 """INSERT INTO person_search_presets
-                   (id, name, search, sort, tag_id, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (item.get("id"), item.get("name") or "Поиск", item.get("search") or "",
-                 item.get("sort") or "updated", item.get("tag_id"), item.get("created_at") or ""),
+                   (name, search, sort, tag_id, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (item.get("name") or "Поиск", item.get("search") or "",
+                 item.get("sort") or "updated", tag_map.get(item.get("tag_id")), item.get("created_at") or ""),
             )
 
         conn.execute(
