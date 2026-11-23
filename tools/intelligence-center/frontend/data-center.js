@@ -121,7 +121,7 @@
       <article class="dc-record">
         <div class="dc-record-head"><strong>${esc(item.title || "Находка")}</strong><time>${esc(formatDate(item.observed_at))}</time></div>
         <div class="dc-value">${esc(item.value || "—")}</div>
-        <div class="dc-record-meta">${esc(item.entity_type || item.category || "Данные")} · ${esc(item.source_name || item.module_id || "Источник не указан")}${item.confidence == null ? "" : " · Уверенность " + Math.round(item.confidence * 100) + "%"}</div>
+        <div class="dc-record-meta">${esc(item.entity_type || item.category || "Данные")} · ${esc(item.source_name || item.module_id || "Источник не указан")}${item.confidence == null ? "" : " · Уверенность " + Math.round(item.confidence * 100) + "%"}${item.investigation_name ? " · " + esc(item.investigation_name) : ""}</div>
         ${item.summary ? `<p>${esc(item.summary)}</p>` : ""}
         ${item.source_url ? `<a href="${esc(item.source_url)}" target="_blank" rel="noopener noreferrer">Открыть источник</a>` : ""}
       </article>`;
@@ -193,7 +193,9 @@
           const candidateId = String(candidate.id);
           if (assigned.has(candidateId)) continue;
           const candidateHash = hashById.get(candidateId) || "";
-          if (candidateHash && hashDistance(hash, candidateHash) <= 5) {
+          if (candidateHash &&
+              String(candidate.investigation_id || "") === String(item.investigation_id || "") &&
+              hashDistance(hash, candidateHash) <= 5) {
             group.push(candidate, ...(children.get(candidateId) || []));
             assigned.add(candidateId);
           }
@@ -258,7 +260,7 @@
           <div class="dc-attachment-body">
             <strong class="dc-attachment-title">${esc(name)}</strong>
             <time class="dc-attachment-date">${esc(formatDate(item.created_at))}</time>
-            <div class="dc-attachment-meta">${esc(item.media_type || "Тип не указан")} · ${formatSize(item.size_bytes)}<br>Источник: ${esc(item.source_tool || "Не указан")}</div>
+            <div class="dc-attachment-meta">${esc(item.media_type || "Тип не указан")} · ${formatSize(item.size_bytes)}<br>Источник: ${esc(item.source_tool || "Не указан")}<br>Расследование: ${esc(item.investigation_name || "Без расследования")}</div>
             <div class="dc-attachment-hash" title="SHA-256">${esc(item.sha256 || "SHA-256 не указан")}</div>
             ${related}
             <div class="dc-attachment-actions">
@@ -432,7 +434,7 @@
       const [overview, runs, attachments] = await Promise.all([
         api("/api/data-center/overview"),
         api("/api/history?limit=200&offset=0"),
-        api("/api/data-center/attachments?limit=500"),
+        api("/api/data-center/attachments?scope=all&limit=1000"),
       ]);
       state.overview = overview;
       state.runs = Array.isArray(runs) ? runs : [];
@@ -441,7 +443,7 @@
       state.cases = Array.isArray(overview.investigations) ? overview.investigations : [];
       state.attachments = Array.isArray(attachments.items) ? attachments.items : [];
       try {
-        const findings = await api("/api/intelligence/findings?limit=500");
+        const findings = await api("/api/data-center/findings?limit=1000");
         state.findings = Array.isArray(findings.items) ? findings.items : [];
       } catch (error) {
         state.findings = [];
