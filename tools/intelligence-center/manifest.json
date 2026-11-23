@@ -36,6 +36,10 @@
     "sensitive-data-redaction",
     "evidence-deduplication",
     "global-database-search",
-    "graph-node-search"
+    "graph-node-search",
+    "document-content-indexing",
+    "local-image-ocr",
+    "admin-database-console",
+    "sqlite-backup"
   ]
 }
