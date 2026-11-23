@@ -1334,6 +1334,19 @@ def api_admin_database_table(table_name):
         return jsonify({"error": "Не удалось прочитать записи таблицы."}), 500
 
 
+@app.route("/api/admin/database/reindex", methods=["POST"])
+def api_admin_database_reindex():
+    if request.remote_addr not in {"127.0.0.1", "::1"}:
+        return jsonify({"error": "Локальный доступ запрещён."}), 403
+    try:
+        from db.document_indexer import index_pending_attachments
+        result = index_pending_attachments(limit=500)
+        result["errors"] = sum(1 for item in result["results"] if item.get("status") == "error")
+        return jsonify({"success": True, **result})
+    except Exception:
+        app.logger.exception("Admin database reindex failed")
+        return jsonify({"error": "Не удалось запустить индексацию файлов."}), 500
+
 @app.route("/api/admin/database/backup", methods=["GET"])
 def api_admin_database_backup():
     if request.remote_addr not in {"127.0.0.1", "::1"}:
