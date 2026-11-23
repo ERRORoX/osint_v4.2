@@ -206,10 +206,15 @@ def get_person(person_id, investigation_id=None):
             "SELECT * FROM person_sources WHERE person_id=? ORDER BY id DESC", (person_id,)
         ).fetchall()]
         person["relationships"] = [dict(r) for r in conn.execute(
-            """SELECT r.*, p.full_name AS related_name FROM person_relationships r
-               JOIN people p ON p.id=r.related_person_id
+            """SELECT r.*, p.full_name AS related_name, 'outgoing' AS direction
+               FROM person_relationships r JOIN people p ON p.id=r.related_person_id
                WHERE r.person_id=? AND (? IS NULL OR r.investigation_id=?)
-               ORDER BY r.id DESC""", (person_id, investigation_id, investigation_id)
+               UNION ALL
+               SELECT r.*, p.full_name AS related_name, 'incoming' AS direction
+               FROM person_relationships r JOIN people p ON p.id=r.person_id
+               WHERE r.related_person_id=? AND (? IS NULL OR r.investigation_id=?)
+               ORDER BY id DESC""",
+            (person_id, investigation_id, investigation_id, person_id, investigation_id, investigation_id)
         ).fetchall()]
         return person
 
