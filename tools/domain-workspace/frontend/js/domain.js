@@ -587,8 +587,16 @@ function parseDomainSearchOutput(text) {
       const m = line.match(/^\s{2}([^:]+):\s*(.+)$/);
       if (m && whoisRows.length < 20) whoisRows.push({ key: m[1].trim(), value: m[2].trim() });
     }
+    if (inNicWhois) {
+      const heading = line.match(/^\s{2}\[([^\]]+)\]$/);
+      const field = line.match(/^\s{2}([^:]+):\s*(.*)$/);
+      if (heading) nicWhoisRows.push({ key: heading[1].trim(), value: "—" });
+      else if (field && !/^Источник$/i.test(field[1])) {
+        nicWhoisRows.push({ key: field[1].trim(), value: field[2].trim() || "Не опубликовано" });
+      }
+    }
   }
-  return { ip, dnsRows, whoisRows };
+  return { ip, dnsRows, whoisRows, nicWhoisRows };
 }
 
 function groupUrlsByHost(urls) {
