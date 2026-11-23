@@ -49,7 +49,8 @@ def _extract_pdf(data: bytes) -> tuple[str, str]:
     chunks = []
     used_ocr = False
     try:
-        for page in doc[:MAX_PDF_PAGES]:
+        for page_number in range(min(len(doc), MAX_PDF_PAGES)):
+            page = doc.load_page(page_number)
             text = page.get_text("text") or ""
             if len(text.strip()) < 25:
                 try:
