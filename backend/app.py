@@ -1285,6 +1285,80 @@ def api_intelligence_finding_item(finding_id):
         return jsonify({"error": str(exc)}), 404
 
 
+@app.route("/api/admin/database/overview", methods=["GET"])
+def api_admin_database_overview():
+    if request.remote_addr not in {"127.0.0.1", "::1"}:
+        return jsonify({"error": "Локальный доступ запрещён."}), 403
+    try:
+        with get_db() as conn:
+            tables = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()
+            items = []
+            for row in tables:
+                name = row["name"]
+                quoted = '"' + name.replace('"', '""') + '"'
+                count = conn.execute("SELECT COUNT(*) FROM " + quoted).fetchone()[0]
+                columns = conn.execute("PRAGMA table_info(" + quoted + ")").fetchall()
+                items.append({"name": name, "count": int(count), "columns": len(columns)})
+        size = os.path.getsize(DB_PATH) if os.path.isfile(DB_PATH) else 0
+        return jsonify({"success": True, "engine": "SQLite", "path": "data/osint_panel.db", "size_bytes": size, "tables": items, "table_count": len(items)})
+    except Exception:
+        app.logger.exception("Admin database overview failed")
+        return jsonify({"error": "Не удалось прочитать структуру базы."}), 500
+
+
+@app.route("/api/admin/database/table/<table_name>", methods=["GET"])
+def api_admin_database_table(table_name):
+    if request.remote_addr not in {"127.0.0.1", "::1"}:
+        return jsonify({"error": "Локальный доступ запрещён."}), 403
+    try:
+        limit = max(1, min(100, int(request.args.get("limit", 50))))
+        offset = max(0, int(request.args.get("offset", 0)))
+        with get_db() as conn:
+            allowed = {row["name"] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()}
+            if table_name not in allowed:
+                return jsonify({"error": "Таблица не найдена."}), 404
+            quoted = '"' + table_name.replace('"', '""') + '"'
+            raw_columns = conn.execute("PRAGMA table_info(" + quoted + ")").fetchall()
+            hidden = ("password", "passwd", "secret", "token", "authorization", "cookie", "cvv", "cvc", "pin", "privatekey")
+            columns = [row["name"] for row in raw_columns if not any(part in row["name"].casefold().replace("_", "") for part in hidden)]
+            total = int(conn.execute("SELECT COUNT(*) FROM " + quoted).fetchone()[0])
+            if not columns:
+                return jsonify({"success": True, "table": table_name, "columns": [], "rows": [], "total": total})
+            selected = ", ".join('"' + name.replace('"', '""') + '"' for name in columns)
+            rows = conn.execute("SELECT " + selected + " FROM " + quoted + " ORDER BY rowid DESC LIMIT ? OFFSET ?", (limit, offset)).fetchall()
+            from db.data_center_search import _safe_preview
+            output = [{key: _safe_preview(value) if isinstance(value, (dict, list, str)) else value for key, value in dict(row).items()} for row in rows]
+        return jsonify({"success": True, "table": table_name, "columns": columns, "rows": output, "total": total, "limit": limit, "offset": offset})
+    except Exception:
+        app.logger.exception("Admin database table read failed")
+        return jsonify({"error": "Не удалось прочитать записи таблицы."}), 500
+
+
+@app.route("/api/admin/database/backup", methods=["GET"])
+def api_admin_database_backup():
+    if request.remote_addr not in {"127.0.0.1", "::1"}:
+        return jsonify({"error": "Локальный доступ запрещён."}), 403
+    temp_path = None
+    try:
+        handle = tempfile.NamedTemporaryFile(prefix="osint-panel-backup-", suffix=".sqlite3", delete=False)
+        temp_path = handle.name
+        handle.close()
+        source = sqlite3.connect(DB_PATH)
+        destination = sqlite3.connect(temp_path)
+        try:
+            source.backup(destination)
+        finally:
+            destination.close()
+            source.close()
+        response = send_file(temp_path, as_attachment=True, download_name="osint_panel_backup.sqlite3", mimetype="application/vnd.sqlite3")
+        response.call_on_close(lambda: os.path.exists(temp_path) and os.unlink(temp_path))
+        return response
+    except Exception:
+        if temp_path and os.path.exists(temp_path):
+            os.unlink(temp_path)
+        app.logger.exception("Admin database backup failed")
+        return jsonify({"error": "Не удалось создать резервную копию."}), 500
+
 @app.route("/api/data-center/overview", methods=["GET"])
 def api_data_center_overview():
     """Read-only aggregate statistics for the local OSINT database."""
