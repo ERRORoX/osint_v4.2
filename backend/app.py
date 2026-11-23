@@ -1799,7 +1799,7 @@ def api_people_tags_list():
     active_id = list_investigations().get("active_id")
     with get_db() as conn:
         rows = conn.execute(
-            """SELECT t.*, COUNT(pt.person_id) AS people_count
+            """SELECT t.*, COUNT(p.id) AS people_count
                FROM person_tag_catalog t
                LEFT JOIN person_tags pt ON pt.tag_id=t.id
                LEFT JOIN people p ON p.id=pt.person_id AND p.investigation_id=?
