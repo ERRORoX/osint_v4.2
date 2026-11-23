@@ -70,6 +70,30 @@ button,input,textarea,select{font:inherit}
 @media(max-width:480px){.pd-profile-hero{grid-template-columns:1fr}.pd-avatar{width:100%;height:180px;max-width:220px}.pd-media-grid{grid-template-columns:1fr}}
 </style></head><body><header class="pd-header"><a href="/" style="color:#62b9f4;text-decoration:none;font-size:20px">⌂</a><div class="pd-brand"><strong><span style="color:#62b9f4">OSINT</span> БАЗА ЛЮДЕЙ</strong><small>Профили · идентификаторы · источники · связи</small></div><nav class="pd-nav"><a href="/">Главная</a><a class="active" href="/modules/people-database/">База людей</a></nav><div class="app-header-right"></div></header><main class="pd-wrap"><div id="root" class="pd-status">Загружаю профиль…</div></main>
 <script>(()=>{"use strict";const root=document.getElementById("root"),id=new URLSearchParams(location.search).get("id"),el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n},url=x=>x.attachment_id?"/api/data-center/attachments/"+encodeURIComponent(x.attachment_id)+"/download":"",image=x=>{const t=String(x.stored_media_type||"").toLowerCase(),k=(String(x.media_type||"")+" "+String(x.caption||"")).toLowerCase(),n=String(x.stored_original_name||x.original_name||"").toLowerCase();return t.startsWith("image/")||/photo|image|avatar|аватар|фото|изображение/.test(k)||/\.(png|jpe?g|gif|webp|bmp|avif|heic)$/.test(n)},video=x=>String(x.stored_media_type||"").toLowerCase().startsWith("video/")||/video/.test(String(x.media_type||"").toLowerCase())||/\.(mp4|webm|mov|m4v|avi)$/i.test(x.original_name||"");function section(title,items,render){const s=el("section","pd-panel pd-profile-section");s.append(el("h2","",title));const list=el("div","pd-side-stack");if(!items?.length)list.append(el("div","pd-empty","Нет данных"));else items.forEach(x=>list.append(render(x)));s.append(list);return s}function field(k,v){if(v==null||v==="")return null;const d=el("div","pd-detail-item");d.append(el("small","",k),el("strong","",String(v)));return d}function linkify(host,text){const re=/(https?:\/\/[^\s<>"']+)/g,s=String(text||"");let last=0,m;while((m=re.exec(s))){host.append(document.createTextNode(s.slice(last,m.index)));const a=el("a","",m[0]);a.href=m[0];a.target="_blank";a.rel="noopener noreferrer";host.append(a);last=re.lastIndex}host.append(document.createTextNode(s.slice(last)))}function render(p){
+ function detectSocialRecord(x){
+  const raw=String(x.text||x.raw_text||"").trim();
+  const category=String(x.category||"").toLowerCase();
+  const hay=(category+" "+raw).toLowerCase();
+  const rules=[
+   ["Telegram",/(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/([a-z0-9_]{3,})/i],
+   ["Instagram",/(?:https?:\/\/)?(?:www\.)?instagram\.com\/([a-z0-9._]+)/i],
+   ["VK",/(?:https?:\/\/)?(?:www\.)?(?:vk\.com|vkontakte\.ru)\/([a-z0-9_.]+)/i],
+   ["Facebook",/(?:https?:\/\/)?(?:www\.)?facebook\.com\/([a-z0-9.]+)/i],
+   ["TikTok",/(?:https?:\/\/)?(?:www\.)?tiktok\.com\/@?([a-z0-9._]+)/i],
+   ["YouTube",/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:@|channel\/|user\/)|youtu\.be\/)([a-z0-9_-]+)/i],
+   ["X",/(?:https?:\/\/)?(?:www\.)?(?:x\.com|twitter\.com)\/([a-z0-9_]+)/i],
+   ["Одноклассники",/(?:https?:\/\/)?(?:www\.)?ok\.ru\/([a-z0-9._]+)/i]
+  ];
+  for(const [platform,re] of rules){const m=raw.match(re);if(m){let u=m[0];if(!/^https?:\/\//i.test(u))u="https://"+u;return {platform,title:m[1],url:u,extra:[raw,x.record_date].filter(Boolean).join(" · "),raw}}}
+  const handle=raw.match(/(?:telegram|телеграм)\s*[:：]?\s*@([a-z0-9_]{3,})/i);
+  if(handle)return {platform:"Telegram",title:"@"+handle[1],url:"https://t.me/"+handle[1],extra:[raw,x.record_date].filter(Boolean).join(" · "),raw};
+  if(/(?:telegram|телеграм)/i.test(category+" "+raw)){
+   const at=raw.match(/@([a-z0-9_]{3,})/i);
+   if(at)return {platform:"Telegram",title:"@"+at[1],url:"https://t.me/"+at[1],extra:[raw,x.record_date].filter(Boolean).join(" · "),raw};
+  }
+  return null;
+ }
+
  root.className="pd-profile-page";root.replaceChildren();
  const files=p.media||[],photos=files.filter(x=>image(x)&&url(x));
  const avatar=photos.find(x=>/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")))||photos[0];
@@ -104,7 +128,9 @@ button,input,textarea,select{font:inherit}
   if(x.confidence)d.append(el("small","","Достоверность: "+x.confidence));
   if(x.source_url){const a=el("a","","Источник ↗");a.href=x.source_url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}return d
  }));
- left.append(section("Записи и заметки",p.records||[],x=>{const d=el("div","pd-source");linkify(d,x.text||x.raw_text||"");if(x.category||x.record_date)d.append(el("small","",[x.category,x.record_date,x.record_time].filter(Boolean).join(" · ")));return d}));
+ const socialFromRecords=(p.records||[]).map(x=>({record:x,profile:detectSocialRecord(x)})).filter(x=>x.profile);
+ const ordinaryRecords=(p.records||[]).filter(x=>!detectSocialRecord(x));
+ left.append(section("Записи и заметки",ordinaryRecords,x=>{const d=el("div","pd-source");linkify(d,x.text||x.raw_text||"");if(x.category||x.record_date)d.append(el("small","",[x.category,x.record_date,x.record_time].filter(Boolean).join(" · ")));return d}));
  left.append(section("Связи",p.relationships||[],x=>{const d=el("div","pd-source pd-data-row");d.append(el("strong","",x.related_name||"Связанный профиль"),el("small","",[x.relationship_type,x.notes].filter(Boolean).join(" · ")));return d}));
  const media=el("section","pd-panel pd-profile-section"),mh=el("div","pd-panel-head");mh.append(el("h2","","Фотографии, видео и файлы"),el("span","pd-count-badge",String(files.length)));media.append(mh);
  const mg=el("div","pd-media-grid");
@@ -115,7 +141,10 @@ button,input,textarea,select{font:inherit}
   else if(u&&["audio","voice"].includes(String(x.media_type||"").toLowerCase())){const au=el("audio");au.src=u;au.controls=true;d.append(au)}
   d.append(el("p","",name));if(u){const a=el("a","","Открыть / скачать ↗");a.href=u;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}mg.append(d)
  });media.append(mg);right.append(media);
- right.append(section("Профили в социальных сетях",p.social_profiles||[],x=>{const d=el("div","pd-source pd-data-row");d.append(el("strong","",[x.platform,x.title].filter(Boolean).join(" · ")||"Профиль"));if(x.url){const a=el("a","","Открыть профиль ↗");a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}if(x.extra)d.append(el("small","",x.extra));return d}));
+ const allSocial=[...(p.social_profiles||[]),...socialFromRecords.map(x=>x.profile)];
+ const seenSocial=new Set();
+ const uniqueSocial=allSocial.filter(x=>{const key=[x.platform,x.url,x.title].join("|").toLowerCase();if(seenSocial.has(key))return false;seenSocial.add(key);return true});
+ right.append(section("Профили в социальных сетях",uniqueSocial,x=>{const d=el("div","pd-source pd-data-row");d.append(el("strong","",[x.platform,x.title].filter(Boolean).join(" · ")||"Профиль"));if(x.url){const a=el("a","","Открыть профиль ↗");a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}if(x.extra||x.raw)d.append(el("small","",x.extra||x.raw));return d}));
  right.append(section("Псевдонимы",p.aliases||[],x=>el("div","pd-source",x.alias||"—")));
  layout.append(left,right);root.append(layout)
 }
