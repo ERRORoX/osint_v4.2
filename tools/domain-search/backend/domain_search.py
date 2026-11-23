@@ -326,7 +326,11 @@ class DomainSearch:
         lines.append("")
 
         progress("WHOIS NIC.TJ...")
-        nic_whois = _nic_tj_whois(domain)
+        nic_whois = (
+            _nic_tj_whois(domain)
+            if domain.lower().endswith(".tj")
+            else {"success": False, "message": "Специальный поиск NIC.TJ применяется только к доменам .tj", "rows": [], "source_url": "https://www.nic.tj/whois.html"}
+        )
         lines.append("=== NIC.TJ WHOIS ===")
         if nic_whois.get("rows"):
             for row in nic_whois["rows"]:
