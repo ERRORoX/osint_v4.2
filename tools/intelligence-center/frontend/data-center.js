@@ -76,6 +76,7 @@
 
     const active = state.overview?.active_investigation;
     $("dc-active-case").textContent = active ? active.name : "Нет активного расследования";
+    $("dc-active-case-name").textContent = active ? active.name : "Нет активного расследования";
     $("dc-active-meta").textContent = active
       ? `Обновлено: ${formatDate(active.updated_at)} · Узлов: ${formatNumber(active.node_count)} · Связей: ${formatNumber(active.edge_count)}`
       : "Создайте расследование, чтобы группировать результаты.";
@@ -232,6 +233,7 @@
   );
   $("dc-refresh").addEventListener("click", load);
   $("dc-create-case").addEventListener("click", createCase);
+  $("dc-create-case-secondary").addEventListener("click", createCase);
   $("dc-query").addEventListener("input", (event) => {
     state.query = event.target.value;
     renderRuns();
