@@ -1096,6 +1096,34 @@ async function graphWire(){
   ];
   metrics.forEach(([label,value,kind])=>{const card=document.createElement("div");card.className="graph-change-metric is-"+kind;const number=document.createElement("strong");number.textContent=String(value);const caption=document.createElement("small");caption.textContent=label;card.append(number,caption);summary.append(card);});
   compareResults.append(summary);
+  const operations = Array.isArray(result.operations) ? result.operations : [];
+  const operationSection = document.createElement("div");
+  operationSection.className = "graph-change-section graph-change-operations";
+  const operationHeading = document.createElement("strong");
+  operationHeading.textContent = "ЗАПУСКИ ИНСТРУМЕНТОВ МЕЖДУ СНИМКАМИ · " + operations.length;
+  operationSection.append(operationHeading);
+  if (!operations.length) {
+   const empty = document.createElement("p");
+   empty.className = "graph-change-empty";
+   empty.textContent = "В этом интервале нет запусков, связанных с текущим расследованием.";
+   operationSection.append(empty);
+  } else {
+   const operationList = document.createElement("ul");
+   operations.forEach(operation => {
+    const item = document.createElement("li");
+    const status = operation.status === "success" ? "успешно" : operation.status === "error" ? "ошибка" : "статус неизвестен";
+    const metrics = [];
+    if (Number.isFinite(Number(operation.duration_ms))) metrics.push((Number(operation.duration_ms) / 1000).toFixed(1) + " с");
+    if (operation.unique_urls != null) metrics.push(operation.unique_urls + " URL");
+    if (operation.unique_hosts != null) metrics.push(operation.unique_hosts + " хостов");
+    item.textContent = (operation.tool_id || "Инструмент") + " · " + status +
+     " · " + new Date(operation.created_at).toLocaleString("ru-RU") +
+     (metrics.length ? " · " + metrics.join(" · ") : "");
+    operationList.append(item);
+   });
+   operationSection.append(operationList);
+  }
+  compareResults.append(operationSection);
   const sections=[
    ["Новые узлы",result.nodes.added,item=>item.label||item.id],
    ["Исчезнувшие узлы",result.nodes.removed,item=>item.label||item.id],
