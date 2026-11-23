@@ -1,35 +1,104 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d15"><title>Intelligence Center — OSINT Panel</title><link rel="stylesheet" href="/css/tool-bundle/hub.css"><link rel="stylesheet" href="/css/panel-41.css?v=4.2.0"><style>
-:root{color-scheme:dark;--ic-bg:#080e17;--ic-panel:#101b29;--ic-line:#26394d;--ic-muted:#91a5b9;--ic-blue:#65c5ff}.ic-wrap{width:min(1440px,calc(100% - 32px));margin:26px auto 60px;color:#e8f2fc}.ic-hero,.ic-panel{border:1px solid var(--ic-line);border-radius:15px;background:linear-gradient(145deg,#142337,#0b131e)}.ic-hero{padding:26px}.ic-kicker{font:700 .68rem ui-monospace,monospace;letter-spacing:.16em;color:var(--ic-blue)}h1{font-size:clamp(1.7rem,4vw,2.5rem);margin:10px 0 6px}.ic-sub,.ic-muted{color:var(--ic-muted);font-size:.82rem;line-height:1.6}.ic-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.ic-stat{min-width:120px;padding:11px 14px;border:1px solid var(--ic-line);border-radius:10px;background:#091421}.ic-stat b{display:block;font-size:1.35rem}.ic-stat span{font-size:.68rem;color:var(--ic-muted)}.ic-toolbar{display:grid;grid-template-columns:minmax(180px,1fr) 190px auto auto;gap:9px;margin:15px 0}.ic-input,.ic-select{min-width:0;padding:12px 13px;border:1px solid #344d65;border-radius:9px;background:#091421;color:#e8f2fc}.ic-btn{padding:11px 15px;border:1px solid #477da2;border-radius:9px;background:#123b58;color:#e8f6ff;font-weight:700;cursor:pointer}.ic-btn.secondary{background:#101d2b;border-color:#33485c}.ic-list{display:grid;gap:9px}.ic-item{padding:15px;border:1px solid var(--ic-line);border-radius:11px;background:#0d1825;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}.ic-item h3{margin:0 0 7px;font-size:.95rem;overflow-wrap:anywhere}.ic-value{font: .82rem ui-monospace,monospace;color:#a9dfff;overflow-wrap:anywhere}.ic-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;color:var(--ic-muted);font-size:.68rem}.ic-tag{padding:4px 7px;border:1px solid #30475d;border-radius:6px}.ic-item p{margin:8px 0 0;color:#a8b9ca;font-size:.78rem;line-height:1.5}.ic-item a{color:#7bcfff}.ic-delete{align-self:start;background:#251923;border:1px solid #633c4a;color:#ffc5d1;border-radius:7px;padding:7px 9px;cursor:pointer}.ic-empty{padding:34px;text-align:center;border:1px dashed #34485d;border-radius:12px;color:var(--ic-muted)}.ic-status{min-height:22px;color:var(--ic-muted);font-size:.76rem;margin:8px 0}.ic-status[data-state=error]{color:#ff9aa9}@media(max-width:720px){.ic-wrap{width:calc(100% - 18px);margin:10px auto 35px}.ic-toolbar{grid-template-columns:1fr 1fr}.ic-toolbar .ic-input{grid-column:1/-1}.ic-item{grid-template-columns:1fr}.ic-delete{justify-self:start}.ic-hero{padding:19px}}
-</style>  <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
-<link rel="stylesheet" href="/css/geohunter-header.css?v=1.2.0">
-<style>
-/* Compact GeoHunter header scale */
-.workspace-geohunter-header,.module-geohunter-header{min-height:76px;padding:9px clamp(16px,2vw,26px);gap:14px}
-.workspace-heading strong,.module-geohunter-title strong{font-size:clamp(1rem,1.8vw,1.2rem);line-height:1.15;letter-spacing:.055em}
-.workspace-heading small,.module-geohunter-title small{font-size:9px;line-height:1.35;letter-spacing:.025em}
-.workspace-home,.module-geohunter-home{width:34px;height:34px;flex-basis:34px}
-.workspace-home svg,.module-geohunter-home svg{width:31px;height:31px}
-.workspace-header-actions,.module-geohunter-actions{gap:9px}
-.workspace-header-status,.module-geohunter-actions .app-header-system{font-size:8px}
-.workspace-geohunter-header .app-header-user-btn,.module-geohunter-header .app-header-user-btn{min-height:36px;padding:5px 9px}
-.workspace-geohunter-header .app-header-user-icon,.module-geohunter-header .app-header-user-icon{width:27px;height:27px}
-@media(max-width:640px){
- .workspace-geohunter-header,.module-geohunter-header{min-height:66px;padding:8px 12px;gap:9px}
- .workspace-home,.module-geohunter-home{width:30px;height:30px;flex-basis:30px}
- .workspace-home svg,.module-geohunter-home svg{width:27px;height:27px}
- .workspace-heading strong,.module-geohunter-title strong{font-size:1rem}
- .workspace-heading small,.module-geohunter-title small{font-size:8px}
-}
-</style>
-</head><body><header class="workspace-geohunter-header">
-  <a class="workspace-home" href="/" aria-label="На главную"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a>
-  <div class="workspace-heading"><strong><span>INTELLIGENCE</span> <span style="color:#7f8b89">CENTER</span></strong><small>Единая база находок · Источники · Фильтры · Экспорт</small></div>
-  <div class="workspace-header-actions app-header-right"></div>
- </header>
-<main class="ic-wrap">
-<section class="ic-hero"><div class="ic-kicker">INVESTIGATION INTELLIGENCE / 01</div><h1>Центр <span style="color:var(--ic-blue)">разведданных</span></h1><div class="ic-sub">Единая лента нормализованных находок из подключённых модулей. Данные изолированы в рамках активного расследования; источник и время наблюдения сохраняются.</div><div class="ic-stats"><div class="ic-stat"><b id="ic-count">—</b><span>Найдено записей</span></div><div class="ic-stat"><b id="ic-sources">—</b><span>Источников / модулей</span></div><div class="ic-stat"><b id="ic-entities">—</b><span>Типов сущностей</span></div></div></section>
-<div class="ic-toolbar"><input class="ic-input" id="ic-query" type="search" placeholder="Поиск по значению, описанию, источнику…"><select class="ic-select" id="ic-module"><option value="">Все модули</option></select><button class="ic-btn" id="ic-refresh">Обновить</button><button class="ic-btn secondary" id="ic-export">Экспорт JSON</button></div>
-<div class="ic-status" id="ic-status" role="status">Загрузка данных…</div><section class="ic-list" id="ic-list"><div class="ic-empty">Загрузка находок активного расследования…</div></section>
-</main><script src="/modules/intelligence-center/page.js?v=1"></script>  <script defer src="/js/shared-profile.js?v=1.0.0"></script>
-</body></html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#070b12">
+  <title>OSINT Data Center — OSINT Panel</title>
+  <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
+  <link rel="stylesheet" href="/css/geohunter-header.css?v=1.2.0">
+  <style>
+    :root{color-scheme:dark;--dc-bg:#070b12;--dc-panel:#0d1521;--dc-panel2:#101d2b;--dc-line:#24364a;--dc-muted:#91a4b8;--dc-text:#e7eef7;--dc-blue:#62b9f4;--dc-green:#67d5a0;--dc-red:#ef8795}
+    *{box-sizing:border-box}body{margin:0;background:var(--dc-bg);color:var(--dc-text);font:14px/1.5 Inter,system-ui,sans-serif}
+    .dc-header{min-height:68px;padding:10px clamp(16px,3vw,34px);display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--dc-line);background:#0a111b}
+    .dc-home{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--dc-line);border-radius:9px;color:var(--dc-blue)}
+    .dc-home svg{width:20px;height:20px}.dc-brand{min-width:0}.dc-brand strong{display:block;font:700 14px/1.2 ui-monospace,monospace;letter-spacing:.1em}.dc-brand small{display:block;color:var(--dc-muted);font-size:10px;margin-top:3px}.dc-header-right{margin-left:auto}
+    .dc-wrap{width:min(1440px,calc(100% - 36px));margin:24px auto 60px}
+    .dc-hero{padding:20px 22px;border:1px solid var(--dc-line);border-radius:13px;background:linear-gradient(135deg,#112338,#0b131e 72%)}
+    .dc-kicker{font:700 10px ui-monospace,monospace;letter-spacing:.15em;color:var(--dc-blue)}.dc-hero h1{margin:7px 0 5px;font-size:clamp(22px,3vw,30px);line-height:1.2}.dc-hero p{margin:0;max-width:850px;color:var(--dc-muted);font-size:12px}
+    .dc-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:13px;color:#a8bdd0;font-size:10px}.dc-meta span{padding:4px 8px;border:1px solid #2b4055;border-radius:6px;background:#0b1724}
+    .dc-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin:13px 0}
+    .dc-stat{padding:12px 13px;border:1px solid var(--dc-line);border-radius:10px;background:var(--dc-panel)}.dc-stat span{display:block;color:var(--dc-muted);font:700 9px ui-monospace,monospace;letter-spacing:.08em}.dc-stat strong{display:block;margin-top:5px;font-size:21px;font-weight:650;overflow-wrap:anywhere}
+    .dc-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:13px 0}.dc-tabs{display:flex;gap:6px;flex-wrap:wrap}.dc-tab,.dc-btn{border:1px solid #2c435a;border-radius:8px;padding:9px 12px;background:#0e1926;color:#cbd9e7;font-size:11px;cursor:pointer}.dc-tab.is-active,.dc-btn.primary{background:#123a59;border-color:#3b80ad;color:#eaf7ff}.dc-btn.secondary{background:#0d1722}.dc-btn:hover,.dc-tab:hover{border-color:#5a91ba}.dc-spacer{flex:1}
+    .dc-search{width:min(360px,100%);padding:10px 12px;border:1px solid #2c435a;border-radius:8px;background:#09131e;color:var(--dc-text);outline:none}.dc-search:focus{border-color:var(--dc-blue)}
+    .dc-status{min-height:22px;margin:7px 0;color:var(--dc-muted);font-size:11px}.dc-status[data-state=error]{color:var(--dc-red)}
+    .dc-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr);gap:12px}.dc-panel{min-width:0;padding:15px;border:1px solid var(--dc-line);border-radius:11px;background:var(--dc-panel)}.dc-panel h2{margin:0 0 12px;font-size:13px}.dc-panel-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px}.dc-panel-head h2{margin:0}.dc-muted{color:var(--dc-muted);font-size:10px}
+    .dc-recent-row{display:grid;grid-template-columns:minmax(0,1fr) auto 8px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #1c2b3a;font-size:11px}.dc-recent-row:last-child{border-bottom:0}.dc-recent-row small{color:var(--dc-muted);font-size:10px}.dc-dot{width:7px;height:7px;border-radius:50%;background:#8796a6}.dc-dot.good{background:var(--dc-green)}.dc-dot.bad{background:var(--dc-red)}
+    .dc-case-list,.dc-list{display:grid;gap:8px}.dc-case,.dc-record{padding:12px;border:1px solid #23364a;border-radius:9px;background:#0a131e;min-width:0}.dc-case{display:flex;justify-content:space-between;align-items:center;gap:12px}.dc-case.active{border-color:#367ca7}.dc-case strong{display:block;font-size:12px}.dc-case small{display:block;color:var(--dc-muted);font-size:10px;margin-top:3px}.dc-case-actions{flex-shrink:0}.dc-record-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.dc-record-head strong{font-size:12px;overflow-wrap:anywhere}.dc-record-head time{color:var(--dc-muted);font-size:10px;white-space:nowrap}.dc-pill{display:inline-block;margin-left:7px;padding:2px 6px;border:1px solid #35475b;border-radius:5px;color:#b5c4d2;font-size:9px}.dc-pill.good{color:var(--dc-green);border-color:#286349}.dc-pill.bad{color:var(--dc-red);border-color:#6b3943}.dc-record-meta{margin-top:6px;color:var(--dc-muted);font-size:10px;overflow-wrap:anywhere}.dc-value{margin-top:8px;color:#9ed8ff;font:11px ui-monospace,monospace;overflow-wrap:anywhere}.dc-record p{color:#b4c4d4;font-size:11px}.dc-record a{display:inline-block;margin-top:8px;color:var(--dc-blue);font-size:10px}.dc-record details{margin-top:10px;border-top:1px solid #203144;padding-top:8px}.dc-record summary{cursor:pointer;color:#a9c4dc;font-size:10px}.dc-record h4{margin:10px 0 4px;color:#91a8bd;font:700 9px ui-monospace,monospace;letter-spacing:.08em}.dc-record pre{max-height:360px;overflow:auto;padding:10px;border:1px solid #203144;border-radius:7px;background:#060d15;color:#c4d5e5;font:10px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+    .dc-empty{padding:26px;text-align:center;border:1px dashed #2a3d51;border-radius:9px;color:var(--dc-muted);font-size:11px}.dc-empty.compact{padding:12px}.dc-count{color:var(--dc-muted);font-size:10px}
+    .dc-notice{margin-top:13px;padding:11px 13px;border:1px solid #5b4b2c;border-radius:9px;background:#1b1710;color:#cdbd9b;font-size:10px;line-height:1.55}
+    [hidden]{display:none!important}
+    @media(max-width:980px){.dc-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.dc-grid{grid-template-columns:1fr}}
+    @media(max-width:600px){.dc-wrap{width:calc(100% - 18px);margin:12px auto 35px}.dc-hero{padding:16px}.dc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-toolbar{align-items:stretch}.dc-search{width:100%;order:3}.dc-spacer{display:none}.dc-record-head{display:block}.dc-record-head time{display:block;margin-top:4px}.dc-case{align-items:flex-start}.dc-header{padding:9px 12px}.dc-brand small{font-size:9px}}
+  </style>
+</head>
+<body>
+  <header class="dc-header">
+    <a class="dc-home" href="/" aria-label="На главную"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg></a>
+    <div class="dc-brand"><strong><span style="color:#62b9f4">OSINT</span> DATA CENTER</strong><small>Центральное хранилище расследований и результатов</small></div>
+    <div class="dc-header-right app-header-right"></div>
+  </header>
+
+  <main class="dc-wrap">
+    <section class="dc-hero">
+      <div class="dc-kicker">LOCAL INTELLIGENCE STORAGE / DATABASE</div>
+      <h1>База данных расследований</h1>
+      <p>Единое локальное хранилище запусков инструментов, исходных параметров, ответов, находок, источников и связей между объектами.</p>
+      <div class="dc-meta"><span id="dc-db-meta">SQLite · локальное хранилище</span><span id="dc-active-case">Загрузка активного расследования…</span></div>
+    </section>
+
+    <section class="dc-stats" id="dc-stats" aria-live="polite">
+      <article class="dc-stat"><span>ЗАПУСКИ</span><strong>—</strong></article>
+      <article class="dc-stat"><span>РАССЛЕДОВАНИЯ</span><strong>—</strong></article>
+      <article class="dc-stat"><span>НАХОДКИ</span><strong>—</strong></article>
+      <article class="dc-stat"><span>УЗЛЫ ГРАФА</span><strong>—</strong></article>
+      <article class="dc-stat"><span>МАТЕРИАЛЫ</span><strong>—</strong></article>
+      <article class="dc-stat"><span>РАЗМЕР БД</span><strong>—</strong></article>
+    </section>
+
+    <div class="dc-toolbar">
+      <nav class="dc-tabs" aria-label="Разделы базы данных">
+        <button class="dc-tab is-active" data-dc-tab="overview" type="button">Обзор</button>
+        <button class="dc-tab" data-dc-tab="runs" type="button">История поисков</button>
+        <button class="dc-tab" data-dc-tab="findings" type="button">Найденные данные</button>
+        <button class="dc-tab" data-dc-tab="cases" type="button">Расследования</button>
+      </nav>
+      <span class="dc-spacer"></span>
+      <input class="dc-search" id="dc-query" type="search" placeholder="Поиск по сохранённым запросам и находкам…">
+      <button class="dc-btn secondary" id="dc-refresh" type="button">Обновить</button>
+      <button class="dc-btn primary" id="dc-export" type="button">Экспорт JSON</button>
+    </div>
+    <div class="dc-status" id="dc-status" role="status">Подключение к базе…</div>
+
+    <section data-dc-panel="overview">
+      <div class="dc-grid">
+        <article class="dc-panel">
+          <div class="dc-panel-head"><h2>Последние поиски</h2><span class="dc-count">До 6 записей</span></div>
+          <div id="dc-recent"><div class="dc-empty compact">Загрузка…</div></div>
+        </article>
+        <article class="dc-panel">
+          <div class="dc-panel-head"><h2>Активное расследование</h2><button class="dc-btn secondary" id="dc-create-case" type="button">＋ Создать</button></div>
+          <strong id="dc-active-case" style="font-size:13px">Загрузка…</strong>
+          <p class="dc-muted" id="dc-active-meta">Получение информации…</p>
+          <p class="dc-muted">Новые результаты поддерживаемых модулей привязываются к расследованию, которое было активно в момент запуска.</p>
+        </article>
+      </div>
+      <div class="dc-notice">Приватность и безопасность: сохраняйте только данные, которые вы вправе собирать и обрабатывать. Не храните CVV/CVC, PIN-коды, пароли, полные реквизиты платёжных карт или закрытые учётные данные. Совпадение имени, телефона или фотографии само по себе не подтверждает личность.</div>
+    </section>
+
+    <section data-dc-panel="runs" hidden>
+      <div class="dc-panel"><div class="dc-panel-head"><h2>История поисков и ответов инструментов</h2><span class="dc-count" id="dc-run-count">—</span></div><div class="dc-list" id="dc-runs"><div class="dc-empty">Загрузка истории…</div></div></div>
+    </section>
+
+    <section data-dc-panel="findings" hidden>
+      <div class="dc-panel"><div class="dc-panel-head"><h2>Нормализованные находки</h2><span class="dc-count" id="dc-finding-count">—</span></div><div class="dc-list" id="dc-findings"><div class="dc-empty">Загрузка находок…</div></div></div>
+    </section>
+
+    <section data-dc-panel="cases" hidden>
+      <div class="dc-panel"><div class="dc-panel-head"><h2>Все расследования</h2><button class="dc-btn primary" id="dc-create-case" type="button">＋ Создать расследование</button></div><div class="dc-case-list" id="dc-cases"><div class="dc-empty">Загрузка…</div></div></div>
+    </section>
+  </main>
+  <script src="/modules/intelligence-center/data-center.js?v=1.0.0"></script>
+  <script defer src="/js/shared-profile.js?v=1.0.0"></script>
+</body>
+</html>
