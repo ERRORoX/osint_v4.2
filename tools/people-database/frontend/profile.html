@@ -120,9 +120,17 @@ button,input,textarea,select{font:inherit}
  const layout=el("div","pd-profile-columns"),left=el("div","pd-profile-column"),right=el("div","pd-profile-column");
  const info=el("section","pd-panel pd-profile-section");
  const infoHead=el("div","pd-panel-head");infoHead.append(el("h2","","Основная информация"));info.append(infoHead);
- const grid=el("div","pd-detail-grid");
- [["Дата рождения",p.birth_date],["Возраст",p.age],["Телефон",p.phone],["Email",p.email],["Оператор",p.operator],["Регион",p.region],["Страна",p.country],["Город",p.city],["Адрес",p.address],["Банк",p.bank],["Дополнительная информация",p.notes||p.legacy_max],["Создано",p.created_at]].forEach(([k,v])=>{const f=field(k,v);if(f)grid.append(f)});
- if(!grid.children.length)grid.append(el("div","pd-empty","Основные сведения пока не заполнены"));info.append(grid);left.append(info);
+ const grid=el("div","pd-info-table");
+ const infoColumns=[
+  [["Дата рождения",p.birth_date],["Возраст",p.age],["Телефон",p.phone],["Email",p.email],["Оператор",p.operator]],
+  [["Регион",p.region],["Страна",p.country],["Город",p.city],["Адрес",p.address],["Банк",p.bank],["Дополнительная информация",p.notes||p.legacy_max]]
+ ];
+ let infoCount=0;
+ infoColumns.forEach((entries,index)=>{const col=el("div","pd-info-column");entries.forEach(([k,v])=>{if(v===null||v===undefined||v==="")return;infoCount++;const row=el("div","pd-info-row");row.append(el("span","pd-info-label",k),el("strong","pd-info-value",String(v)));col.append(row)});grid.append(col)});
+ if(!infoCount)grid.append(el("div","pd-empty","Основные сведения пока не заполнены"));
+ info.append(grid);
+ if(p.created_at){const created=el("div","pd-info-created");created.append(el("span","pd-info-label","Создано"),el("strong","pd-info-value",String(p.created_at)));info.append(created)}
+ left.append(info);
  left.append(section("Идентификаторы и контакты",[...(p.identifiers||[]),...(p.extra_phones||[]).map(x=>({kind:x.label||"Дополнительный телефон",value:x.phone}))],x=>{
   const d=el("div","pd-source pd-data-row");d.append(el("strong","",((x.kind||"Контакт")+": "+(x.value||"—"))));
   if(x.confidence)d.append(el("small","","Достоверность: "+x.confidence));
@@ -186,4 +194,17 @@ async function start(){if(!id||!/^\d+$/.test(id)){root.textContent="Не ука�
 .pd-empty{padding:18px 12px}
 @media(max-width:900px){.pd-profile-hero{grid-template-columns:130px minmax(0,1fr)}.pd-avatar{width:130px;height:150px}.pd-hero-side{grid-column:1/-1;min-height:65px;flex-direction:row;gap:12px}.pd-hero-side strong{margin:0}.pd-profile-columns{grid-template-columns:1fr}}
 @media(max-width:560px){.pd-profile-top{align-items:flex-start!important;flex-direction:column!important}.pd-profile-hero{grid-template-columns:1fr;padding:12px!important}.pd-avatar{width:100%;max-width:220px;height:190px}.pd-detail-grid{grid-template-columns:1fr}.pd-media-grid{grid-template-columns:1fr 1fr}.pd-data-row{align-items:flex-start;flex-direction:column;gap:4px}}
+</style>
+<style>
+/* Основная информация: двухколоночная таблица строк, как в макете профиля */
+.pd-info-table{display:grid;grid-template-columns:1fr 1.15fr;gap:0;margin-top:2px}
+.pd-info-column{min-width:0;padding:0 17px}
+.pd-info-column:first-child{padding-left:2px}
+.pd-info-column+ .pd-info-column{border-left:1px solid #1d3852}
+.pd-info-row{display:grid;grid-template-columns:minmax(112px,42%) minmax(0,1fr);gap:12px;align-items:start;padding:9px 0;border-bottom:1px solid #172d42;min-height:39px}
+.pd-info-row:last-child{border-bottom:0}
+.pd-info-label{color:#9bb6ce;font-size:11px}
+.pd-info-value{color:#e5eef8;font-size:12px;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}
+.pd-info-created{display:flex;align-items:flex-start;gap:16px;padding:11px 2px 0;margin-top:9px;border-top:1px solid #1d3852}
+@media(max-width:680px){.pd-info-table{grid-template-columns:1fr}.pd-info-column{padding:0 2px}.pd-info-column+ .pd-info-column{border-left:0;border-top:1px solid #1d3852;padding-top:5px}.pd-info-row{grid-template-columns:minmax(105px,38%) minmax(0,1fr)}}
 </style>
