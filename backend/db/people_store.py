@@ -309,6 +309,15 @@ def update_person(person_id, data, investigation_id=None):
         cur = conn.execute(sql, values)
         if not cur.rowcount:
             return None
+        for kind, field in (("phone", "phone"), ("email", "email")):
+            if field in data and _clean(data[field], 500):
+                value = _clean(data[field], 500)
+                conn.execute(
+                    """INSERT OR IGNORE INTO person_identifiers
+                       (person_id, kind, value, normalized_value, confidence)
+                       VALUES (?, ?, ?, ?, 'unverified')""",
+                    (int(person_id), kind, value, _normalize(kind, value)),
+                )
     return get_person(person_id, investigation_id)
 
 
