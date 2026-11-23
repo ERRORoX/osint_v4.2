@@ -1336,8 +1336,8 @@ def api_admin_database_table(table_name):
                     except (TypeError, ValueError):
                         pass
                 value = str(value)
-                value = re.sub(r"(?i)(password|passwd|secret|token|api[_-]?key|authorization)\\s*[:=]\\s*[^\\s,;]+", r"\\1=[REDACTED]", value)
-                value = re.sub(r"(?<!\\d)(?:\\d[ -]?){12,18}\\d(?!\\d)", "[MASKED_PAYMENT_NUMBER]", value)
+                value = re.sub(r"(?i)(password|passwd|secret|token|api[_-]?key|authorization)\s*[:=]\s*[^\s,;]+", r"\1=[REDACTED]", value)
+                value = re.sub(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)", "[MASKED_PAYMENT_NUMBER]", value)
                 return value[:5000]
             output = [{key: safe_admin_value(key, value) for key, value in dict(row).items()} for row in rows]
         return jsonify({"success": True, "table": table_name, "columns": columns, "rows": output, "total": total, "limit": limit, "offset": offset})
