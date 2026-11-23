@@ -12,6 +12,9 @@
     cases: [],
     activeTab: "overview",
     query: "",
+    searchResults: [],
+    searchTotals: null,
+    searchLoading: false,
     loading: false,
   };
 
@@ -184,6 +187,59 @@
     $("dc-finding-count").textContent = `Показано ${items.length} из ${state.findings.length}`;
   }
 
+  function renderSearchResults() {
+    const results = state.searchResults || [];
+    const totals = state.searchTotals || {};
+    $("dc-search-count").textContent = "Найдено: " + formatNumber(results.length);
+    $("dc-search-summary").innerHTML =
+      '<span class="dc-search-chip">История: ' + formatNumber(totals.runs) + '</span>' +
+      '<span class="dc-search-chip">Находки: ' + formatNumber(totals.findings) + '</span>' +
+      '<span class="dc-search-chip">Файлы: ' + formatNumber(totals.attachments) + '</span>' +
+      '<span class="dc-search-chip">Расследования: ' + formatNumber(totals.investigations) + '</span>' +
+      '<span class="dc-search-chip">Узлы графа: ' + formatNumber(totals.graph_nodes) + '</span>';
+    $("dc-search-results").innerHTML = results.length ? results.map((item) => {
+      const matches = (item.matches || []).map((match) =>
+        '<div class="dc-search-match"><code>' + esc(match.field) + '</code> · ' + esc(match.excerpt) + '</div>'
+      ).join("");
+      const kind = ({run:"Запуск",finding:"Находка",attachment:"Файл",investigation:"Расследование",graph_node:"Узел графа"})[item.type] || "Запись";
+      const detail = item.type === "run"
+        ? '<details><summary>Параметры и ответ</summary>' +
+          (item.params_preview ? '<h4>ПАРАМЕТРЫ</h4><pre>' + esc(item.params_preview) + '</pre>' : '') +
+          (item.result_preview ? '<h4>ОТВЕТ</h4><pre>' + esc(item.result_preview) + '</pre>' : '') + '</details>'
+        : '<div class="dc-value">' + esc(item.value || '') + '</div>';
+      const target = item.type === "attachment" ? "attachments" : item.type === "finding" ? "findings" : item.type === "run" ? "runs" : "cases";
+      const action = item.investigation_id
+        ? '<div class="dc-search-actions"><button class="dc-btn secondary" data-search-open-case="' + esc(item.investigation_id) + '" data-search-target="' + target + '">Открыть расследование</button></div>'
+        : '';
+      return '<article class="dc-record"><div class="dc-record-head"><div><strong>' + esc(item.title || "Запись") + '</strong><span class="dc-pill">' + kind + '</span></div><time>' + esc(formatDate(item.created_at || item.observed_at)) + '</time></div>' +
+        '<div class="dc-record-meta">' + esc(item.investigation_name || "Без расследования") + '</div>' + matches + detail + action + '</article>';
+    }).join("") : '<div class="dc-empty">Совпадений не найдено.</div>';
+  }
+
+  async function globalSearch() {
+    const query = $("dc-query").value.trim();
+    if (query.length < 2) { setStatus("Введите не менее двух символов.", true); return; }
+    const button = $("dc-search-submit");
+    button.disabled = true;
+    setTab("search");
+    $("dc-search-results").innerHTML = '<div class="dc-empty">Поиск по всей базе…</div>';
+    setStatus("Ищу по всей локальной базе…");
+    try {
+      const data = await api("/api/data-center/search?q=" + encodeURIComponent(query) + "&limit=100");
+      state.searchResults = Array.isArray(data.results) ? data.results : [];
+      state.searchTotals = data.totals || {};
+      renderSearchResults();
+      setStatus("Поиск завершён: " + formatNumber(data.count) + " совпадений.");
+    } catch (error) {
+      state.searchResults = [];
+      state.searchTotals = null;
+      renderSearchResults();
+      setStatus(error.message || "Ошибка поиска.", true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   function renderOverview() {
     const recent = [...state.runs].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 6);
     $("dc-recent").innerHTML = recent.length
@@ -266,11 +322,11 @@
     }
   }
 
-  async function activateCase(id) {
+  async function activateCase(id, targetTab = "cases") {
     try {
       await api("/api/investigations/" + encodeURIComponent(id) + "/activate", { method: "POST" });
       await load();
-      setTab("cases");
+      setTab(targetTab);
       setStatus("Активное расследование изменено.");
     } catch (error) {
       setStatus(error.message || "Не удалось открыть расследование", true);
@@ -284,10 +340,13 @@
   $("dc-load-more-runs").addEventListener("click", loadMoreRuns);
   $("dc-create-case").addEventListener("click", createCase);
   $("dc-create-case-secondary").addEventListener("click", createCase);
-  $("dc-query").addEventListener("input", (event) => {
-    state.query = event.target.value;
-    renderRuns();
-    renderFindings();
+  $("dc-search-submit").addEventListener("click", globalSearch);
+  $("dc-query").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") globalSearch();
+  });
+  $("dc-search-results").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-search-open-case]");
+    if (button) activateCase(button.dataset.searchOpenCase, button.dataset.searchTarget || "cases");
   });
   $("dc-upload").addEventListener("click", async () => {
     const input = $("dc-file");
