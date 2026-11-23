@@ -117,34 +117,16 @@ def parse_people_text(raw_text):
         raise ValueError("Вставьте текст для разбора.")
     if len(text) > 500_000:
         raise ValueError("Максимальный размер текста для импорта — 500 КБ.")
-    explicit_blocks = [text]
+    blocks = [text]
     for separator in (r"\n-{3,}\n", r"\n={3,}\n", r"\n\*{3,}\n"):
         next_blocks = []
-        for block in explicit_blocks:
+        for block in blocks:
             next_blocks.extend(part.strip() for part in re.split(separator, block) if part.strip())
-        explicit_blocks = next_blocks
-    parsed_blocks = []
-    for block in explicit_blocks:
-        paragraphs = [part.strip() for part in re.split(r"\n\s*\n+", block) if part.strip()]
-        merged = []
-        for paragraph in paragraphs:
-            current, lines = [], paragraph.splitlines()
-            for line in lines:
-                if _phones(line) and current:
-                    merged.append("\n".join(current))
-                    current = [line]
-                else:
-                    current.append(line)
-            if current:
-                merged.append("\n".join(current))
-        grouped = []
-        for part in merged:
-            if _phones(part) or not grouped:
-                grouped.append(part)
-            else:
-                grouped[-1] += "\n" + part
-        parsed_blocks.extend(grouped)
-    parsed = [_parse_block(block) for block in parsed_blocks]
+        blocks = next_blocks
+    paragraphs = []
+    for block in blocks:
+        paragraphs.extend(part.strip() for part in re.split(r"\n\s*\n+", block) if part.strip())
+    parsed = [_parse_block(block) for block in paragraphs]
     return [item for item in parsed if item["phones"] or item["email"] or item["full_name"] or item["raw"]]
 
 
