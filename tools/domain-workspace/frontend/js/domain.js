@@ -265,7 +265,14 @@ function applyReport(rep) {
   collapsedSet = new Set();
   results = {};
   selectedTools = new Set(rep.selected_tools || TOOLS.map((t) => t.id));
-  TOOL_SOURCES_UI.theharvester = rep.theharvester || TOOL_SOURCES_UI.theharvester;
+  const savedSources = Array.isArray(rep.theharvester?.sources) ? rep.theharvester.sources : [];
+  const allowedSources = new Set(SOURCE_OPTIONS.map((source) => source.id));
+  TOOL_SOURCES_UI.theharvester = {
+    ...TOOL_SOURCES_UI.theharvester,
+    ...(rep.theharvester || {}),
+    sources: savedSources.filter((source) => allowedSources.has(source)),
+  };
+  if (!TOOL_SOURCES_UI.theharvester.sources.length) TOOL_SOURCES_UI.theharvester.sources = ["duckduckgo"];
   lastWallSeconds = rep.wall_seconds || 0;
   (rep.tools || []).forEach((t) => {
     results[t.id] = { success: !!t.success, output: String(t.output || ""), stats: t.stats || null, sections: t.sections || {} };
@@ -890,7 +897,9 @@ async function runTool(id, session = runSession) {
     let data;
     if (id === "theharvester") {
       const cfg = TOOL_SOURCES_UI.theharvester;
-      const sources = Array.isArray(cfg.sources) && cfg.sources.length ? cfg.sources : ["duckduckgo"];
+      const allowedSources = new Set(SOURCE_OPTIONS.map((source) => source.id));
+      const sources = Array.isArray(cfg.sources) ? cfg.sources.filter((source) => allowedSources.has(source)) : [];
+      if (!sources.length) sources.push("duckduckgo");
       const limit = Math.min(500, Math.max(10, parseInt(cfg.limit, 10) || 100));
       data = await apiRun("theharvester", { domain, sources, limit });
     } else {
