@@ -173,8 +173,7 @@
 
     // Legacy files have no lineage metadata. Only those records use visual deduplication.
     const legacyImages = roots.filter((item) =>
-      !item.parent_attachment_id && !item.relationship_type &&
-      String(item.media_type || "").startsWith("image/")
+      !item.parent_attachment_id && String(item.media_type || "").startsWith("image/")
     );
     const hashes = await Promise.all(legacyImages.map(async (item) =>
       [String(item.id), await imageDifferenceHash(item)]
