@@ -57,6 +57,10 @@ class DomainSearchModuleTests(unittest.TestCase):
                 "data": {"Registrar": "Example Registrar"},
                 "full_text": "Registrar: Example Registrar",
             }),
+            patch.object(logic, "_nic_tj_whois", return_value={
+                "success": True, "message": "ok", "source_url": "https://www.nic.tj/cgi/whois2?imei",
+                "rows": [{"field": "domain name", "value": "imei.tj"}, {"field": "company", "value": "LLC Network Solutions"}],
+            }),
             patch.object(logic, "_dns_records", return_value={
                 "success": True, "records": {"A": ["203.0.113.10"], "MX": [{"host": "mail.example.com", "priority": 10}]},
             }),
@@ -72,11 +76,12 @@ class DomainSearchModuleTests(unittest.TestCase):
 
         self.assertTrue(result["success"], result.get("error"))
         output = result["output"]
-        for section in ("WHOIS", "DNS записи", "SSL сертификат", "crt.sh", "www.example.com"):
+        for section in ("WHOIS", "NIC.TJ WHOIS", "LLC Network Solutions", "DNS записи", "SSL сертификат", "crt.sh", "www.example.com"):
             with self.subTest(section=section):
                 self.assertIn(section, output)
         self.assertEqual(result["sections"]["domain"], "example.com")
         self.assertEqual(result["sections"]["ip"], "203.0.113.10")
+        self.assertEqual(result["sections"]["nic_tj_whois"]["rows"][0]["value"], "imei.tj")
 
     def test_analysis_handles_unavailable_sources_without_crashing(self):
         from unittest.mock import patch
