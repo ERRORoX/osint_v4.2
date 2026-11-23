@@ -1220,6 +1220,7 @@ def api_data_center_overview():
         )
         investigations = list_investigations()
         cases = investigations.get("items", [])
+        list_attachments(investigations.get("active_id"))  # Ensure attachment metadata table exists.
         with get_db() as conn:
             existing = {
                 row["name"] for row in conn.execute(
@@ -1253,6 +1254,7 @@ def api_data_center_overview():
                 "investigations": counts["investigations"],
                 "findings": counts["intelligence_findings"],
                 "evidence": counts["investigation_evidence"],
+                "attachments": counts["data_attachments"],
                 "graph_snapshots": counts["graph_snapshots"],
                 "notes": counts["investigation_notes"],
                 "graph_nodes": graph_nodes,
