@@ -209,6 +209,58 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 self.assertEqual(changes["summary"]["added_edges"], 1)
                 self.assertEqual(changes["summary"]["removed_edges"], 1)
 
+    def test_graph_changes_include_runs_linked_to_investigation_between_snapshots(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                with sqlite3.connect(db_path) as connection:
+                    connection.row_factory = sqlite3.Row
+                    connection.execute("""
+                        CREATE TABLE runs (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            tool_id TEXT NOT NULL,
+                            params_json TEXT NOT NULL,
+                            result_json TEXT,
+                            error_text TEXT,
+                            created_at TEXT DEFAULT (datetime('now')),
+                            investigation_id TEXT
+                        )
+                    """)
+                    connection.commit()
+
+                graph_store.replace_graph_data({
+                    "nodes": [{"id": "domain:root", "type": "domain", "label": "example.org"}],
+                    "edges": [],
+                })
+                first = graph_store.get_graph_data()
+                with sqlite3.connect(db_path) as connection:
+                    connection.execute(
+                        """INSERT INTO runs (tool_id, params_json, result_json, error_text, created_at, investigation_id)
+                           VALUES (?, ?, ?, NULL, ?, ?)""",
+                        (
+                            "theharvester", "{}",
+                            '{"success":true,"stats":{"duration_ms":1250,"unique_urls":12,"unique_hosts":4}}',
+                            "2099-01-01 00:00:00",
+                            first["investigation_id"],
+                        ),
+                    )
+                    connection.commit()
+                graph_store.merge_graph_data({
+                    "nodes": [{"id": "ip:one", "type": "ip", "label": "203.0.113.10"}],
+                    "edges": [],
+                })
+                with sqlite3.connect(db_path) as connection:
+                    connection.execute(
+                        "UPDATE runs SET created_at = datetime('now') WHERE tool_id = 'theharvester'"
+                    )
+                    connection.commit()
+                changes = graph_store.get_graph_changes()
+                self.assertTrue(changes["available"])
+                self.assertEqual(len(changes["operations"]), 1)
+                self.assertEqual(changes["operations"][0]["tool_id"], "theharvester")
+                self.assertEqual(changes["operations"][0]["status"], "success")
+                self.assertEqual(changes["operations"][0]["unique_urls"], 12)
+
     def test_graph_snapshots_ignore_layout_only_changes(self):
         with tempfile.TemporaryDirectory() as directory:
             db_path = str(Path(directory) / "graph.sqlite3")
