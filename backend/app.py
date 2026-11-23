@@ -1652,6 +1652,7 @@ def api_public_person_search():
     tool = get_tool("phone-lookup")
     if tool is None or not hasattr(tool, "search_person"):
         return jsonify({"error": "Инструмент поиска человека недоступен."}), 503
+    investigation_id = list_investigations().get("active_id")
     result = tool.search_person(data.get("name", ""), data.get("location", ""))
     saved_count = 0
     person_search = result.get("person_search") if isinstance(result, dict) else None
@@ -1672,6 +1673,16 @@ def api_public_person_search():
             }])
     if isinstance(result, dict):
         result["saved_to_intelligence"] = saved_count
+    try:
+        record_tool_run(
+            "public-person-search",
+            {"name": data.get("name", ""), "location": data.get("location", "")},
+            result if result.get("success") else None,
+            result.get("error"),
+            investigation_id=investigation_id,
+        )
+    except Exception:
+        app.logger.exception("Could not persist public person search")
     return jsonify(result), 200 if result.get("success") else 400
 
 
@@ -1826,7 +1837,17 @@ def api_verify_links():
         futs = [ex.submit(_verify_one, u, timeout_sec) for u in urls]
         for f in as_completed(futs):
             out.append(f.result())
-    return jsonify({"success": True, "count": len(out), "results": out})
+    response_data = {"success": True, "count": len(out), "results": out}
+    try:
+        record_tool_run(
+            "link-verification",
+            {"urls": urls, "timeout_sec": timeout_sec, "max_workers": max_workers},
+            response_data,
+            investigation_id=list_investigations().get("active_id"),
+        )
+    except Exception:
+        app.logger.exception("Could not persist link verification")
+    return jsonify(response_data)
 
 
 @app.route("/api/history", methods=["GET"])
