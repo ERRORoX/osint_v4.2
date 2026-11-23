@@ -92,6 +92,9 @@ class DomainSearchModuleTests(unittest.TestCase):
             patch.object(logic, "_whois", return_value={
                 "success": False, "message": "WHOIS timeout", "data": None, "full_text": None,
             }),
+            patch.object(logic, "_nic_tj_whois", return_value={
+                "success": False, "message": "NIC.TJ timeout", "rows": [], "source_url": "https://www.nic.tj/whois.html",
+            }),
             patch.object(logic, "_dns_records", return_value={"success": False, "records": None}),
             patch.object(logic, "_ssl_info", return_value={
                 "success": False, "is_valid": False, "message": "Connection timeout",
