@@ -103,7 +103,7 @@
     <section data-dc-panel="attachments" hidden>
       <div class="dc-panel">
         <div class="dc-panel-head"><h2>Файлы и исходные материалы</h2><span class="dc-count">Локальное хранилище · до 25 МБ на файл</span></div>
-        <p class="dc-muted">Фотографии, PDF, DOCX, XLSX, PPTX, ODT, таблицы, текстовые файлы и исходные материалы сохраняются отдельно от SQLite. В базе остаются метаданные и SHA-256. Оригиналы фото, обработанных через EXIF-модуль, также сохраняются автоматически; они могут содержать GPS и серийные номера.</p>
+        <p class="dc-muted">Фотографии, переданные инструментам, автоматически сохраняются как исходные материалы; остальные документы можно добавить вручную. Файлы хранятся отдельно от SQLite, в базе остаются ссылки и SHA-256. Оригиналы фото могут содержать GPS и серийные номера. Пароли, токены, CVV/CVC, PIN-коды и распознанные полные номера карт не сохраняются.</p>
         <div class="dc-toolbar">
           <input class="dc-search" style="width:min(420px,100%)" id="dc-file" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.pdf,.txt,.csv,.json,.html,.xml,.eml,.log,.md,.docx,.xlsx,.pptx,.odt,.ods,.odp">
           <button class="dc-btn primary" id="dc-upload" type="button">Сохранить файл</button>
