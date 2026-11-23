@@ -72,14 +72,14 @@ class DomainSearchModuleTests(unittest.TestCase):
                 "success": True, "message": "Найдено записей: 1", "names": ["www.example.com"],
             }),
         ):
-            result = self.tool.run({"domain": "example.com"})
+            result = self.tool.run({"domain": "imei.tj"})
 
         self.assertTrue(result["success"], result.get("error"))
         output = result["output"]
         for section in ("WHOIS", "NIC.TJ WHOIS", "LLC Network Solutions", "DNS записи", "SSL сертификат", "crt.sh", "www.example.com"):
             with self.subTest(section=section):
                 self.assertIn(section, output)
-        self.assertEqual(result["sections"]["domain"], "example.com")
+        self.assertEqual(result["sections"]["domain"], "imei.tj")
         self.assertEqual(result["sections"]["ip"], "203.0.113.10")
         self.assertEqual(result["sections"]["nic_tj_whois"]["rows"][0]["value"], "imei.tj")
 
