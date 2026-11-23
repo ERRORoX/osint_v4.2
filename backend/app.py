@@ -151,11 +151,8 @@ def _nominatim_reverse_geocode(lat: float, lon: float):
 
 @app.route("/admin/database/", methods=["GET"])
 def admin_database_page():
-    if request.remote_addr not in {"127.0.0.1", "::1"}:
-        return jsonify({"error": "Администрирование базы доступно только локально."}), 403
-    response = send_from_directory(os.path.join(app.static_folder, "admin"), "database.html")
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    return response
+    # Legacy URL: the Data Center is now the single user-facing storage interface.
+    return redirect("/modules/intelligence-center/", code=302)
 
 @app.route("/")
 def index():
@@ -1347,6 +1344,7 @@ def api_admin_database_table(table_name):
 
 
 @app.route("/api/admin/database/reindex", methods=["POST"])
+@app.route("/api/data-center/reindex", methods=["POST"])
 def api_admin_database_reindex():
     if request.remote_addr not in {"127.0.0.1", "::1"}:
         return jsonify({"error": "Локальный доступ запрещён."}), 403
@@ -1360,29 +1358,54 @@ def api_admin_database_reindex():
         return jsonify({"error": "Не удалось запустить индексацию файлов."}), 500
 
 @app.route("/api/admin/database/backup", methods=["GET"])
+@app.route("/api/data-center/backup", methods=["GET"])
 def api_admin_database_backup():
     if request.remote_addr not in {"127.0.0.1", "::1"}:
         return jsonify({"error": "Локальный доступ запрещён."}), 403
-    temp_path = None
+    temp_db = None
+    temp_zip = None
     try:
-        handle = tempfile.NamedTemporaryFile(prefix="osint-panel-backup-", suffix=".sqlite3", delete=False)
-        temp_path = handle.name
-        handle.close()
+        db_handle = tempfile.NamedTemporaryFile(prefix="osint-panel-backup-", suffix=".sqlite3", delete=False)
+        temp_db = db_handle.name
+        db_handle.close()
+        zip_handle = tempfile.NamedTemporaryFile(prefix="osint-panel-archive-", suffix=".zip", delete=False)
+        temp_zip = zip_handle.name
+        zip_handle.close()
+
         source = sqlite3.connect(DB_PATH)
-        destination = sqlite3.connect(temp_path)
+        destination = sqlite3.connect(temp_db)
         try:
             source.backup(destination)
         finally:
             destination.close()
             source.close()
-        response = send_file(temp_path, as_attachment=True, download_name="osint_panel_backup.sqlite3", mimetype="application/vnd.sqlite3")
-        response.call_on_close(lambda: os.path.exists(temp_path) and os.unlink(temp_path))
+
+        evidence_dir = os.path.join(os.path.dirname(DB_PATH), "evidence_files")
+        with zipfile.ZipFile(temp_zip, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.write(temp_db, "database/osint_panel.db")
+            if os.path.isdir(evidence_dir):
+                for root, _, files in os.walk(evidence_dir):
+                    for filename in files:
+                        full_path = os.path.join(root, filename)
+                        if os.path.isfile(full_path):
+                            relative = os.path.relpath(full_path, evidence_dir)
+                            archive.write(full_path, os.path.join("evidence_files", relative))
+
+        os.unlink(temp_db)
+        temp_db = None
+        response = send_file(
+            temp_zip, as_attachment=True,
+            download_name="osint_panel_full_backup.zip",
+            mimetype="application/zip",
+        )
+        response.call_on_close(lambda: os.path.exists(temp_zip) and os.unlink(temp_zip))
         return response
     except Exception:
-        if temp_path and os.path.exists(temp_path):
-            os.unlink(temp_path)
-        app.logger.exception("Admin database backup failed")
-        return jsonify({"error": "Не удалось создать резервную копию."}), 500
+        for path in (temp_db, temp_zip):
+            if path and os.path.exists(path):
+                os.unlink(path)
+        app.logger.exception("Data Center full backup failed")
+        return jsonify({"error": "Не удалось создать полную резервную копию."}), 500
 
 @app.route("/api/data-center/overview", methods=["GET"])
 def api_data_center_overview():
@@ -1445,6 +1468,48 @@ def api_data_center_overview():
         app.logger.exception("Data Center overview failed")
         return jsonify({"success": False, "error": "Не удалось получить статистику базы данных."}), 500
 
+
+
+@app.route("/api/data-center/health", methods=["GET"])
+def api_data_center_health():
+    """Local storage diagnostics for the Data Center UI."""
+    if request.remote_addr not in {"127.0.0.1", "::1"}:
+        return jsonify({"error": "Проверка хранилища доступна только локально."}), 403
+    try:
+        with get_db() as conn:
+            integrity = conn.execute("PRAGMA quick_check").fetchone()[0]
+            tables = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+            total_rows = 0
+            for row in tables:
+                table = '"' + row["name"].replace('"', '""') + '"'
+                total_rows += int(conn.execute("SELECT COUNT(*) FROM " + table).fetchone()[0])
+        evidence_dir = os.path.join(os.path.dirname(DB_PATH), "evidence_files")
+        file_count = 0
+        file_bytes = 0
+        if os.path.isdir(evidence_dir):
+            for root, _, files in os.walk(evidence_dir):
+                for filename in files:
+                    path = os.path.join(root, filename)
+                    try:
+                        if os.path.isfile(path):
+                            file_count += 1
+                            file_bytes += os.path.getsize(path)
+                    except OSError:
+                        continue
+        return jsonify({
+            "success": True,
+            "integrity": integrity,
+            "table_count": len(tables),
+            "record_count": total_rows,
+            "database_size_bytes": os.path.getsize(DB_PATH) if os.path.isfile(DB_PATH) else 0,
+            "evidence_file_count": file_count,
+            "evidence_size_bytes": file_bytes,
+        })
+    except Exception:
+        app.logger.exception("Data Center storage health check failed")
+        return jsonify({"success": False, "error": "Не удалось проверить локальное хранилище."}), 500
 
 @app.route("/api/data-center/search", methods=["GET"])
 def api_data_center_search():
