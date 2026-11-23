@@ -1796,8 +1796,12 @@ def api_verify_links():
 def api_history():
     """История запусков. Query: ?tool_id=anonsms (опционально), ?limit=50."""
     tool_id = request.args.get("tool_id")
-    limit = min(int(request.args.get("limit", 50) or 50), 200)
-    return jsonify(get_run_history(tool_id=tool_id, limit=limit))
+    try:
+        limit = max(1, min(int(request.args.get("limit", 50) or 50), 200))
+        offset = max(0, int(request.args.get("offset", 0) or 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Параметры limit и offset должны быть целыми числами."}), 400
+    return jsonify(get_run_history(tool_id=tool_id, limit=limit, offset=offset))
 
 
 @app.route("/api/history/<int:run_id>", methods=["DELETE"])
