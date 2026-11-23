@@ -234,13 +234,17 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 })
                 first = graph_store.get_graph_data()
                 with sqlite3.connect(db_path) as connection:
+                    first_snapshot_id = connection.execute(
+                        "SELECT id FROM graph_snapshots WHERE investigation_id = ? ORDER BY id DESC LIMIT 1",
+                        (first["investigation_id"],),
+                    ).fetchone()[0]
                     connection.execute(
                         """INSERT INTO runs (tool_id, params_json, result_json, error_text, created_at, investigation_id)
                            VALUES (?, ?, ?, NULL, ?, ?)""",
                         (
                             "theharvester", "{}",
                             '{"success":true,"stats":{"duration_ms":1250,"unique_urls":12,"unique_hosts":4}}',
-                            "2099-01-01 00:00:00",
+                            "2026-11-21 12:00:00",
                             first["investigation_id"],
                         ),
                     )
@@ -250,8 +254,17 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                     "edges": [],
                 })
                 with sqlite3.connect(db_path) as connection:
+                    second_snapshot_id = connection.execute(
+                        "SELECT id FROM graph_snapshots WHERE investigation_id = ? ORDER BY id DESC LIMIT 1",
+                        (first["investigation_id"],),
+                    ).fetchone()[0]
                     connection.execute(
-                        "UPDATE runs SET created_at = datetime('now') WHERE tool_id = 'theharvester'"
+                        "UPDATE graph_snapshots SET captured_at = ? WHERE id = ?",
+                        ("2026-11-20T12:00:00+00:00", first_snapshot_id),
+                    )
+                    connection.execute(
+                        "UPDATE graph_snapshots SET captured_at = ? WHERE id = ?",
+                        ("2026-11-22T12:00:00+00:00", second_snapshot_id),
                     )
                     connection.commit()
                 changes = graph_store.get_graph_changes()
