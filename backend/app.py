@@ -1491,10 +1491,11 @@ def api_data_center_attachment_download(attachment_id):
         active_id = list_investigations().get("active_id")
         if item.get("investigation_id") and item.get("investigation_id") != active_id:
             return jsonify({"error": "Файл не относится к активному расследованию."}), 404
+        media_type = item.get("media_type") or "application/octet-stream"
         return send_file(
             item["path"],
-            mimetype=item.get("media_type") or "application/octet-stream",
-            as_attachment=True,
+            mimetype=media_type,
+            as_attachment=not media_type.startswith("image/"),
             download_name=item.get("original_name") or "evidence",
         )
     except ValueError as exc:
