@@ -131,19 +131,29 @@
       host.innerHTML = '<div class="dc-empty">В этом расследовании пока нет сохранённых файлов.</div>';
       return;
     }
-    host.innerHTML = state.attachments.map((item) => `
-      <article class="dc-record">
-        <div class="dc-record-head">
-          <strong>${esc(item.original_name || "Файл")}</strong>
-          <time>${esc(formatDate(item.created_at))}</time>
-        </div>
-        <div class="dc-record-meta">${esc(item.media_type)} · ${formatSize(item.size_bytes)} · ${esc(item.source_tool || "Источник не указан")}</div>
-        <div class="dc-record-meta">SHA-256: <code>${esc(item.sha256)}</code></div>
-        <div class="dc-toolbar">
-          <a class="dc-btn secondary" href="/api/data-center/attachments/${encodeURIComponent(item.id)}/download">Скачать оригинал</a>
-          <button class="dc-btn secondary" type="button" data-delete-attachment="${esc(item.id)}">Удалить</button>
-        </div>
-      </article>`).join("");
+    host.innerHTML = state.attachments.map((item) => {
+      const name = item.original_name || "Файл";
+      const downloadUrl = "/api/data-center/attachments/" + encodeURIComponent(item.id) + "/download";
+      const isImage = String(item.media_type || "").startsWith("image/");
+      const extension = (name.split(".").pop() || "FILE").slice(0, 5).toUpperCase();
+      const preview = isImage
+        ? '<div class="dc-attachment-preview"><img src="' + downloadUrl + '" alt="' + esc(name) + '" loading="lazy"></div>'
+        : '<div class="dc-attachment-preview"><span class="dc-attachment-file-icon">' + esc(extension) + '</span></div>';
+      return `
+        <article class="dc-attachment-card">
+          ${preview}
+          <div class="dc-attachment-body">
+            <strong class="dc-attachment-title">${esc(name)}</strong>
+            <time class="dc-attachment-date">${esc(formatDate(item.created_at))}</time>
+            <div class="dc-attachment-meta">${esc(item.media_type || "Тип не указан")} · ${formatSize(item.size_bytes)}<br>Источник: ${esc(item.source_tool || "Не указан")}</div>
+            <div class="dc-attachment-hash" title="SHA-256">${esc(item.sha256 || "SHA-256 не указан")}</div>
+            <div class="dc-attachment-actions">
+              <a class="dc-btn secondary" href="${downloadUrl}" download>Скачать</a>
+              <button class="dc-btn secondary" type="button" data-delete-attachment="${esc(item.id)}">Удалить</button>
+            </div>
+          </div>
+        </article>`;
+    }).join("");
   }
 
   function renderCases() {
