@@ -176,7 +176,7 @@
     // Legacy files have no lineage metadata. Only those records use visual deduplication.
     const legacyImages = roots.filter((item) =>
       !item.parent_attachment_id && String(item.media_type || "").startsWith("image/")
-    );
+    ).slice(0, 80);
     const hashes = await Promise.all(legacyImages.map(async (item) =>
       [String(item.id), await imageDifferenceHash(item)]
     ));
@@ -309,7 +309,7 @@
     );
     $("dc-findings").innerHTML = items.length
       ? items.map(renderFinding).join("")
-      : '<div class="dc-empty">В активном расследовании нет подходящих находок.</div>';
+      : '<div class="dc-empty">В архиве нет подходящих находок.</div>';
     $("dc-finding-count").textContent = `Показано ${items.length} из ${state.findings.length}`;
   }
 
