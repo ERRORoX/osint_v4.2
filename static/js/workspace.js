@@ -107,7 +107,20 @@
     var header = document.querySelector(".app-header");
     if (!header) return;
     var nav = document.getElementById("nav-tools");
-    if (nav && nav.querySelectorAll("[data-tool-id]").length) return;
+    if (nav && nav.querySelectorAll("[data-tool-id]").length) {
+      if (!nav.querySelector('[data-tool-id="intelligence-center"]')) {
+        var dataCenterItem = NAV_ITEMS.filter(function (item) { return item[0] === "intelligence-center"; })[0];
+        if (dataCenterItem) {
+          var dataCenterLink = document.createElement("a");
+          dataCenterLink.href = dataCenterItem[2];
+          dataCenterLink.className = "tool-link" + (location.pathname.indexOf(dataCenterItem[2]) === 0 ? " active" : "");
+          dataCenterLink.setAttribute("data-tool-id", dataCenterItem[0]);
+          dataCenterLink.textContent = dataCenterItem[1];
+          nav.appendChild(dataCenterLink);
+        }
+      }
+      return;
+    }
     if (!nav) {
       var tabs = document.createElement("div"); tabs.className = "osint-tabs";
       nav = document.createElement("nav"); nav.id = "nav-tools"; nav.className = "tab-nav";
