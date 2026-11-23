@@ -49,6 +49,9 @@ jobs:
       - name: Test Data Center global search
         run: python -m unittest discover -s backend/tests -p "test_data_center_search.py" -v
 
+      - name: Test document extraction and indexing
+        run: python -m unittest discover -s backend/tests -p "test_document_indexer.py" -v
+
       - name: Test module registry
         run: python -m unittest discover -s backend/tests -p "test_*.py" -v
 
