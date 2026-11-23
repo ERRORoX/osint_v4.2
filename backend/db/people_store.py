@@ -152,6 +152,12 @@ def _normalize(kind, value):
 
 
 def list_people(investigation_id=None, query="", limit=200):
+    """Search people with Unicode-aware, case-insensitive matching.
+
+    SQLite LIKE is not reliably case-insensitive for Cyrillic. Fetch the
+    active investigation's candidate rows and perform normalized matching
+    in Python so upper/lowercase and word-order differences work.
+    """
     limit = max(1, min(int(limit or 200), 500))
     query = _clean(query, 160)
     with get_db() as conn:
@@ -160,17 +166,6 @@ def list_people(investigation_id=None, query="", limit=200):
         if investigation_id:
             where.append("p.investigation_id = ?")
             params.append(investigation_id)
-        if query:
-            like = f"%{query}%"
-            where.append("""(p.full_name LIKE ? OR p.city LIKE ? OR p.country LIKE ?
-                OR p.region LIKE ? OR p.address LIKE ? OR p.phone LIKE ? OR p.email LIKE ?
-                OR p.operator LIKE ? OR p.bank LIKE ?
-                OR EXISTS (SELECT 1 FROM person_identifiers i WHERE i.person_id=p.id AND i.value LIKE ?)
-                OR EXISTS (SELECT 1 FROM person_extra_phones ep WHERE ep.person_id=p.id AND ep.phone LIKE ?)
-                OR EXISTS (SELECT 1 FROM person_records rec WHERE rec.person_id=p.id AND (rec.text LIKE ? OR rec.raw_text LIKE ?))
-                OR EXISTS (SELECT 1 FROM person_social_profiles sp WHERE sp.person_id=p.id AND (sp.title LIKE ? OR sp.url LIKE ? OR sp.extra LIKE ? OR sp.raw LIKE ?))
-                OR EXISTS (SELECT 1 FROM person_aliases al WHERE al.person_id=p.id AND al.alias LIKE ?))""")
-            params.extend([like] * 18)
         sql = """SELECT p.*,
             (SELECT COUNT(*) FROM person_identifiers i WHERE i.person_id=p.id) AS identifier_count,
             (SELECT COUNT(*) FROM person_relationships r WHERE r.person_id=p.id OR r.related_person_id=p.id) AS relationship_count,
@@ -179,9 +174,41 @@ def list_people(investigation_id=None, query="", limit=200):
             FROM people p"""
         if where:
             sql += " WHERE " + " AND ".join(where)
-        sql += " ORDER BY p.updated_at DESC, p.id DESC LIMIT ?"
-        params.append(limit)
-        return [dict(row) for row in conn.execute(sql, params).fetchall()]
+        sql += " ORDER BY p.updated_at DESC, p.id DESC"
+        rows = [dict(row) for row in conn.execute(sql, params).fetchall()]
+        if not query:
+            return rows[:limit]
+
+        normalize = lambda value: " ".join(str(value or "").casefold().replace("ё", "е").split())
+        needle = normalize(query)
+        tokens = [part for part in needle.split() if part]
+        matched = []
+        for person in rows:
+            haystack = normalize(" ".join(str(person.get(key) or "") for key in (
+                "full_name", "city", "country", "region", "address", "phone",
+                "email", "operator", "bank"
+            )))
+            # Also include identifiers, aliases, notes and related records.
+            pid = person.get("id")
+            extras = []
+            for table, columns in (
+                ("person_identifiers", ("kind", "value")),
+                ("person_extra_phones", ("label", "phone")),
+                ("person_records", ("text", "raw_text")),
+                ("person_social_profiles", ("platform", "title", "url", "extra", "raw")),
+                ("person_aliases", ("alias",)),
+            ):
+                select = ", ".join(columns)
+                extras.extend(" ".join(str(row[c] or "") for c in columns)
+                              for row in conn.execute(
+                                  f"SELECT {select} FROM {table} WHERE person_id=?", (pid,)
+                              ).fetchall())
+            haystack += " " + normalize(" ".join(extras))
+            if needle in haystack or (tokens and all(token in haystack for token in tokens)):
+                matched.append(person)
+                if len(matched) >= limit:
+                    break
+        return matched
 
 
 def get_person(person_id, investigation_id=None):
