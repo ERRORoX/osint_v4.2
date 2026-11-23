@@ -16,7 +16,6 @@ const USERNAME_TOOLS_IDS=["sherlock","maigret","social-analyzer","blackbird"];
 const TAB_ONLY_TOOL_IDS=["photo-search"];
 const HUB_CARDS=[
  {id:"domain-tools",href:"/domain/",title:"Анализ доменов",desc:"WHOIS, DNS, поддомены и открытая инфраструктура.",category:"recon",icon:"◎"},
- {id:"intelligence-center",href:"/modules/intelligence-center/",title:"Центр разведки",desc:"Единая база находок, фильтры, источники и экспорт по расследованию.",category:"analysis",icon:"⌘"},
  {id:"ip-rdap",href:"/p/ip-rdap/",title:"IP / RDAP",desc:"Пассивная информация о публичном IP: сеть, организация-владелец, страна и даты регистрации.",category:"recon",icon:"⌁"},
  {id:"username-tools",href:"/username/",title:"Поиск username",desc:"Проверка публичных профилей по имени пользователя.",category:"recon",icon:"＠"},
  {id:"google-osint",href:"/p/google-osint/",title:"Email OSINT",desc:"Публичные сигналы и проверка доступных источников по email.",category:"identity",icon:"✉"},
@@ -41,15 +40,15 @@ function displayToolName(name,id){
  const moduleId=String(id||"").trim().toLocaleLowerCase("en");
  const labels={
   "intelligence center":"Центр разведки",
-  "person intelligence":"Поиск по человеку",
-  "phone number intelligence":"Анализ номера телефона",
-  "phone intelligence":"Анализ номера телефона"
+  "person intelligence":"Поиск по ФИО",
+  "phone number intelligence":"Поиск по номеру телефона",
+  "phone intelligence":"Поиск по номеру телефона"
  };
  const idLabels={
   "intelligence-center":"Центр разведки",
-  "person-intelligence":"Поиск по человеку",
-  "phone-number-intelligence":"Анализ номера телефона",
-  "phone-lookup":"Анализ номера телефона"
+  "person-intelligence":"Поиск по ФИО",
+  "phone-number-intelligence":"Поиск по номеру телефона",
+  "phone-lookup":"Поиск по номеру телефона"
  };
  return labels[key]||idLabels[moduleId]||name||id;
 }
@@ -57,6 +56,7 @@ function applyNavigationModules(items){
  const cardIdMap={"domain-workspace":"domain-tools","username-workspace":"username-tools","photo-workspace":"photo-search"};
  const categoryMap={domain:"recon",network:"recon",identity:"identity",photo:"media",education:"media",utility:"analysis",workspace:"workspace"};
  items.forEach(module=>{
+  if(module.id==="intelligence-center")return;
   // AI Agent is available from the Admin menu, not as a homepage tool card.
   if(["history","settings","admin","ai-agent"].includes(module.id))return;
   const cardId=cardIdMap[module.id]||module.id;
@@ -152,7 +152,6 @@ function recentPageTitle(path){
  const aliases={
   "/modules/domain-workspace":"Анализ доменов",
   "/modules/photo-workspace":"GeoHunter",
-  "/modules/intelligence-center":"Центр разведки",
   "/modules/google-osint":"Email OSINT",
   "/modules/ai-agent":"ИИ-помощник",
   "/p/ai-agent":"ИИ-помощник"
