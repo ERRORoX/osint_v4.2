@@ -207,7 +207,7 @@ def get_person(person_id, investigation_id=None):
         ).fetchall()]
         person["audit_log"] = [dict(r) for r in conn.execute(
             "SELECT * FROM person_audit_log WHERE entity_id=? ORDER BY created_at DESC, id DESC LIMIT 100",
-            (person.get("legacy_id") or person_id,)
+            (person_id,)
         ).fetchall()]
         person["relationships"] = [dict(r) for r in conn.execute(
             """SELECT r.*, p.full_name AS related_name, 'outgoing' AS direction
