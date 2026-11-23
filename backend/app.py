@@ -1654,6 +1654,111 @@ def api_people_item(person_id):
     return jsonify({"success": delete_person(person_id, active_id)})
 
 
+@app.route("/api/people/<int:person_id>/records", methods=["POST"])
+def api_people_record_create(person_id):
+    active_id = list_investigations().get("active_id")
+    payload = request.get_json(silent=True) or {}
+    record_text = str(payload.get("text") or "").strip()
+    if not record_text:
+        return jsonify({"error": "Текст записи не может быть пустым."}), 400
+    if len(record_text) > 10000:
+        return jsonify({"error": "Максимальная длина записи — 10 000 символов."}), 400
+    with get_db() as conn:
+        person = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
+                              (person_id, active_id)).fetchone()
+        if not person:
+            return jsonify({"error": "Профиль не найден в текущем расследовании."}), 404
+        cur = conn.execute(
+            """INSERT INTO person_records
+               (person_id, text, record_date, record_time, category, raw_text, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (person_id, record_text, str(payload.get("record_date") or "")[:20],
+             str(payload.get("record_time") or "")[:20], str(payload.get("category") or "info")[:40],
+             str(payload.get("raw_text") or record_text)[:10000],
+             datetime.now(timezone.utc).isoformat(timespec="seconds")),
+        )
+        record_id = cur.lastrowid
+    return jsonify({"success": True, "record_id": record_id}), 201
+
+
+@app.route("/api/people/records/<int:record_id>", methods=["PATCH", "DELETE"])
+def api_people_record_item(record_id):
+    active_id = list_investigations().get("active_id")
+    with get_db() as conn:
+        row = conn.execute(
+            """SELECT r.id FROM person_records r JOIN people p ON p.id=r.person_id
+               WHERE r.id=? AND p.investigation_id=?""", (record_id, active_id)
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "Запись не найдена."}), 404
+        if request.method == "DELETE":
+            conn.execute("DELETE FROM person_records WHERE id=?", (record_id,))
+            return jsonify({"success": True})
+        payload = request.get_json(silent=True) or {}
+        allowed = {"text": 10000, "record_date": 20, "record_time": 20,
+                   "category": 40, "raw_text": 10000}
+        fields, values = [], []
+        for key, limit in allowed.items():
+            if key in payload:
+                value = str(payload[key] or "").strip()[:limit]
+                if key == "text" and not value:
+                    return jsonify({"error": "Текст записи не может быть пустым."}), 400
+                fields.append(f"{key}=?")
+                values.append(value)
+        if fields:
+            conn.execute("UPDATE person_records SET " + ", ".join(fields) + " WHERE id=?",
+                         (*values, record_id))
+    return jsonify({"success": True})
+
+
+@app.route("/api/people/<int:person_id>/media", methods=["POST"])
+def api_people_media_upload(person_id):
+    active_id = list_investigations().get("active_id")
+    person = get_person(person_id, active_id)
+    if not person:
+        return jsonify({"error": "Профиль не найден в текущем расследовании."}), 404
+    uploaded = request.files.get("file")
+    if uploaded is None or not uploaded.filename:
+        return jsonify({"error": "Выберите файл."}), 400
+    content = uploaded.stream.read(100 * 1024 * 1024 + 1)
+    try:
+        attachment = save_attachment_bytes(
+            content, uploaded.filename, investigation_id=active_id,
+            source_tool="people-database", allow_large=True,
+        )
+        with get_db() as conn:
+            cur = conn.execute(
+                """INSERT INTO person_media
+                   (person_id, attachment_id, media_type, original_name, caption, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (person_id, attachment["id"], attachment["media_type"],
+                 attachment["original_name"], str(request.form.get("caption") or "")[:1000],
+                 datetime.now(timezone.utc).isoformat(timespec="seconds")),
+            )
+            media_id = cur.lastrowid
+        return jsonify({"success": True, "media_id": media_id, "attachment": attachment}), 201
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("People media upload failed")
+        return jsonify({"error": "Не удалось сохранить вложение."}), 500
+
+
+@app.route("/api/people/media/<int:media_id>", methods=["DELETE"])
+def api_people_media_delete(media_id):
+    active_id = list_investigations().get("active_id")
+    with get_db() as conn:
+        row = conn.execute(
+            """SELECT m.id FROM person_media m JOIN people p ON p.id=m.person_id
+               WHERE m.id=? AND p.investigation_id=?""", (media_id, active_id)
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "Вложение не найдено."}), 404
+        # The original file remains in Data Center; this only unlinks it from the person.
+        conn.execute("DELETE FROM person_media WHERE id=?", (media_id,))
+    return jsonify({"success": True})
+
+
 @app.route("/api/people/<int:person_id>/relationships", methods=["POST"])
 def api_people_relationships(person_id):
     active_id = list_investigations().get("active_id")
