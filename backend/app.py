@@ -1674,6 +1674,15 @@ def api_people_merge():
         return jsonify({"error": "Не удалось объединить профили."}), 500
 
 
+@app.route("/api/people/relationship-suggestions", methods=["GET"])
+def api_people_relationship_suggestions():
+    from db.people_tools import suggest_people_relationships
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 400
+    return jsonify({"items": suggest_people_relationships(active_id)})
+
+
 @app.route("/api/people/analytics", methods=["GET"])
 def api_people_analytics():
     from db.people_tools import get_people_analytics
