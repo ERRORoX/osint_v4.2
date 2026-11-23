@@ -409,6 +409,8 @@ def api_photo_exif():
     """
     data = request.get_json(silent=True) or {}
     image_b64 = data.get("imageBase64") or data.get("image_base64") or ""
+    if not isinstance(image_b64, str):
+        return jsonify({"success": False, "error": "Изображение должно быть передано в формате Base64."}), 400
     # Максимально используем exif_inspector (ExifTool): включён по умолчанию.
     exiftool_enabled = data.get("exiftool")
     exiftool_enabled = True if exiftool_enabled is None else bool(exiftool_enabled)
