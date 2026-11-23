@@ -126,3 +126,49 @@ def get_people_analytics(investigation_id):
         operators = grouped("SELECT COALESCE(NULLIF(operator,''),'Не указан') AS label, COUNT(*) AS count FROM people WHERE investigation_id=? GROUP BY label ORDER BY count DESC LIMIT 20")
         ages = grouped("SELECT age AS label, COUNT(*) AS count FROM people WHERE investigation_id=? AND age IS NOT NULL GROUP BY age ORDER BY age")
         return {"totals": dict(totals), "countries": countries, "operators": operators, "ages": ages}
+
+
+def suggest_people_relationships(investigation_id):
+    """Return reviewable relationship candidates based on shared aliases; never auto-link."""
+    suggestions = []
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT lower(trim(a.alias)) AS alias_key, MIN(a.alias) AS alias,
+                      GROUP_CONCAT(DISTINCT p.id) AS ids
+               FROM person_aliases a JOIN people p ON p.id=a.person_id
+               WHERE p.investigation_id=? AND trim(a.alias)<>''
+               GROUP BY lower(trim(a.alias))
+               HAVING COUNT(DISTINCT p.id)>1
+               ORDER BY COUNT(DISTINCT p.id) DESC LIMIT 100""",
+            (investigation_id,),
+        ).fetchall()
+        existing = conn.execute(
+            "SELECT person_id, related_person_id FROM person_relationships WHERE investigation_id=?",
+            (investigation_id,),
+        ).fetchall()
+        known = set()
+        for row in existing:
+            known.add((min(row["person_id"], row["related_person_id"]),
+                       max(row["person_id"], row["related_person_id"])))
+        for row in rows:
+            ids = [int(value) for value in (row["ids"] or "").split(",") if value]
+            if len(ids) > 12:
+                ids = ids[:12]
+            for index, left in enumerate(ids):
+                for right in ids[index + 1:]:
+                    key = (min(left, right), max(left, right))
+                    if key in known:
+                        continue
+                    known.add(key)
+                    people = conn.execute(
+                        "SELECT id, full_name FROM people WHERE investigation_id=? AND id IN (?,?)",
+                        (investigation_id, left, right),
+                    ).fetchall()
+                    if len(people) == 2:
+                        names = {person["id"]: person["full_name"] for person in people}
+                        suggestions.append({"person1_id": left, "person2_id": right,
+                            "person1_name": names[left], "person2_name": names[right],
+                            "reason": "Общий псевдоним / имя в телефонной книге: " + row["alias"]})
+                    if len(suggestions) >= 50:
+                        return suggestions
+    return suggestions
