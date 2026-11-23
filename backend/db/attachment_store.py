@@ -61,11 +61,11 @@ def _safe_name(value):
     return (name or "file")[:180]
 
 
-def _validate_content(data, extension):
+def _validate_content(data, extension, max_bytes=MAX_FILE_BYTES):
     if not data:
         raise ValueError("Файл пуст.")
-    if len(data) > MAX_FILE_BYTES:
-        raise ValueError("Максимальный размер файла — 25 МБ.")
+    if len(data) > max_bytes:
+        raise ValueError(f"Максимальный размер файла — {max_bytes // (1024 * 1024)} МБ.")
     if extension not in _ALLOWED_EXTENSIONS:
         raise ValueError("Этот формат файла не поддерживается.")
     signatures = {
@@ -94,12 +94,12 @@ def _validate_content(data, extension):
 
 
 def save_attachment_bytes(content, filename, investigation_id=None, source_tool="",
-                          parent_attachment_id=None, relationship_type="source"):
+                          parent_attachment_id=None, relationship_type="source", allow_large=False):
     if not isinstance(content, (bytes, bytearray)):
         raise ValueError("Содержимое файла должно быть двоичными данными.")
     original_name = _safe_name(filename)
     extension = Path(original_name).suffix.lower()
-    _validate_content(content, extension)
+    _validate_content(content, extension, 100 * 1024 * 1024 if allow_large else MAX_FILE_BYTES)
 
     item_id = uuid.uuid4().hex
     stored_name = item_id + extension
