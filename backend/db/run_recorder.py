@@ -63,7 +63,8 @@ def _image_extension(data: bytes) -> str | None:
     return None
 
 
-def _store_image(value: str, filename: str, tool_id: str, investigation_id: str | None) -> dict[str, Any]:
+def _store_image(value: str, filename: str, tool_id: str, investigation_id: str | None,
+                 parent_attachment_id: str | None = None, relationship_type: str = "source") -> dict[str, Any]:
     raw = value.strip()
     match = _DATA_URL_RE.match(raw)
     if match:
@@ -87,6 +88,8 @@ def _store_image(value: str, filename: str, tool_id: str, investigation_id: str 
             base_name,
             investigation_id=investigation_id,
             source_tool=tool_id,
+            parent_attachment_id=parent_attachment_id,
+            relationship_type=relationship_type,
         )
         return {
             "stored": True,
@@ -100,7 +103,9 @@ def _store_image(value: str, filename: str, tool_id: str, investigation_id: str 
         return {"stored": False, "reason": str(exc)[:200]}
 
 
-def _safe_value(value: Any, key: str, tool_id: str, investigation_id: str | None, filename: str) -> Any:
+def _safe_value(value: Any, key: str, tool_id: str, investigation_id: str | None,
+                filename: str, parent_attachment_id: str | None = None,
+                relationship_type: str = "source") -> Any:
     key_norm = re.sub(r"[^a-z0-9]", "", str(key).lower())
     if (
         key_norm in _SECRET_KEYS
@@ -111,11 +116,12 @@ def _safe_value(value: Any, key: str, tool_id: str, investigation_id: str | None
     if isinstance(value, dict):
         local_name = value.get("filename") or value.get("name") or filename
         return {
-            str(child_key): _safe_value(child, str(child_key), tool_id, investigation_id, str(local_name or "source-image"))
+            str(child_key): _safe_value(child, str(child_key), tool_id, investigation_id, str(local_name or "source-image"),
+                        parent_attachment_id, relationship_type)
             for child_key, child in value.items()
         }
     if isinstance(value, (list, tuple)):
-        return [_safe_value(item, key, tool_id, investigation_id, filename) for item in value]
+        return [_safe_value(item, key, tool_id, investigation_id, filename, parent_attachment_id, relationship_type) for item in value]
     if isinstance(value, str):
         stripped = value.strip()
         is_data_image = stripped.lower().startswith("data:image/")
@@ -125,7 +131,8 @@ def _safe_value(value: Any, key: str, tool_id: str, investigation_id: str | None
             and re.fullmatch(r"[A-Za-z0-9+/=\s]+", stripped) is not None
         )
         if stripped and (key_norm == "imagebase64" or is_data_image or is_raw_base64_image):
-            stored = _store_image(value, filename, tool_id, investigation_id)
+            stored = _store_image(value, filename, tool_id, investigation_id,
+                                  parent_attachment_id, relationship_type)
             return {"_type": "image_attachment", **stored}
         value = re.sub(
             r"(?i)\b(password|passwd|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|cvv|cvc|pin)\s*[:=]\s*([^\s,;]+)",
@@ -148,7 +155,24 @@ def record_tool_run(
     """Persist a completed tool run without storing secrets or raw image payloads."""
     source_params = params if isinstance(params, dict) else {}
     filename = str(source_params.get("filename") or source_params.get("name") or "source-image")
-    safe_params = _safe_value(source_params, "", tool_id, investigation_id, filename)
-    safe_result = _safe_value(result, "", tool_id, investigation_id, filename) if result is not None else None
+    safe_params = _safe_value(source_params, "", tool_id, investigation_id, filename, None, "source")
+
+    def find_attachment_ids(value: Any) -> list[str]:
+        found: list[str] = []
+        if isinstance(value, dict):
+            if value.get("_type") == "image_attachment" and value.get("stored") and value.get("attachment_id"):
+                found.append(str(value["attachment_id"]))
+            for child in value.values():
+                found.extend(find_attachment_ids(child))
+        elif isinstance(value, list):
+            for child in value:
+                found.extend(find_attachment_ids(child))
+        return found
+
+    source_ids = find_attachment_ids(safe_params)
+    parent_id = source_ids[0] if source_ids else None
+    safe_result = _safe_value(
+        result, "", tool_id, investigation_id, filename, parent_id, "result"
+    ) if result is not None else None
     safe_error = _redact_pan(str(error)) if error else None
     return save_run(tool_id, safe_params, safe_result, safe_error, investigation_id=investigation_id)
