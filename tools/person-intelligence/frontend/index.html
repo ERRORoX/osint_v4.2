@@ -159,15 +159,8 @@
       return [...unique.values()];
     }
     async function openProfile(personId) {
-      profile.hidden = false;
-      profile.replaceChildren(el("div", "people-empty", "Загружаю полный профиль…"));
-      profile.scrollIntoView({behavior:"smooth",block:"start"});
-      try {
-        const person = await requestJson("/api/people/" + encodeURIComponent(personId));
-        renderProfile(person);
-      } catch (error) {
-        profile.replaceChildren(el("div", "people-empty", error.message || "Не удалось открыть профиль."));
-      }
+      if (!personId) return;
+      window.location.href = "/modules/people-database/profile/?id=" + encodeURIComponent(personId);
     }
     function renderProfile(p) {
       profile.replaceChildren();
