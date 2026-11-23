@@ -28,12 +28,26 @@ from .services import (
     process_exif_data,
 )
 from .tools import run_tool
+from db.graph_store import list_investigations
+from db.run_recorder import record_tool_run
 
 logger = logging.getLogger(__name__)
 
 
 def register_routes(app) -> None:
     """Register all routes with the Flask app."""
+
+    def record_custom_run(tool_id: str, params: dict, result: dict, error: str | None = None) -> None:
+        try:
+            record_tool_run(
+                tool_id,
+                params,
+                result if not error else None,
+                error,
+                investigation_id=list_investigations().get("active_id"),
+            )
+        except Exception:
+            logger.exception("Could not persist GeoHunter operation: %s", tool_id)
 
     @app.errorhandler(413)
     def payload_too_large(_e):
@@ -107,25 +121,30 @@ def register_routes(app) -> None:
             exiftool_tag_count=exiftool_tag_count,
         )
 
-        return jsonify(
-            {
-                "success": True,
-                "has_metadata": has_meta,
-                "gps": gps_out,
-                "camera": camera,
-                "dates": dates,
-                "software": software,
-                "shooting": shooting,
-                "privacy": privacy,
-                "sun": compute_sun_position(gps_out, dates),
-                "hashes": res.get("hashes"),
-                "perceptual": res.get("perceptual"),
-                "meta": res.get("meta"),
-                "file_stats": res.get("file_stats"),
-                "exiftool_tag_count": exiftool_tag_count,
-                "exiftool": exiftool_lite if exiftool_lite else None,
-            }
-        )
+        response_data = {
+            "success": True,
+            "has_metadata": has_meta,
+            "gps": gps_out,
+            "camera": camera,
+            "dates": dates,
+            "software": software,
+            "shooting": shooting,
+            "privacy": privacy,
+            "sun": compute_sun_position(gps_out, dates),
+            "hashes": res.get("hashes"),
+            "perceptual": res.get("perceptual"),
+            "meta": res.get("meta"),
+            "file_stats": res.get("file_stats"),
+            "exiftool_tag_count": exiftool_tag_count,
+            "exiftool": exiftool_lite if exiftool_lite else None,
+        }
+        record_custom_run("photo-exif", {
+            "filename": safe_filename or "",
+            "imageBase64": image_b64,
+            "geocode": geocode_enabled,
+            "exiftool": exiftool_enabled,
+        }, response_data)
+        return jsonify(response_data)
 
     @app.route("/api/exif/strip", methods=["POST"])
     def api_photo_exif_strip():
@@ -251,7 +270,9 @@ def register_routes(app) -> None:
     def api_photo_reverse_search():
         data = request.get_json(silent=True) or {}
         image_url = (data.get("imageUrl") or data.get("image_url") or "").strip()
-        return jsonify(build_reverse_response(image_url or None))
+        result = build_reverse_response(image_url or None)
+        record_custom_run("photo-reverse-search", {"image_url": image_url}, result)
+        return jsonify(result)
 
     @app.route("/api/search", methods=["POST"])
     def api_photo_web_search():
@@ -264,7 +285,9 @@ def register_routes(app) -> None:
             exif_ctx = data.get("exif") if isinstance(data.get("exif"), dict) else None
             ocr_ctx = data.get("ocr") if isinstance(data.get("ocr"), dict) else None
             queries = build_queries(exif=exif_ctx, ocr=ocr_ctx)
-        return jsonify({"success": True, "queries": queries, "results": build_search_results(queries)})
+        response_data = {"success": True, "queries": queries, "results": build_search_results(queries)}
+        record_custom_run("photo-web-search", {"queries": queries}, response_data)
+        return jsonify(response_data)
 
     @app.route("/api/export-report", methods=["POST"])
     def api_photo_export_report():
