@@ -68,7 +68,7 @@
     </section>
 
     <div class="dc-toolbar">
-      <nav class="dc-tabs" aria-label="Разделы базы данных">
+      <nav class="dc-tabs" aria-label="Разделы Data Center">
         <button class="dc-tab is-active" data-dc-tab="overview" type="button">Обзор</button>
         <button class="dc-tab" data-dc-tab="runs" type="button">История поисков</button>
         <button class="dc-tab" data-dc-tab="findings" type="button">Найденные данные</button>
@@ -86,7 +86,7 @@
 
     <section data-dc-panel="search" hidden>
       <div class="dc-panel">
-        <div class="dc-panel-head"><h2>Глобальный поиск по базе</h2><span class="dc-count" id="dc-search-count">Введите запрос</span></div><p class="dc-muted">Поиск охватывает историю запросов и ответов, находки, названия файлов, SHA-256, расследования и узлы графа. Содержимое PDF, DOCX, XLSX, PPTX и текстовых файлов индексируется автоматически; фотографии распознаются локальным OCR Tesseract. Переиндексация доступна во вкладке «Хранилище».</p>
+        <div class="dc-panel-head"><h2>Глобальный поиск по архиву</h2><span class="dc-count" id="dc-search-count">Введите запрос</span></div><p class="dc-muted">Поиск охватывает историю запросов и ответов, находки, названия файлов, SHA-256, расследования и узлы графа. Содержимое PDF, DOCX, XLSX, PPTX и текстовых файлов индексируется автоматически; фотографии распознаются локальным OCR Tesseract. Переиндексация доступна во вкладке «Хранилище».</p>
         <div class="dc-search-summary" id="dc-search-summary"></div>
         <div class="dc-list" id="dc-search-results"><div class="dc-empty">Также ищет текст, извлечённый из фотографий и документов.</div></div>
       </div>
@@ -123,7 +123,7 @@
     <section data-dc-panel="attachments" hidden>
       <div class="dc-panel">
         <div class="dc-panel-head"><h2>Файлы и исходные материалы</h2><span class="dc-count">Локальное хранилище · до 25 МБ на файл</span></div>
-        <p class="dc-muted">Фотографии, переданные инструментам, автоматически сохраняются как исходные материалы; остальные документы можно добавить вручную. Файлы хранятся отдельно от SQLite, в базе остаются ссылки и SHA-256. Оригиналы фото могут содержать GPS и серийные номера. Пароли, токены, CVV/CVC, PIN-коды и распознанные полные номера карт не сохраняются.</p>
+        <p class="dc-muted">Фотографии, переданные инструментам, автоматически сохраняются как исходные материалы; остальные документы можно добавить вручную. Здесь отображаются файлы всех расследований, а новые загрузки относятся к активному расследованию. Файлы хранятся отдельно от SQLite, в базе остаются ссылки и SHA-256. Оригиналы фото могут содержать GPS и серийные номера. Пароли, токены, CVV/CVC, PIN-коды и распознанные полные номера карт не сохраняются.</p>
         <div class="dc-toolbar">
           <input class="dc-search" style="width:min(420px,100%)" id="dc-file" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.pdf,.txt,.csv,.json,.html,.xml,.eml,.log,.md,.docx,.xlsx,.pptx,.odt,.ods,.odp">
           <button class="dc-btn primary" id="dc-upload" type="button">Сохранить файл</button>
@@ -158,6 +158,6 @@
     </section>
   </main>
   <script src="/modules/intelligence-center/data-center.js?v=1.0.6"></script>
-  <script defer src="/js/shared-profile.js?v=1.0.0"></script>
+  <script defer src="/js/shared-profile.js?v=1.0.1"></script>
 </body>
 </html>
