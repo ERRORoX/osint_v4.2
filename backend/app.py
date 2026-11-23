@@ -1590,6 +1590,41 @@ def api_people_migration_status():
     return jsonify({"status": "migrated", "completed_at": row["completed_at"], "stats": json.loads(row["stats_json"])})
 
 
+@app.route("/api/people/duplicates", methods=["GET"])
+def api_people_duplicates():
+    from db.people_tools import find_people_duplicates
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 400
+    return jsonify({"items": find_people_duplicates(active_id)})
+
+
+@app.route("/api/people/merge", methods=["POST"])
+def api_people_merge():
+    from db.people_tools import merge_people_profiles
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 400
+    payload = request.get_json(silent=True) or {}
+    try:
+        result = merge_people_profiles(payload.get("source_id"), payload.get("target_id"), active_id)
+        return jsonify(result)
+    except (TypeError, ValueError) as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("People profile merge failed")
+        return jsonify({"error": "Не удалось объединить профили."}), 500
+
+
+@app.route("/api/people/analytics", methods=["GET"])
+def api_people_analytics():
+    from db.people_tools import get_people_analytics
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 400
+    return jsonify(get_people_analytics(active_id))
+
+
 @app.route("/api/people/import/preview", methods=["POST"])
 def api_people_import_preview():
     from db.people_import import preview_people_import
