@@ -116,7 +116,7 @@ def _safe_value(value: Any, key: str, tool_id: str, investigation_id: str | None
             stored = _store_image(value, filename, tool_id, investigation_id)
             return {"_type": "image_attachment", **stored}
         value = re.sub(
-            r"(?i)\\b(password|passwd|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|cvv|cvc|pin)\\s*[:=]\\s*([^\\s,;]+)",
+            r"(?i)\b(password|passwd|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|cvv|cvc|pin)\s*[:=]\s*([^\s,;]+)",
             lambda match: match.group(1) + "=[REDACTED]",
             value,
         )
