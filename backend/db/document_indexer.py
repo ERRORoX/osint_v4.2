@@ -70,6 +70,18 @@ def _extract_pdf(data: bytes) -> tuple[str, str]:
     return "\n".join(chunks), "pymupdf+ocr" if used_ocr else "pymupdf"
 
 
+def _extract_pptx(data: bytes) -> str:
+    from pptx import Presentation
+    deck = Presentation(io.BytesIO(data))
+    parts = []
+    for slide in deck.slides:
+        for shape in slide.shapes:
+            if getattr(shape, 'has_text_frame', False) and shape.text:
+                parts.append(shape.text)
+            if getattr(shape, 'has_table', False):
+                for row in shape.table.rows:
+                    parts.append(' | '.join(cell.text for cell in row.cells))
+    return '\n'.join(parts)
 def _extract_docx(data: bytes) -> str:
     from docx import Document
     doc = Document(io.BytesIO(data))
@@ -112,6 +124,8 @@ def _extract_text(data: bytes, suffix: str) -> tuple[str, str]:
         return _extract_pdf(data)
     if suffix == ".docx":
         return _extract_docx(data), "python-docx"
+    if suffix == ".pptx":
+        return _extract_pptx(data), "python-pptx"
     if suffix == ".xlsx":
         return _extract_xlsx(data), "openpyxl"
     if suffix in {".odt", ".ods"}:
@@ -127,7 +141,10 @@ def index_attachment(attachment_id: str) -> dict:
     try:
         data = Path(item["path"]).read_bytes()
         text, extractor = _extract_text(data, Path(item["original_name"]).suffix.lower())
-        text = re.sub(r"\x00", "", text)[:MAX_EXTRACTED_CHARS]
+        text = re.sub(r"\x00", "", text)
+        text = re.sub(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)", "[MASKED_PAYMENT_NUMBER]", text)
+        text = re.sub(r"(?i)\b(CVV|CVC|security code)\s*[:#-]?\s*\d{3,4}\b", r"\1 [REDACTED]", text)
+        text = text[:MAX_EXTRACTED_CHARS]
         status = "indexed" if text.strip() else ("empty" if extractor != "unsupported" else "unsupported")
         error = ""
     except Exception as exc:
