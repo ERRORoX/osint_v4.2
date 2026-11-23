@@ -213,7 +213,7 @@
   async function renderAttachments() {
     const host = $("dc-attachments");
     if (!state.attachments.length) {
-      host.innerHTML = '<div class="dc-empty">В этом расследовании пока нет сохранённых файлов.</div>';
+      host.innerHTML = '<div class="dc-empty">В архиве пока нет сохранённых файлов.</div>';
       return;
     }
     host.innerHTML = '<div class="dc-empty">Связываю исходные файлы с результатами обработки…</div>';
