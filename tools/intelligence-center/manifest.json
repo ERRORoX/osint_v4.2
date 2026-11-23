@@ -28,6 +28,8 @@
     "finding-deduplication",
     "relationship-graph-integration",
     "search-and-filter",
-    "json-export"
+    "json-export",
+    "evidence-file-storage",
+    "original-photo-retention"
   ]
 }
