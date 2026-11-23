@@ -64,6 +64,9 @@ button,input,textarea,select{font:inherit}
 .pd-wrap > .pd-import-box,
 .pd-wrap > .pd-layout,
 .pd-wrap > .pd-note{display:none!important}
+
+/* Скрываем блоки вариантов написания ФИО и внешних бесплатных инструментов. */
+.pd-person-search .pi-grid:has(#variants):has(.pi-tools){display:none!important}
 </style></head><body>
 <header class="pd-header"><a href="/" style="color:#62b9f4;text-decoration:none;font-size:20px">⌂</a><div class="pd-brand"><strong><span style="color:#62b9f4">OSINT</span> БАЗА ЛЮДЕЙ</strong><small>Профили · идентификаторы · источники · связи</small></div><nav class="pd-nav"><a href="/modules/intelligence-center/">Центр данных</a><a class="active" href="/modules/people-database/">Люди и поиск</a></nav><div class="app-header-right"></div></header>
 <main class="pd-wrap">
