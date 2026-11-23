@@ -18,7 +18,7 @@ MAX_FILE_BYTES = 25 * 1024 * 1024
 _ALLOWED_EXTENSIONS = {
     ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp",
     ".pdf", ".txt", ".csv", ".json", ".html", ".xml",
-    ".eml", ".log", ".md",
+    ".eml", ".log", ".md", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp",
 }
 _ID_RE = re.compile(r"^[a-f0-9]{32}$")
 
@@ -64,6 +64,12 @@ def _validate_content(data, extension):
         ".webp": len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",
         ".bmp": data.startswith(b"BM"),
         ".pdf": data.startswith(b"%PDF-"),
+        ".docx": data.startswith(b"PK\\x03\\x04"),
+        ".xlsx": data.startswith(b"PK\\x03\\x04"),
+        ".pptx": data.startswith(b"PK\\x03\\x04"),
+        ".odt": data.startswith(b"PK\\x03\\x04"),
+        ".ods": data.startswith(b"PK\\x03\\x04"),
+        ".odp": data.startswith(b"PK\\x03\\x04"),
     }
     if extension in signatures and not signatures[extension]:
         raise ValueError("Содержимое файла не соответствует его расширению.")
@@ -88,6 +94,12 @@ def save_attachment_bytes(content, filename, investigation_id=None, source_tool=
         ".html": "text/html", ".xml": "application/xml",
         ".csv": "text/csv", ".txt": "text/plain", ".md": "text/markdown",
         ".eml": "message/rfc822", ".log": "text/plain",
+        ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ".odt": "application/vnd.oasis.opendocument.text",
+        ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+        ".odp": "application/vnd.oasis.opendocument.presentation",
     }.get(extension, "application/octet-stream")
 
     STORAGE_DIR.mkdir(parents=True, exist_ok=True)
