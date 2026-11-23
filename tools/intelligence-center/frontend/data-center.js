@@ -5,6 +5,8 @@
   const state = {
     overview: null,
     runs: [],
+    runOffset: 0,
+    hasMoreRuns: false,
     findings: [],
     attachments: [],
     cases: [],
@@ -167,6 +169,7 @@
       ? items.map(renderRun).join("")
       : '<div class="dc-empty">По запросу ничего не найдено.</div>';
     $("dc-run-count").textContent = `Показано ${items.length} из ${state.runs.length}`;
+    $("dc-runs-more").style.display = state.hasMoreRuns ? "flex" : "none";
   }
 
   function renderFindings() {
@@ -198,11 +201,13 @@
     try {
       const [overview, runs, attachments] = await Promise.all([
         api("/api/data-center/overview"),
-        api("/api/history?limit=200"),
+        api("/api/history?limit=200&offset=0"),
         api("/api/data-center/attachments?limit=500"),
       ]);
       state.overview = overview;
       state.runs = Array.isArray(runs) ? runs : [];
+      state.runOffset = state.runs.length;
+      state.hasMoreRuns = state.runs.length === 200;
       state.cases = Array.isArray(overview.investigations) ? overview.investigations : [];
       state.attachments = Array.isArray(attachments.items) ? attachments.items : [];
       try {
@@ -222,6 +227,25 @@
       setStatus(error.message || "Ошибка чтения базы данных", true);
     } finally {
       state.loading = false;
+    }
+  }
+
+  async function loadMoreRuns() {
+    if (!state.hasMoreRuns) return;
+    const button = $("dc-load-more-runs");
+    button.disabled = true;
+    try {
+      const next = await api("/api/history?limit=200&offset=" + state.runOffset);
+      const items = Array.isArray(next) ? next : [];
+      state.runs = state.runs.concat(items);
+      state.runOffset += items.length;
+      state.hasMoreRuns = items.length === 200;
+      renderRuns();
+      setStatus(items.length ? "Загружено ещё " + items.length + " запусков." : "Больше записей нет.");
+    } catch (error) {
+      setStatus(error.message || "Не удалось загрузить историю.", true);
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -257,6 +281,7 @@
     button.addEventListener("click", () => setTab(button.dataset.dcTab))
   );
   $("dc-refresh").addEventListener("click", load);
+  $("dc-load-more-runs").addEventListener("click", loadMoreRuns);
   $("dc-create-case").addEventListener("click", createCase);
   $("dc-create-case-secondary").addEventListener("click", createCase);
   $("dc-query").addEventListener("input", (event) => {
