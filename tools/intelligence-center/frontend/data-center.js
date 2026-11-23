@@ -580,7 +580,7 @@
     }
   });
 
-  $("dc-attachments").addEventListener("change", (event) => { const box = event.target.closest("[data-select-attachment]"); if (!box) return; const id = String(box.dataset.selectAttachment); if (box.checked) state.selectedAttachments.add(id); else state.selectedAttachments.delete(id); updateAttachmentSelection(); });
+  $("dc-attachments").addEventListener("change", (event) => { const box = event.target.closest("[data-select-attachment]"); if (!box) return; const id = String(box.dataset.selectAttachment); const item = state.attachments.find((entry) => String(entry.id) === id); const children = item && !item.parent_attachment_id ? state.attachments.filter((entry) => String(entry.parent_attachment_id || "") === id).map((entry) => String(entry.id)) : []; if (box.checked) { state.selectedAttachments.add(id); children.forEach((childId) => state.selectedAttachments.add(childId)); } else { state.selectedAttachments.delete(id); children.forEach((childId) => state.selectedAttachments.delete(childId)); } updateAttachmentSelection(); renderAttachments(); });
   $("dc-select-all-files").addEventListener("change", (event) => { if (event.target.checked) state.attachments.forEach((item) => state.selectedAttachments.add(String(item.id))); else state.selectedAttachments.clear(); renderAttachments(); });
   $("dc-delete-selected").addEventListener("click", deleteSelectedAttachments);
 
