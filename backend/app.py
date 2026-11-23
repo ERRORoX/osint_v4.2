@@ -444,9 +444,9 @@ def api_photo_exif():
         photo_bytes = base64.b64decode(encoded, validate=True)
         extension = os.path.splitext(safe_filename or "")[1].lower()
         if extension not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}:
-            if photo_bytes.startswith(b"\\xff\\xd8\\xff"):
+            if photo_bytes.startswith(bytes.fromhex("ffd8ff")):
                 extension = ".jpg"
-            elif photo_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+            elif photo_bytes.startswith(bytes.fromhex("89504e470d0a1a0a")):
                 extension = ".png"
             elif photo_bytes.startswith((b"GIF87a", b"GIF89a")):
                 extension = ".gif"
