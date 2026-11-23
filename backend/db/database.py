@@ -186,12 +186,12 @@ def get_run_history(tool_id: Optional[str] = None, limit: int = 50) -> list[dict
     with get_db() as conn:
         if tool_id:
             rows = conn.execute(
-                "SELECT id, tool_id, params_json, result_json, error_text, created_at FROM runs WHERE tool_id = ? ORDER BY created_at DESC LIMIT ?",
+                "SELECT id, tool_id, params_json, result_json, error_text, created_at, investigation_id FROM runs WHERE tool_id = ? ORDER BY created_at DESC LIMIT ?",
                 (tool_id, limit),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT id, tool_id, params_json, result_json, error_text, created_at FROM runs ORDER BY created_at DESC LIMIT ?",
+                "SELECT id, tool_id, params_json, result_json, error_text, created_at, investigation_id FROM runs ORDER BY created_at DESC LIMIT ?",
                 (limit,),
             ).fetchall()
         items = []
