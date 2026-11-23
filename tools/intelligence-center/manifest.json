@@ -34,6 +34,8 @@
     "central-run-history",
     "automatic-image-archiving",
     "sensitive-data-redaction",
-    "evidence-deduplication"
+    "evidence-deduplication",
+    "global-database-search",
+    "graph-node-search"
   ]
 }
