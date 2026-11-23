@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "people-database",
+  "name": "People Database",
+  "version": "1.0.0",
+  "category": "identity",
+  "description": "Локальная база профилей людей, идентификаторов, источников и связей внутри расследований.",
+  "status": "integrated",
+  "enabled": true,
+  "entrypoints": {
+    "page_url": "/modules/people-database/",
+    "frontend": "tools/people-database/frontend/index.html",
+    "manifest_readme": "tools/people-database/README.md"
+  },
+  "dependencies": {
+    "python": [],
+    "system": [],
+    "optional": []
+  },
+  "capabilities": [
+    "case-scoped-person-profiles",
+    "phone-email-username-identifiers",
+    "source-provenance",
+    "confidence-levels",
+    "person-relationships",
+    "central-sqlite-storage",
+    "data-center-backup"
+  ]
+}
