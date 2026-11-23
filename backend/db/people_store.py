@@ -78,6 +78,11 @@ def init_people_schema() -> None:
             if name not in columns:
                 conn.execute(f'ALTER TABLE people ADD COLUMN "{name}" {declaration}')
         conn.executescript("""
+        CREATE TABLE IF NOT EXISTS person_extra_phones (
+            id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL, phone TEXT NOT NULL,
+            label TEXT DEFAULT '', created_at TEXT DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_person_extra_phones_person ON person_extra_phones(person_id);
         CREATE TABLE IF NOT EXISTS person_records (
             id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL, text TEXT DEFAULT '',
             record_date TEXT DEFAULT '', record_time TEXT DEFAULT '', category TEXT DEFAULT 'info',
