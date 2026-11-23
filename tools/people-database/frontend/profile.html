@@ -133,13 +133,21 @@ button,input,textarea,select{font:inherit}
 
 
 /* Круговой индикатор уровня уверенности вместо счётчика заметок */
-.pd-confidence-card{align-self:stretch;min-width:170px;display:flex;align-items:center;justify-content:center;gap:12px;padding:14px;border:1px solid #204d6c;border-radius:12px;background:linear-gradient(145deg,#0b2235,#071725)}
+.pd-confidence-card{align-self:stretch;min-width:0;width:100%;max-width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:14px;border:1px solid #204d6c;border-radius:12px;background:linear-gradient(145deg,#0b2235,#071725);overflow:hidden}
 .pd-confidence-ring{--confidence:0%;width:92px;height:92px;flex:0 0 92px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#38bdf8 var(--confidence),#1a3449 var(--confidence));position:relative}
 .pd-confidence-ring:before{content:"";position:absolute;inset:7px;border-radius:50%;background:#091827;border:1px solid #24445e}
 .pd-confidence-ring strong{position:relative;color:#e8f6ff;font-size:20px;font-weight:800}
-.pd-confidence-info{min-width:0;display:grid;gap:5px}.pd-confidence-info>strong{font-size:14px;color:#dff3ff}.pd-confidence-info small{max-width:145px;color:#91a9bd;font-size:9px;line-height:1.4}
+.pd-confidence-info{min-width:0;max-width:100%;flex:1 1 0;display:grid;gap:5px;overflow-wrap:anywhere;word-break:normal}
+.pd-confidence-info>strong{font-size:14px;color:#dff3ff;overflow-wrap:anywhere}
+.pd-confidence-info small{display:block;width:100%;max-width:none;min-width:0;color:#91a9bd;font-size:10px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.pd-confidence-details{min-width:0;max-width:100%;width:100%;overflow-wrap:anywhere}
+.pd-confidence-details summary{white-space:normal;overflow-wrap:anywhere}
+.pd-confidence-breakdown{min-width:0;max-width:100%;width:100%}
+.pd-confidence-method{max-width:100%;width:100%;box-sizing:border-box;line-height:1.55;white-space:normal;overflow-wrap:anywhere;word-break:normal;margin:6px 0}
+.pd-confidence-item{min-width:0;grid-template-columns:minmax(0,1fr) auto;overflow-wrap:anywhere}
+.pd-confidence-item>span,.pd-confidence-item>small{min-width:0;overflow-wrap:anywhere}
 @media(max-width:900px){.pd-confidence-card{grid-column:1/-1;min-height:110px}.pd-confidence-info small{max-width:none}}
-@media(max-width:560px){.pd-confidence-card{justify-content:flex-start}.pd-confidence-ring{width:78px;height:78px;flex-basis:78px}}
+@media(max-width:560px){.pd-confidence-card{justify-content:flex-start;gap:10px;padding:12px}.pd-confidence-ring{width:78px;height:78px;flex-basis:78px}.pd-confidence-info{min-width:0}.pd-confidence-info>strong{font-size:13px}}
 
 
 /* Единая профессиональная система линейных иконок основной информации */
