@@ -158,30 +158,51 @@
   }
 
   async function groupAttachments(items) {
-    const images = items.filter((item) => String(item.media_type || "").startsWith("image/"));
-    const hashes = await Promise.all(images.map(async (item) => [item.id, await imageDifferenceHash(item)]));
+    const byId = new Map(items.map((item) => [String(item.id), item]));
+    const children = new Map();
+    const roots = [];
+    for (const item of items) {
+      const parentId = item.parent_attachment_id ? String(item.parent_attachment_id) : "";
+      if (parentId && byId.has(parentId)) {
+        if (!children.has(parentId)) children.set(parentId, []);
+        children.get(parentId).push(item);
+      } else {
+        roots.push(item);
+      }
+    }
+
+    // Legacy files have no lineage metadata. Only those records use visual deduplication.
+    const legacyImages = roots.filter((item) =>
+      !item.parent_attachment_id && !item.relationship_type &&
+      String(item.media_type || "").startsWith("image/")
+    );
+    const hashes = await Promise.all(legacyImages.map(async (item) =>
+      [String(item.id), await imageDifferenceHash(item)]
+    ));
     const hashById = new Map(hashes);
     const groups = [];
     const assigned = new Set();
-
-    // Group visually identical copies even when file metadata/compression differs.
-    for (const item of items) {
-      if (assigned.has(item.id)) continue;
-      const isImage = String(item.media_type || "").startsWith("image/");
-      const hash = hashById.get(item.id) || "";
-      const group = [item];
-      assigned.add(item.id);
-      if (isImage && hash) {
-        for (const candidate of images) {
-          if (assigned.has(candidate.id)) continue;
-          const candidateHash = hashById.get(candidate.id) || "";
+    for (const item of roots) {
+      if (assigned.has(String(item.id))) continue;
+      const group = [item, ...(children.get(String(item.id)) || [])];
+      assigned.add(String(item.id));
+      const hash = hashById.get(String(item.id)) || "";
+      if (hash) {
+        for (const candidate of legacyImages) {
+          const candidateId = String(candidate.id);
+          if (assigned.has(candidateId)) continue;
+          const candidateHash = hashById.get(candidateId) || "";
           if (candidateHash && hashDistance(hash, candidateHash) <= 5) {
-            group.push(candidate);
-            assigned.add(candidate.id);
+            group.push(candidate, ...(children.get(candidateId) || []));
+            assigned.add(candidateId);
           }
         }
       }
-      groups.push(group.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))));
+      groups.push(group.sort((left, right) =>
+        String(left.relationship_type === "result" ? 1 : 0) -
+        String(right.relationship_type === "result" ? 1 : 0) ||
+        String(left.created_at).localeCompare(String(right.created_at))
+      ));
     }
     return groups;
   }
@@ -192,10 +213,11 @@
       host.innerHTML = '<div class="dc-empty">В этом расследовании пока нет сохранённых файлов.</div>';
       return;
     }
-    host.innerHTML = '<div class="dc-empty">Группирую одинаковые фотографии…</div>';
+    host.innerHTML = '<div class="dc-empty">Связываю исходные файлы с результатами обработки…</div>';
     const groups = await groupAttachments(state.attachments);
     host.innerHTML = groups.map((group) => {
       const item = group[0];
+      const results = group.filter((entry) => entry.id !== item.id);
       const name = item.original_name || "Файл";
       const downloadUrl = "/api/data-center/attachments/" + encodeURIComponent(item.id) + "/download";
       const isImage = String(item.media_type || "").startsWith("image/");
@@ -203,21 +225,31 @@
       const preview = isImage
         ? '<a class="dc-attachment-preview" href="' + downloadUrl + '" target="_blank" rel="noopener" title="Открыть оригинал"><img src="' + downloadUrl + '" alt="' + esc(name) + '" loading="lazy"></a>'
         : '<div class="dc-attachment-preview"><span class="dc-attachment-file-icon">' + esc(extension) + '</span></div>';
-      const related = group.length > 1 ? `
+      const related = results.length ? `
         <details class="dc-attachment-results">
-          <summary>Показать результаты и варианты · ${group.length - 1}</summary>
-          ${group.slice(1).map((variant, index) => {
-            const variantUrl = "/api/data-center/attachments/" + encodeURIComponent(variant.id) + "/download";
-            return `<div class="dc-attachment-variant">
-              <a href="${variantUrl}" target="_blank" rel="noopener">Вариант ${index + 1}: ${esc(variant.original_name || "Фото")}</a>
-              <small>${esc(variant.source_tool || "Источник не указан")} · ${esc(formatDate(variant.created_at))} · ${formatSize(variant.size_bytes)}</small>
-              <div class="dc-attachment-hash">${esc(variant.sha256 || "")}</div>
-              <div class="dc-attachment-actions">
-                <a class="dc-btn secondary" href="${variantUrl}" download>Скачать вариант</a>
-                <button class="dc-btn secondary" type="button" data-delete-attachment="${esc(variant.id)}">Удалить вариант</button>
-              </div>
-            </div>`;
-          }).join("")}
+          <summary>Показать результаты · ${results.length}</summary>
+          <div class="dc-attachment-results-grid">
+            ${results.map((variant, index) => {
+              const variantUrl = "/api/data-center/attachments/" + encodeURIComponent(variant.id) + "/download";
+              const variantImage = String(variant.media_type || "").startsWith("image/");
+              const variantName = variant.original_name || "Результат";
+              const variantPreview = variantImage
+                ? '<a class="dc-result-preview" href="' + variantUrl + '" target="_blank" rel="noopener"><img src="' + variantUrl + '" alt="' + esc(variantName) + '" loading="lazy"></a>'
+                : '<div class="dc-result-preview dc-result-file">' + esc((variantName.split(".").pop() || "FILE").slice(0, 5).toUpperCase()) + '</div>';
+              return `<article class="dc-result-tile">
+                ${variantPreview}
+                <div class="dc-result-body">
+                  <strong>${esc(variantName)}</strong>
+                  <small>${esc(variant.source_tool || "Инструмент")} · ${esc(formatDate(variant.created_at))}</small>
+                  <small>${formatSize(variant.size_bytes)} · ${esc(variant.relationship_type === "result" ? "Результат обработки" : "Связанный файл")}</small>
+                  <div class="dc-attachment-actions">
+                    <a class="dc-btn secondary" href="${variantUrl}" ${variantImage ? 'target="_blank" rel="noopener"' : "download"}>Открыть</a>
+                    <button class="dc-btn secondary" type="button" data-delete-attachment="${esc(variant.id)}">Удалить</button>
+                  </div>
+                </div>
+              </article>`;
+            }).join("")}
+          </div>
         </details>` : "";
       return `
         <article class="dc-attachment-card">
@@ -226,7 +258,6 @@
             <strong class="dc-attachment-title">${esc(name)}</strong>
             <time class="dc-attachment-date">${esc(formatDate(item.created_at))}</time>
             <div class="dc-attachment-meta">${esc(item.media_type || "Тип не указан")} · ${formatSize(item.size_bytes)}<br>Источник: ${esc(item.source_tool || "Не указан")}</div>
-            ${group.length > 1 ? '<div class="dc-attachment-meta">Найдено похожих копий: ' + (group.length - 1) + '</div>' : ''}
             <div class="dc-attachment-hash" title="SHA-256">${esc(item.sha256 || "SHA-256 не указан")}</div>
             ${related}
             <div class="dc-attachment-actions">
