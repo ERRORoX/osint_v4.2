@@ -221,8 +221,19 @@ def add_person_relationship(person_id, data, investigation_id=None):
 
 def delete_person(person_id, investigation_id=None):
     with get_db() as conn:
+        pid = int(person_id)
         if investigation_id:
-            cur = conn.execute("DELETE FROM people WHERE id=? AND investigation_id=?", (int(person_id), investigation_id))
+            exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?", (pid, investigation_id)).fetchone()
         else:
-            cur = conn.execute("DELETE FROM people WHERE id=?", (int(person_id),))
-        return cur.rowcount > 0
+            exists = conn.execute("SELECT id FROM people WHERE id=?", (pid,)).fetchone()
+        if not exists:
+            return False
+        # Explicit cleanup also works when SQLite foreign-key enforcement is disabled.
+        conn.execute("DELETE FROM person_identifiers WHERE person_id=?", (pid,))
+        conn.execute("DELETE FROM person_sources WHERE person_id=?", (pid,))
+        conn.execute("DELETE FROM person_relationships WHERE person_id=? OR related_person_id=?", (pid, pid))
+        if investigation_id:
+            conn.execute("DELETE FROM people WHERE id=? AND investigation_id=?", (pid, investigation_id))
+        else:
+            conn.execute("DELETE FROM people WHERE id=?", (pid,))
+        return True
