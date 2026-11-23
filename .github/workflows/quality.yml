@@ -47,7 +47,7 @@ jobs:
         run: node --check tools/intelligence-center/frontend/data-center.js
 
       - name: Compile database and admin backend modules
-        run: python -m py_compile backend/app.py backend/db/attachment_store.py backend/db/data_center_search.py backend/db/document_indexer.py backend/db/people_store.py backend/db/people_migration.py backend/db/people_import.py
+        run: python -m py_compile backend/app.py backend/db/attachment_store.py backend/db/data_center_search.py backend/db/document_indexer.py backend/db/people_store.py backend/db/people_migration.py backend/db/people_import.py backend/db/people_tools.py
 
       - name: Check People Database JavaScript syntax
         run: |
