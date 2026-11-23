@@ -102,6 +102,27 @@ def save_attachment_bytes(content, filename, investigation_id=None, source_tool=
         ".odp": "application/vnd.oasis.opendocument.presentation",
     }.get(extension, "application/octet-stream")
 
+    # Reuse the existing local evidence file when the same bytes are analysed
+    # repeatedly in the same investigation (for example EXIF, OCR and QR checks).
+    with get_db() as conn:
+        _ensure(conn)
+        if investigation_id:
+            exists = conn.execute(
+                "SELECT id, original_name, media_type, size_bytes, sha256, source_tool, created_at "
+                "FROM data_attachments WHERE sha256 = ? AND investigation_id = ? LIMIT 1",
+                (digest, investigation_id),
+            ).fetchone()
+        else:
+            exists = conn.execute(
+                "SELECT id, original_name, media_type, size_bytes, sha256, source_tool, created_at "
+                "FROM data_attachments WHERE sha256 = ? AND investigation_id IS NULL LIMIT 1",
+                (digest,),
+            ).fetchone()
+        if exists:
+            item = dict(exists)
+            item["investigation_id"] = investigation_id
+            return item
+
     STORAGE_DIR.mkdir(parents=True, exist_ok=True)
     target = STORAGE_DIR / stored_name
     with open(target, "xb") as stream:
