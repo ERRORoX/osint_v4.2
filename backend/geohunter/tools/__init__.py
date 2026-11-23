@@ -4,8 +4,8 @@ from __future__ import annotations
 from typing import Any
 
 from .registry import run_tool as _run_tool
-from ...db.graph_store import list_investigations
-from ...db.run_recorder import record_tool_run
+from db.graph_store import list_investigations
+from db.run_recorder import record_tool_run
 
 
 def run_tool(tool_id: str, params: dict[str, Any]) -> dict[str, Any]:
