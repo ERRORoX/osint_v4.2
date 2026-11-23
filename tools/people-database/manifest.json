@@ -7,7 +7,7 @@
   "description": "Локальная база профилей людей, идентификаторов, источников и связей внутри расследований.",
   "status": "integrated",
   "enabled": true,
-  "show_in_navigation": false,
+  "show_in_navigation": true,
   "entrypoints": {
     "page_url": "/modules/people-database/",
     "frontend": "tools/people-database/frontend/index.html",
