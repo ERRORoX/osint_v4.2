@@ -8,8 +8,9 @@ import re
 import socket
 import ssl
 import subprocess
+from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 try:
     import dns.resolver
@@ -112,6 +113,80 @@ def _whois(domain: str, timeout: int = 15) -> dict[str, Any]:
         return {"success": False, "message": "Таймаут WHOIS", "data": None, "full_text": None}
     except Exception as e:
         return {"success": False, "message": str(e)[:200], "data": None, "full_text": None}
+
+
+
+class _NicWhoisTableParser(HTMLParser):
+    """Extract NIC.TJ table cells while preserving the field/value pairing."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.cells = []
+        self._inside_td = False
+        self._is_field = False
+        self._buffer = ""
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "td":
+            self._inside_td = True
+            self._buffer = ""
+            self._is_field = any(
+                key.lower() == "class" and "field" in (value or "").split()
+                for key, value in attrs
+            )
+
+    def handle_data(self, data):
+        if self._inside_td:
+            self._buffer += data
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "td" and self._inside_td:
+            self.cells.append((self._is_field, " ".join(self._buffer.split())))
+            self._inside_td = False
+            self._is_field = False
+            self._buffer = ""
+
+
+def _nic_tj_whois(domain: str, timeout: int = 12) -> dict[str, Any]:
+    """Query the official NIC.TJ HTTP CGI endpoint (the .tj zone has no port-43 WHOIS)."""
+    if not requests:
+        return {"success": False, "message": "requests не установлен", "rows": [], "source_url": "https://www.nic.tj/whois.html"}
+    try:
+        # NIC.TJ expects the label without the final .tj suffix, e.g. ?imei for imei.tj.
+        query = domain[:-3] if domain.lower().endswith(".tj") else domain
+        url = "https://www.nic.tj/cgi/whois2?" + quote(query, safe=".-")
+        response = requests.get(
+            url,
+            headers={"User-Agent": "OSINT-Panel-Domain-Search/1.0", "Accept": "text/html,*/*"},
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        raw = response.content or b""
+        try:
+            page = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            page = raw.decode("cp1251", errors="replace")
+        if "no records found" in page.lower():
+            return {"success": True, "message": "Домен не найден в реестре NIC.TJ", "rows": [], "source_url": response.url}
+        parser = _NicWhoisTableParser()
+        parser.feed(page)
+        rows = []
+        cells = parser.cells
+        for index, (is_field, label) in enumerate(cells):
+            if not is_field or not label:
+                continue
+            value = ""
+            for next_is_field, next_value in cells[index + 1:]:
+                if next_is_field:
+                    break
+                if next_value:
+                    value = next_value
+                    break
+            rows.append({"field": label, "value": value})
+        if not rows:
+            return {"success": False, "message": "NIC.TJ вернул страницу без распознаваемой таблицы WHOIS", "rows": [], "source_url": response.url}
+        return {"success": True, "message": "Данные получены из реестра NIC.TJ", "rows": rows, "source_url": response.url}
+    except Exception as exc:
+        return {"success": False, "message": f"NIC.TJ: {type(exc).__name__}: {exc}"[:220], "rows": [], "source_url": "https://www.nic.tj/whois.html"}
 
 
 def _dns_records(domain: str) -> dict[str, Any]:
@@ -250,6 +325,19 @@ class DomainSearch:
             lines.append(f"  {whois_info.get('message', 'Нет данных')}")
         lines.append("")
 
+        progress("WHOIS NIC.TJ...")
+        nic_whois = _nic_tj_whois(domain)
+        lines.append("=== NIC.TJ WHOIS ===")
+        if nic_whois.get("rows"):
+            for row in nic_whois["rows"]:
+                label = str(row.get("field") or "").strip()
+                value = str(row.get("value") or "").strip()
+                lines.append(f"  {label}: {value}" if value else f"  [{label}]")
+        else:
+            lines.append(f"  {nic_whois.get('message') or 'Данные NIC.TJ недоступны'}")
+        lines.append(f"  Источник: {nic_whois.get('source_url') or 'https://www.nic.tj/whois.html'}")
+        lines.append("")
+
         progress("DNS...")
         dns_info = _dns_records(domain)
         lines.append("=== DNS записи ===")
@@ -294,7 +382,7 @@ class DomainSearch:
             lines.append(f"  {name}: {url_tpl.format(domain=domain)}")
 
         output = "\n".join(lines)
-        return {"success": True, "output": output, "sections": {"domain": domain, "ip": ip}}
+        return {"success": True, "output": output, "sections": {"domain": domain, "ip": ip, "nic_tj_whois": nic_whois}}
 
 
 def run_domain_search(domain: str, progress_callback: Any = None) -> dict[str, Any]:
