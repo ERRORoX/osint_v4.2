@@ -178,17 +178,19 @@ def search_data_center(query: str, limit: int = 100) -> dict:
         totals["attachments"] = len(rows)
 
         rows = conn.execute(
-            """SELECT attachment_id, investigation_id, extracted_text, extractor, indexed_at
-               FROM attachment_text_index
-               WHERE status = 'indexed' AND extracted_text LIKE ? ESCAPE '\\'
-               ORDER BY indexed_at DESC LIMIT ?""",
+            """SELECT i.attachment_id, i.investigation_id, i.extracted_text, i.extractor, i.indexed_at,
+                      a.original_name
+               FROM attachment_text_index i
+               LEFT JOIN data_attachments a ON a.id = i.attachment_id
+               WHERE i.status = 'indexed' AND i.extracted_text LIKE ? ESCAPE '\\'
+               ORDER BY i.indexed_at DESC LIMIT ?""",
             (pattern, limit),
         ).fetchall()
         for row in rows:
             excerpt = _excerpt(row["extracted_text"], query, 360)
             results.append({
                 "type": "document_text", "id": row["attachment_id"],
-                "title": "Текст документа: " + row["attachment_id"],
+                "title": "Текст файла: " + (row["original_name"] or row["attachment_id"]),
                 "value": excerpt, "created_at": row["indexed_at"],
                 "investigation_id": row["investigation_id"],
                 "investigation_name": case_names.get(row["investigation_id"], "Без расследования"),
