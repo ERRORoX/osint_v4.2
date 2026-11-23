@@ -43,6 +43,12 @@ jobs:
       - name: Check domain workspace JavaScript syntax
         run: node --check tools/domain-workspace/frontend/js/domain.js
 
+      - name: Check Data Center search JavaScript syntax
+        run: node --check tools/intelligence-center/frontend/data-center.js
+
+      - name: Test Data Center global search
+        run: python -m unittest discover -s backend/tests -p "test_data_center_search.py" -v
+
       - name: Test module registry
         run: python -m unittest discover -s backend/tests -p "test_*.py" -v
 
