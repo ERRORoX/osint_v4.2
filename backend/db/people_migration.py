@@ -113,7 +113,7 @@ def migrate_legacy_people_db():
             saved = save_attachment_bytes(
                 path.read_bytes(), item.get("original_name") or path.name,
                 investigation_id=investigation_id,
-                source_tool="people-database-migration",
+                source_tool="people-database-migration", allow_large=True,
             )
             attachment_by_legacy_media[item["id"]] = saved["id"]
         except Exception:
@@ -130,7 +130,7 @@ def migrate_legacy_people_db():
             saved = save_attachment_bytes(
                 path.read_bytes(), path.name,
                 investigation_id=investigation_id,
-                source_tool="people-database-avatar-migration",
+                source_tool="people-database-avatar-migration", allow_large=True,
             )
             attachment_by_avatar[person["id"]] = saved["id"]
         except Exception:
