@@ -16,7 +16,8 @@ from .database import BASE_DIR, get_db
 STORAGE_DIR = Path(BASE_DIR) / "data" / "evidence_files"
 MAX_FILE_BYTES = 25 * 1024 * 1024
 _ALLOWED_EXTENSIONS = {
-    ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp",
+    ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic",
+    ".mp3", ".ogg", ".wav", ".m4a", ".aac", ".opus", ".flac", ".mp4", ".avi", ".mkv", ".mov", ".wmv", ".m4v",
     ".pdf", ".txt", ".csv", ".json", ".html", ".xml",
     ".eml", ".log", ".md", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp",
 }
@@ -74,6 +75,11 @@ def _validate_content(data, extension):
         ".gif": data.startswith((b"GIF87a", b"GIF89a")),
         ".webp": len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",
         ".bmp": data.startswith(b"BM"),
+        ".mp3": data.startswith(b"ID3") or data.startswith(b"\xff\xfb"),
+        ".wav": data.startswith(b"RIFF") and data[8:12] == b"WAVE",
+        ".mp4": len(data) >= 12 and data[4:8] == b"ftyp",
+        ".m4a": len(data) >= 12 and data[4:8] == b"ftyp",
+        ".m4v": len(data) >= 12 and data[4:8] == b"ftyp",
         ".pdf": data.startswith(b"%PDF-"),
         ".docx": data.startswith(bytes.fromhex("504b0304")),
         ".xlsx": data.startswith(bytes.fromhex("504b0304")),
@@ -101,7 +107,11 @@ def save_attachment_bytes(content, filename, investigation_id=None, source_tool=
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     media_type = {
         ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
-        ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp",
+        ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp", ".heic": "image/heic",
+        ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav",
+        ".m4a": "audio/mp4", ".aac": "audio/aac", ".opus": "audio/opus",
+        ".flac": "audio/flac", ".mp4": "video/mp4", ".avi": "video/x-msvideo",
+        ".mkv": "video/x-matroska", ".mov": "video/quicktime", ".wmv": "video/x-ms-wmv", ".m4v": "video/x-m4v",
         ".pdf": "application/pdf", ".json": "application/json",
         ".html": "text/html", ".xml": "application/xml",
         ".csv": "text/csv", ".txt": "text/plain", ".md": "text/markdown",
