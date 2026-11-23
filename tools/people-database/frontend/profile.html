@@ -117,9 +117,6 @@ button,input,textarea,select{font:inherit}
  });media.append(mg);right.append(media);
  right.append(section("Профили в социальных сетях",p.social_profiles||[],x=>{const d=el("div","pd-source pd-data-row");d.append(el("strong","",[x.platform,x.title].filter(Boolean).join(" · ")||"Профиль"));if(x.url){const a=el("a","","Открыть профиль ↗");a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}if(x.extra)d.append(el("small","",x.extra));return d}));
  right.append(section("Псевдонимы",p.aliases||[],x=>el("div","pd-source",x.alias||"—")));
- right.append(section("Источники информации",p.sources||[],x=>{const d=el("div","pd-source");d.append(el("div","",x.source_note||x.source_type||"Источник"));if(x.source_url){const a=el("a","","Открыть источник ↗");a.href=x.source_url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}if(x.confidence)d.append(el("small","","Достоверность: "+x.confidence));return d}));
- right.append(section("Теги",p.tags||[],x=>el("div","pd-source",x.name||"—")));
- right.append(section("Напоминания",p.reminders||[],x=>el("div","pd-source",[x.title,x.reminder_date,x.reminder_time,x.is_completed?"Выполнено":"Ожидает"].filter(Boolean).join(" · "))));
  layout.append(left,right);root.append(layout)
 }
 async function start(){if(!id||!/^\d+$/.test(id)){root.textContent="Не указан корректный ID профиля.";return}try{const r=await fetch("/api/people/"+encodeURIComponent(id),{cache:"no-store",headers:{Accept:"application/json"}}),p=await r.json();if(!r.ok)throw new Error(p.error||"Не удалось загрузить профиль");render(p)}catch(e){root.textContent=e.message||"Ошибка загрузки профиля."}}start()})();</script></body></html>
