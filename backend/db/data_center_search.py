@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from .database import get_db
 
 
-_SECRET_PARTS = ("password", "passwd", "secret", "token", "authorization", "cookie", "cvv", "cvc", "pin")
+_SECRET_PARTS = ("password", "passwd", "secret", "token", "authorization", "cookie", "cvv", "cvc", "pin", "cardnumber", "pan", "imagebase64")
 
 
 def _like(value: str) -> str:
@@ -16,7 +17,7 @@ def _like(value: str) -> str:
 
 
 def _excerpt(value: Any, query: str, limit: int = 220) -> str:
-    text = str(value or "").replace("\\n", " ").replace("\\r", " ")
+    text = str(value or "").replace("\n", " ").replace("\r", " ")
     pos = text.casefold().find(query.casefold())
     if pos < 0:
         return text[:limit]
@@ -59,6 +60,25 @@ def _loads(value):
         return json.loads(value) if value else {}
     except (TypeError, ValueError):
         return {}
+
+
+def _safe_preview(value, depth: int = 0):
+    if depth > 8:
+        return "[DEPTH_LIMIT]"
+    if isinstance(value, dict):
+        cleaned = {}
+        for key, child in value.items():
+            key_norm = re.sub(r"[^a-z0-9]", "", str(key).casefold())
+            if any(part in key_norm for part in _SECRET_PARTS) or key_norm in {"image", "imagebytes", "rawimage"}:
+                cleaned[str(key)] = "[REDACTED]"
+            else:
+                cleaned[str(key)] = _safe_preview(child, depth + 1)
+        return cleaned
+    if isinstance(value, (list, tuple)):
+        return [_safe_preview(item, depth + 1) for item in value[:100]]
+    if isinstance(value, str):
+        return re.sub(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)", "[MASKED_NUMBER]", value)[:2400]
+    return value
 
 
 def search_data_center(query: str, limit: int = 100) -> dict:
@@ -106,8 +126,8 @@ def search_data_center(query: str, limit: int = 100) -> dict:
                 "created_at": row["created_at"], "investigation_id": row["investigation_id"],
                 "investigation_name": case_names.get(row["investigation_id"], "Без расследования"),
                 "matches": matches[:12],
-                "params_preview": json.dumps(params, ensure_ascii=False)[:1800],
-                "result_preview": json.dumps(response, ensure_ascii=False)[:2400] if response else "",
+                "params_preview": json.dumps(_safe_preview(params), ensure_ascii=False)[:1800],
+                "result_preview": json.dumps(_safe_preview(response), ensure_ascii=False)[:2400] if response else "",
                 "error": _excerpt(row["error_text"], query) if row["error_text"] and query.casefold() in row["error_text"].casefold() else "",
             })
         totals["runs"] = len(rows)
