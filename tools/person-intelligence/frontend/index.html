@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#060608">
+  <meta name="theme-color" content="#060908">
   <title>Поиск по ФИО — OSINT Panel</title>
   <link rel="stylesheet" href="/css/variables.css">
   <link rel="stylesheet" href="/css/layout.css">
@@ -20,15 +20,15 @@
     .people-search-heading strong{display:block;font:750 1.05rem/1.2 ui-monospace,monospace;letter-spacing:.06em}
     .people-search-heading strong span{color:var(--people-accent)}
     .people-search-heading small{display:block;margin-top:4px;color:#7d8983;font:10px/1.4 ui-monospace,monospace;letter-spacing:.04em}
-    .people-search-main{width:min(1000px,calc(100% - 32px));margin:clamp(48px,10vh,110px) auto 60px}
+    .people-search-main{width:min(1040px,calc(100% - 32px));margin:clamp(42px,8vh,90px) auto 60px}
     .people-search-title{margin:0 0 10px;font-size:clamp(25px,4vw,38px);font-weight:650;letter-spacing:-.04em}
     .people-search-title span{color:var(--people-accent)}
-    .people-search-subtitle{max-width:620px;margin:0;color:#899690;font-size:13px;line-height:1.7}
-    .people-search-form{display:flex;gap:10px;margin-top:30px;padding:8px;border:1px solid #34413b;border-radius:10px;background:#0a100d;box-shadow:0 14px 44px #0005}
+    .people-search-subtitle{max-width:680px;margin:0;color:#899690;font-size:13px;line-height:1.7}
+    .people-search-form{display:flex;gap:10px;margin-top:28px;padding:8px;border:1px solid #34413b;border-radius:10px;background:#0a100d;box-shadow:0 14px 44px #0005}
     .people-search-form input{flex:1;min-width:0;height:48px;padding:0 14px;border:0;outline:0;background:transparent;color:#eff8f2;font-size:15px}
     .people-search-form input::placeholder{color:#65716a}
-    .people-search-form button{min-width:130px;padding:0 18px;border:1px solid #00e58b66;border-radius:7px;background:#09251a;color:#a5ffd2;font-weight:650;cursor:pointer}
-    .people-search-form button:hover{background:#0d3826}
+    .people-search-form button,.profile-back{min-width:130px;padding:0 18px;border:1px solid #00e58b66;border-radius:7px;background:#09251a;color:#a5ffd2;font-weight:650;cursor:pointer}
+    .people-search-form button:hover,.profile-back:hover{background:#0d3826}
     .people-search-form button:disabled{opacity:.55;cursor:wait}
     .people-search-hint{margin:10px 2px 0;color:#68766e;font-size:11px}
     .people-search-status{min-height:25px;margin:22px 0 10px;color:#91a097;font-size:12px}
@@ -38,34 +38,54 @@
     .people-result-main{min-width:0}
     .people-result-name{display:block;color:#e8f3ec;font-size:14px;font-weight:650;overflow-wrap:anywhere}
     .people-result-meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:7px;color:#829188;font-size:11px}
-    .people-result-open{flex:none;padding:8px 11px;border:1px solid #30443a;border-radius:6px;color:#9fe9c0;text-decoration:none;font-size:11px}
+    .people-result-open{flex:none;padding:8px 11px;border:1px solid #30443a;border-radius:6px;background:transparent;color:#9fe9c0;text-decoration:none;font-size:11px;cursor:pointer}
     .people-result-open:hover{border-color:var(--people-accent)}
     .people-empty{padding:26px 18px;border:1px dashed #2b3931;border-radius:9px;color:#819087;text-align:center;font-size:12px;line-height:1.7}
+    .person-profile{margin-top:28px;padding:22px;border:1px solid #29372f;border-radius:12px;background:#0a100d}
+    .profile-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}
+    .profile-kicker{color:#7e9185;font:10px ui-monospace,monospace;letter-spacing:.1em}
+    .profile-title{margin:7px 0 0;font-size:clamp(20px,3vw,28px);font-weight:650;overflow-wrap:anywhere}
+    .profile-back{height:36px;min-width:0;padding:0 12px;white-space:nowrap}
+    .profile-section{margin-top:22px;padding-top:18px;border-top:1px solid #202c25}
+    .profile-section h2{margin:0 0 13px;color:#cbd8cf;font-size:13px;font-weight:650}
+    .profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .profile-field{min-width:0;padding:12px;border:1px solid #202c25;border-radius:7px;background:#0c1410}
+    .profile-field small{display:block;margin-bottom:6px;color:#77877d;font-size:10px}
+    .profile-field strong{display:block;color:#e0ebe3;font-size:12px;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}
+    .profile-list{display:grid;gap:8px}
+    .profile-item{padding:11px 12px;border:1px solid #202c25;border-radius:7px;background:#0c1410;color:#cbd8cf;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+    .profile-item small{display:block;color:#77877d;font-size:10px}
+    .profile-item a{color:#9fe9c0}
+    .profile-media{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+    .media-card{min-width:0;padding:9px;border:1px solid #202c25;border-radius:8px;background:#0c1410}
+    .media-card img,.media-card video{display:block;width:100%;max-height:230px;object-fit:contain;border-radius:5px;background:#050806}
+    .media-card audio{width:100%;margin-top:8px}
+    .media-card a{display:block;margin-top:8px;color:#9fe9c0;font-size:11px;overflow-wrap:anywhere}
+    .media-card p{margin:8px 0 0;color:#aab8ae;font-size:11px;overflow-wrap:anywhere}
     .people-search-footer{margin-top:42px;padding-top:14px;border-top:1px solid #1c2721;color:#58665e;font:10px ui-monospace,monospace;display:flex;justify-content:space-between;gap:12px}
-    @media(max-width:620px){.people-search-main{margin-top:54px}.people-search-form{flex-direction:column}.people-search-form button{height:44px}.people-result{align-items:flex-start;flex-direction:column}.people-search-footer{flex-direction:column}}
+    @media(max-width:620px){.people-search-main{margin-top:46px}.people-search-form{flex-direction:column}.people-search-form button{height:44px}.people-result{align-items:flex-start;flex-direction:column}.profile-grid{grid-template-columns:1fr}.profile-top{flex-direction:column}.profile-back{height:38px}.people-search-footer{flex-direction:column}}
   </style>
 </head>
 <body>
   <header class="people-search-header">
     <a class="people-search-home" href="/" aria-label="На главную"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
-    <div class="people-search-heading"><strong><span>PEOPLE</span> SEARCH</strong><small>ЛОКАЛЬНЫЙ ПОИСК ПО БАЗЕ ДАННЫХ</small></div>
+    <div class="people-search-heading"><strong><span>PEOPLE</span> SEARCH</strong><small>ПОИСК И ПРОФИЛИ ЛЮДЕЙ</small></div>
   </header>
 
   <main class="people-search-main">
     <h1 class="people-search-title">Поиск <span>человека</span></h1>
-    <p class="people-search-subtitle">Введите ФИО полностью или только часть имени. Поиск проверит совпадения в базе данных расследований — фамилию, имя и отчество можно указывать в любом порядке.</p>
-
+    <p class="people-search-subtitle">Введите полное ФИО или любое одно слово: имя, фамилию либо отчество. Поиск проверит каждую часть отдельно, независимо от порядка слов.</p>
     <form class="people-search-form" id="people-search-form">
-      <input id="people-search-query" type="search" maxlength="160" autocomplete="off" placeholder="Например: Иванов, Исроил или Махмадиевич" aria-label="Имя, фамилия или отчество" required>
+      <input id="people-search-query" type="search" maxlength="160" autocomplete="off" placeholder="Пример: Иванов Иван Иванович" aria-label="Имя, фамилия или отчество" required>
       <button type="submit" id="people-search-submit">Найти человека</button>
     </form>
-    <p class="people-search-hint">Можно искать по одному слову, части ФИО или полному имени.</p>
-
-    <div class="people-search-status" id="people-search-status" role="status" aria-live="polite">Введите имя, фамилию или отчество, чтобы начать поиск.</div>
+    <p class="people-search-hint">Можно указать только имя, фамилию, отчество, часть ФИО или полное ФИО.</p>
+    <div class="people-search-status" id="people-search-status" role="status" aria-live="polite">Введите данные для поиска в базе.</div>
     <section class="people-search-results" id="people-search-results" aria-label="Результаты поиска">
       <div class="people-empty">Результаты поиска появятся здесь.</div>
     </section>
-    <footer class="people-search-footer"><span>OSINT PANEL / PEOPLE INTELLIGENCE</span><a href="/modules/people-database/" style="color:#8fa99a;text-decoration:none">Открыть базу людей ↗</a></footer>
+    <section id="person-profile" class="person-profile" hidden aria-live="polite"></section>
+    <footer class="people-search-footer"><span>OSINT PANEL / PEOPLE INTELLIGENCE</span><span>ЛОКАЛЬНАЯ БАЗА ДАННЫХ</span></footer>
   </main>
 
   <script>
@@ -76,59 +96,139 @@
     const button = document.getElementById("people-search-submit");
     const status = document.getElementById("people-search-status");
     const results = document.getElementById("people-search-results");
+    const profile = document.getElementById("person-profile");
 
-    function element(tag, className, value) {
+    function el(tag, className, value) {
       const node = document.createElement(tag);
       if (className) node.className = className;
       if (value !== undefined) node.textContent = value;
       return node;
     }
-
+    function addField(host, label, value) {
+      if (value === undefined || value === null || value === "") return;
+      const field = el("div", "profile-field");
+      field.append(el("small", "", label), el("strong", "", String(value)));
+      host.append(field);
+    }
+    function section(host, title, items, renderItem) {
+      const block = el("section", "profile-section");
+      block.append(el("h2", "", title));
+      const list = el("div", "profile-list");
+      if (!items || !items.length) list.append(el("div", "profile-item", "Нет данных"));
+      else items.forEach(item => list.append(renderItem(item)));
+      block.append(list);
+      host.append(block);
+    }
+    async function requestJson(url) {
+      const response = await fetch(url, {headers:{Accept:"application/json"},cache:"no-store"});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Ошибка запроса");
+      return data;
+    }
     function renderPeople(items) {
       results.replaceChildren();
+      profile.hidden = true;
+      profile.replaceChildren();
       if (!items.length) {
-        results.append(element("div", "people-empty", "Совпадений не найдено. Попробуйте другое написание или часть имени."));
+        results.append(el("div", "people-empty", "Совпадений не найдено. Попробуйте другое имя, фамилию или отчество."));
         return;
       }
       items.forEach(person => {
-        const card = element("article", "people-result");
-        const main = element("div", "people-result-main");
-        main.append(element("strong", "people-result-name", person.full_name || "Имя не указано"));
-        const meta = element("div", "people-result-meta");
-        [person.city, person.region, person.country, person.phone, person.email].filter(Boolean).forEach(value => meta.append(element("span", "", value)));
-        if (!meta.childElementCount) meta.append(element("span", "", "Дополнительные сведения не указаны"));
+        const card = el("article", "people-result");
+        const main = el("div", "people-result-main");
+        main.append(el("strong", "people-result-name", person.full_name || "Имя не указано"));
+        const meta = el("div", "people-result-meta");
+        [person.city, person.region, person.country].filter(Boolean).forEach(value => meta.append(el("span", "", value)));
+        meta.append(el("span", "", "Файлов: " + (person.media_count || 0)));
+        meta.append(el("span", "", "Записей: " + (person.record_count || 0)));
         main.append(meta);
-        const open = element("a", "people-result-open", "Открыть базу ↗");
-        open.href = "/modules/people-database/";
-        open.addEventListener("click", () => {
-          try { sessionStorage.setItem("people-database-open-person", String(person.id)); } catch (_) {}
-        });
+        const open = el("button", "people-result-open", "Открыть профиль ↗");
+        open.type = "button";
+        open.addEventListener("click", () => openProfile(person.id));
         card.append(main, open);
         results.append(card);
       });
     }
+    async function searchPeople(query) {
+      const terms = [...new Set([query, ...query.split(/\s+/)].filter(Boolean))];
+      const responses = await Promise.all(terms.map(term =>
+        requestJson("/api/people?q=" + encodeURIComponent(term) + "&limit=100")
+      ));
+      const unique = new Map();
+      responses.forEach(data => (Array.isArray(data.items) ? data.items : []).forEach(person => unique.set(String(person.id), person)));
+      return [...unique.values()];
+    }
+    async function openProfile(personId) {
+      profile.hidden = false;
+      profile.replaceChildren(el("div", "people-empty", "Загружаю полный профиль…"));
+      profile.scrollIntoView({behavior:"smooth",block:"start"});
+      try {
+        const person = await requestJson("/api/people/" + encodeURIComponent(personId));
+        renderProfile(person);
+      } catch (error) {
+        profile.replaceChildren(el("div", "people-empty", error.message || "Не удалось открыть профиль."));
+      }
+    }
+    function renderProfile(p) {
+      profile.replaceChildren();
+      const top = el("div", "profile-top");
+      const heading = el("div");
+      heading.append(el("div", "profile-kicker", "PERSON PROFILE / #" + p.id));
+      heading.append(el("h2", "profile-title", p.full_name || "Имя не указано"));
+      const back = el("button", "profile-back", "← К результатам");
+      back.type = "button";
+      back.addEventListener("click", () => results.scrollIntoView({behavior:"smooth",block:"start"}));
+      top.append(heading, back);
+      profile.append(top);
+
+      const fields = el("div", "profile-grid");
+      [["Дата рождения",p.birth_date],["Возраст",p.age],["Телефон",p.phone],["Email",p.email],["Оператор",p.operator],["Адрес",p.address],["Город",p.city],["Регион",p.region],["Страна",p.country],["Банк",p.bank],["Дополнительная информация",p.notes],["Создано",p.created_at],["Обновлено",p.updated_at]].forEach(([label,value])=>addField(fields,label,value));
+      const info = el("section","profile-section");
+      info.append(el("h2","","Основная информация"));
+      info.append(fields);
+      profile.append(info);
+
+      section(profile,"Идентификаторы и контакты",[
+        ...(p.identifiers||[]).map(x=>({label:x.kind,value:x.value,source:x.source_url,confidence:x.confidence})),
+        ...(p.extra_phones||[]).map(x=>({label:x.label||"Дополнительный телефон",value:x.phone}))
+      ],x=>{const item=el("div","profile-item");item.append(el("strong","",x.label+": "+x.value));if(x.source){const a=el("a","","Источник ↗");a.href=x.source;a.target="_blank";a.rel="noopener noreferrer";item.append(a);}if(x.confidence)item.append(el("small","","Достоверность: "+x.confidence));return item;});
+      section(profile,"Фотографии, видео и файлы",p.media||[],x=>{
+        const item=el("div","media-card");
+        const attachment=x.attachment_id?"/api/data-center/attachments/"+encodeURIComponent(x.attachment_id)+"/download":"";
+        const type=x.media_type||x.stored_media_type||"file";
+        const name=x.original_name||x.stored_original_name||"Файл";
+        if(attachment && type==="photo"){const img=document.createElement("img");img.src=attachment;img.alt=name;img.loading="lazy";item.append(img);}
+        else if(attachment && type==="video"){const video=document.createElement("video");video.src=attachment;video.controls=true;video.preload="metadata";item.append(video);}
+        else if(attachment && (type==="audio"||type==="voice")){const audio=document.createElement("audio");audio.src=attachment;audio.controls=true;item.append(audio);}
+        item.append(el("p","",x.caption||name));
+        if(attachment){const a=el("a","","Открыть / скачать ↗");a.href=attachment;a.target="_blank";a.rel="noopener noreferrer";item.append(a);}
+        return item;
+      });
+      section(profile,"Записи и заметки",p.records||[],x=>{const item=el("div","profile-item");item.append(el("div","",x.text||x.raw_text||""));item.append(el("small","",[x.record_date,x.record_time,x.category].filter(Boolean).join(" · ")));return item;});
+      section(profile,"Профили в социальных сетях",p.social_profiles||[],x=>{const item=el("div","profile-item");item.append(el("strong","",[x.platform,x.title].filter(Boolean).join(" · ")||"Профиль"));if(x.url){const a=el("a","",x.url);a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";item.append(a);}if(x.extra)item.append(el("small","",x.extra));return item;});
+      section(profile,"Псевдонимы",p.aliases||[],x=>el("div","profile-item",x.alias||"—"));
+      section(profile,"Источники информации",p.sources||[],x=>{const item=el("div","profile-item");item.append(el("div","",x.source_note||x.source_type||"Источник"));if(x.source_url){const a=el("a","","Открыть источник ↗");a.href=x.source_url;a.target="_blank";a.rel="noopener noreferrer";item.append(a);}if(x.confidence)item.append(el("small","","Достоверность: "+x.confidence));return item;});
+      section(profile,"Связи",p.relationships||[],x=>{const item=el("div","profile-item");item.append(el("strong","",x.related_name||"Связанный профиль"));item.append(el("small","",[x.relationship_type,x.notes].filter(Boolean).join(" · ")));return item;});
+      section(profile,"Теги",p.tags||[],x=>el("div","profile-item",x.name||"—"));
+      section(profile,"Напоминания",p.reminders||[],x=>el("div","profile-item",[x.title,x.reminder_date,x.reminder_time].filter(Boolean).join(" · ")));
+    }
 
     form.addEventListener("submit", async event => {
       event.preventDefault();
-      const query = input.value.trim().replace(/\s+/g, " ");
+      const query = input.value.trim().replace(/\s+/g," ");
       if (!query) return;
       button.disabled = true;
       button.textContent = "Поиск…";
-      status.textContent = "Ищу совпадения в базе данных…";
-      results.replaceChildren(element("div", "people-empty", "Выполняется поиск…"));
+      status.textContent = "Ищу совпадения по каждому слову в базе данных…";
+      results.replaceChildren(el("div","people-empty","Выполняется поиск…"));
+      profile.hidden = true;
       try {
-        const response = await fetch("/api/people?q=" + encodeURIComponent(query) + "&limit=100", {
-          headers: { Accept: "application/json" },
-          cache: "no-store"
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Не удалось выполнить поиск");
-        const people = Array.isArray(data.items) ? data.items : Array.isArray(data.people) ? data.people : [];
+        const people = await searchPeople(query);
         renderPeople(people);
-        status.textContent = "Найдено записей: " + people.length;
+        status.textContent = "Найдено профилей: " + people.length;
       } catch (error) {
-        results.replaceChildren(element("div", "people-empty", error.message || "Ошибка поиска"));
-        status.textContent = "Не удалось выполнить поиск. Проверьте подключение к базе данных.";
+        results.replaceChildren(el("div","people-empty",error.message||"Ошибка поиска"));
+        status.textContent = "Не удалось выполнить поиск. Проверьте активное расследование и подключение к базе.";
       } finally {
         button.disabled = false;
         button.textContent = "Найти человека";
