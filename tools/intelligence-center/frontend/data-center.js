@@ -6,6 +6,7 @@
     overview: null,
     runs: [],
     findings: [],
+    attachments: [],
     cases: [],
     activeTab: "overview",
     query: "",
@@ -67,7 +68,7 @@
       ["РАССЛЕДОВАНИЯ", counts.investigations],
       ["НАХОДКИ", counts.findings],
       ["УЗЛЫ ГРАФА", counts.graph_nodes],
-      ["МАТЕРИАЛЫ", counts.evidence],
+      ["МАТЕРИАЛЫ", Number(counts.evidence || 0) + Number(counts.attachments || 0)],
       ["РАЗМЕР БД", formatSize(state.overview?.database?.size_bytes)],
     ];
     $("dc-stats").innerHTML = stats.map(([label, value]) =>
@@ -117,6 +118,27 @@
         ${item.summary ? `<p>${esc(item.summary)}</p>` : ""}
         ${item.source_url ? `<a href="${esc(item.source_url)}" target="_blank" rel="noopener noreferrer">Открыть источник</a>` : ""}
       </article>`;
+  }
+
+  function renderAttachments() {
+    const host = $("dc-attachments");
+    if (!state.attachments.length) {
+      host.innerHTML = '<div class="dc-empty">В этом расследовании пока нет сохранённых файлов.</div>';
+      return;
+    }
+    host.innerHTML = state.attachments.map((item) => `
+      <article class="dc-record">
+        <div class="dc-record-head">
+          <strong>${esc(item.original_name || "Файл")}</strong>
+          <time>${esc(formatDate(item.created_at))}</time>
+        </div>
+        <div class="dc-record-meta">${esc(item.media_type)} · ${formatSize(item.size_bytes)} · ${esc(item.source_tool || "Источник не указан")}</div>
+        <div class="dc-record-meta">SHA-256: <code>${esc(item.sha256)}</code></div>
+        <div class="dc-toolbar">
+          <a class="dc-btn secondary" href="/api/data-center/attachments/${encodeURIComponent(item.id)}/download">Скачать оригинал</a>
+          <button class="dc-btn secondary" type="button" data-delete-attachment="${esc(item.id)}">Удалить</button>
+        </div>
+      </article>`).join("");
   }
 
   function renderCases() {
@@ -174,13 +196,15 @@
     state.loading = true;
     setStatus("Синхронизация локальной базы…");
     try {
-      const [overview, runs] = await Promise.all([
+      const [overview, runs, attachments] = await Promise.all([
         api("/api/data-center/overview"),
         api("/api/history?limit=200"),
+        api("/api/data-center/attachments?limit=500"),
       ]);
       state.overview = overview;
       state.runs = Array.isArray(runs) ? runs : [];
       state.cases = Array.isArray(overview.investigations) ? overview.investigations : [];
+      state.attachments = Array.isArray(attachments.items) ? attachments.items : [];
       try {
         const findings = await api("/api/intelligence/findings?limit=500");
         state.findings = Array.isArray(findings.items) ? findings.items : [];
@@ -190,6 +214,7 @@
       }
       renderStats();
       renderOverview();
+      renderAttachments();
       renderRuns();
       renderFindings();
       setStatus("База синхронизирована · " + formatDate(new Date().toISOString()));
@@ -239,6 +264,48 @@
     renderRuns();
     renderFindings();
   });
+  $("dc-upload").addEventListener("click", async () => {
+    const input = $("dc-file");
+    const file = input.files && input.files[0];
+    if (!file) {
+      setStatus("Сначала выбери файл.", true);
+      return;
+    }
+    const form = new FormData();
+    form.append("file", file);
+    form.append("source_tool", "manual-upload");
+    const button = $("dc-upload");
+    button.disabled = true;
+    setStatus("Сохраняю исходный файл…");
+    try {
+      await api("/api/data-center/attachments", { method: "POST", body: form });
+      input.value = "";
+      await load();
+      setTab("attachments");
+      setStatus("Файл сохранён в локальном хранилище.");
+    } catch (error) {
+      setStatus(error.message || "Не удалось сохранить файл.", true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $("dc-attachments").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-delete-attachment]");
+    if (!button) return;
+    const id = button.dataset.deleteAttachment;
+    if (!window.confirm("Удалить этот файл из локального хранилища?")) return;
+    button.disabled = true;
+    try {
+      await api("/api/data-center/attachments/" + encodeURIComponent(id), { method: "DELETE" });
+      await load();
+      setTab("attachments");
+      setStatus("Файл удалён.");
+    } catch (error) {
+      setStatus(error.message || "Не удалось удалить файл.", true);
+    }
+  });
+
   $("dc-cases").addEventListener("click", (event) => {
     const button = event.target.closest("[data-activate-case]");
     if (button) activateCase(button.dataset.activateCase);
@@ -250,6 +317,7 @@
       investigations: state.cases,
       runs: state.runs,
       findings: state.findings,
+      attachments: state.attachments,
       note: "Экспорт содержит локальную историю запусков и находки активного расследования. Проверьте содержимое перед передачей третьим лицам.",
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
