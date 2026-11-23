@@ -121,6 +121,11 @@ def save_attachment_bytes(content, filename, investigation_id=None, source_tool=
         if exists:
             item = dict(exists)
             item["investigation_id"] = investigation_id
+            try:
+                from .document_indexer import index_attachment
+                index_attachment(item["id"])
+            except Exception:
+                pass
             return item
 
     STORAGE_DIR.mkdir(parents=True, exist_ok=True)
@@ -152,6 +157,13 @@ def save_attachment_bytes(content, filename, investigation_id=None, source_tool=
         except OSError:
             pass
         raise
+
+    try:
+        from .document_indexer import index_attachment
+        index_attachment(item_id)
+    except Exception:
+        # Evidence capture must still succeed if an optional extractor is unavailable.
+        pass
 
     return {
         "id": item_id, "investigation_id": investigation_id,
