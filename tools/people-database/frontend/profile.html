@@ -110,8 +110,16 @@ button,input,textarea,select{font:inherit}
  const pills=el("div","pd-profile-pills");
  [p.phone,p.email,p.operator].filter(Boolean).forEach(v=>pills.append(el("span","pd-pill",v)));
  summary.append(pills);
- const heroSide=el("div","pd-hero-side");
- heroSide.append(el("div","pd-hero-side-label","ПРОФИЛЬ ЧЕЛОВЕКА"),el("strong","",String(p.records?.length||0)),el("small","","записей и заметок"));
+ const heroSide=el("div","pd-confidence-card");
+ const confidenceItems=[...(p.identifiers||[]),...(p.sources||[]),...(p.relationships||[])].filter(x=>["confirmed","probable","unverified"].includes(String(x.confidence||"").toLowerCase()));
+ const confidencePoints={confirmed:100,probable:65,unverified:25};
+ const confidenceScore=confidenceItems.length?Math.round(confidenceItems.reduce((sum,x)=>sum+confidencePoints[String(x.confidence).toLowerCase()],0)/confidenceItems.length):null;
+ const confidenceRing=el("div","pd-confidence-ring");
+ confidenceRing.style.setProperty("--confidence",String(confidenceScore===null?0:confidenceScore)+"%");
+ confidenceRing.append(el("strong","",confidenceScore===null?"—":confidenceScore+"%"));
+ const confidenceInfo=el("div","pd-confidence-info");
+ confidenceInfo.append(el("div","pd-hero-side-label","УРОВЕНЬ УВЕРЕННОСТИ"),el("strong","",confidenceScore===null?"Недостаточно данных":confidenceScore>=80?"Высокий":confidenceScore>=50?"Средний":"Низкий"),el("small","",confidenceScore===null?"Нет оценок достоверности источников":"По "+confidenceItems.length+" оценкам данных"));
+ heroSide.append(confidenceRing,confidenceInfo);
  hero.append(pic,summary,heroSide);root.append(hero);
  const layout=el("div","pd-profile-columns"),left=el("div","pd-profile-column"),right=el("div","pd-profile-column");
  const info=el("section","pd-panel pd-profile-section");
@@ -205,3 +213,13 @@ async function start(){if(!id||!/^\d+$/.test(id)){root.textContent="Не ука�
 @media(max-width:680px){.pd-info-table{grid-template-columns:1fr}.pd-info-column{padding:0 2px}.pd-info-column+ .pd-info-column{border-left:0;border-top:1px solid #1d3852;padding-top:5px}.pd-info-row{grid-template-columns:minmax(105px,38%) minmax(0,1fr)}}
 </style>
 \n<style>\n/* Значки полей и социальных платформ */\n.pd-info-label{display:flex;align-items:center;gap:8px}\n.pd-info-icon{width:20px;height:20px;flex:0 0 20px;display:inline-grid;place-items:center;border:1px solid #244866;border-radius:6px;background:#0c263c;font-size:12px}\n.pd-social-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 12px}\n.pd-social-heading{display:flex;align-items:center;gap:9px;min-width:0}\n.pd-social-heading strong{overflow-wrap:anywhere}\n.pd-social-icon{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;border:1px solid #28516e;border-radius:9px;background:linear-gradient(145deg,#10314b,#0b1d2e);font-size:17px}\n.pd-social-row small{grid-column:1/-1}\n@media(max-width:560px){.pd-social-row{grid-template-columns:1fr}.pd-social-row small{grid-column:auto}}\n</style>\n
+<style>
+/* Круговой индикатор уровня уверенности вместо счётчика заметок */
+.pd-confidence-card{align-self:stretch;min-width:170px;display:flex;align-items:center;justify-content:center;gap:12px;padding:14px;border:1px solid #204d6c;border-radius:12px;background:linear-gradient(145deg,#0b2235,#071725)}
+.pd-confidence-ring{--confidence:0%;width:92px;height:92px;flex:0 0 92px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#38bdf8 var(--confidence),#1a3449 var(--confidence));position:relative}
+.pd-confidence-ring:before{content:"";position:absolute;inset:7px;border-radius:50%;background:#091827;border:1px solid #24445e}
+.pd-confidence-ring strong{position:relative;color:#e8f6ff;font-size:20px;font-weight:800}
+.pd-confidence-info{min-width:0;display:grid;gap:5px}.pd-confidence-info>strong{font-size:14px;color:#dff3ff}.pd-confidence-info small{max-width:145px;color:#91a9bd;font-size:9px;line-height:1.4}
+@media(max-width:900px){.pd-confidence-card{grid-column:1/-1;min-height:110px}.pd-confidence-info small{max-width:none}}
+@media(max-width:560px){.pd-confidence-card{justify-content:flex-start}.pd-confidence-ring{width:78px;height:78px;flex-basis:78px}}
+</style>
