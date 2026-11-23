@@ -1182,6 +1182,8 @@ def api_data_center_overview():
             "runs", "investigations", "intelligence_findings",
             "investigation_evidence", "graph_snapshots", "investigation_notes",
         )
+        investigations = list_investigations()
+        cases = investigations.get("items", [])
         with get_db() as conn:
             existing = {
                 row["name"] for row in conn.execute(
@@ -1195,9 +1197,7 @@ def api_data_center_overview():
                     counts[table] = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
                 else:
                     counts[table] = 0
-
-        investigations = list_investigations()
-        cases = investigations.get("items", [])
+        counts["investigations"] = len(cases)
         graph_nodes = sum(int(item.get("node_count") or 0) for item in cases)
         graph_edges = sum(int(item.get("edge_count") or 0) for item in cases)
         try:
