@@ -1354,6 +1354,7 @@ def api_data_center_overview():
         known_tables = (
             "runs", "investigations", "intelligence_findings",
             "investigation_evidence", "graph_snapshots", "investigation_notes", "data_attachments",
+            "people", "person_identifiers", "person_relationships", "person_sources",
         )
         investigations = list_investigations()
         cases = investigations.get("items", [])
@@ -1394,6 +1395,10 @@ def api_data_center_overview():
                 "attachments": counts["data_attachments"],
                 "graph_snapshots": counts["graph_snapshots"],
                 "notes": counts["investigation_notes"],
+                "people": counts["people"],
+                "person_identifiers": counts["person_identifiers"],
+                "person_relationships": counts["person_relationships"],
+                "person_sources": counts["person_sources"],
                 "graph_nodes": graph_nodes,
                 "graph_edges": graph_edges,
             },
