@@ -1622,9 +1622,7 @@ def api_people_search_presets():
     if request.method == "GET":
         with get_db() as conn:
             rows = conn.execute(
-                """SELECT * FROM person_search_presets
-                   WHERE investigation_id IS NULL OR investigation_id=?
-                   ORDER BY name""", (active_id,)
+                """SELECT * FROM person_search_presets ORDER BY name"""
             ).fetchall()
         return jsonify({"items": [dict(row) for row in rows]})
     payload = request.get_json(silent=True) or {}
@@ -1635,7 +1633,7 @@ def api_people_search_presets():
     with get_db() as conn:
         preset_id = conn.execute(
             """INSERT INTO person_search_presets
-               (name, search, sort, tag_id, created_at, investigation_id)
+               (name, search, sort, tag_id, created_at)
                VALUES (?, ?, ?, ?, ?)""",
             (name, query, str(payload.get("sort") or "updated")[:30],
              payload.get("tag_id"), datetime.now(timezone.utc).isoformat(timespec="seconds")),
