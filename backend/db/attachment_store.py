@@ -64,12 +64,12 @@ def _validate_content(data, extension):
         ".webp": len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",
         ".bmp": data.startswith(b"BM"),
         ".pdf": data.startswith(b"%PDF-"),
-        ".docx": data.startswith(b"PK\\x03\\x04"),
-        ".xlsx": data.startswith(b"PK\\x03\\x04"),
-        ".pptx": data.startswith(b"PK\\x03\\x04"),
-        ".odt": data.startswith(b"PK\\x03\\x04"),
-        ".ods": data.startswith(b"PK\\x03\\x04"),
-        ".odp": data.startswith(b"PK\\x03\\x04"),
+        ".docx": data.startswith(bytes.fromhex("504b0304")),
+        ".xlsx": data.startswith(bytes.fromhex("504b0304")),
+        ".pptx": data.startswith(bytes.fromhex("504b0304")),
+        ".odt": data.startswith(bytes.fromhex("504b0304")),
+        ".ods": data.startswith(bytes.fromhex("504b0304")),
+        ".odp": data.startswith(bytes.fromhex("504b0304")),
     }
     if extension in signatures and not signatures[extension]:
         raise ValueError("Содержимое файла не соответствует его расширению.")
