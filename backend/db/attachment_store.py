@@ -1,0 +1,179 @@
+"""Local attachment storage for investigation source files.
+
+Binary files live outside SQLite. The database stores only metadata, SHA-256,
+and the generated storage name. The upload API accepts a small allowlist of
+common evidence formats and never trusts a client-supplied filesystem path.
+"""
+import hashlib
+import os
+import re
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .database import BASE_DIR, get_db
+
+STORAGE_DIR = Path(BASE_DIR) / "data" / "evidence_files"
+MAX_FILE_BYTES = 25 * 1024 * 1024
+_ALLOWED_EXTENSIONS = {
+    ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp",
+    ".pdf", ".txt", ".csv", ".json", ".html", ".xml",
+    ".eml", ".log", ".md",
+}
+_ID_RE = re.compile(r"^[a-f0-9]{32}$")
+
+
+def _ensure(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS data_attachments (
+            id TEXT PRIMARY KEY,
+            investigation_id TEXT,
+            original_name TEXT NOT NULL,
+            stored_name TEXT NOT NULL UNIQUE,
+            media_type TEXT NOT NULL,
+            size_bytes INTEGER NOT NULL,
+            sha256 TEXT NOT NULL,
+            source_tool TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+    """)
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_data_attachments_case "
+        "ON data_attachments(investigation_id, created_at DESC)"
+    )
+
+
+def _safe_name(value):
+    name = Path(str(value or "file").replace("\\", "/")).name
+    name = re.sub(r"[^a-zA-Z0-9А-Яа-яЁё._ -]", "_", name).strip(" .")
+    return (name or "file")[:180]
+
+
+def _validate_content(data, extension):
+    if not data:
+        raise ValueError("Файл пуст.")
+    if len(data) > MAX_FILE_BYTES:
+        raise ValueError("Максимальный размер файла — 25 МБ.")
+    if extension not in _ALLOWED_EXTENSIONS:
+        raise ValueError("Этот формат файла не поддерживается.")
+    signatures = {
+        ".jpg": data.startswith(b"\xff\xd8\xff"),
+        ".jpeg": data.startswith(b"\xff\xd8\xff"),
+        ".png": data.startswith(b"\x89PNG\r\n\x1a\n"),
+        ".gif": data.startswith((b"GIF87a", b"GIF89a")),
+        ".webp": len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",
+        ".bmp": data.startswith(b"BM"),
+        ".pdf": data.startswith(b"%PDF-"),
+    }
+    if extension in signatures and not signatures[extension]:
+        raise ValueError("Содержимое файла не соответствует его расширению.")
+    return True
+
+
+def save_attachment_bytes(content, filename, investigation_id=None, source_tool=""):
+    if not isinstance(content, (bytes, bytearray)):
+        raise ValueError("Содержимое файла должно быть двоичными данными.")
+    original_name = _safe_name(filename)
+    extension = Path(original_name).suffix.lower()
+    _validate_content(content, extension)
+
+    item_id = uuid.uuid4().hex
+    stored_name = item_id + extension
+    digest = hashlib.sha256(content).hexdigest()
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    media_type = {
+        ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+        ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp",
+        ".pdf": "application/pdf", ".json": "application/json",
+        ".html": "text/html", ".xml": "application/xml",
+        ".csv": "text/csv", ".txt": "text/plain", ".md": "text/markdown",
+        ".eml": "message/rfc822", ".log": "text/plain",
+    }.get(extension, "application/octet-stream")
+
+    STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+    target = STORAGE_DIR / stored_name
+    with open(target, "xb") as stream:
+        stream.write(content)
+
+    try:
+        with get_db() as conn:
+            _ensure(conn)
+            if investigation_id:
+                exists = conn.execute(
+                    "SELECT id FROM investigations WHERE id = ?", (investigation_id,)
+                ).fetchone()
+                if not exists:
+                    raise ValueError("Расследование не найдено.")
+            conn.execute("""
+                INSERT INTO data_attachments
+                (id, investigation_id, original_name, stored_name, media_type,
+                 size_bytes, sha256, source_tool, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                item_id, investigation_id, original_name, stored_name, media_type,
+                len(content), digest, str(source_tool or "")[:100], now,
+            ))
+    except Exception:
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+    return {
+        "id": item_id, "investigation_id": investigation_id,
+        "original_name": original_name, "media_type": media_type,
+        "size_bytes": len(content), "sha256": digest,
+        "source_tool": str(source_tool or "")[:100], "created_at": now,
+    }
+
+
+def list_attachments(investigation_id=None, limit=500):
+    limit = max(1, min(1000, int(limit or 500)))
+    with get_db() as conn:
+        _ensure(conn)
+        if investigation_id:
+            rows = conn.execute(
+                "SELECT id, investigation_id, original_name, media_type, size_bytes, "
+                "sha256, source_tool, created_at FROM data_attachments "
+                "WHERE investigation_id = ? ORDER BY created_at DESC LIMIT ?",
+                (investigation_id, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, investigation_id, original_name, media_type, size_bytes, "
+                "sha256, source_tool, created_at FROM data_attachments "
+                "ORDER BY created_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return {"items": [dict(row) for row in rows], "count": len(rows)}
+
+
+def get_attachment(item_id):
+    if not _ID_RE.fullmatch(str(item_id or "")):
+        raise ValueError("Некорректный идентификатор файла.")
+    with get_db() as conn:
+        _ensure(conn)
+        row = conn.execute("SELECT * FROM data_attachments WHERE id = ?", (item_id,)).fetchone()
+        if not row:
+            raise ValueError("Файл не найден.")
+        item = dict(row)
+    target = (STORAGE_DIR / item["stored_name"]).resolve()
+    if target.parent != STORAGE_DIR.resolve() or not target.is_file():
+        raise ValueError("Файл отсутствует в локальном хранилище.")
+    item["path"] = str(target)
+    return item
+
+
+def delete_attachment(item_id, investigation_id=None):
+    item = get_attachment(item_id)
+    if investigation_id and item.get("investigation_id") != investigation_id:
+        raise ValueError("Файл не найден в текущем расследовании.")
+    with get_db() as conn:
+        _ensure(conn)
+        conn.execute("DELETE FROM data_attachments WHERE id = ?", (item_id,))
+    try:
+        Path(item["path"]).unlink(missing_ok=True)
+    except OSError:
+        pass
+    return {"deleted": True, "id": item_id}
