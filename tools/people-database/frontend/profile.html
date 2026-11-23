@@ -267,7 +267,7 @@ function render(p){
  left.append(info);
  
  const socialFromRecords=(p.records||[]).map(x=>({record:x,profile:detectSocialRecord(x)})).filter(x=>x.profile);
- const classified=(p.records||[]).filter(x=>!detectSocialRecord(x)).map(x=>{const raw=String(x.text||x.raw_text||"");const meta=String(x.category||"");let group="notes";if(/\bOCID\b|одноклассник.*(?:id|идентификатор)|(?:ok|odnoklassniki)\s*id/i.test(meta+" "+raw))group="ocid";else if(/возможные имена|варианты имен|варианты написания|псевдоним/i.test(raw))group="names";else if(/профили в интернете|интернет-профил|найденные сайты|сервис\s*:/i.test(raw))group="web";else if(/оператор\s*[:：]|страна\s*[:：]/i.test(raw))group="facts";else if(/книги\s*[:：]|упоминан|найденные сведения/i.test(raw))group="evidence";return {...x,_group:group}});
+ const classified=(p.records||[]).filter(x=>!detectSocialRecord(x)).map(x=>{const raw=String(x.text||x.raw_text||"");const meta=String(x.category||"");let group="notes";if(/\bOCID\b|одноклассник.*(?:id|идентификатор)|(?:ok|odnoklassniki)\s*id/i.test(meta+" "+raw)||(/одноклассник/i.test(meta)&&/\d{5,}/.test(raw)))group="ocid";else if(/возможные имена|варианты имен|варианты написания|псевдоним/i.test(raw))group="names";else if(/профили в интернете|интернет-профил|найденные сайты|сервис\s*:/i.test(raw))group="web";else if(/оператор\s*[:：]|страна\s*[:：]/i.test(raw))group="facts";else if(/книги\s*[:：]|упоминан|найденные сведения/i.test(raw))group="evidence";return {...x,_group:group}});
  const ordinaryRecords=classified.filter(x=>x._group==="notes");
  const evidenceRecords=classified.filter(x=>x._group==="evidence");
  const webRecords=classified.filter(x=>x._group==="web");
