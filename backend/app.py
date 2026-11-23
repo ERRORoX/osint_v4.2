@@ -1702,7 +1702,7 @@ def api_tool_run(tool_id):
                 "privacy_note": "В истории сохранены только статусы источников; подробный вывод проверок не копируется.",
             }
             history_params = {"email": str(data.get("email") or ""), "authorized": True}
-        save_run(
+        record_tool_run(
             tool_id,
             history_params,
             history_result,
