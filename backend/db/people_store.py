@@ -64,6 +64,64 @@ def init_people_schema() -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_person_sources_person ON person_sources(person_id);
         """)
+        # Legacy PeopleDB fields and normalized child collections.
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(people)")}
+        additions = {
+            "phone": "TEXT DEFAULT ''", "email": "TEXT DEFAULT ''",
+            "operator": "TEXT DEFAULT ''", "address": "TEXT DEFAULT ''",
+            "region": "TEXT DEFAULT ''", "legacy_max": "TEXT DEFAULT ''",
+            "bank": "TEXT DEFAULT ''", "age": "INTEGER",
+            "is_favorite": "INTEGER NOT NULL DEFAULT 0", "avatar": "TEXT DEFAULT ''",
+            "legacy_id": "INTEGER",
+        }
+        for name, declaration in additions.items():
+            if name not in columns:
+                conn.execute(f'ALTER TABLE people ADD COLUMN "{name}" {declaration}')
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS person_records (
+            id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL, text TEXT DEFAULT '',
+            record_date TEXT DEFAULT '', record_time TEXT DEFAULT '', category TEXT DEFAULT 'info',
+            raw_text TEXT DEFAULT '', created_at TEXT DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_person_records_person ON person_records(person_id);
+        CREATE TABLE IF NOT EXISTS person_media (
+            id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL, attachment_id TEXT DEFAULT '',
+            media_type TEXT DEFAULT '', original_name TEXT DEFAULT '', caption TEXT DEFAULT '',
+            created_at TEXT DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_person_media_person ON person_media(person_id);
+        CREATE TABLE IF NOT EXISTS person_tag_catalog (
+            id INTEGER PRIMARY KEY, name TEXT NOT NULL, color TEXT DEFAULT '#3b82f6', created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS person_tags (
+            person_id INTEGER NOT NULL, tag_id INTEGER NOT NULL, PRIMARY KEY(person_id, tag_id)
+        );
+        CREATE TABLE IF NOT EXISTS person_social_profiles (
+            id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL, platform TEXT DEFAULT '',
+            title TEXT DEFAULT '', url TEXT DEFAULT '', extra TEXT DEFAULT '', raw TEXT DEFAULT '',
+            created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS person_aliases (
+            id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL, alias TEXT NOT NULL,
+            source TEXT DEFAULT '', created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS person_reminders (
+            id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL, reminder_type TEXT DEFAULT 'custom',
+            reminder_date TEXT DEFAULT '', reminder_time TEXT DEFAULT '', title TEXT DEFAULT '',
+            notes TEXT DEFAULT '', is_completed INTEGER DEFAULT 0, created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS person_audit_log (
+            id INTEGER PRIMARY KEY, action TEXT NOT NULL, entity_type TEXT NOT NULL,
+            entity_id INTEGER, old_value TEXT, new_value TEXT, created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS person_search_presets (
+            id INTEGER PRIMARY KEY, name TEXT NOT NULL, search TEXT DEFAULT '',
+            sort TEXT DEFAULT 'updated', tag_id INTEGER, created_at TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS people_migrations (
+            migration_key TEXT PRIMARY KEY, completed_at TEXT NOT NULL, stats_json TEXT NOT NULL
+        );
+        """)
 
 
 def _clean(value, limit=2000):
@@ -104,7 +162,9 @@ def list_people(investigation_id=None, query="", limit=200):
             params.extend([like, like, like, like])
         sql = """SELECT p.*,
             (SELECT COUNT(*) FROM person_identifiers i WHERE i.person_id=p.id) AS identifier_count,
-            (SELECT COUNT(*) FROM person_relationships r WHERE r.person_id=p.id OR r.related_person_id=p.id) AS relationship_count
+            (SELECT COUNT(*) FROM person_relationships r WHERE r.person_id=p.id OR r.related_person_id=p.id) AS relationship_count,
+            (SELECT COUNT(*) FROM person_records rec WHERE rec.person_id=p.id) AS record_count,
+            (SELECT COUNT(*) FROM person_media med WHERE med.person_id=p.id) AS media_count
             FROM people p"""
         if where:
             sql += " WHERE " + " AND ".join(where)
@@ -127,6 +187,15 @@ def get_person(person_id, investigation_id=None):
         person["identifiers"] = [dict(r) for r in conn.execute(
             "SELECT * FROM person_identifiers WHERE person_id=? ORDER BY kind, id", (person_id,)
         ).fetchall()]
+        for key, query in {
+            "records": "SELECT * FROM person_records WHERE person_id=? ORDER BY record_date DESC, record_time DESC, id DESC",
+            "media": "SELECT m.*, a.original_name AS stored_original_name, a.media_type AS stored_media_type FROM person_media m LEFT JOIN data_attachments a ON a.id=m.attachment_id WHERE m.person_id=? ORDER BY m.created_at DESC",
+            "social_profiles": "SELECT * FROM person_social_profiles WHERE person_id=? ORDER BY platform, id",
+            "aliases": "SELECT * FROM person_aliases WHERE person_id=? ORDER BY id",
+            "tags": "SELECT t.* FROM person_tag_catalog t JOIN person_tags pt ON pt.tag_id=t.id WHERE pt.person_id=? ORDER BY t.name",
+            "reminders": "SELECT * FROM person_reminders WHERE person_id=? ORDER BY reminder_date, reminder_time",
+        }.items():
+            person[key] = [dict(r) for r in conn.execute(query, (person_id,)).fetchall()]
         person["sources"] = [dict(r) for r in conn.execute(
             "SELECT * FROM person_sources WHERE person_id=? ORDER BY id DESC", (person_id,)
         ).fetchall()]
