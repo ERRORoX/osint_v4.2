@@ -1282,70 +1282,8 @@ def api_intelligence_finding_item(finding_id):
         return jsonify({"error": str(exc)}), 404
 
 
-@app.route("/api/admin/database/overview", methods=["GET"])
-def api_admin_database_overview():
-    if request.remote_addr not in {"127.0.0.1", "::1"}:
-        return jsonify({"error": "Локальный доступ запрещён."}), 403
-    try:
-        with get_db() as conn:
-            tables = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()
-            items = []
-            for row in tables:
-                name = row["name"]
-                quoted = '"' + name.replace('"', '""') + '"'
-                count = conn.execute("SELECT COUNT(*) FROM " + quoted).fetchone()[0]
-                columns = conn.execute("PRAGMA table_info(" + quoted + ")").fetchall()
-                items.append({"name": name, "count": int(count), "columns": len(columns)})
-        size = os.path.getsize(DB_PATH) if os.path.isfile(DB_PATH) else 0
-        return jsonify({"success": True, "engine": "SQLite", "path": "data/osint_panel.db", "size_bytes": size, "tables": items, "table_count": len(items)})
-    except Exception:
-        app.logger.exception("Admin database overview failed")
-        return jsonify({"error": "Не удалось прочитать структуру базы."}), 500
-
-
-@app.route("/api/admin/database/table/<table_name>", methods=["GET"])
-def api_admin_database_table(table_name):
-    if request.remote_addr not in {"127.0.0.1", "::1"}:
-        return jsonify({"error": "Локальный доступ запрещён."}), 403
-    try:
-        limit = max(1, min(100, int(request.args.get("limit", 50))))
-        offset = max(0, int(request.args.get("offset", 0)))
-        with get_db() as conn:
-            allowed = {row["name"] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()}
-            if table_name not in allowed:
-                return jsonify({"error": "Таблица не найдена."}), 404
-            quoted = '"' + table_name.replace('"', '""') + '"'
-            raw_columns = conn.execute("PRAGMA table_info(" + quoted + ")").fetchall()
-            hidden = ("password", "passwd", "secret", "token", "authorization", "cookie", "cvv", "cvc", "pin", "privatekey", "apikey", "bearer")
-            columns = [row["name"] for row in raw_columns if not any(part in row["name"].casefold().replace("_", "") for part in hidden)]
-            total = int(conn.execute("SELECT COUNT(*) FROM " + quoted).fetchone()[0])
-            if not columns:
-                return jsonify({"success": True, "table": table_name, "columns": [], "rows": [], "total": total})
-            selected = ", ".join('"' + name.replace('"', '""') + '"' for name in columns)
-            rows = conn.execute("SELECT " + selected + " FROM " + quoted + " ORDER BY rowid DESC LIMIT ? OFFSET ?", (limit, offset)).fetchall()
-            from db.data_center_search import _safe_preview
-            def safe_admin_value(key, value):
-                if not isinstance(value, str):
-                    return _safe_preview(value)
-                if key.endswith("_json"):
-                    try:
-                        value = _safe_preview(json.loads(value))
-                    except (TypeError, ValueError):
-                        pass
-                value = str(value)
-                value = re.sub(r"(?i)(password|passwd|secret|token|api[_-]?key|authorization)\s*[:=]\s*[^\s,;]+", r"\1=[REDACTED]", value)
-                value = re.sub(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)", "[MASKED_PAYMENT_NUMBER]", value)
-                return value[:5000]
-            output = [{key: safe_admin_value(key, value) for key, value in dict(row).items()} for row in rows]
-        return jsonify({"success": True, "table": table_name, "columns": columns, "rows": output, "total": total, "limit": limit, "offset": offset})
-    except Exception:
-        app.logger.exception("Admin database table read failed")
-        return jsonify({"error": "Не удалось прочитать записи таблицы."}), 500
-
-
-@app.route("/api/admin/database/reindex", methods=["POST"])
 @app.route("/api/data-center/reindex", methods=["POST"])
-def api_admin_database_reindex():
+def api_data_center_reindex():
     if request.remote_addr not in {"127.0.0.1", "::1"}:
         return jsonify({"error": "Локальный доступ запрещён."}), 403
     try:
@@ -1357,9 +1295,8 @@ def api_admin_database_reindex():
         app.logger.exception("Admin database reindex failed")
         return jsonify({"error": "Не удалось запустить индексацию файлов."}), 500
 
-@app.route("/api/admin/database/backup", methods=["GET"])
 @app.route("/api/data-center/backup", methods=["GET"])
-def api_admin_database_backup():
+def api_data_center_backup():
     if request.remote_addr not in {"127.0.0.1", "::1"}:
         return jsonify({"error": "Локальный доступ запрещён."}), 403
     temp_db = None
