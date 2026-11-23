@@ -10,7 +10,7 @@ from urllib.parse import quote
 
 from .database import BASE_DIR, DB_PATH, get_db
 from .attachment_store import save_attachment_bytes
-from .graph_store import list_investigations, create_investigation
+from .graph_store import list_investigations, create_investigation, activate_investigation
 
 SOURCE_DIR = Path(BASE_DIR) / "БАЗА ЛЮДЕЙ"
 SOURCE_DB = SOURCE_DIR / "data" / "people.db"
@@ -60,7 +60,18 @@ def migrate_legacy_people_db():
             (MIGRATION_KEY,),
         ).fetchone()
         if done:
-            return {"status": "already-migrated", "stats": json.loads(done["stats_json"])}
+            stats = json.loads(done["stats_json"])
+            # The People Database UI is scoped to the active investigation.
+            # Restore the case that owns the imported rows before reporting
+            # the migration as complete, so a page reload cannot hide them.
+            imported_case_id = stats.get("investigation_id")
+            if imported_case_id:
+                try:
+                    activate_investigation(imported_case_id)
+                except ValueError:
+                    # Keep the imported rows intact if the case was removed.
+                    pass
+            return {"status": "already-migrated", "stats": stats}
 
     Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
     backup_dir = Path(BASE_DIR) / "data" / "backups"
