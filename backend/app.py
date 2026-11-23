@@ -41,6 +41,7 @@ from datetime import datetime, timezone, timedelta
 from db import init_db, save_run, get_run_history, get_last_successful_run, delete_run, clear_runs
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes)
 from db.intelligence_store import list_findings, save_finding, delete_finding
+from db.database import get_db, DB_PATH
 from tools import get_all_tools, get_tool, run_tool
 from tools.tool_formgrab import add_capture, get_captures, get_grab_page_html, get_or_create_token
 from settings_keys import get_keys_for_api, save_keys_from_api, load_env_into_os
@@ -1171,6 +1172,66 @@ def api_intelligence_finding_item(finding_id):
         return jsonify(delete_finding(finding_id, active_id))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 404
+
+
+@app.route("/api/data-center/overview", methods=["GET"])
+def api_data_center_overview():
+    """Read-only aggregate statistics for the local OSINT database."""
+    try:
+        known_tables = (
+            "runs", "investigations", "intelligence_findings",
+            "investigation_evidence", "graph_snapshots", "investigation_notes",
+        )
+        with get_db() as conn:
+            existing = {
+                row["name"] for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                ).fetchall()
+            }
+            counts = {}
+            for table in known_tables:
+                if table in existing:
+                    # Table names come only from the fixed allowlist above.
+                    counts[table] = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+                else:
+                    counts[table] = 0
+
+        investigations = list_investigations()
+        cases = investigations.get("items", [])
+        graph_nodes = sum(int(item.get("node_count") or 0) for item in cases)
+        graph_edges = sum(int(item.get("edge_count") or 0) for item in cases)
+        try:
+            database_bytes = os.path.getsize(DB_PATH)
+        except OSError:
+            database_bytes = 0
+
+        return jsonify({
+            "success": True,
+            "database": {
+                "engine": "SQLite",
+                "path": "data/osint_panel.db",
+                "size_bytes": database_bytes,
+            },
+            "counts": {
+                "runs": counts["runs"],
+                "investigations": counts["investigations"],
+                "findings": counts["intelligence_findings"],
+                "evidence": counts["investigation_evidence"],
+                "graph_snapshots": counts["graph_snapshots"],
+                "notes": counts["investigation_notes"],
+                "graph_nodes": graph_nodes,
+                "graph_edges": graph_edges,
+            },
+            "active_investigation_id": investigations.get("active_id"),
+            "active_investigation": next(
+                (item for item in cases if item.get("id") == investigations.get("active_id")),
+                None,
+            ),
+            "investigations": cases,
+        })
+    except Exception:
+        app.logger.exception("Data Center overview failed")
+        return jsonify({"success": False, "error": "Не удалось получить статистику базы данных."}), 500
 
 
 @app.route("/modules/person-intelligence/", methods=["GET"])
