@@ -68,6 +68,24 @@ class AttachmentStoreTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "не поддерживается"):
                     attachment_store.save_attachment_bytes(b"plain text", "secret.bin")
 
+    def test_case_cleanup_removes_attached_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            db_path = root / "data.sqlite3"
+            storage = root / "files"
+            factory = lambda: _temporary_connection(db_path)
+            with sqlite3.connect(db_path) as connection:
+                connection.execute("CREATE TABLE investigations (id TEXT PRIMARY KEY)")
+                connection.execute("INSERT INTO investigations (id) VALUES ('case-a')")
+                connection.commit()
+            png = bytes.fromhex("89504e470d0a1a0a") + b"test-image"
+            with patch.object(attachment_store, "get_db", factory), \
+                 patch.object(attachment_store, "STORAGE_DIR", storage):
+                saved = attachment_store.save_attachment_bytes(png, "photo.png", "case-a")
+                self.assertEqual(attachment_store.delete_attachments_for_investigation("case-a"), 1)
+                self.assertEqual(attachment_store.list_attachments()["count"], 0)
+                self.assertFalse(storage.joinpath(saved["id"] + ".png").exists())
+
     def test_investigation_scope_is_enforced_on_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
