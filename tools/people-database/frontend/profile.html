@@ -97,11 +97,7 @@ button,input,textarea,select{font:inherit}
  root.className="pd-profile-page";root.replaceChildren();
  const files=p.media||[],photos=files.filter(x=>image(x)&&url(x));
  const avatar=photos.find(x=>/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")))||photos[0];
- const top=el("div","pd-profile-top");
- const back=el("a","pd-btn","← К базе людей");back.href="/modules/people-database/";
- const meta=el("div","pd-profile-meta");meta.append(el("span","pd-id","ID: #"+p.id));
- if(p.updated_at)meta.append(el("span","pd-updated","◷ Обновлено: "+p.updated_at));
- top.append(back,meta);root.append(top);
+
  const hero=el("section","pd-profile-hero");
  const pic=el("div","pd-avatar");
  if(avatar){const im=el("img");im.src=url(avatar);im.alt=avatar.caption||"Фото профиля";im.onerror=()=>pic.textContent="Изображение недоступно";pic.append(im)}
