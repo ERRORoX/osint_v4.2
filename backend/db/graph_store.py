@@ -689,11 +689,50 @@ def get_graph_changes(investigation_id=None):
 
         added_nodes, removed_nodes, changed_nodes = classify(old_nodes, new_nodes)
         added_edges, removed_edges, changed_edges = classify(old_edges, new_edges)
+        # Include only executions explicitly associated with this investigation
+        # and performed between the two compared graph snapshots.
+        operations = []
+        runs_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'runs'"
+        ).fetchone()
+        if runs_table:
+            run_columns = {row["name"] for row in conn.execute("PRAGMA table_info(runs)").fetchall()}
+            if "investigation_id" in run_columns:
+                run_rows = conn.execute(
+                    """SELECT id, tool_id, created_at, error_text, result_json
+                       FROM runs
+                       WHERE investigation_id = ?
+                         AND datetime(created_at) >= datetime(?)
+                         AND datetime(created_at) <= datetime(?)
+                       ORDER BY datetime(created_at), id""",
+                    (target, before["captured_at"], after["captured_at"]),
+                ).fetchall()
+                for run in run_rows:
+                    try:
+                        run_result = json.loads(run["result_json"]) if run["result_json"] else {}
+                    except (TypeError, ValueError):
+                        run_result = {}
+                    run_result = run_result if isinstance(run_result, dict) else {}
+                    run_stats = run_result.get("stats") if isinstance(run_result.get("stats"), dict) else {}
+                    status = "error" if run["error_text"] or run_result.get("success") is False else (
+                        "success" if run_result.get("success") is True else "unknown"
+                    )
+                    operations.append({
+                        "id": run["id"],
+                        "tool_id": run["tool_id"],
+                        "created_at": run["created_at"],
+                        "status": status,
+                        "duration_ms": run_stats.get("duration_ms"),
+                        "unique_urls": run_stats.get("unique_urls"),
+                        "unique_hosts": run_stats.get("unique_hosts"),
+                    })
+
         return {
             "available": True,
             "investigation_id": target,
             "from": {"id": before["id"], "captured_at": before["captured_at"]},
             "to": {"id": after["id"], "captured_at": after["captured_at"]},
+            "operations": operations,
             "summary": {
                 "added_nodes": len(added_nodes), "removed_nodes": len(removed_nodes),
                 "changed_nodes": len(changed_nodes), "added_edges": len(added_edges),
