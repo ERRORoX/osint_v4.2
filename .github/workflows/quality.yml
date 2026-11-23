@@ -46,6 +46,11 @@ jobs:
       - name: Check Data Center search JavaScript syntax
         run: node --check tools/intelligence-center/frontend/data-center.js
 
+      - name: Check Admin database page JavaScript syntax
+        run: |
+          python -c "from pathlib import Path; s=Path('static/admin/database.html').read_text(); Path('/tmp/admin-database.js').write_text(s.split('<script>', 1)[1].split('</script>', 1)[0])"
+          node --check /tmp/admin-database.js
+
       - name: Compile database and admin backend modules
         run: python -m py_compile backend/app.py backend/db/attachment_store.py backend/db/data_center_search.py backend/db/document_indexer.py
 
