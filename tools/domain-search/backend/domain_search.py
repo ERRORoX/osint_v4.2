@@ -311,7 +311,11 @@ class DomainSearch:
         lines.append("")
 
         progress("WHOIS...")
-        whois_info = _whois(domain)
+        whois_info = (
+            {"success": False, "message": "Для зоны .tj используется веб-WHOIS реестра NIC.TJ"}
+            if domain.lower().endswith(".tj")
+            else _whois(domain)
+        )
         lines.append("=== WHOIS ===")
         if whois_info["success"] and whois_info.get("data"):
             for k, v in list(whois_info["data"].items())[:8]:
