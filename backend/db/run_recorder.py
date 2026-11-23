@@ -6,6 +6,7 @@ stored as evidence files and replaced in run history with attachment metadata.
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import re
 from typing import Any
@@ -72,7 +73,7 @@ def _store_image(value: str, filename: str, tool_id: str, investigation_id: str 
         return {"stored": False, "reason": "image payload is empty or exceeds the 25 MB limit"}
     try:
         image_bytes = base64.b64decode(raw, validate=True)
-    except (ValueError, base64.binascii.Error):
+    except (ValueError, binascii.Error):
         return {"stored": False, "reason": "image payload is not valid Base64"}
     extension = _image_extension(image_bytes)
     if not extension:
@@ -101,7 +102,11 @@ def _store_image(value: str, filename: str, tool_id: str, investigation_id: str 
 
 def _safe_value(value: Any, key: str, tool_id: str, investigation_id: str | None, filename: str) -> Any:
     key_norm = re.sub(r"[^a-z0-9]", "", str(key).lower())
-    if key_norm in _SECRET_KEYS:
+    if (
+        key_norm in _SECRET_KEYS
+        or key_norm.endswith(("password", "passwd", "secret", "token"))
+        or key_norm in {"privatekey", "bearer", "auth"}
+    ):
         return "[REDACTED]"
     if isinstance(value, dict):
         local_name = value.get("filename") or value.get("name") or filename
