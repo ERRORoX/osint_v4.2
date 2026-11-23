@@ -17,6 +17,7 @@
     searchLoading: false,
     loading: false,
     storageHealth: null,
+    selectedAttachments: new Set(),
   };
 
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -210,10 +211,28 @@
     return groups;
   }
 
+  function updateAttachmentSelection() {
+    const count = state.selectedAttachments.size;
+    const label = $("dc-selection-count");
+    if (label) label.textContent = count ? "Выбрано: " + count : "Ничего не выбрано";
+    const remove = $("dc-delete-selected"); if (remove) remove.disabled = count === 0;
+    const all = $("dc-select-all-files");
+    if (all) { const ids = state.attachments.map((item) => String(item.id)); all.checked = ids.length > 0 && ids.every((id) => state.selectedAttachments.has(id)); all.indeterminate = ids.some((id) => state.selectedAttachments.has(id)) && !all.checked; }
+  }
+  async function deleteSelectedAttachments() {
+    const ids = Array.from(state.selectedAttachments); if (!ids.length) return;
+    if (!window.confirm("Удалить выбранные файлы (" + ids.length + ")? Это действие нельзя отменить.")) return;
+    const button = $("dc-delete-selected"); button.disabled = true; setStatus("Удаляю выбранные файлы…");
+    try { const result = await api("/api/data-center/attachments/bulk-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) }); state.selectedAttachments.clear(); await load(); setTab("attachments"); setStatus("Удалено файлов: " + formatNumber(result.deleted_count) + "."); }
+    catch (error) { setStatus(error.message || "Не удалось удалить выбранные файлы.", true); }
+    finally { button.disabled = false; updateAttachmentSelection(); }
+  }
+
   async function renderAttachments() {
     const host = $("dc-attachments");
     if (!state.attachments.length) {
       host.innerHTML = '<div class="dc-empty">В архиве пока нет сохранённых файлов.</div>';
+      updateAttachmentSelection();
       return;
     }
     host.innerHTML = '<div class="dc-empty">Связываю исходные файлы с результатами обработки…</div>';
@@ -240,6 +259,7 @@
                 ? '<a class="dc-result-preview" href="' + variantUrl + '" target="_blank" rel="noopener"><img src="' + variantUrl + '" alt="' + esc(variantName) + '" loading="lazy"></a>'
                 : '<div class="dc-result-preview dc-result-file">' + esc((variantName.split(".").pop() || "FILE").slice(0, 5).toUpperCase()) + '</div>';
               return `<article class="dc-result-tile">
+                <label class="dc-select-file"><input type="checkbox" data-select-attachment="${esc(variant.id)}" ${state.selectedAttachments.has(String(variant.id)) ? "checked" : ""}><span>Выбрать</span></label>
                 ${variantPreview}
                 <div class="dc-result-body">
                   <strong>${esc(variantName)}</strong>
@@ -256,6 +276,7 @@
         </details>` : "";
       return `
         <article class="dc-attachment-card">
+          <label class="dc-select-file dc-select-root"><input type="checkbox" data-select-attachment="${esc(item.id)}" ${state.selectedAttachments.has(String(item.id)) ? "checked" : ""}><span>Выбрать</span></label>
           ${preview}
           <div class="dc-attachment-body">
             <strong class="dc-attachment-title">${esc(name)}</strong>
@@ -270,6 +291,7 @@
           </div>
         </article>`;
     }).join("");
+    updateAttachmentSelection();
   }
 
   function renderCases() {
@@ -557,6 +579,10 @@
       button.disabled = false;
     }
   });
+
+  $("dc-attachments").addEventListener("change", (event) => { const box = event.target.closest("[data-select-attachment]"); if (!box) return; const id = String(box.dataset.selectAttachment); if (box.checked) state.selectedAttachments.add(id); else state.selectedAttachments.delete(id); updateAttachmentSelection(); });
+  $("dc-select-all-files").addEventListener("change", (event) => { if (event.target.checked) state.attachments.forEach((item) => state.selectedAttachments.add(String(item.id))); else state.selectedAttachments.clear(); renderAttachments(); });
+  $("dc-delete-selected").addEventListener("click", deleteSelectedAttachments);
 
   $("dc-attachments").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-delete-attachment]");
