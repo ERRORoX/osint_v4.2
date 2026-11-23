@@ -98,6 +98,7 @@
     ["ai-agent", "ИИ", "/modules/ai-agent/"],
     ["google-osint", "Email OSINT", "/modules/google-osint/"],
     ["history", "История", "/modules/history/"],
+    ["intelligence-center", "База данных", "/modules/intelligence-center/"],
     ["settings", "Настройки", "/p/settings/"]
   ];
   function ensureUnifiedNav() {
