@@ -251,10 +251,11 @@ def migrate_legacy_people_db():
             tag_map[item.get("id")] = cur.lastrowid
         for item in person_tags:
             pid = person_map.get(item.get("person_id"))
-            if pid:
+            mapped_tag_id = tag_map.get(item.get("tag_id"))
+            if pid and mapped_tag_id:
                 conn.execute(
                     "INSERT OR IGNORE INTO person_tags (person_id, tag_id) VALUES (?, ?)",
-                    (pid, tag_map.get(item.get("tag_id"))),
+                    (pid, mapped_tag_id),
                 )
 
         for item in socials:
