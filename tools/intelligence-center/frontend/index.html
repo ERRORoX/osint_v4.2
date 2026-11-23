@@ -128,7 +128,13 @@
           <input class="dc-search" style="width:min(420px,100%)" id="dc-file" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.pdf,.txt,.csv,.json,.html,.xml,.eml,.log,.md,.docx,.xlsx,.pptx,.odt,.ods,.odp">
           <button class="dc-btn primary" id="dc-upload" type="button">Сохранить файл</button>
         </div>
-        <div class="dc-attachments-grid" id="dc-attachments"><div class="dc-empty">Загрузка файлов…</div></div>
+        <div class="dc-selection-toolbar">
+           <label><input class="dc-select-all" id="dc-select-all-files" type="checkbox"> Выбрать все файлы</label>
+           <span class="dc-count" id="dc-selection-count">Ничего не выбрано</span>
+           <span class="dc-spacer"></span>
+           <button class="dc-btn secondary" id="dc-delete-selected" type="button" disabled>Удалить выбранное</button>
+         </div>
+         <div class="dc-attachments-grid" id="dc-attachments"><div class="dc-empty">Загрузка файлов…</div></div>
       </div>
     </section>
 
