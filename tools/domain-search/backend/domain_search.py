@@ -147,46 +147,16 @@ class _NicWhoisTableParser(HTMLParser):
 
 
 def _nic_tj_whois(domain: str, timeout: int = 12) -> dict[str, Any]:
-    """Query the official NIC.TJ HTTP CGI endpoint (the .tj zone has no port-43 WHOIS)."""
-    if not requests:
-        return {"success": False, "message": "requests не установлен", "rows": [], "source_url": "https://www.nic.tj/whois.html"}
-    try:
-        # NIC.TJ expects the label without the final .tj suffix, e.g. ?imei for imei.tj.
-        query = domain[:-3] if domain.lower().endswith(".tj") else domain
-        url = "https://www.nic.tj/cgi/whois2?" + quote(query, safe=".-")
-        response = requests.get(
-            url,
-            headers={"User-Agent": "OSINT-Panel-Domain-Search/1.0", "Accept": "text/html,*/*"},
-            timeout=timeout,
-        )
-        response.raise_for_status()
-        raw = response.content or b""
-        try:
-            page = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            page = raw.decode("cp1251", errors="replace")
-        if "no records found" in page.lower():
-            return {"success": True, "message": "Домен не найден в реестре NIC.TJ", "rows": [], "source_url": response.url}
-        parser = _NicWhoisTableParser()
-        parser.feed(page)
-        rows = []
-        cells = parser.cells
-        for index, (is_field, label) in enumerate(cells):
-            if not is_field or not label:
-                continue
-            value = ""
-            for next_is_field, next_value in cells[index + 1:]:
-                if next_is_field:
-                    break
-                if next_value:
-                    value = next_value
-                    break
-            rows.append({"field": label, "value": value})
-        if not rows:
-            return {"success": False, "message": "NIC.TJ вернул страницу без распознаваемой таблицы WHOIS", "rows": [], "source_url": response.url}
-        return {"success": True, "message": "Данные получены из реестра NIC.TJ", "rows": rows, "source_url": response.url}
-    except Exception as exc:
-        return {"success": False, "message": f"NIC.TJ: {type(exc).__name__}: {exc}"[:220], "rows": [], "source_url": "https://www.nic.tj/whois.html"}
+    """Keep NIC.TJ WHOIS as an official manual lookup; do not automate its web form."""
+    return {
+        "success": False,
+        "message": (
+            "Автоматический запрос к NIC.TJ отключён: реестр использует веб-форму, "
+            "которая может требовать браузерную проверку. Откройте официальный WHOIS вручную."
+        ),
+        "rows": [],
+        "source_url": "https://www.nic.tj/whois.html",
+    }
 
 
 def _dns_records(domain: str) -> dict[str, Any]:
