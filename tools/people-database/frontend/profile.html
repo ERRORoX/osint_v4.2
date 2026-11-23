@@ -241,11 +241,7 @@ function render(p){
  info.append(grid);
  if(p.created_at){const created=el("div","pd-info-created");created.append(el("span","pd-info-label","Создано"),el("strong","pd-info-value",String(p.created_at)));info.append(created)}
  left.append(info);
- left.append(section("Идентификаторы и контакты",[...(p.identifiers||[]),...(p.extra_phones||[]).map(x=>({kind:x.label||"Дополнительный телефон",value:x.phone}))],x=>{
-  const d=el("div","pd-source pd-data-row");d.append(el("strong","",((x.kind||"Контакт")+": "+(x.value||"—"))));
-  if(x.confidence)d.append(el("small","","Достоверность: "+x.confidence));
-  if(x.source_url){const a=el("a","","Источник ↗");a.href=x.source_url;a.target="_blank";a.rel="noopener noreferrer";d.append(a)}return d
- }));
+ 
  const socialFromRecords=(p.records||[]).map(x=>({record:x,profile:detectSocialRecord(x)})).filter(x=>x.profile);
  const classified=(p.records||[]).filter(x=>!detectSocialRecord(x)).map(x=>{const raw=String(x.text||x.raw_text||"");const low=raw.toLowerCase();let group="notes";if(/возможные имена|варианты имен|варианты написания|псевдоним/i.test(raw))group="names";else if(/профили в интернете|интернет-профил|найденные сайты|сервис\s*:/i.test(raw))group="web";else if(/оператор\s*[:：]|страна\s*[:：]/i.test(raw))group="facts";else if(/книги\s*[:：]|упоминан|найденные сведения/i.test(raw))group="evidence";return {...x,_group:group}});
  const ordinaryRecords=classified.filter(x=>x._group==="notes");
@@ -278,6 +274,45 @@ function render(p){
 async function api(url,options={}){const r=await fetch(url,{...options,headers:{Accept:"application/json",...(options.body&&!(options.body instanceof FormData)?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Ошибка запроса");return d}
 async function reloadProfile(){const r=await api("/api/people/"+encodeURIComponent(id));render(r)}
 async function editPerson(p){const fields=[["full_name","ФИО",p.full_name],["birth_date","Дата рождения",p.birth_date],["phone","Телефон",p.phone],["email","Email",p.email],["operator","Оператор",p.operator],["region","Регион",p.region],["country","Страна",p.country],["city","Город",p.city],["address","Адрес",p.address],["bank","Банк",p.bank],["notes","Дополнительная информация",p.notes]];const data={};for(const [key,label,current] of fields){const value=prompt(label+":",current==null?"":String(current));if(value===null)return;data[key]=value}try{await api("/api/people/"+p.id,{method:"PATCH",body:JSON.stringify(data)});await reloadProfile();}catch(e){alert("Не удалось сохранить профиль: "+e.message)}}
-function openGallery(items){const modal=el("div","pd-gallery-overlay"),panel=el("div","pd-gallery-panel"),head=el("div","pd-gallery-head");head.append(el("strong","","Фотографии ("+items.length+")"));const close=el("button","pd-action-btn","Закрыть");close.type="button";close.addEventListener("click",()=>modal.remove());head.append(close);const grid=el("div","pd-gallery-grid");items.forEach((x,i)=>{const card=el("button","pd-gallery-item");card.type="button";const im=el("img");im.src=url(x);im.alt=x.caption||x.original_name||"Фото "+(i+1);card.append(im,el("span","","Открыть фото "+(i+1)));card.addEventListener("click",()=>{const viewer=el("div","pd-gallery-viewer"),image=el("img");image.src=url(x);image.alt=im.alt;const done=el("button","pd-action-btn","Закрыть");done.type="button";done.addEventListener("click",()=>viewer.remove());viewer.append(done,image);modal.append(viewer)});grid.append(card)});panel.append(head,grid);modal.append(panel);modal.addEventListener("click",e=>{if(e.target===modal)modal.remove()});document.body.append(modal)}
+function openGallery(items){
+ const modal=el("div","pd-gallery-overlay"),panel=el("div","pd-gallery-panel"),head=el("div","pd-gallery-head");
+ const title=el("strong","","Фотографии ("+items.length+")");
+ const controls=el("div","pd-gallery-controls");
+ const selectAll=el("button","pd-action-btn","Выбрать все");selectAll.type="button";
+ const deleteSelected=el("button","pd-action-btn danger","Удалить выбранные (0)");deleteSelected.type="button";deleteSelected.disabled=true;
+ const close=el("button","pd-action-btn","Закрыть");close.type="button";close.addEventListener("click",()=>modal.remove());
+ controls.append(selectAll,deleteSelected,close);head.append(title,controls);
+ const hint=el("div","pd-gallery-hint","Отметьте фотографии флажками, чтобы удалить несколько сразу.");
+ const grid=el("div","pd-gallery-grid"),selected=new Set(),checks=[];
+ function refresh(){
+  deleteSelected.textContent="Удалить выбранные ("+selected.size+")";
+  deleteSelected.disabled=selected.size===0;
+  selectAll.textContent=selected.size===items.length?"Снять выбор":"Выбрать все";
+ }
+ items.forEach((x,i)=>{
+  const card=el("div","pd-gallery-item"),checkWrap=el("label","pd-gallery-check"),check=el("input","");
+  check.type="checkbox";check.setAttribute("aria-label","Выбрать фото "+(i+1));
+  check.addEventListener("change",()=>{if(check.checked)selected.add(String(x.id));else selected.delete(String(x.id));refresh()});
+  checkWrap.append(check,document.createTextNode("Выбрать"));checks.push(check);
+  const im=el("img");im.src=url(x);im.alt=x.caption||x.original_name||"Фото "+(i+1);
+  const name=el("span","",x.caption||x.original_name||"Фото "+(i+1));
+  const open=el("button","pd-action-btn","Открыть");open.type="button";open.addEventListener("click",()=>{const viewer=el("div","pd-gallery-viewer"),image=el("img");image.src=url(x);image.alt=im.alt;const done=el("button","pd-action-btn","Закрыть");done.type="button";done.addEventListener("click",()=>viewer.remove());viewer.append(done,image);modal.append(viewer)});
+  card.append(checkWrap,im,name,open);grid.append(card);
+ });
+ selectAll.addEventListener("click",()=>{const all=selected.size!==items.length;checks.forEach((check,i)=>{check.checked=all;if(all)selected.add(String(items[i].id));else selected.delete(String(items[i].id))});refresh()});
+ deleteSelected.addEventListener("click",async()=>{
+  const ids=[...selected];
+  if(!ids.length)return;
+  if(!confirm("Удалить выбранные фотографии ("+ids.length+") из профиля? Это действие нельзя отменить."))return;
+  deleteSelected.disabled=true;deleteSelected.textContent="Удаление…";
+  const failed=[];
+  for(const mediaId of ids){try{await api("/api/people/media/"+encodeURIComponent(mediaId),{method:"DELETE"})}catch(e){failed.push(mediaId)}}
+  if(failed.length)alert("Не удалось удалить файлов: "+failed.length+". Остальные выбранные файлы удалены.");
+  modal.remove();await reloadProfile();
+ });
+ panel.append(head,hint,grid);modal.append(panel);
+ modal.addEventListener("click",e=>{if(e.target===modal)modal.remove()});
+ document.body.append(modal);refresh()
+}
 async function start(){if(!id||!/^\d+$/.test(id)){root.textContent="Не указан корректный ID профиля.";return}try{const r=await fetch("/api/people/"+encodeURIComponent(id),{cache:"no-store",headers:{Accept:"application/json"}}),p=await r.json();if(!r.ok)throw new Error(p.error||"Не удалось загрузить профиль");render(p)}catch(e){root.textContent=e.message||"Ошибка загрузки профиля."}}start()})();</script></body>
 </html>
