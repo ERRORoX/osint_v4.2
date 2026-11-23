@@ -126,7 +126,19 @@ def parse_people_text(raw_text):
     paragraphs = []
     for block in blocks:
         paragraphs.extend(part.strip() for part in re.split(r"\n\s*\n+", block) if part.strip())
-    parsed = [_parse_block(block) for block in paragraphs]
+    grouped, current, current_has_phone = [], "", False
+    for paragraph in paragraphs:
+        paragraph_has_phone = bool(_phones(paragraph))
+        if current and current_has_phone and paragraph_has_phone:
+            grouped.append(current)
+            current = paragraph
+            current_has_phone = True
+        else:
+            current = (current + "\n\n" + paragraph).strip() if current else paragraph
+            current_has_phone = current_has_phone or paragraph_has_phone
+    if current:
+        grouped.append(current)
+    parsed = [_parse_block(block) for block in grouped]
     return [item for item in parsed if item["phones"] or item["email"] or item["full_name"] or item["raw"]]
 
 
