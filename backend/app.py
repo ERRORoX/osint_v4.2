@@ -1591,6 +1591,22 @@ def api_people_migration_status():
     return jsonify({"status": "migrated", "completed_at": row["completed_at"], "stats": json.loads(row["stats_json"])})
 
 
+@app.route("/api/people/migrate", methods=["POST"])
+def api_people_migrate():
+    """Run the legacy PeopleDB import on demand on the local installation."""
+    try:
+        result = migrate_legacy_people_db()
+        status = result.get("status")
+        if status == "source-not-found":
+            return jsonify({"status": status, "error": "Старая база не найдена по пути БАЗА ЛЮДЕЙ/data/people.db."}), 404
+        if status == "error":
+            return jsonify(result), 500
+        return jsonify(result)
+    except Exception as exc:
+        app.logger.exception("Manual PeopleDB migration failed; source data was not deleted.")
+        return jsonify({"status": "error", "error": str(exc)}), 500
+
+
 @app.route("/api/people/export", methods=["GET"])
 def api_people_export():
     active_id = list_investigations().get("active_id")
