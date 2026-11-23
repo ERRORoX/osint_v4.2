@@ -194,6 +194,7 @@ def get_person(person_id, investigation_id=None):
         ).fetchall()]
         for key, query in {
             "records": "SELECT * FROM person_records WHERE person_id=? ORDER BY record_date DESC, record_time DESC, id DESC",
+            "extra_phones": "SELECT * FROM person_extra_phones WHERE person_id=? ORDER BY id",
             "media": "SELECT m.*, a.original_name AS stored_original_name, a.media_type AS stored_media_type FROM person_media m LEFT JOIN data_attachments a ON a.id=m.attachment_id WHERE m.person_id=? ORDER BY m.created_at DESC",
             "social_profiles": "SELECT * FROM person_social_profiles WHERE person_id=? ORDER BY platform, id",
             "aliases": "SELECT * FROM person_aliases WHERE person_id=? ORDER BY id",
