@@ -1573,6 +1573,13 @@ def people_database_module_page():
     return response
 
 
+@app.route("/modules/people-database/profile/", methods=["GET"])
+def people_database_profile_page():
+    response = send_from_directory(_PEOPLE_DATABASE_FRONTEND_DIR, "profile.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
 @app.route("/modules/people-database/<path:filename>", methods=["GET"])
 def people_database_module_assets(filename):
     response = send_from_directory(_PEOPLE_DATABASE_FRONTEND_DIR, filename)
