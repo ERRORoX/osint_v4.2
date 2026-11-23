@@ -62,6 +62,7 @@
         <button class="dc-tab" data-dc-tab="runs" type="button">История поисков</button>
         <button class="dc-tab" data-dc-tab="findings" type="button">Найденные данные</button>
         <button class="dc-tab" data-dc-tab="cases" type="button">Расследования</button>
+        <button class="dc-tab" data-dc-tab="attachments" type="button">Файлы и фото</button>
       </nav>
       <span class="dc-spacer"></span>
       <input class="dc-search" id="dc-query" type="search" placeholder="Поиск по сохранённым запросам и находкам…">
@@ -97,8 +98,20 @@
     <section data-dc-panel="cases" hidden>
       <div class="dc-panel"><div class="dc-panel-head"><h2>Все расследования</h2><button class="dc-btn primary" id="dc-create-case-secondary" type="button">＋ Создать расследование</button></div><div class="dc-case-list" id="dc-cases"><div class="dc-empty">Загрузка…</div></div></div>
     </section>
+
+    <section data-dc-panel="attachments" hidden>
+      <div class="dc-panel">
+        <div class="dc-panel-head"><h2>Файлы и исходные материалы</h2><span class="dc-count">Локальное хранилище · до 25 МБ на файл</span></div>
+        <p class="dc-muted">Фотографии, PDF, документы, текстовые файлы и исходные материалы сохраняются отдельно от SQLite. В базе остаются метаданные и SHA-256.</p>
+        <div class="dc-toolbar">
+          <input class="dc-search" style="width:min(420px,100%)" id="dc-file" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.pdf,.txt,.csv,.json,.html,.xml,.eml,.log,.md">
+          <button class="dc-btn primary" id="dc-upload" type="button">Сохранить файл</button>
+        </div>
+        <div class="dc-list" id="dc-attachments"><div class="dc-empty">Загрузка файлов…</div></div>
+      </div>
+    </section>
   </main>
-  <script src="/modules/intelligence-center/data-center.js?v=1.0.0"></script>
+  <script src="/modules/intelligence-center/data-center.js?v=1.0.1"></script>
   <script defer src="/js/shared-profile.js?v=1.0.0"></script>
 </body>
 </html>
