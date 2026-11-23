@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ app_name }} — База контактов</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/">
+      <div class="brand-mark">PD</div>
+      <div>
+        <div class="brand-name">{{ app_name }}</div>
+        <div class="brand-ver">v{{ app_version }}</div>
+      </div>
+    </a>
+    <nav class="side-nav">
+      <button class="nav-item active" data-panel="contacts">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+        Контакты
+      </button>
+      <button class="nav-item" data-panel="import">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        Импорт текста
+      </button>
+      <button class="nav-item" data-panel="tags">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+        Теги
+      </button>
+      <a class="nav-item" href="/graph">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+        Граф связей
+      </a>
+      <a class="nav-item" href="/dashboard">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        Дашборд
+      </a>
+      <button class="nav-item" data-panel="tools">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        Сервис
+      </button>
+    </nav>
+    <div class="side-stats" id="stats"></div>
+    <button class="theme-toggle" id="themeToggle" title="Переключить тему">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+    </button>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">Контакты</h1>
+        <p class="hint" id="pageSubtitle">Управление людьми и записями</p>
+      </div>
+      <div class="topbar-actions">
+        <label class="checkbox-label">
+          <input type="checkbox" id="selectAllBtn">
+          <span>Выбрать все</span>
+        </label>
+        <button class="btn btn-ghost" id="batchExportBtn" disabled>Экспорт выбранных</button>
+        <button class="btn btn-ghost" id="backupBtn" title="Резервная копия БД">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+        </button>
+        <button class="btn btn-ghost" id="exportCsvBtn">CSV</button>
+        <button class="btn btn-ghost" id="exportXlsxBtn">Excel</button>
+        <button class="btn btn-primary" id="addPersonBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          Новый контакт
+        </button>
+      </div>
+    </header>
+
+    <!-- Контакты -->
+    <section class="panel active" id="panel-contacts">
+      <div class="toolbar">
+        <input type="search" id="searchInput" placeholder="Поиск: имя, телефон, город, соцсети, записи">
+        <select id="presetSelect">
+          <option value="">-- Пресеты --</option>
+        </select>
+        <select id="sortSelect">
+          <option value="updated">Сначала обновлённые</option>
+          <option value="name">По имени</option>
+          <option value="phone">По телефону</option>
+          <option value="records">По числу записей</option>
+          <option value="created">По дате создания</option>
+        </select>
+        <select id="tagFilter">
+          <option value="">Все теги</option>
+        </select>
+        <label class="checkbox-label">
+          <input type="checkbox" id="favoriteFilter">
+          <span>Только избранные</span>
+        </label>
+        <button class="btn btn-sm btn-ghost" id="savePresetBtn" title="Сохранить как пресет">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+        </button>
+      </div>
+      <div id="peopleList" class="people-list"></div>
+    </section>
+
+    <!-- Импорт -->
+    <section class="panel" id="panel-import">
+      <div class="card">
+        <h2>Импорт из текста</h2>
+        <p class="hint">Вставьте анкету или сырой текст. Программа сама разложит телефон, ФИО, оператора, страну, ДР, VK / OK / Telegram и телефонные книги. Если непонятно, кому данные — спросит.</p>
+        <textarea id="importText" rows="16" placeholder="Пример:
+├ Телефон: 992907804991
+├ Оператор: Tcell
+└ Страна: Таджикистан
+
+ФИО: Имя Фамилия
+Дата рождения: 17.12.1997
+Вконтакте: Name (https://vk.com/id...)
+Telegram: 123456789"></textarea>
+        <div class="row">
+          <input type="text" id="defaultPhone" placeholder="Телефон по умолчанию (если в тексте нет номера)">
+          <label class="btn btn-ghost" style="margin:0">
+            Файл
+            <input type="file" id="importFile" accept=".txt,.csv,.log" hidden>
+          </label>
+          <button class="btn btn-ghost" id="previewBtn">Предпросмотр</button>
+          <button class="btn btn-primary" id="importBtn">Импортировать</button>
+        </div>
+        <div id="previewArea" class="preview-area hidden"></div>
+        <div id="importResult" class="result hidden"></div>
+      </div>
+
+      <div class="card section-gap">
+        <h2>Импорт VCF (vCard) с телефона</h2>
+        <p class="hint">Экспортируйте контакты с телефона в формате .vcf и загрузите сюда. Поддерживаются все смартфоны (iPhone, Android).</p>
+        <div class="row">
+          <label class="btn btn-ghost" style="margin:0">
+            Выбрать VCF файл
+            <input type="file" id="vcfFile" accept=".vcf,.vcard" hidden>
+          </label>
+          <button class="btn btn-primary" id="importVcfBtn">Импортировать VCF</button>
+        </div>
+        <div id="vcfResult" class="result hidden"></div>
+      </div>
+    </section>
+
+    <!-- Теги -->
+    <section class="panel" id="panel-tags">
+      <div class="card">
+        <h2>Теги и группы</h2>
+        <p class="hint">Группируйте контакты: работа, личные, важные и т.д.</p>
+        <div class="tag-create">
+          <input type="text" id="newTagName" placeholder="Название тега">
+          <input type="color" id="newTagColor" value="#3b82f6">
+          <button class="btn btn-primary" id="createTagBtn">Создать</button>
+        </div>
+        <div id="tagsList" class="tags-list tags-list-lg"></div>
+      </div>
+    </section>
+
+    <!-- Сервис -->
+    <section class="panel" id="panel-tools">
+      <div class="card">
+        <h2>Сервис</h2>
+        <div class="tools-grid">
+          <div class="tool-item">
+            <h3>Резервная копия</h3>
+            <p>Копия файла базы сохраняется в папку data/backups.</p>
+            <button class="btn btn-primary" id="backupBtn2">Создать backup</button>
+          </div>
+          <div class="tool-item">
+            <h3>Экспорт</h3>
+            <p>Выгрузка контактов и записей в таблицу.</p>
+            <div class="row">
+              <button class="btn btn-ghost" id="exportCsvBtn2">Скачать CSV</button>
+              <button class="btn btn-ghost" id="exportXlsxBtn2">Скачать Excel</button>
+            </div>
+          </div>
+          <div class="tool-item">
+            <h3>Дедупликация</h3>
+            <p>Поиск и слияние дубликатов контактов.</p>
+            <button class="btn btn-primary" id="findDuplicatesBtn">Найти дубликаты</button>
+          </div>
+          <div class="tool-item">
+            <h3>Хранение</h3>
+            <p id="storageInfo" class="hint">—</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card section-gap hidden" id="duplicatesCard">
+        <h3>Найденные дубликаты</h3>
+        <div id="duplicatesList" class="duplicates-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="addPersonModal">
+    <form id="addPersonForm">
+      <h3>Новый контакт</h3>
+      <label>Телефон *<input type="tel" name="phone" required placeholder="+7 ..."></label>
+      <label>Имя<input type="text" name="name"></label>
+      <label>Email<input type="email" name="email"></label>
+      <label>Заметки<textarea name="notes" rows="3"></textarea></label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="cancelAdd">Отмена</button>
+        <button type="submit" class="btn btn-primary">Создать</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmPersonModal">
+    <div>
+      <h3>Чьи это данные?</h3>
+      <p class="hint" id="confirmMessage">Выберите контакт или создайте нового.</p>
+      <div id="confirmProfile" class="preview-area" style="margin-bottom:.75rem"></div>
+      <div id="confirmCandidates" class="people-list" style="max-height:220px;overflow:auto;margin-bottom:.75rem"></div>
+      <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap">
+        <button type="button" class="btn btn-ghost" id="confirmCancel">Отмена</button>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost" id="confirmNew">Создать нового</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="presetModal">
+    <form id="presetForm">
+      <h3>Сохранить пресет поиска</h3>
+      <label>Название <input type="text" name="name" required placeholder="Мои друзья"></label>
+      <button type="button" class="btn btn-sm btn-ghost" id="cancelPreset">Отмена</button>
+      <button type="submit" class="btn btn-primary">Сохранить</button>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Граф связей — {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+  <aside class="sidebar compact">
+    <a class="brand" href="/">
+      <div class="brand-mark">PD</div>
+      <div>
+        <div class="brand-name">{{ app_name }}</div>
+        <div class="brand-ver">v{{ app_version }}</div>
+      </div>
+    </a>
+    <a class="nav-item" href="/">← Все контакты</a>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1>Граф связей</h1>
+      <div class="topbar-actions">
+        <button class="btn btn-ghost" id="refreshBtn">Обновить</button>
+        <button class="btn btn-primary" id="autoDetectBtn">Авто-определить связи</button>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="graph-controls">
+        <label>
+          <input type="checkbox" id="showNames" checked>
+          Показывать имена
+        </label>
+        <label>
+          <input type="checkbox" id="showPhones">
+          Показывать телефоны
+        </label>
+      </div>
+      <div id="graphContainer" style="width:100%;height:600px;background:var(--bg-elevated);border-radius:8px;overflow:hidden;"></div>
+    </div>
+
+    <div id="relationshipSuggestions" class="card section-gap hidden">
+      <h2>Предложенные связи</h2>
+      <div id="suggestionsList"></div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/js/graph.js"></script>
+</body>
+</html>
