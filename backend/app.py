@@ -2,6 +2,7 @@
 Точка входа backend: API для панели. Не содержит логики инструментов — только маршруты и вызовы.
 """
 import io
+import csv
 import base64
 import json
 import os
@@ -1588,6 +1589,65 @@ def api_people_migration_status():
     if not row:
         return jsonify({"status": "pending"})
     return jsonify({"status": "migrated", "completed_at": row["completed_at"], "stats": json.loads(row["stats_json"])})
+
+
+@app.route("/api/people/export", methods=["GET"])
+def api_people_export():
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 400
+    people = list_people(active_id, limit=500)
+    detailed = [get_person(person["id"], active_id) for person in people]
+    export_format = request.args.get("format", "json").lower()
+    if export_format == "csv":
+        output = io.StringIO()
+        fields = ["id", "full_name", "birth_date", "age", "phone", "email", "operator",
+                  "address", "region", "city", "country", "bank", "notes"]
+        writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
+        writer.writeheader()
+        for person in detailed:
+            writer.writerow(person or {})
+        response = Response("\\ufeff" + output.getvalue(), mimetype="text/csv; charset=utf-8")
+        response.headers["Content-Disposition"] = 'attachment; filename="people-intelligence.csv"'
+        return response
+    response = jsonify({"exported_at": datetime.now(timezone.utc).isoformat(),
+                        "investigation_id": active_id, "count": len(detailed), "items": detailed})
+    response.headers["Content-Disposition"] = 'attachment; filename="people-intelligence.json"'
+    return response
+
+
+@app.route("/api/people/search-presets", methods=["GET", "POST"])
+def api_people_search_presets():
+    active_id = list_investigations().get("active_id")
+    if request.method == "GET":
+        with get_db() as conn:
+            rows = conn.execute(
+                """SELECT * FROM person_search_presets
+                   WHERE investigation_id IS NULL OR investigation_id=?
+                   ORDER BY name""", (active_id,)
+            ).fetchall()
+        return jsonify({"items": [dict(row) for row in rows]})
+    payload = request.get_json(silent=True) or {}
+    name = str(payload.get("name") or "").strip()[:100]
+    query = str(payload.get("search") or "").strip()[:180]
+    if not name or not query:
+        return jsonify({"error": "Укажите название и поисковый запрос."}), 400
+    with get_db() as conn:
+        preset_id = conn.execute(
+            """INSERT INTO person_search_presets
+               (name, search, sort, tag_id, created_at, investigation_id)
+               VALUES (?, ?, ?, ?, ?)""",
+            (name, query, str(payload.get("sort") or "updated")[:30],
+             payload.get("tag_id"), datetime.now(timezone.utc).isoformat(timespec="seconds")),
+        ).lastrowid
+    return jsonify({"success": True, "id": preset_id}), 201
+
+
+@app.route("/api/people/search-presets/<int:preset_id>", methods=["DELETE"])
+def api_people_search_preset_delete(preset_id):
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM person_search_presets WHERE id=?", (preset_id,))
+    return jsonify({"success": bool(cur.rowcount)})
 
 
 @app.route("/api/people/duplicates", methods=["GET"])
