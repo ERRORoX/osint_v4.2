@@ -599,24 +599,39 @@ def api_photo_exif():
     if isinstance(et_full, dict) and isinstance(et_full.get("record"), dict):
         exiftool_tag_count = len(et_full["record"])
 
-    return jsonify(
-        {
-            "success": True,
-            "gps": gps_out,
-            "camera": camera,
-            "dates": dates,
-            "software": software,
-            "shooting": shooting,
-            "privacy": privacy,
-            "hashes": res.get("hashes"),
-            "perceptual": res.get("perceptual"),
-            "meta": res.get("meta"),
-            "file_stats": res.get("file_stats"),
-            "exiftool_tag_count": exiftool_tag_count,
-            "exiftool": exiftool_lite if exiftool_lite else None,
-            "attachment": saved_photo,
-        }
-    )
+    response_data = {
+        "success": True,
+        "gps": gps_out,
+        "camera": camera,
+        "dates": dates,
+        "software": software,
+        "shooting": shooting,
+        "privacy": privacy,
+        "hashes": res.get("hashes"),
+        "perceptual": res.get("perceptual"),
+        "meta": res.get("meta"),
+        "file_stats": res.get("file_stats"),
+        "exiftool_tag_count": exiftool_tag_count,
+        "exiftool": exiftool_lite if exiftool_lite else None,
+        "attachment": saved_photo,
+    }
+    # Store the analysis output and non-sensitive request metadata, never the base64 payload.
+    try:
+        save_run(
+            "photo-search",
+            {
+                "filename": safe_filename or "",
+                "geocode": geocode_enabled,
+                "exiftool": exiftool_enabled,
+                "attachment_id": saved_photo.get("id") if saved_photo else None,
+                "image_sha256": saved_photo.get("sha256") if saved_photo else None,
+            },
+            response_data,
+            investigation_id=list_investigations().get("active_id"),
+        )
+    except Exception:
+        app.logger.exception("Photo EXIF result could not be saved to run history")
+    return jsonify(response_data)
 
 
 @app.route("/api/exif/strip", methods=["POST"])
