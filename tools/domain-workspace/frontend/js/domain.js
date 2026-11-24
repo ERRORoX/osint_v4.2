@@ -1,7 +1,7 @@
 const API = "/api";
 
 const TOOLS = [
-  { id: "domain-search", name: "Информация о домене", desc: "WHOIS, DNS, SSL, crt.sh", cat: "Основное", color: "var(--sky)", sources: ["WHOIS", "DNS", "SSL", "crt.sh"] },
+  { id: "domain-search", name: "Информация о домене", desc: "WHOIS, DNS, SSL, crt.sh и Wayback Machine", cat: "Основное", color: "var(--sky)", sources: ["WHOIS", "DNS", "SSL", "crt.sh", "Wayback Machine"] },
   { id: "theharvester", name: "theHarvester", desc: "Emails, поддомены, хосты", cat: "Сбор данных", color: "var(--amber)", sources: ["DuckDuckGo", "Crt.sh", "RapidDNS", "HackerTarget", "ThreatCrowd", "VirusTotal", "Shodan", "Hunter"] },
   { id: "shodan", name: "Shodan", desc: "Поиск хостов по домену (API)", cat: "Сканирование", color: "var(--red)", sources: ["Shodan API", "InternetDB"] },
   { id: "subfinder", name: "Subfinder", desc: "Пассивный поиск поддоменов", cat: "Обнаружение", color: "var(--violet)", sources: ["CT Logs", "Passive DNS"] },
