@@ -3517,15 +3517,44 @@ def api_people_social_import(person_id):
             imported_fields.append("социальный профиль")
 
         summary_lines = [
-            f"Источник: Одноклассники (OK.ru)",
+            "Источник: Одноклассники (OK.ru)",
             f"UID: {uid}",
             f"Имя: {display_name}",
         ]
-        if profile.get("bio"):
-            summary_lines.append("Описание: " + str(profile["bio"])[:1500])
-        if profile.get("current_status"):
-            summary_lines.append("Статус: " + str(profile["current_status"])[:500])
-        summary = "\n".join(summary_lines)
+        # Сохраняем только поля, которые реально вернул официальный API.
+        field_labels = {
+            "first_name": "Имя",
+            "last_name": "Фамилия",
+            "gender": "Пол",
+            "birthday": "Дата рождения",
+            "age": "Возраст",
+            "city_of_birth": "Место рождения",
+            "location_of_birth": "Регион рождения",
+            "locale": "Язык профиля",
+            "bio": "Описание",
+            "current_status": "Текущий статус",
+            "current_status_date": "Дата статуса",
+            "followers_count": "Подписчики",
+            "friends_count": "Друзья",
+            "common_friends_count": "Общие друзья",
+            "online": "Онлайн",
+            "last_online": "Последний раз в сети",
+            "last_online_ms": "Последняя активность (время API)",
+            "modified_ms": "Обновление профиля (время API)",
+            "has_daily_photo": "Ежедневное фото",
+            "premium": "Premium",
+        }
+        for field, label in field_labels.items():
+            value = profile.get(field)
+            if value not in (None, ""):
+                if field in ("bio", "current_status"):
+                    value = str(value).strip()[:1500]
+                summary_lines.append(f"{label}: {value}")
+        if city:
+            summary_lines.append(f"Город: {city}")
+        if country:
+            summary_lines.append(f"Страна: {country}")
+        summary = "\\n".join(summary_lines)
         raw_marker = f"ok.ru:uid:{uid}"
         existing_record = conn.execute(
             """SELECT id FROM person_records
@@ -3534,6 +3563,11 @@ def api_people_social_import(person_id):
         ).fetchone()
         if existing_record:
             duplicate_record = True
+            # Повторный импорт обновляет сведения из источника, а не создаёт копии.
+            conn.execute(
+                "UPDATE person_records SET text=?, created_at=? WHERE id=?",
+                (summary, datetime.now(timezone.utc).isoformat(timespec="seconds"), existing_record["id"]),
+            )
         else:
             conn.execute(
                 """INSERT INTO person_records
@@ -3550,6 +3584,23 @@ def api_people_social_import(person_id):
             updates["city"] = city
         if not str(person["country"] or "").strip() and country:
             updates["country"] = country
+        birthday = str(profile.get("birthday") or "").strip()
+        if not str(person.get("birth_date") or "").strip() and birthday:
+            # OK.ru обычно отдаёт дату как DD.MM.YYYY; поддерживаем также ISO.
+            parsed_birthday = None
+            for date_format in ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y"):
+                try:
+                    parsed_birthday = datetime.strptime(birthday[:10], date_format).date()
+                    break
+                except ValueError:
+                    continue
+            if parsed_birthday and parsed_birthday.year >= 1900:
+                updates["birth_date"] = parsed_birthday.isoformat()
+        api_age = profile.get("age")
+        if not person.get("age") and str(api_age or "").isdigit():
+            numeric_age = int(api_age)
+            if 0 <= numeric_age <= 120:
+                updates["age"] = numeric_age
         avatar_url = str(profile.get("pic_2") or profile.get("pic_3") or "").strip()
         if not str(person["avatar"] or "").strip() and avatar_url.startswith("https://"):
             updates["avatar"] = avatar_url
