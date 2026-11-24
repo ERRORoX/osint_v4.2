@@ -139,6 +139,9 @@ button,input,textarea,select{font:inherit}
 @media(max-width:560px){.pd-social-row{grid-template-columns:1fr}.pd-social-row small{grid-column:auto}}
 
 
+.pd-confidence-editor{display:grid;grid-template-columns:minmax(115px,.65fr) minmax(0,1.5fr) auto;gap:7px;align-items:center;margin-top:9px}
+.pd-confidence-editor .pd-inline-editor{min-width:0;width:100%}
+@media(max-width:560px){.pd-confidence-editor{grid-template-columns:1fr}.pd-confidence-editor .pd-action-btn{width:100%}}
 /* Круговой индикатор уровня уверенности вместо счётчика заметок */
 .pd-confidence-card{align-self:stretch;min-width:0;width:100%;max-width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:14px;border:1px solid #204d6c;border-radius:12px;background:linear-gradient(145deg,#0b2235,#071725);overflow:hidden}
 .pd-confidence-ring{--confidence:0%;width:92px;height:92px;flex:0 0 92px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#38bdf8 var(--confidence),#1a3449 var(--confidence));position:relative}
@@ -321,9 +324,9 @@ function confidenceEditor(kind,x){
  const wrap=el("div","pd-confidence-editor"),select=el("select","pd-inline-editor"),evidence=el("input","pd-inline-editor");
  [["unverified","Не проверено"],["probable","Вероятно"],["confirmed","Подтверждено"]].forEach(([v,label])=>select.add(new Option(label,v)));
  select.value=["confirmed","probable","unverified"].includes(String(x.confidence||"").toLowerCase())?x.confidence:"unverified";
- evidence.type="url";evidence.value=x.source_url||"";evidence.placeholder="Ссылка на источник / подтверждение";
+ evidence.type="url";evidence.value=x.source_url||"";evidence.placeholder="Ссылка на источник (https://…)";
  const save=el("button","pd-action-btn","Сохранить оценку");save.type="button";
- save.addEventListener("click",async()=>{if(select.value==="confirmed"&&!evidence.value.trim())return alert("Для статуса «Подтверждено» укажите ссылку на источник или основание проверки.");save.disabled=true;try{await api("/api/people/"+p.id+"/confidence/"+kind+"/"+x.id,{method:"PATCH",body:JSON.stringify({confidence:select.value,source_url:evidence.value.trim()})});await reloadProfile()}catch(e){save.disabled=false;alert("Не удалось сохранить оценку: "+e.message)}});
+ save.addEventListener("click",async()=>{if(select.value==="confirmed"&&!evidence.value.trim())return alert("Для статуса «Подтверждено» укажите ссылку на источник.");save.disabled=true;try{await api("/api/people/"+p.id+"/confidence/"+kind+"/"+x.id,{method:"PATCH",body:JSON.stringify({confidence:select.value,source_url:evidence.value.trim()})});await reloadProfile()}catch(e){save.disabled=false;alert("Не удалось сохранить оценку: "+e.message)}});
  wrap.append(select,evidence,save);return wrap
 }
 const identifiersSection=section("Идентификаторы",p.identifiers||[],x=>{const d=el("div","pd-source"),title=el("strong","",[x.kind||"Идентификатор",x.value].filter(Boolean).join(" · "));d.append(title,confidenceEditor("identifier",x));return d});
