@@ -3613,6 +3613,7 @@ def api_people_social_import_photos(person_id):
             (person_id,),
         ).fetchall()
     uid = ""
+    profile_url = ""
     for item in profiles:
         try:
             raw = json.loads(item["raw"] or "{}")
@@ -3620,9 +3621,35 @@ def api_people_social_import_photos(person_id):
             raw = {}
         if isinstance(raw, dict) and raw.get("uid"):
             uid = str(raw["uid"]).strip()
+        if not profile_url:
+            profile_url = str(item["url"] or "").strip()
+        if re.fullmatch(r"[0-9]{5,24}", uid):
             break
+
+    # Старые социальные ссылки могли быть добавлены вручную без импорта.
+    # В таком случае получаем UID по уже сохранённой ссылке через официальный API.
+    if not re.fullmatch(r"[0-9]{5,24}", uid) and profile_url:
+        try:
+            imported_profile = _okru_profile_from_url(profile_url)
+            uid = str(imported_profile.get("uid") or "").strip()
+            if re.fullmatch(r"[0-9]{5,24}", uid):
+                with get_db() as conn:
+                    conn.execute(
+                        """UPDATE person_social_profiles
+                           SET raw=?, extra=CASE WHEN COALESCE(extra,'')='' THEN ? ELSE extra END
+                           WHERE person_id=? AND lower(platform) IN ('одноклассники','ok.ru','ok')
+                             AND url=?""",
+                        (
+                            json.dumps(imported_profile, ensure_ascii=False),
+                            json.dumps({"uid": uid}, ensure_ascii=False),
+                            person_id, profile_url,
+                        ),
+                    )
+        except (ValueError, RuntimeError, requests.RequestException):
+            uid = ""
+
     if not re.fullmatch(r"[0-9]{5,24}", uid):
-        return jsonify({"success": False, "error": "Сначала импортируйте ссылку на профиль OK.ru."}), 400
+        return jsonify({"success": False, "error": "Не удалось определить UID по сохранённой ссылке OK.ru. Откройте профиль и проверьте, что ссылка доступна."}), 400
 
     try:
         album_response = _okru_signed_request("photos.getAlbums", {
