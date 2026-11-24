@@ -37,6 +37,8 @@ def _ensure_sherlock(timeout_sec: int = 900) -> tuple[bool, str]:
         )
         if install.returncode != 0:
             return False, (install.stderr or install.stdout or "pip install sherlock-project завершился с ошибкой")[-5000:]
+        if not importlib.util.find_spec("sherlock_project"):
+            return False, "Пакет установлен, но модуль sherlock_project не найден в текущем Python. Проверьте активное окружение панели."
         return True, ""
     except subprocess.TimeoutExpired:
         return False, "Установка Sherlock превысила допустимое время ожидания."
@@ -53,15 +55,27 @@ def _run_sherlock(username: str, timeout_sec: int = 180) -> tuple[str, str, int]
     if not ready:
         return "", "Не удалось автоматически установить Sherlock:\n" + install_error, -1
 
-    cmd = [sys.executable, "-m", "sherlock_project", username, "--print-all", "--timeout", "15"]
+    # --local avoids downloading Sherlock site definitions from GitHub on every run.
+    # --no-color keeps output deterministic for parsing; --print-all includes negative checks.
+    cmd = [
+        sys.executable, "-m", "sherlock_project",
+        "--local", "--no-color", "--print-all", "--timeout", "30", username,
+    ]
     try:
         proc = subprocess.run(
             cmd, cwd=_ROOT, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=timeout_sec,
             env={key: value for key, value in os.environ.items() if key != "PYTHONPATH"},
         )
-        out = _strip_ansi(proc.stdout or "")
-        err = _strip_ansi(proc.stderr or "")
+        out = _strip_ansi(proc.stdout or "").strip()
+        err = _strip_ansi(proc.stderr or "").strip()
+        if not out and not err:
+            detail = (
+                "Sherlock завершился без вывода (код 0). Проверьте установку sherlock-project и доступность сайтов; это не считается успешным поиском."
+                if proc.returncode == 0
+                else f"Sherlock завершился без вывода с кодом {proc.returncode}."
+            )
+            return "", detail, proc.returncode or -1
         return out, err, proc.returncode
     except subprocess.TimeoutExpired:
         return "", "Превышено время ожидания ({} сек).".format(timeout_sec), -1
@@ -98,6 +112,7 @@ class ToolSherlock(ToolBase):
         out, err, code = _run_sherlock(username, timeout_sec=timeout)
         combined = (out + "\n" + err).strip()
         return {
-            "success": code == 0,
-            "output": combined or "Нет результатов или ошибка.",
+            "success": code == 0 and bool(out),
+            "output": combined or "Sherlock не вернул результатов или диагностического сообщения.",
+            "error": err if code != 0 else "",
         }
