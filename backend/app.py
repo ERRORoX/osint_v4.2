@@ -3352,16 +3352,29 @@ def _okru_signed_request(method, values):
 
 
 def _okru_profile_from_url(profile_url):
-    """Разрешает URL профиля и получает только доступные несекретные поля."""
-    parsed = urlparse(str(profile_url or "").strip())
-    host = (parsed.hostname or "").lower()
-    if parsed.scheme not in ("http", "https") or host not in (
-        "ok.ru", "www.ok.ru", "odnoklassniki.ru", "www.odnoklassniki.ru"
-    ):
-        raise ValueError("Поддерживаются только ссылки на ok.ru или odnoklassniki.ru.")
+    """Разрешает полную или короткую ссылку OK.ru и получает доступные поля."""
+    raw_url = str(profile_url or "").strip()
+    if not raw_url:
+        raise ValueError("Вставьте ссылку на профиль OK.ru.")
+    # Пользователи часто копируют адрес без https://.
+    candidate_url = raw_url if re.match(r"^https?://", raw_url, re.IGNORECASE) else "https://" + raw_url
+    parsed = urlparse(candidate_url)
+    host = (parsed.hostname or "").lower().rstrip(".")
+    allowed_hosts = {
+        "ok.ru", "www.ok.ru", "m.ok.ru",
+        "odnoklassniki.ru", "www.odnoklassniki.ru", "m.odnoklassniki.ru",
+    }
+    if parsed.scheme not in ("http", "https") or host not in allowed_hosts:
+        raise ValueError("Поддерживаются ссылки на ok.ru или odnoklassniki.ru.")
     if parsed.username or parsed.password:
         raise ValueError("Ссылка содержит недопустимые данные авторизации.")
-    normalized_url = parsed.geturl()
+    if parsed.port and parsed.port not in (80, 443):
+        raise ValueError("Ссылка OK.ru содержит нестандартный порт.")
+    # Убираем мобильный/www-префикс и фрагмент, чтобы API получил канонический URL.
+    canonical_host = "odnoklassniki.ru" if "odnoklassniki.ru" in host else "ok.ru"
+    normalized_url = parsed._replace(
+        scheme="https", netloc=canonical_host, fragment=""
+    ).geturl()
 
     # Для стандартной ссылки ok.ru/profile/<UID> ID уже содержится в URL.
     # Не заставляем API повторно разрешать такую ссылку через url.getInfo.
