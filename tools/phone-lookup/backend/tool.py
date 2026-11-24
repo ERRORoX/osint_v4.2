@@ -62,7 +62,7 @@ def _search_public_web(e164: str) -> dict[str, Any]:
                     time.sleep(max(0.0, min_interval - (now - last_request)))
                 last_request = time.monotonic()
                 request = Request(
-                    "https://api.search.brave.com/res/v1/web/search?" + urlencode({"q": query, "count": 10, "safesearch": "moderate"}),
+                    "https://api.search.brave.com/res/v1/web/search?" + urlencode({"q": query, "count": 20, "safesearch": "moderate"}),
                     headers={"Accept": "application/json", "X-Subscription-Token": provider_key,
                              "User-Agent": "OSINT-Panel-PhoneLookup/2.7"},
                 )
@@ -88,7 +88,7 @@ def _search_public_web(e164: str) -> dict[str, Any]:
                 items = payload.get("items") or []
 
             found = 0
-            for item in items[:10]:
+            for item in items[:20]:
                 link = str(item.get("url") or item.get("link") or "").strip()
                 if not link.startswith(("https://", "http://")) or link in seen_urls:
                     continue
@@ -122,7 +122,7 @@ def _search_public_web(e164: str) -> dict[str, Any]:
             f"найдено {len(results)} уникальных публичных страниц. Совпадения требуют проверки."
         ),
         "methodology": "Публичный поисковый индекс; результаты не доказывают владельца номера, регистрацию аккаунта или актуальность данных.",
-        "services": services, "results": results[:100],
+        "services": services, "results": results[:500],
     }
 
 def _person_name_variants(name: str) -> list[str]:
@@ -162,22 +162,23 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
                 "message": "Автоматический API-поиск не настроен. Используйте бесплатные поисковые ссылки Person Intelligence либо добавьте BRAVE_SEARCH_API_KEY.",
                 "services": [], "results": [], "variants": variants}
 
-    safe_location = location.replace('"', " ").strip()
-    place = f' "{safe_location}"' if safe_location else ""
+    # Ищем только по введённому имени/ФИО. Не добавляем город,
+    # возраст, профессию или другие признаки, которых пользователь не вводил.
     quoted = lambda value: '"' + value.replace('"', " ").strip() + '"'
+    base_name = quoted(variants[0])
     queries = [
-        ("Общий веб · точное ФИО", f"{quoted(variants[0])}{place}"),
-        ("Общий веб · латинская транслитерация", f"{quoted(variants[1])}{place}" if len(variants) > 1 else f"{quoted(variants[0])}{place}"),
-        ("VK · публичные страницы", f"site:vk.com {quoted(variants[0])}{place}"),
-        ("Одноклассники · публичные страницы", f"site:ok.ru {quoted(variants[0])}{place}"),
-        ("LinkedIn · публичные профили", f"site:linkedin.com/in {quoted(variants[0])}{place}"),
-        ("Facebook · публичные страницы", f"site:facebook.com {quoted(variants[0])}{place}"),
-        ("Instagram · публичные страницы", f"site:instagram.com {quoted(variants[0])}{place}"),
-        ("GitHub · публичные профили", f"site:github.com {quoted(variants[0])}{place}"),
-        ("Telegram · публичные страницы", f"site:t.me {quoted(variants[0])}{place}"),
-        ("Публичные документы PDF", f"{quoted(variants[0])}{place} filetype:pdf"),
-        ("Организации и профессиональные упоминания", f"{quoted(variants[0])}{place} (организация OR компания OR director OR company OR контакты)"),
-        ("Новости и публичные публикации", f"{quoted(variants[0])}{place} (новости OR публикация OR интервью OR news OR interview)"),
+        ("Весь публичный веб · точное совпадение", base_name),
+        ("Весь публичный веб · альтернативное написание", quoted(variants[1]) if len(variants) > 1 else base_name),
+        ("Одноклассники · публичные страницы", f"site:ok.ru {base_name}"),
+        ("ВКонтакте · публичные страницы", f"site:vk.com {base_name}"),
+        ("Telegram · публичные страницы", f"site:t.me {base_name}"),
+        ("Facebook · публичные страницы", f"site:facebook.com {base_name}"),
+        ("Instagram · публичные страницы", f"site:instagram.com {base_name}"),
+        ("LinkedIn · публичные страницы", f"site:linkedin.com {base_name}"),
+        ("TikTok · публичные страницы", f"site:tiktok.com {base_name}"),
+        ("YouTube · публичные страницы", f"site:youtube.com {base_name}"),
+        ("GitHub · публичные страницы", f"site:github.com {base_name}"),
+        ("Публичные документы · точное имя", f"{base_name} filetype:pdf"),
     ]
     for variant in variants[2:4]:
         queries.append(("Дополнительное написание · публичный веб", f"{quoted(variant)}{place}"))
@@ -255,8 +256,8 @@ class ToolPhoneLookup(ToolBase):
     def search_person(self, name: str, location: str = "") -> dict[str, Any]:
         clean_name = " ".join(str(name or "").split())
         clean_location = " ".join(str(location or "").split())
-        if len(clean_name) < 3 or len(clean_name) > 120:
-            return {"success": False, "error": "Введите имя и фамилию (от 3 до 120 символов)."}
+        if len(clean_name) < 2 or len(clean_name) > 120:
+            return {"success": False, "error": "Введите имя или ФИО (от 2 до 120 символов)."}
         if len(clean_location) > 100:
             return {"success": False, "error": "Слишком длинное название города или страны."}
         return {"success": True, "person_search": _search_public_person(clean_name, clean_location)}
