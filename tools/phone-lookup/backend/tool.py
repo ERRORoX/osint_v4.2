@@ -153,14 +153,24 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
     google_key = os.environ.get("GOOGLE_CSE_API_KEY", "").strip()
     engine_id = os.environ.get("GOOGLE_CSE_CX", "").strip()
     variants = _person_name_variants(name)
+    direct_query = " ".join(part for part in (name, location) if part).strip()
+    direct_search_url = "https://ok.ru/search/profiles?" + urlencode({"st.query": direct_query})
+    direct_search = {
+        "url": direct_search_url,
+        "query": direct_query,
+        "provider": "OK.ru",
+        "mode": "native_site_search",
+        "message": "Откроется встроенный поиск людей Одноклассников. Для просмотра результатов может потребоваться вход в OK.ru."
+    }
     if brave_key:
         provider, provider_key = "Brave Search", brave_key
     elif google_key and engine_id:
         provider, provider_key = "Google Custom Search", google_key
     else:
-        return {"configured": False, "status": "not_configured", "provider": None,
-                "message": "Автоматический API-поиск не настроен. Используйте бесплатные поисковые ссылки Person Intelligence либо добавьте BRAVE_SEARCH_API_KEY.",
-                "services": [], "results": [], "variants": variants}
+        return {"configured": False, "status": "direct_search_available", "provider": None,
+                "message": "Поисковый API не настроен. Можно выполнить бесплатный поиск непосредственно на сайте Одноклассников.",
+                "services": [], "results": [], "variants": variants,
+                "platform_results": {"ok_ru": []}, "direct_search": direct_search}
 
     # Ищем только по введённому имени/ФИО. Не добавляем город,
     # возраст, профессию или другие признаки, которых пользователь не вводил.
@@ -241,6 +251,7 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
         "message": f"Поиск завершён: {len(results)} уникальных публичных страниц по {len(queries)} направлениям. Совпадения требуют ручной проверки.",
         "variants": variants, "services": services, "results": results[:500],
         "platform_results": {"ok_ru": service_results.get("Одноклассники · публичные страницы", [])},
+        "direct_search": direct_search,
         "privacy_note": "Проверяются только публично индексируемые страницы. Закрытые профили, приватные контакты и сырые дампы утечек не проверяются.",
     }
 
