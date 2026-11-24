@@ -327,15 +327,27 @@ function formatUnifiedResults(data) {
     "Модулей завершено: " + (data.summary?.modules_completed ?? 0) + " из " + (data.summary?.modules_total ?? 0),
     "Уникальных публичных ссылок: " + (data.summary?.unique_public_urls ?? 0),
     "Уникальных доменов: " + (data.summary?.unique_domains ?? 0),
+    "Совпадений в локальном архиве: " + (data.summary?.local_archive_matches ?? 0),
     ""
   ];
   Object.entries(data.modules || {}).forEach(([id, result]) => {
+    if (id === "local-archive") return;
     lines.push("===== " + id + " =====");
     const output = result?.output || result?.error;
     if (output) lines.push(String(output));
     else lines.push(JSON.stringify(result, null, 2));
     lines.push("");
   });
+  const localRows = data.local_archive?.results || [];
+  if (localRows.length) {
+    lines.push("===== ЛОКАЛЬНАЯ БАЗА =====");
+    localRows.slice(0, 60).forEach((item, index) => {
+      lines.push((index + 1) + ". [" + (item.type || "запись") + "] " + (item.title || item.value || "Совпадение"));
+      if (item.investigation_name) lines.push("Расследование: " + item.investigation_name);
+      (item.matches || []).slice(0, 3).forEach((match) => lines.push((match.field || "поле") + ": " + (match.excerpt || "")));
+      lines.push("");
+    });
+  }
   if (Array.isArray(data.findings) && data.findings.length) {
     lines.push("===== ОБЪЕДИНЁННЫЕ ПУБЛИЧНЫЕ РЕЗУЛЬТАТЫ =====");
     data.findings.forEach((item, index) => {
@@ -407,7 +419,7 @@ function wireSearch() {
     const q = (input.value || "").trim();
     if (!q) {
       input.focus();
-      alert("Введите никнейм или имя для поиска.");
+      alert("Введите username, имя, email или номер телефона.");
       return;
     }
 
@@ -430,6 +442,10 @@ function wireSearch() {
     if (graphStatus) { graphStatus.textContent = "Ожидание результатов…"; graphStatus.dataset.state = "running"; }
     try {
       await runUnified(q);
+    } catch (error) {
+      renderTabCard("sherlock", "Единый поиск", error?.message || "Ошибка выполнения поиска.", false);
+      const status = document.getElementById("usernameGraphStatus");
+      if (status) { status.textContent = error?.message || "Ошибка выполнения поиска."; status.dataset.state = "error"; }
     } finally {
       searchInProgress = false;
       btn.disabled = false;
