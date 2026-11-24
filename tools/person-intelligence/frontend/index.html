@@ -83,6 +83,7 @@
     .media-card audio{width:100%;margin-top:8px}
     .media-card a{display:block;margin-top:8px;color:#9fe9c0;font-size:11px;overflow-wrap:anywhere}
     .media-card p{margin:8px 0 0;color:#aab8ae;font-size:11px;overflow-wrap:anywhere}
+    .public-search-heading{margin:24px 0 10px;padding-top:18px;border-top:1px solid #26332c;color:#cbd8cf;font-size:14px;font-weight:650}.public-search-note{margin:0 0 10px;color:#829188;font-size:11px;line-height:1.6}.public-search-result{padding:13px 14px;border:1px solid #26332c;border-radius:8px;background:#0a100d}.public-search-result a{color:#a5ffd2;font-size:13px;font-weight:650;text-decoration:none;overflow-wrap:anywhere}.public-search-result a:hover{text-decoration:underline}.public-search-result p{margin:7px 0;color:#aab8ae;font-size:11px;line-height:1.6}.public-search-result small{color:#77877d;font-size:10px}.public-search-empty{padding:14px;border:1px solid #26332c;border-radius:8px;color:#899690;font-size:11px;line-height:1.6}
     .people-search-footer{margin-top:42px;padding-top:14px;border-top:1px solid #1c2721;color:#58665e;font:10px ui-monospace,monospace;display:flex;justify-content:space-between;gap:12px}
     @media(max-width:620px){.people-search-main{margin-top:46px}.people-search-title-row{align-items:flex-start;flex-direction:column}.people-search-form{gap:7px}.people-search-form button[type=submit]{min-width:160px;padding:0 10px;font-size:11px}.people-result{gap:10px;padding:12px}.people-result-open{display:none}.people-create-form{flex-direction:column}.people-create-form button{min-height:42px}.profile-grid{grid-template-columns:1fr}.profile-top{flex-direction:column}.profile-back{height:38px}.people-search-footer{flex-direction:column}}
   </style>
@@ -244,6 +245,47 @@
       const data = await requestJson("/api/people?q=" + encodeURIComponent(query) + "&limit=100");
       return Array.isArray(data.items) ? data.items : [];
     }
+    async function searchPublicName(query) {
+      const response = await fetch("/api/public-person-search", {
+        method:"POST",
+        headers:{"Content-Type":"application/json",Accept:"application/json"},
+        body:JSON.stringify({name:query})
+      });
+      const data = await response.json();
+      if(!response.ok) throw new Error(data.error||"Публичный поиск недоступен.");
+      return data.person_search||{};
+    }
+    function renderPublicResults(data) {
+      const heading=el("h2","public-search-heading","Публичный интернет и социальные сети");
+      results.append(heading);
+      const note=el("p","public-search-note",
+        data.message||"Результаты найдены по точному введённому имени в публичных поисковых индексах. Совпадение имени не подтверждает личность.");
+      results.append(note);
+      const services=Array.isArray(data.services)?data.services:[];
+      if(services.length){
+        const summary=services.map(x=>x.name+": "+(x.count||0)).join(" · ");
+        results.append(el("p","public-search-note",summary));
+      }
+      const items=Array.isArray(data.results)?data.results:[];
+      if(!items.length){
+        results.append(el("div","public-search-empty",data.configured===false
+          ?"Автоматический поиск не настроен. Добавь ключ BRAVE_SEARCH_API_KEY или GOOGLE_CSE_API_KEY и GOOGLE_CSE_CX в настройки сервера."
+          :"Публичные страницы по этому запросу не найдены в подключённом поисковом индексе."));
+        return 0;
+      }
+      items.forEach(item=>{
+        const card=el("article","public-search-result");
+        const link=el("a","",item.title||"Открыть найденную страницу");
+        link.href=String(item.url||"#");
+        link.target="_blank";
+        link.rel="noopener noreferrer";
+        card.append(link);
+        if(item.snippet) card.append(el("p","",item.snippet));
+        card.append(el("small","",[item.source,item.domain].filter(Boolean).join(" · ")+" · Совпадение по имени, требует проверки"));
+        results.append(card);
+      });
+      return items.length;
+    }
     async function openProfile(personId) {
       if (!personId) return;
       window.location.href = "/modules/people-database/profile/?id=" + encodeURIComponent(personId);
@@ -294,7 +336,7 @@
 
     let debounceTimer = null;
     let searchSequence = 0;
-    async function runSearch(rawQuery) {
+    async function runSearch(rawQuery, includePublic=false) {
       const query = String(rawQuery || "").trim().replace(/\s+/g," ");
       const sequence = ++searchSequence;
       if(query.length < 2){
@@ -312,7 +354,20 @@
         const people = await searchPeople(query);
         if(sequence !== searchSequence) return;
         renderPeople(people,query);
-        status.textContent = "Найдено профилей: " + people.length;
+        status.textContent = "Локальная база: " + people.length + " профилей";
+        if(includePublic){
+          status.textContent += " · выполняю поиск по публичным источникам…";
+          try{
+            const publicData=await searchPublicName(query);
+            if(sequence !== searchSequence) return;
+            const publicCount=renderPublicResults(publicData);
+            status.textContent="Локальная база: "+people.length+" · публичный веб: "+publicCount+" результатов";
+          }catch(publicError){
+            if(sequence !== searchSequence) return;
+            results.append(el("div","public-search-empty","Публичный поиск не выполнен: "+publicError.message));
+            status.textContent="Локальная база: "+people.length+" · ошибка публичного поиска";
+          }
+        }
       } catch (error) {
         if(sequence !== searchSequence) return;
         results.replaceChildren(el("div","people-empty",error.message||"Ошибка поиска"));
@@ -327,7 +382,7 @@
     form.addEventListener("submit", event => {
       event.preventDefault();
       clearTimeout(debounceTimer);
-      runSearch(input.value);
+      runSearch(input.value,true);
     });
     input.addEventListener("input",()=>{
       const value=input.value.trim();
