@@ -10,7 +10,6 @@ import sys
 from typing import Any
 
 from tools.base import ToolBase
-from tools.dependency_lock import serialized_install
 
 _ANSI = re.compile(r"\x1b\[[?0-9;]*[a-zA-Z]")
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -20,7 +19,6 @@ def _strip_ansi(text: str) -> str:
     return _ANSI.sub("", text)
 
 
-@serialized_install
 def _ensure_maigret(timeout_sec: int = 900) -> tuple[bool, str]:
     """Install the published Maigret package into the active app interpreter when absent."""
     try:
@@ -60,7 +58,7 @@ def _run_maigret(username: str, timeout_sec: int = 180) -> tuple[str, str, int]:
             return "", "Не удалось автоматически установить Maigret:\n" + install_error, -1
         mg = shutil.which("maigret")
 
-    cmd = ([mg] if mg else [sys.executable, "-m", "maigret"]) + [username, "--no-color", "--no-progressbar", "--no-autoupdate", "--timeout", "15", "--max-connections", "30", "--retries", "0"]
+    cmd = [mg, username, "--no-color"] if mg else [sys.executable, "-m", "maigret", username, "--no-color"]
     try:
         proc = subprocess.run(
             cmd, cwd=_ROOT, capture_output=True, text=True,
@@ -93,19 +91,15 @@ class ToolMaigret(ToolBase):
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         username = (params.get("username") or "").strip()
-        if username.startswith("@"):
-            username = username[1:]
-        if not re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", username):
-            return {"success": False, "error": "Username должен содержать 2–64 символа: латинские буквы, цифры, точку, дефис или подчёркивание."}
+        if not username:
+            return {"success": False, "error": "Укажите имя пользователя."}
+        if " " in username:
+            return {"success": False, "error": "Введите одно имя пользователя без пробелов."}
 
-        try:
-            timeout = min(max(int(params.get("timeout", 180) or 180), 60), 300)
-        except (TypeError, ValueError):
-            timeout = 180
+        timeout = min(max(int(params.get("timeout", 180) or 180), 60), 300)
         out, err, code = _run_maigret(username, timeout_sec=timeout)
         combined = (out + "\n" + err).strip()
         return {
             "success": code == 0,
-            "output": combined or (err or "Maigret завершился без вывода."),
-            "error": err if code != 0 else "",
+            "output": combined or "Нет результатов или ошибка.",
         }
