@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#060608">
-  <title>Username — OSINT Panel</title>
+  <title>Username Search — OSINT Panel</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect fill='%23060608' width='32' height='32' rx='4'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='%2300ff88' font-family='monospace'>O</text></svg>">
   <link rel="stylesheet" href="/modules/username-workspace/css/username.css?v=4.2.11">
   <link rel="stylesheet" href="/css/unified-workstation.css?v=4.5.0">
@@ -30,6 +30,7 @@
  .workspace-heading small,.module-geohunter-title small{font-size:8px}
 }
 </style>
+  <style>.unified-search-link{display:inline-flex;align-items:center;padding:9px 13px;border:1px solid rgba(0,190,255,.35);border-radius:9px;color:#8bdcff;text-decoration:none;font-size:12px;font-weight:700}.unified-search-link:hover{background:rgba(0,190,255,.1)}</style>
 </head>
 <body>
 <div class="osint-bg cyber-grid" aria-hidden="true">
@@ -44,7 +45,7 @@
   </div>
   <header class="module-geohunter-header">
 <a class="module-geohunter-home" href="/" aria-label="На главную"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a>
-<div class="module-geohunter-title"><strong>UNIFIED OSINT SEARCH</strong><small>Поиск по username, имени, email и телефону</small></div>
+<div class="module-geohunter-title"><strong>USERNAME SEARCH</strong><small>Поиск публичных профилей по никнейму</small></div>
 <div class="module-geohunter-actions app-header-right"></div>
 </header>
   <div class="app-body osint-body">
@@ -58,23 +59,23 @@
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/>
             </svg>
-            <input class="search-input" type="text" placeholder="Введите username, имя, email или номер телефона..." id="searchInput">
+            <input class="search-input" type="text" placeholder="Введите username, например isroil_2026..." id="searchInput">
           </div>
           <button type="button" class="search-btn" id="searchBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="m16.24 7.76a6 6 0 0 1 0 8.49"/><path d="m7.76 16.24a6 6 0 0 1 0-8.49"/><circle cx="12" cy="12" r="2"/>
             </svg>
-            ЕДИНЫЙ ПОИСК
+            НАЙТИ USERNAME
           </button>
         </div>
 
         <section class="username-overview" aria-label="Этапы поиска">
-        <div class="username-overview__title"><span>SEARCH PIPELINE</span><span>OSINT / UNIFIED SEARCH</span></div>
+        <div class="username-overview__title"><span>USERNAME SEARCH</span><span>OSINT / PROFILE DISCOVERY</span></div>
         <div class="username-overview__steps">
-          <div><b>01</b><span>Определение типа запроса</span></div><i></i>
-          <div><b>02</b><span>Параллельный запуск</span></div><i></i>
-          <div><b>03</b><span>Объединение источников</span></div><i></i>
-          <div><b>04</b><span>Проверка локальной базы</span></div>
+          <div><b>01</b><span>Проверка username</span></div><i></i>
+          <div><b>02</b><span>Поиск по платформам</span></div><i></i>
+          <div><b>03</b><span>Сбор публичных профилей</span></div><i></i>
+          <div><b>04</b><span>Сводка результатов</span></div>
         </div>
       </section>
       <div class="username-tool-toggles" aria-label="Включение модулей" style="display:none">
@@ -303,68 +304,7 @@
   </footer>
   <script defer src="/js/header-env.js"></script>
   <script defer src="/js/header-ui.js"></script>
-  <script src="/modules/username-workspace/js/username.js?v=4.2.14-syntax-fixed" type="module"></script>
-  <script>
-    // Last-resort click handler: still provides a working search if a module
-    // import fails before the main workspace JavaScript can initialize.
-    document.addEventListener("DOMContentLoaded", function () {
-      if (window.__osintUnifiedSearchBound) return;
-      const button = document.getElementById("searchBtn");
-      const input = document.getElementById("searchInput");
-      if (!button || !input) return;
-      const status = document.getElementById("usernameGraphStatus");
-      button.addEventListener("click", async function () {
-        const query = (input.value || "").trim();
-        if (!query) { input.focus(); alert("Введите username, имя, email, телефон или домен."); return; }
-        button.disabled = true;
-        if (status) { status.textContent = "Выполняется резервный единый поиск…"; status.dataset.state = "running"; }
-        const pane = document.getElementById("tab-sherlock");
-        if (pane) { pane.classList.add("visible"); pane.textContent = "Поиск выполняется…"; }
-        try {
-          let response = await fetch("/api/osint/unified-search", {
-            method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({ query })
-          });
-          let data = await response.json().catch(() => ({}));
-          if (response.status === 403 && data.requires_authorization) {
-            if (!window.confirm("Подтвердите, что это ваши данные или у вас есть разрешение на проверку.")) {
-              if (pane) pane.textContent = "Поиск отменён.";
-              if (status) { status.textContent = "Поиск отменён."; status.dataset.state = "warning"; }
-              return;
-            }
-            response = await fetch("/api/osint/unified-search", {
-              method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-              body: JSON.stringify({ query, authorized: true })
-            });
-            data = await response.json().catch(() => ({}));
-          }
-          if (!response.ok) throw new Error(data.error || "Ошибка HTTP " + response.status);
-          const lines = [
-            "Тип запроса: " + (data.type || "не определён"),
-            "Модулей завершено: " + (data.summary?.modules_completed ?? 0) + " из " + (data.summary?.modules_total ?? 0),
-            "Публичных ссылок: " + (data.summary?.unique_public_urls ?? 0),
-            "Доменов: " + (data.summary?.unique_domains ?? 0),
-            ""
-          ];
-          Object.entries(data.modules || {}).forEach(([name, item]) => {
-            lines.push("===== " + name + " =====");
-            lines.push(String(item.output || item.error || "Нет текстового вывода"));
-          });
-          (data.findings || []).forEach(item => { if (item.url) lines.push(item.url); });
-          if (pane) pane.textContent = lines.join("\n");
-          if (status) { status.textContent = "Резервный поиск завершён."; status.dataset.state = "success"; }
-        } catch (error) {
-          if (pane) pane.textContent = error.message || "Ошибка поиска";
-          if (status) { status.textContent = error.message || "Ошибка поиска"; status.dataset.state = "error"; }
-        } finally {
-          button.disabled = false;
-        }
-      });
-      input.addEventListener("keydown", event => {
-        if (event.key === "Enter") { event.preventDefault(); button.click(); }
-      });
-    }, { once: true });
-  </script>
+  <script src="/modules/username-workspace/js/username.js?v=4.2.15-username-only" type="module"></script>
   <script defer src="/js/workspace.js?v=4.3.2"></script>
   <script defer src="/js/shared-profile.js?v=1.0.0"></script>
 </body>
