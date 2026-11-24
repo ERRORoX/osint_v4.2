@@ -3795,7 +3795,7 @@ def api_people_social_import_photos(person_id):
         for album in album_targets:
             if len(photo_items) >= 100:
                 break
-            params = {"fid": uid, "count": str(min(100, 100 - len(photo_items))), "detectTotalCount": "false", "mark_as_read": "false"}
+            params = {"fid": uid, "count": str(min(100, 100 - len(photo_items))), "detectTotalCount": "false", "mark_as_read": "false", "fields": "fid,caption,preview_url,standard_url"}
             if album["aid"]:
                 params["aid"] = album["aid"]
             result = _okru_signed_request("photos.getPhotos", params)
