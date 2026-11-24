@@ -29,8 +29,20 @@ def _ensure_blackbird_dependencies(timeout_sec: int = 900) -> tuple[bool, str]:
         # Check only the modules Blackbird actually imports. A global
         # `pip check` can report unrelated panel conflicts and trigger
         # unnecessary upgrades/downgrades of shared dependencies.
-        import importlib.util
-        missing = [name for name in ("aiohttp", "dotenv", "rich", "reportlab") if importlib.util.find_spec(name) is None]
+        import importlib.metadata
+        missing = []
+        with open(requirements, encoding="utf-8") as stream:
+            for line in stream:
+                requirement = line.strip()
+                if not requirement or requirement.startswith("#") or requirement.startswith("-"):
+                    continue
+                package = re.split(r"[<>=!~;\[]", requirement, maxsplit=1)[0].strip()
+                if not package:
+                    continue
+                try:
+                    importlib.metadata.version(package)
+                except importlib.metadata.PackageNotFoundError:
+                    missing.append(package)
         if not missing:
             return True, ""
         install = subprocess.run(
@@ -62,7 +74,7 @@ def _run_blackbird(username: str, timeout_sec: int = 300) -> tuple[str, str, int
     if not ready:
         return "", "Не удалось автоматически установить зависимости Blackbird:\n" + install_error, -1
 
-    cmd = [sys.executable, script, "--username", username]
+    cmd = [sys.executable, script, "--username", username, "--no-update", "--timeout", "15", "--max-concurrent-requests", "25"]
     try:
         py_path_parts = [tool_dir, os.path.join(tool_dir, "src"), os.path.join(tool_dir, "src", "modules")]
         py_path = os.pathsep.join(py_path_parts)
@@ -107,6 +119,7 @@ class ToolBlackbird(ToolBase):
         out, err, code = _run_blackbird(username, timeout_sec=timeout)
         combined = (out + "\n" + err).strip()
         return {
-            "success": code == 0 or bool(out),
-            "output": combined or err or "Нет результатов или ошибка запуска.",
+            "success": code == 0,
+            "output": combined or err or "Blackbird завершился без вывода.",
+            "error": err if code != 0 else "",
         }
