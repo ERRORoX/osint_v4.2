@@ -478,12 +478,37 @@ function wireSearch() {
 }
 
 function boot() {
-  wireUserMenu();
-  wireToolToggles();
-  wireTabs();
-  wireSearch();
-  wireUsernameResultControls();
+  // Bind the primary search first. A failure in an optional UI widget must
+  // never prevent the main search button from receiving its click handler.
+  try {
+    wireSearch();
+  } catch (error) {
+    console.error("[username] Не удалось подключить единый поиск:", error);
+    const status = document.getElementById("usernameGraphStatus");
+    if (status) {
+      status.textContent = "Не удалось подключить кнопку поиска: " + (error?.message || "ошибка интерфейса");
+      status.dataset.state = "error";
+    }
+  }
+
+  const optionalWires = [
+    ["меню пользователя", wireUserMenu],
+    ["переключатели модулей", wireToolToggles],
+    ["вкладки", wireTabs],
+    ["управление результатами", wireUsernameResultControls],
+  ];
+  optionalWires.forEach(([name, setup]) => {
+    try {
+      setup();
+    } catch (error) {
+      console.error("[username] Ошибка компонента " + name + ":", error);
+    }
+  });
 }
 
-boot();
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", boot, { once: true });
+} else {
+  boot();
+}
 
