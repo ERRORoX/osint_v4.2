@@ -1489,3 +1489,15 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .activity-symbol{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border:1px solid rgba(75,140,210,.2);border-radius:8px;background:rgba(17,57,96,.3);color:#91c9ff;font-size:13px}
 
 .hub-card-locale{margin-left:auto;color:#648bb8;font-size:7px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
+
+/* Relationship Analysis: compact node inspector and a full-height graph canvas */
+.graph-canvas-wrap{position:relative;min-height:550px;overflow:hidden}
+.interactive-relationship-graph{width:100%;height:550px;min-height:550px;display:block}
+.graph-node-drawer{position:absolute;top:16px;right:16px;bottom:auto;width:320px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);overflow-y:auto;z-index:20;box-sizing:border-box;padding:15px;border:1px solid rgba(117,153,190,.35);border-radius:12px;background:rgba(15,23,34,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 16px 44px rgba(0,0,0,.38)}
+.graph-node-drawer[hidden]{display:none!important}
+.graph-drawer-close{position:absolute;top:8px;right:10px;float:none;margin:0;z-index:2;width:28px;height:28px;display:grid;place-items:center;border:1px solid rgba(140,170,200,.2);border-radius:7px;background:rgba(5,13,23,.55);color:#dceaff;font-size:21px;line-height:1;cursor:pointer}
+.graph-node-drawer .graph-detail-type{padding-right:34px}
+#graph-link-nodes{border:1px solid rgba(85,165,235,.75);background:linear-gradient(145deg,rgba(28,91,145,.9),rgba(15,57,99,.95));color:#f0f8ff;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 2px 10px rgba(18,100,170,.18)}
+#graph-link-nodes:disabled{border-color:rgba(90,119,148,.4);background:rgba(36,54,72,.65);color:#91a4b8;text-shadow:none;box-shadow:none;opacity:.85}
+#graph-link-nodes:not(:disabled):hover{border-color:#8acbff;background:linear-gradient(145deg,#256da8,#174e80);color:#fff}
+@media(max-width:760px){.graph-canvas-wrap{min-height:480px}.interactive-relationship-graph{height:480px;min-height:480px}.graph-node-drawer{top:10px;right:10px;width:min(320px,calc(100% - 20px));max-height:calc(100% - 20px)}}
