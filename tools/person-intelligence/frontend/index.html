@@ -273,19 +273,6 @@
       const okHeading=el("h3","public-search-heading","Одноклассники (OK.ru)");
       okHeading.style.marginTop="14px";
       results.append(okHeading);
-      const directSearch=data.direct_search&&typeof data.direct_search.url==="string"
-        ?data.direct_search:null;
-      if(directSearch){
-        const directCard=el("article","public-search-result");
-        const directLink=el("a","","Открыть прямой поиск людей в Одноклассниках ↗");
-        directLink.href=directSearch.url;
-        directLink.target="_blank";
-        directLink.rel="noopener noreferrer";
-        directCard.append(directLink);
-        directCard.append(el("p","",directSearch.message||"Поиск выполняется непосредственно на сайте OK.ru."));
-        directCard.append(el("small","","Прямой поиск OK.ru · без Brave Search API"));
-        results.append(directCard);
-      }
       const appendCards=(list)=>{
         list.forEach(item=>{
           const card=el("article","public-search-result");
@@ -301,8 +288,8 @@
       };
       if(okItems.length) appendCards(okItems);
       else results.append(el("div","public-search-empty",data.configured===false
-        ?"Автоматическая выдача профилей через внешний поисковый индекс недоступна без API. Используйте ссылку выше: она открывает поиск людей непосредственно на OK.ru."
-        :"В подключённом поисковом индексе не найдено публичных страниц OK.ru по этому имени. Прямой поиск на сайте доступен по ссылке выше."));
+        ?"Автоматический поиск OK.ru не подключён: локальная база проверена, но для поиска по публичному индексу нужен Brave Search API или Google Custom Search API."
+        :"В подключённом поисковом индексе не найдено публичных страниц OK.ru по этому запросу. Это не означает, что профиль не существует."));
       const otherItems=items.filter(item=>!okItems.includes(item));
       if(otherItems.length){
         results.append(el("h3","public-search-heading","Другие публичные источники"));
@@ -378,22 +365,34 @@
       results.replaceChildren(el("div","people-empty","Выполняется поиск…"));
       profile.hidden = true;
       try {
-        const people = await searchPeople(query);
-        if(sequence !== searchSequence) return;
-        renderPeople(people,query);
-        status.textContent = "Локальная база: " + people.length + " профилей";
         if(includePublic){
-          status.textContent += " · выполняю поиск по публичным источникам…";
-          try{
-            const publicData=await searchPublicName(query);
-            if(sequence !== searchSequence) return;
-            const publicCount=renderPublicResults(publicData);
-            status.textContent="Локальная база: "+people.length+" · публичный веб: "+publicCount+" результатов";
-          }catch(publicError){
-            if(sequence !== searchSequence) return;
-            results.append(el("div","public-search-empty","Публичный поиск не выполнен: "+publicError.message));
-            status.textContent="Локальная база: "+people.length+" · ошибка публичного поиска";
+          status.textContent = "Одновременно проверяю локальную базу и публичные источники…";
+          const [localResult, publicResult] = await Promise.allSettled([
+            searchPeople(query),
+            searchPublicName(query)
+          ]);
+          if(sequence !== searchSequence) return;
+          let localCount = 0;
+          if(localResult.status === "fulfilled"){
+            const people = localResult.value;
+            localCount = people.length;
+            renderPeople(people,query);
+          }else{
+            results.append(el("div","people-empty","Ошибка поиска в локальной базе: "+(localResult.reason?.message||"неизвестная ошибка")));
           }
+          let publicCount = 0;
+          if(publicResult.status === "fulfilled"){
+            publicCount = renderPublicResults(publicResult.value);
+          }else{
+            results.append(el("div","public-search-empty","Публичный поиск не выполнен: "+(publicResult.reason?.message||"неизвестная ошибка")));
+          }
+          status.textContent = "Локальная база: "+(localResult.status==="fulfilled"?localCount+" профилей":"ошибка")
+            +" · публичные источники: "+(publicResult.status==="fulfilled"?publicCount+" результатов":"ошибка");
+        }else{
+          const people = await searchPeople(query);
+          if(sequence !== searchSequence) return;
+          renderPeople(people,query);
+          status.textContent = "Локальная база: " + people.length + " профилей";
         }
       } catch (error) {
         if(sequence !== searchSequence) return;
