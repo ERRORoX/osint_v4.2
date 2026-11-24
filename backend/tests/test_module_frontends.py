@@ -424,6 +424,14 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn("Не найден", verify)
 
 
+    def test_username_tool_adapters_validate_input_and_timeout_safely(self):
+        for tool_id in ("sherlock", "maigret", "social-analyzer", "blackbird"):
+            with self.subTest(tool=tool_id):
+                source = (ROOT / "tools" / tool_id / "backend" / "tool.py").read_text(encoding="utf-8")
+                self.assertIn(r"re.fullmatch(r\"[A-Za-z0-9_.-]{2,64}\", username)", source)
+                self.assertIn("except (TypeError, ValueError):", source)
+                self.assertIn("username = username[1:]", source)
+
     def test_username_search_verification_and_export_regressions(self):
         script = (ROOT / "tools" / "username-workspace" / "frontend" / "js" / "username.js").read_text(encoding="utf-8")
         verify = (ROOT / "tools" / "username-workspace" / "frontend" / "js" / "verify.js").read_text(encoding="utf-8")
