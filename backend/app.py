@@ -3641,6 +3641,10 @@ def api_people_social_import_photos(person_id):
     profile_url = ""
     selected_social_id = None
     resolver_error = ""
+    payload = request.get_json(silent=True) or {}
+    requested_url = str(payload.get("url") or "").strip()
+    if requested_url:
+        profile_url = requested_url
     for item in profiles:
         raw_text = str(item["raw"] or "").strip()
         extra_text = str(item["extra"] or "").strip()
