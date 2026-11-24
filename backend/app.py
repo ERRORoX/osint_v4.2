@@ -3830,7 +3830,7 @@ def api_people_social_import_photos(person_id):
             ).fetchall()
         for record in imported_records:
             marker = str(record["raw_text"] or "")
-            match = re.search(r"ok\\.ru:uid:(\\d{5,24})", marker, re.I)
+            match = re.search(r"ok\.ru:uid:(\d{5,24})", marker, re.I)
             if match:
                 uid = match.group(1)
                 break
