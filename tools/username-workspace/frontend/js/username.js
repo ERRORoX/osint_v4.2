@@ -206,7 +206,11 @@ function getUsernameResultCards() {
       key: row.querySelector('.u-key')?.textContent?.trim() || '',
       value: row.querySelector('.u-val')?.textContent?.trim() || '',
     })).filter((x) => x.key || x.value);
-    return { card, tool: (tab?.id || '').replace(/^tab-/, ''), platform, url: link?.href || '', category, fields, verification: 'Не подтверждено' };
+    const badge = card.querySelector('[data-verify-badge]');
+    const verification = badge?.textContent?.trim() && badge.textContent.trim() !== '—'
+      ? badge.textContent.trim()
+      : 'Не проверено';
+    return { card, tool: (tab?.id || '').replace(/^tab-/, ''), platform, url: link?.href || '', category, fields, verification };
   }).filter((row) => row.url);
 }
 
@@ -234,7 +238,7 @@ function openUsernameProfileDetails(card) {
 
 function enhanceUsernameProfileCards() {
   document.querySelectorAll('.tab-content .result-card').forEach((card) => {
-    if (card.querySelector('.username-profile-details')) return;
+    if (!card.querySelector('a.result-url[href]') || card.querySelector('.username-profile-details')) return;
     const button = document.createElement('button'); button.type = 'button'; button.className = 'username-profile-details'; button.textContent = 'Подробнее';
     button.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); openUsernameProfileDetails(card); });
     card.append(button);
