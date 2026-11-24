@@ -49,7 +49,7 @@ def _latest_commit() -> str:
         response = requests.get(
             "{}/repos/{}/{}/commits/{}".format(GITHUB_API, OWNER, REPOSITORY, BRANCH),
             headers={"Accept": "application/vnd.github+json", "User-Agent": "OSINT-Panel-Updater"},
-            timeout=(10, 20),
+            timeout=(4, 8),
         )
         response.raise_for_status()
         sha = response.json().get("sha")
@@ -63,7 +63,7 @@ def _latest_commit() -> str:
     try:
         result = subprocess.run(
             ["git", "-c", "http.version=HTTP/1.1", "ls-remote", repository_url, "refs/heads/" + BRANCH],
-            check=True, capture_output=True, text=True, timeout=35,
+            check=True, capture_output=True, text=True, timeout=12,
         )
         for line in result.stdout.splitlines():
             fields = line.strip().split()
@@ -120,16 +120,46 @@ def _needs_dependency_install(previous_hash: str, current_hash: str, requirement
 
 def check_update() -> dict:
     if (ROOT / ".git").is_dir():
-        _git("fetch", "--prune", "--quiet", REMOTE, BRANCH)
+        # Проверка не должна выполнять git fetch: он загружает refs/объекты
+        # и может долго ждать сеть. Сравниваем локальный HEAD с GitHub API.
         current = _git("rev-parse", "HEAD")
-        latest = _git("rev-parse", "{}/{}".format(REMOTE, BRANCH))
-        behind = int(_git("rev-list", "--count", "HEAD..{}/{}".format(REMOTE, BRANCH)))
         branch = _git("branch", "--show-current")
         if not branch:
             raise UpdateError("Git-клон находится в состоянии detached HEAD. Переключись на ветку {}.".format(BRANCH))
+
+        latest = ""
+        behind = 0
+        try:
+            comparison = requests.get(
+                "{}/repos/{}/{}/compare/{}...{}".format(
+                    GITHUB_API, OWNER, REPOSITORY, current, BRANCH
+                ),
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "OSINT-Panel-Updater"},
+                timeout=(4, 8),
+            )
+            comparison.raise_for_status()
+            payload = comparison.json()
+            latest = str((payload.get("head_commit") or {}).get("sha") or "")
+            if payload.get("status") == "ahead":
+                behind = max(1, int(payload.get("ahead_by") or 0))
+            elif payload.get("status") == "identical":
+                behind = 0
+            else:
+                behind = max(1, int(payload.get("ahead_by") or 0))
+        except (requests.RequestException, ValueError, TypeError, KeyError):
+            latest = ""
+
+        if not latest or len(latest) < 12:
+            # Резервный короткий запрос; сетевой git fetch не используется.
+            latest = _latest_commit()
+            behind = 1 if current != latest else 0
+
+        available = current != latest
+        if available and behind < 1:
+            behind = 1
         return {
             "current": current[:12], "latest": latest[:12],
-            "available": behind > 0 or current != latest,
+            "available": available,
             "commits_behind": behind, "branch": BRANCH,
             "current_branch": branch, "channel": "development",
             "stable_releases": False, "installation_type": "git",
@@ -143,7 +173,7 @@ def check_update() -> dict:
             comparison = requests.get(
                 "{}/repos/{}/{}/compare/{}...{}".format(GITHUB_API, OWNER, REPOSITORY, current, latest),
                 headers={"Accept": "application/vnd.github+json", "User-Agent": "OSINT-Panel-Updater"},
-                timeout=(10, 20),
+                timeout=(4, 8),
             )
             comparison.raise_for_status()
             payload = comparison.json()
