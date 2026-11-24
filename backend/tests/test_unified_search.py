@@ -23,6 +23,9 @@ class UnifiedSearchClassificationTests(unittest.TestCase):
     def test_username(self):
         self.assertEqual(classify_query("isroil_2026"), "username")
 
+    def test_domain(self):
+        self.assertEqual(classify_query("example.com"), "domain")
+
     def test_full_name(self):
         self.assertEqual(classify_query("Исроил Тагойназаров"), "name")
 
