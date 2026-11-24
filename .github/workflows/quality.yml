@@ -46,6 +46,15 @@ jobs:
       - name: Check Data Center search JavaScript syntax
         run: node --check tools/intelligence-center/frontend/data-center.js
 
+      - name: Check Username Search JavaScript syntax
+        run: |
+          for file in tools/username-workspace/frontend/js/*.js; do
+            node --input-type=module --check < "$file"
+          done
+
+      - name: Compile Username Search backend modules
+        run: python -m py_compile backend/app.py backend/tools/dependency_lock.py tools/sherlock/backend/tool.py tools/maigret/backend/tool.py tools/social-analyzer/backend/tool.py tools/blackbird/backend/tool.py
+
       - name: Compile database and admin backend modules
         run: python -m py_compile backend/app.py backend/db/attachment_store.py backend/db/data_center_search.py backend/db/document_indexer.py backend/db/people_store.py backend/db/people_migration.py backend/db/people_import.py backend/db/people_tools.py
 
