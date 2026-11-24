@@ -1,5 +1,5 @@
 import { renderResultsCards } from "/js/tools/results-cards.js";
-import { wireVerifyInPane } from "./verify.js";
+import { wireVerifyInPane } from "./verify.js?v=4.2.17-verify-errors";
 
 export function setTabLoading(tabId, title) {
   const pane = document.getElementById("tab-" + tabId);
