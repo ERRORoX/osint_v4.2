@@ -295,55 +295,5 @@
   document.querySelectorAll("[data-example]").forEach(btn=>btn.addEventListener("click",()=>{input.value=btn.dataset.example;input.focus();setStatus("Добавлен код страны. Дополните номер перед анализом.");}));
   $("phone-clear")?.addEventListener("click",()=>{requestId++;input.value="";lastReport=null;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;submit.disabled=false;result.classList.remove("is-visible");empty.style.display="block";empty.textContent="После анализа здесь появятся доступные характеристики номера.";setStatus("Форма очищена");input.focus();});
   $("phone-history-clear")?.addEventListener("click",()=>{sessionHistory=[];renderHistory();setStatus("История текущей сессии очищена");});
-  const personForm=$("person-search-form");
-  if(personForm){
-    const personName=$("person-name"),personLocation=$("person-location"),personSubmit=$("person-search-submit");
-    const personStatus=$("person-search-status"),personResults=$("person-search-results");
-    personForm.addEventListener("submit",async event=>{
-      event.preventDefault();
-      const name=personName.value.trim(),location=personLocation.value.trim();
-      if(name.split(/\\s+/).length<2){personStatus.textContent="Укажи как минимум имя и фамилию.";personStatus.dataset.state="error";personName.focus();return;}
-      personSubmit.disabled=true;personStatus.textContent="Ищем публичные страницы в поисковом индексе…";personStatus.dataset.state="loading";
-      personResults.replaceChildren();
-      try{
-        const response=await fetch("/api/public-person-search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({name,location})});
-        const data=await response.json().catch(()=>({}));
-        if(!response.ok||!data.success)throw new Error(data.error||"Поиск не выполнен.");
-        const report=data.person_search||{};
-        personStatus.textContent=(report.message||"Поиск завершён")+" · сохранено в Intelligence Center: "+(data.saved_to_intelligence||0);personStatus.dataset.state="success";
-        if(!report.configured){personResults.textContent=report.message||"Настройте Brave Search API в параметрах сервера.";return;}
-        (report.services||[]).forEach(service=>{
-          const line=document.createElement("div");line.className="ph-auto-status";
-          const title=document.createElement("strong");title.textContent=service.name;
-          const state=document.createElement("span");state.textContent=service.status==="found"?"Найдено страниц: "+service.count:service.status==="error"?"Ошибка поиска":"Совпадений нет";
-          line.append(title,state);personResults.append(line);
-        });
-        (report.results||[]).forEach(item=>{
-          const card=document.createElement("article");card.className="ph-auto-result";
-          const source=document.createElement("small");source.textContent=(item.source||"Публичный веб")+" · "+(item.domain||"домен не определён");
-          const confidence=document.createElement("small");confidence.textContent="Достоверность: "+(item.confidence||"низкая")+" · "+(item.confidence_reason||"Требуется ручная проверка");
-          const observed=document.createElement("small");observed.textContent="Обнаружено: "+(item.retrieved_at||report.retrieved_at||"время не указано");
-          const title=document.createElement("strong");title.textContent=item.title||"Публичная страница";
-          const snippet=document.createElement("p");snippet.textContent=item.snippet||"";
-          const note=document.createElement("small");note.textContent=item.match_type||"Не подтверждённое совпадение";
-          const link=document.createElement("a");link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Открыть профиль / источник ↗";
-          card.append(source,title,snippet,note,confidence,observed,link);personResults.append(card);
-        });
-        if(!(report.results||[]).length){const note=document.createElement("p");note.textContent="Публичные совпадения не найдены. Это не означает, что у человека нет профиля.";personResults.append(note);}
-        const privacy=document.createElement("small");privacy.textContent=report.privacy_note||"Проверяются только публичные страницы.";personResults.append(privacy);
-      }catch(error){personStatus.textContent=error.message||"Ошибка поиска";personStatus.dataset.state="error";}
-      finally{personSubmit.disabled=false;}
-    });
-  }
-
-  const helpModal=$("phone-help-modal"),personModal=$("phone-person-modal");
-  $("phone-help")?.addEventListener("click",()=>{if(helpModal)helpModal.hidden=false;});
-  helpModal?.querySelectorAll("[data-help-close]").forEach(button=>button.addEventListener("click",()=>helpModal.hidden=true));
-  $("phone-add-person")?.addEventListener("click",()=>{if(!lastReport)return;const m=lastReport.metadata||{};$("ph-person-number").textContent=m.e164||m.international||lastReport.input;$("ph-person-name").value="";$("ph-person-query").value="";$("ph-person-matches").textContent="Введите запрос для поиска профиля.";$("ph-person-status").textContent="";personModal.hidden=false;});
-  personModal?.querySelectorAll("[data-person-close]").forEach(button=>button.addEventListener("click",()=>personModal.hidden=true));
-  $("ph-person-create")?.addEventListener("click",async()=>{const m=lastReport?.metadata||{},name=$("ph-person-name").value.trim(),phone=m.e164||m.international||lastReport?.input;if(name.length<2){$("ph-person-status").textContent="Введите ФИО или имя не короче двух символов.";return;}const button=$("ph-person-create");button.disabled=true;$("ph-person-status").textContent="Создаём профиль…";try{const payload={full_name:name,phone,country:m.country_name||m.region_name||m.region||"",operator:m.carrier||"",identifiers:[{kind:"phone",value:phone,confidence:"unverified"}],notes:"Номер добавлен из Phone Intelligence. Технические сведения не подтверждают владельца номера."};const response=await fetch("/api/people",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)});const data=await response.json().catch(()=>({}));if(!response.ok||!data.success)throw new Error(data.error||"Не удалось создать профиль.");$("ph-person-status").textContent="Профиль создан. Номер сохранён в базе людей.";}catch(error){$("ph-person-status").textContent=error.message;}finally{button.disabled=false;}});
-  let peopleSearchTimer=0;
-  $("ph-person-query")?.addEventListener("input",event=>{clearTimeout(peopleSearchTimer);const query=event.target.value.trim(),host=$("ph-person-matches");if(query.length<2){host.textContent="Введите не менее двух символов.";return;}peopleSearchTimer=setTimeout(async()=>{host.textContent="Поиск профилей…";try{const response=await fetch("/api/people?q="+encodeURIComponent(query)+"&limit=12",{headers:{Accept:"application/json"}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Поиск недоступен.");host.replaceChildren();(data.items||[]).forEach(person=>{const button=document.createElement("button"),small=document.createElement("small");button.type="button";button.textContent=person.full_name||("Профиль #"+person.id);small.textContent="ID #"+person.id;button.append(small);button.addEventListener("click",async()=>{host.querySelectorAll("button").forEach(b=>b.disabled=true);$("ph-person-status").textContent="Прикрепляем номер…";try{const phone=lastReport?.metadata?.e164||lastReport?.metadata?.international||lastReport?.input;const saved=await fetch("/api/people/"+person.id+"/phones",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({phone,label:"Phone Intelligence"})});const result=await saved.json().catch(()=>({}));if(!saved.ok||!result.success)throw new Error(result.error||"Не удалось прикрепить номер.");$("ph-person-status").textContent="Номер прикреплён к профилю "+(person.full_name||("#"+person.id))+".";}catch(error){$("ph-person-status").textContent=error.message;}finally{host.querySelectorAll("button").forEach(b=>b.disabled=false);}});host.append(button);});if(!host.children.length)host.textContent="Профили не найдены.";}catch(error){host.textContent=error.message;}},250);});
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"){if(helpModal)helpModal.hidden=true;if(personModal)personModal.hidden=true;}});
 
 })();
