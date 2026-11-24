@@ -1,0 +1,162 @@
+"""Unified, privacy-conscious search orchestration for OSINT Panel.
+
+This layer routes a single user query to existing, allow-listed modules. It does
+not scrape private profiles, authenticate to services, or infer identity from a
+username/name match.
+"""
+from __future__ import annotations
+
+import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Any
+from urllib.parse import urlparse
+
+from tools import get_tool, run_tool
+
+_EMAIL_RE = re.compile(
+    r"^[A-Za-z0-9.!#$%&'*+/=?^`{|}~-]+@"
+    r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+)
+_USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{2,64}$")
+_URL_RE = re.compile(r"https?://[^\s<>'\"\]]+", re.I)
+_USERNAME_MODULES = ("sherlock", "maigret", "social-analyzer", "blackbird")
+
+
+def classify_query(value: str) -> str:
+    """Classify only unambiguous input forms; do not guess a person's identity."""
+    query = " ".join(str(value or "").split())
+    if _EMAIL_RE.fullmatch(query):
+        return "email"
+    if query.startswith("+") and len(re.sub(r"\D", "", query)) >= 7:
+        return "phone"
+    if len(re.sub(r"\D", "", query)) >= 7 and re.fullmatch(r"[0-9()\s.-]+", query):
+        return "phone"
+    if _USERNAME_RE.fullmatch(query):
+        return "username"
+    return "name"
+
+
+def _urls_from_output(output: str, source: str) -> list[dict[str, str]]:
+    rows: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for raw in _URL_RE.findall(str(output or "")):
+        url = raw.rstrip("),.;")
+        if url in seen:
+            continue
+        seen.add(url)
+        host = (urlparse(url).hostname or "").lower()
+        if host:
+            rows.append({
+                "url": url,
+                "domain": host[4:] if host.startswith("www.") else host,
+                "source": source,
+                "confidence": "unverified",
+                "note": "Совпадение найдено инструментом; принадлежность профиля не подтверждена.",
+            })
+    return rows
+
+
+def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
+    clean = " ".join(str(query or "").split())
+    if len(clean) < 2 or len(clean) > 180:
+        return {"success": False, "error": "Введите запрос длиной от 2 до 180 символов."}
+
+    kind = classify_query(clean)
+    if kind in {"email", "phone"} and authorized is not True:
+        return {
+            "success": False,
+            "type": kind,
+            "requires_authorization": True,
+            "error": "Подтвердите, что это ваши данные или у вас есть разрешение на проверку.",
+        }
+
+    jobs: dict[str, Any] = {}
+    if kind == "username":
+        for tool_id in _USERNAME_MODULES:
+            if get_tool(tool_id) is not None:
+                jobs[tool_id] = lambda tool_id=tool_id: run_tool(tool_id, {"username": clean})
+    elif kind == "email":
+        if get_tool("google-osint") is None:
+            return {"success": False, "type": kind, "error": "Модуль проверки email недоступен."}
+        jobs["google-osint"] = lambda: run_tool("google-osint", {"email": clean, "authorized": True})
+    elif kind == "phone":
+        if get_tool("phone-lookup") is None:
+            return {"success": False, "type": kind, "error": "Модуль проверки телефона недоступен."}
+        jobs["phone-lookup"] = lambda: run_tool(
+            "phone-lookup", {"phone": clean, "search_public": True}
+        )
+    else:
+        tool = get_tool("phone-lookup")
+        if tool is None or not callable(getattr(tool, "search_person", None)):
+            return {"success": False, "type": kind, "error": "Публичный поиск по имени недоступен."}
+        jobs["public-person-search"] = lambda: tool.search_person(clean, "")
+
+    if not jobs:
+        return {"success": False, "type": kind, "error": "Для этого типа запроса нет доступных модулей."}
+
+    results: dict[str, dict[str, Any]] = {}
+    with ThreadPoolExecutor(max_workers=min(4, len(jobs))) as pool:
+        futures = {pool.submit(fn): name for name, fn in jobs.items()}
+        for future in as_completed(futures):
+            name = futures[future]
+            try:
+                value = future.result()
+                results[name] = value if isinstance(value, dict) else {
+                    "success": False, "error": "Модуль вернул некорректный ответ."
+                }
+            except Exception as exc:
+                results[name] = {"success": False, "error": f"{type(exc).__name__}: {str(exc)[:240]}"}
+
+    findings: list[dict[str, str]] = []
+    seen_urls: set[str] = set()
+    for source, result in results.items():
+        output = str(result.get("output") or "")
+        candidates = _urls_from_output(output, source)
+        if source == "phone-lookup":
+            public = result.get("public_search") or {}
+            candidates.extend({
+                "url": str(item.get("url") or ""),
+                "domain": str(item.get("domain") or ""),
+                "title": str(item.get("title") or ""),
+                "snippet": str(item.get("snippet") or ""),
+                "source": str(item.get("source") or source),
+                "confidence": "low",
+                "note": str(item.get("confidence_reason") or "Публичное совпадение не подтверждает владельца номера."),
+            } for item in public.get("results", []) if isinstance(item, dict))
+        if source == "public-person-search":
+            person_search = result.get("person_search") or {}
+            candidates.extend({
+                "url": str(item.get("url") or ""),
+                "domain": str(item.get("domain") or ""),
+                "title": str(item.get("title") or ""),
+                "snippet": str(item.get("snippet") or ""),
+                "source": str(item.get("source") or source),
+                "confidence": "low",
+                "note": "Совпадение по имени; личность не подтверждена.",
+            } for item in person_search.get("results", []) if isinstance(item, dict))
+        for item in candidates:
+            url = item.get("url", "")
+            if url.startswith(("https://", "http://")) and url not in seen_urls:
+                seen_urls.add(url)
+                findings.append(item)
+
+    completed = sum(1 for value in results.values() if value.get("success"))
+    return {
+        "success": completed > 0 or bool(findings),
+        "type": kind,
+        "query": clean,
+        "modules": results,
+        "summary": {
+            "modules_total": len(results),
+            "modules_completed": completed,
+            "modules_failed": len(results) - completed,
+            "unique_public_urls": len(findings),
+            "unique_domains": len({item.get("domain") for item in findings if item.get("domain")}),
+        },
+        "findings": findings[:500],
+        "notice": (
+            "Результаты относятся к публичным источникам. Совпадение по имени или username "
+            "не доказывает, что найденные страницы принадлежат одному человеку."
+        ),
+    }
