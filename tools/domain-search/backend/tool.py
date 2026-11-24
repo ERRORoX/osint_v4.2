@@ -77,11 +77,11 @@ class ToolDomainSearch(ToolBase):
                             "mimetype": str(row[3]),
                         })
             sections["wayback"] = {"success": True, "count": len(archive_rows), "results": archive_rows}
-            output += "\\n\\nWayback Machine — архивных URL: " + str(len(archive_rows))
-            output += "".join("\\n" + item["timestamp"] + "  " + item["url"] for item in archive_rows)
+            output += "\n\nWayback Machine — архивных URL: " + str(len(archive_rows))
+            output += "".join("\n" + item["timestamp"] + "  " + item["url"] for item in archive_rows)
         except Exception as exc:
             sections["wayback"] = {"success": False, "error": type(exc).__name__}
-            output += "\\n\\nWayback Machine: источник временно недоступен (" + type(exc).__name__ + ")."
+            output += "\n\nWayback Machine: источник временно недоступен (" + type(exc).__name__ + ")."
 
         return {
             "success": True,
