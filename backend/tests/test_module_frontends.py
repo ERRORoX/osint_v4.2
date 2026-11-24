@@ -409,7 +409,7 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn("function downloadUsernameExport(format)", script)
         self.assertIn("function openUsernameProfileDetails(card)", script)
         self.assertIn("username-profile-dialog__panel", styles)
-        self.assertIn("Не подтверждено", script)
+        self.assertIn("Не проверено", script)
         self.assertIn("Совпадения по username", script)
         self.assertIn(".username-results-tools__controls", styles)
         output = (ROOT / "tools" / "username-workspace" / "frontend" / "js" / "username-output.js").read_text(encoding="utf-8")
