@@ -609,7 +609,7 @@ function render(p){
  const extractedOperator=rawRecords.match(/оператор\\s*[:：]\\s*([^\\n,;]+)/i);
  const extractedCountry=rawRecords.match(/страна\\s*[:：]\\s*([^\\n,;]+)/i);
  const infoColumns=[
-  [["Дата рождения","birth_date",p.birth_date],["Возраст","age",calculateAge(p.birth_date)===null?"":calculateAge(p.birth_date)+" лет"],["Телефон","phone",p.phone],["Email","email",p.email],["Оператор","operator",guessOperator(p.phone,p.country)||"Не определен"]],
+  [["Дата рождения","birth_date",p.birth_date],["Возраст","age",(calculateAge(p.birth_date)??(Number.isFinite(Number(p.age))?Number(p.age):null))===null?"":(calculateAge(p.birth_date)??Number(p.age))+" лет"],["Телефон","phone",p.phone],["Email","email",p.email],["Оператор","operator",guessOperator(p.phone,p.country)||"Не определен"]],
   [["Регион","region",p.region],["Страна","country",p.country||(extractedCountry&&extractedCountry[1].trim())],["Город","city",p.city],["Адрес","address",p.address],["Банк","bank",p.bank],["Дополнительная информация","notes",p.notes||p.legacy_max]]
  ];
  const infoEditors={};
