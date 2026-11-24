@@ -428,7 +428,7 @@ class ModuleFrontendTests(unittest.TestCase):
         for tool_id in ("sherlock", "maigret", "social-analyzer", "blackbird"):
             with self.subTest(tool=tool_id):
                 source = (ROOT / "tools" / tool_id / "backend" / "tool.py").read_text(encoding="utf-8")
-                self.assertIn(r"re.fullmatch(r\"[A-Za-z0-9_.-]{2,64}\", username)", source)
+                self.assertIn('re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", username)', source)
                 self.assertIn("except (TypeError, ValueError):", source)
                 self.assertIn("username = username[1:]", source)
 
