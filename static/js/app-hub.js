@@ -903,9 +903,9 @@ function graphSelect(id){
  graphSelected=id;
  const node=graphData.nodes.find(item=>item.id===id),panel=document.getElementById("graph-node-details");
  if(!panel||!node)return;
- panel.hidden=false;
+ panel.hidden=false;panel.setAttribute("aria-hidden","false");
  panel.replaceChildren();
- const drawerClose=document.createElement("button");drawerClose.type="button";drawerClose.className="graph-drawer-close";drawerClose.setAttribute("aria-label","Закрыть панель");drawerClose.textContent="×";drawerClose.addEventListener("click",()=>{panel.hidden=true;graphSelected=null;graphSelectedIds.clear();const linkButton=document.getElementById("graph-link-nodes");if(linkButton)linkButton.disabled=true;graphRender();});panel.append(drawerClose);
+ const drawerClose=document.createElement("button");drawerClose.type="button";drawerClose.className="graph-drawer-close";drawerClose.setAttribute("aria-label","Закрыть панель");drawerClose.textContent="×";drawerClose.addEventListener("click",()=>{panel.hidden=true;panel.setAttribute("aria-hidden","true");graphSelected=null;graphSelectedIds.clear();const linkButton=document.getElementById("graph-link-nodes");if(linkButton)linkButton.disabled=true;graphRender();});panel.append(drawerClose);
  const type=document.createElement("span");type.className="graph-detail-type";type.textContent=GRAPH_TYPE_LABELS[node.type].toUpperCase();
  const title=document.createElement("strong");title.textContent=node.label;
  const identity=document.createElement("small");identity.className="graph-detail-id";identity.textContent="ID: "+node.id;
@@ -1127,7 +1127,7 @@ async function graphWire(){
  };
  const setMode=()=>{
   graphSelected=null;graphSelectedIds.clear();
-  const drawer=document.getElementById("graph-node-details");if(drawer)drawer.hidden=true;
+  const drawer=document.getElementById("graph-node-details");if(drawer){drawer.hidden=true;drawer.setAttribute("aria-hidden","true");}
   if(badge)badge.textContent=serverGraph.nodes.length?"СОХРАНЕНО":"ПУСТОЕ РАССЛЕДОВАНИЕ";
   if(status&&!serverGraph.nodes.length)status.textContent="Это расследование пока пустое. Запусти анализ — найденные сущности появятся здесь автоматически.";
   graphRender();
@@ -1349,7 +1349,7 @@ async function graphWire(){
   autoLayout();
   try{await persistCurrent();if(status)status.textContent="Расположение узлов обновлено и сохранено.";}catch(error){if(status)status.textContent="Не удалось сохранить расположение: "+(error.message||"ошибка");}
  });
- document.getElementById("graph-drawer-close")?.addEventListener("click",()=>{const drawer=document.getElementById("graph-node-details");if(drawer)drawer.hidden=true;graphSelected=null;graphSelectedIds.clear();graphRender();});
+ document.getElementById("graph-drawer-close")?.addEventListener("click",()=>{const drawer=document.getElementById("graph-node-details");if(drawer){drawer.hidden=true;drawer.setAttribute("aria-hidden","true");}graphSelected=null;graphSelectedIds.clear();graphRender();});
  document.getElementById("graph-search-input")?.addEventListener("input",event=>{
   const query=event.target.value.trim().toLocaleLowerCase("ru"),list=document.getElementById("graph-search-options");
   if(list){list.replaceChildren();graphData.nodes.filter(node=>node.label.toLocaleLowerCase("ru").includes(query)).slice(0,40).forEach(node=>{const option=document.createElement("option");option.value=node.label;list.append(option);});}
@@ -1423,7 +1423,7 @@ async function graphWire(){
   const blank=event.target===svg||event.target.id==="graph-viewport"||event.target.id==="graph-edges";
   if(!blank)return;
   const drawer=document.getElementById("graph-node-details");
-  if(drawer)drawer.hidden=true;
+  if(drawer){drawer.hidden=true;drawer.setAttribute("aria-hidden","true");}
   graphSelected=null;graphSelectedIds.clear();
   const linkButton=document.getElementById("graph-link-nodes");if(linkButton)linkButton.disabled=true;
   graphRender();
