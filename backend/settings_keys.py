@@ -3,6 +3,7 @@
 Один модуль — не зависит от инструментов.
 """
 import os
+import tempfile
 from typing import Any
 
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -159,42 +160,65 @@ def load_env_into_os() -> None:
 
 
 def _read_env() -> dict[str, str]:
-    """Читает .env и возвращает словарь KEY=value (без кавычек и пробелов)."""
-    out = {}
+    """Читает .env, включая файлы, ранее записанные со строковыми символами \\n."""
+    out: dict[str, str] = {}
     if not os.path.isfile(_ENV_PATH):
         return out
-    with open(_ENV_PATH, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            if "=" in line:
-                k, _, v = line.partition("=")
-                out[k.strip()] = v.strip().strip('"').strip("'")
+    with open(_ENV_PATH, "r", encoding="utf-8-sig") as f:
+        content = f.read()
+
+    # Совместимость с прежней ошибочной версией _write_env:
+    # она могла записать последовательности backslash+n вместо реальных переводов строк.
+    if "\n" not in content and "\\n" in content:
+        content = content.replace("\\r\\n", "\n").replace("\\n", "\n")
+
+    for raw_line in content.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, _, v = line.partition("=")
+        k = k.strip()
+        if not k or any(ch.isspace() for ch in k):
+            continue
+        out[k] = v.strip().strip('"').strip("'")
     return out
 
 
 def _write_env(current: dict[str, str]) -> None:
-    """Сохраняет известные и дополнительные переменные, не удаляя чужие записи из .env."""
+    """Атомарно сохраняет настройки в корневой .env с правами только для владельца."""
     configured_ids = [c["id"] for c in KEYS_CONFIG]
-    lines = ["# Local OSINT Panel settings (keep this file private)\\n"]
+    lines = ["# Local OSINT Panel settings (keep this file private)\n"]
     written = set()
     for kid in configured_ids:
-        lines.append(f"{kid}={current.get(kid, '')}\\n")
+        lines.append(f"{kid}={current.get(kid, '')}\n")
         written.add(kid)
+
     # Не теряем переменные, которые используются другими модулями проекта.
     for kid in sorted(current):
-        if kid not in written and kid and "=" not in kid and "\\n" not in kid:
-            lines.append(f"{kid}={current[kid]}\\n")
-    fd = os.open(_ENV_PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        if kid not in written and kid and "=" not in kid and "\n" not in kid:
+            lines.append(f"{kid}={current[kid]}\n")
+
+    directory = os.path.dirname(_ENV_PATH)
+    fd, temp_path = tempfile.mkstemp(prefix=".env.", suffix=".tmp", dir=directory)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
             f.writelines(lines)
-    finally:
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp_path, _ENV_PATH)
+        os.chmod(_ENV_PATH, 0o600)
+    except Exception:
         try:
-            os.chmod(_ENV_PATH, 0o600)
+            os.close(fd)
         except OSError:
             pass
+        try:
+            os.unlink(temp_path)
+        except OSError:
+            pass
+        raise
+
     for kid, value in current.items():
         os.environ[kid] = value
 
