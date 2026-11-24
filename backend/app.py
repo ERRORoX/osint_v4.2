@@ -3342,12 +3342,18 @@ def _okru_signed_request(method, values):
     payload = response.json()
     if isinstance(payload, dict) and payload.get("error_code"):
         code = payload.get("error_code")
+        detail = str(payload.get("error_msg") or "").strip()
         messages = {
+            100: "OK.ru отклонил один из параметров запроса.",
             102: "Сессия OK.ru истекла. Повторно подключите аккаунт.",
+            103: "OK.ru отклонил ключ сессии. Повторно подключите аккаунт.",
             104: "OK.ru отклонил подпись запроса. Проверьте настройки API.",
             105: "Недостаточно разрешений приложения OK.ru.",
         }
-        raise RuntimeError(messages.get(code, f"OK.ru API вернул ошибку {code}."))
+        message = messages.get(code, f"OK.ru API вернул ошибку {code}.")
+        if detail:
+            message += " Подробности API: " + detail[:300]
+        raise RuntimeError(message)
     return payload
 
 
@@ -3808,7 +3814,7 @@ def api_people_social_import_photos(person_id):
         for album in album_targets:
             if len(photo_items) >= 100:
                 break
-            params = {"fid": uid, "count": str(min(100, 100 - len(photo_items))), "detectTotalCount": "false", "mark_as_read": "false", "fields": "fid,caption,preview_url,standard_url"}
+            params = {"fid": uid, "count": str(min(100, 100 - len(photo_items))), "detectTotalCount": "false", "mark_as_read": "false"}
             if album["aid"]:
                 params["aid"] = album["aid"]
             result = _okru_signed_request("photos.getPhotos", params)
