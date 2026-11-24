@@ -424,6 +424,13 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn("Не найден", verify)
 
 
+    def test_sherlock_uses_local_database_and_deterministic_output(self):
+        source = (ROOT / "tools" / "sherlock" / "backend" / "tool.py").read_text(encoding="utf-8")
+        self.assertIn('"--local", "--no-color", "--print-all", "--timeout", "30", username', source)
+        self.assertIn("Sherlock завершился без вывода", source)
+        self.assertIn("code == 0 and bool(out)", source)
+        self.assertIn('importlib.util.find_spec("sherlock_project")', source)
+
     def test_username_tool_adapters_validate_input_and_timeout_safely(self):
         for tool_id in ("sherlock", "maigret", "social-analyzer", "blackbird"):
             with self.subTest(tool=tool_id):
