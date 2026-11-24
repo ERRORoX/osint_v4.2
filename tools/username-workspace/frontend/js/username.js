@@ -469,6 +469,7 @@ function wireSearch() {
   }
 
   btn.addEventListener("click", () => void go());
+  window.__osintUnifiedSearchBound = true;
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
