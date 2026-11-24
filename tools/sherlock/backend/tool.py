@@ -51,7 +51,7 @@ def _run_sherlock(username: str, timeout_sec: int = 180) -> tuple[str, str, int]
 
     ready, install_error = _ensure_sherlock()
     if not ready:
-        return "", "Не удалось автоматически установить Sherlock:\\n" + install_error, -1
+        return "", "Не удалось автоматически установить Sherlock:\n" + install_error, -1
 
     cmd = [sys.executable, "-m", "sherlock_project", username, "--print-all", "--timeout", "15"]
     try:
@@ -86,12 +86,15 @@ class ToolSherlock(ToolBase):
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         username = (params.get("username") or "").strip()
-        if not username:
-            return {"success": False, "error": "Укажите имя пользователя."}
-        if " " in username:
-            return {"success": False, "error": "Введите одно имя пользователя без пробелов."}
+        if username.startswith("@"):
+            username = username[1:]
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", username):
+            return {"success": False, "error": "Username должен содержать 2–64 символа: латинские буквы, цифры, точку, дефис или подчёркивание."}
 
-        timeout = min(max(int(params.get("timeout", 180) or 180), 60), 300)
+        try:
+            timeout = min(max(int(params.get("timeout", 180) or 180), 60), 300)
+        except (TypeError, ValueError):
+            timeout = 180
         out, err, code = _run_sherlock(username, timeout_sec=timeout)
         combined = (out + "\n" + err).strip()
         return {
