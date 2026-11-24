@@ -2094,7 +2094,7 @@ def api_people_confidence_item(person_id, kind, item_id):
                 (item_id, active_id, person_id, person_id)).fetchone()
         elif kind == "source":
             row = conn.execute(
-                "SELECT id FROM person_sources WHERE id=? AND person_id=? AND investigation_id=?",
+                "SELECT s.id FROM person_sources s JOIN people p ON p.id=s.person_id WHERE s.id=? AND s.person_id=? AND p.investigation_id=?",
                 (item_id, person_id, active_id)).fetchone()
         else:
             row = conn.execute(
