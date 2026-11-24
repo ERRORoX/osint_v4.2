@@ -462,7 +462,7 @@ def delete_person(person_id, investigation_id=None):
         conn.execute("DELETE FROM person_sources WHERE person_id=?", (pid,))
         conn.execute("DELETE FROM person_relationships WHERE person_id=? OR related_person_id=?", (pid, pid))
         for table in ("person_extra_phones", "person_records", "person_media", "person_tags",
-                      "person_social_profiles", "person_aliases", "person_reminders"):
+                      "person_social_profiles", "person_aliases", "person_reminders", "person_import_history"):
             conn.execute(f"DELETE FROM {table} WHERE person_id=?", (pid,))
         conn.execute(
             "DELETE FROM person_audit_log WHERE entity_type='person' AND entity_id=?",
