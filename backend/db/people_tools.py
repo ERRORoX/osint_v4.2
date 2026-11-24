@@ -75,7 +75,7 @@ def merge_people_profiles(source_id, target_id, investigation_id):
         conn.execute("DELETE FROM person_identifiers WHERE person_id=?", (source_id,))
 
         for table in ("person_sources", "person_records", "person_media", "person_social_profiles",
-                      "person_aliases", "person_extra_phones", "person_reminders"):
+                      "person_aliases", "person_extra_phones", "person_reminders", "person_import_history"):
             conn.execute(f"UPDATE {table} SET person_id=? WHERE person_id=?", (target_id, source_id))
 
         tags = conn.execute("SELECT tag_id FROM person_tags WHERE person_id=?", (source_id,)).fetchall()
