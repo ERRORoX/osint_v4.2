@@ -1896,13 +1896,18 @@ def api_people_media_delete(media_id):
         return jsonify({"error": "Нет активного расследования."}), 400
     with get_db() as conn:
         row = conn.execute(
-            """SELECT m.id FROM person_media m
+            """SELECT m.id, m.person_id FROM person_media m
                JOIN people p ON p.id=m.person_id
                WHERE m.id=? AND p.investigation_id=?""",
             (media_id, active_id)
         ).fetchone()
         if not row:
             return jsonify({"error": "Вложение не найдено."}), 404
+        # Clear the avatar reference before unlinking its media row.
+        conn.execute(
+            "UPDATE people SET avatar='', updated_at=datetime('now') WHERE id=? AND avatar=?",
+            (row["person_id"], str(media_id))
+        )
         # The original file remains in Data Center; this only unlinks it from the person.
         conn.execute("DELETE FROM person_media WHERE id=?", (media_id,))
     return jsonify({"success": True})
