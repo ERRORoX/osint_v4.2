@@ -128,7 +128,13 @@ KEYS_CONFIG = [
     {
         "id": "OKRU_REDIRECT_URI",
         "label": "Одноклассники (OK.ru): Redirect URI",
-        "helpText": "Точный адрес обратного вызова OAuth. Заполнять после настройки callback в локальном backend.",
+        "helpText": "Для локальной панели укажите точно: http://127.0.0.1:5000/api/okru/callback. Этот адрес должен совпадать со списком разрешённых redirect_uri в настройках OAuth OK.ru.",
+        "helpUrl": "https://apiok.ru/",
+    },
+    {
+        "id": "OKRU_REFRESH_TOKEN",
+        "label": "Одноклассники (OK.ru): Refresh Token",
+        "helpText": "Секретный OAuth refresh token. Хранится только в локальном .env и используется для продления авторизации.",
         "helpUrl": "https://apiok.ru/",
     },
     {
