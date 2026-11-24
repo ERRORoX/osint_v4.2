@@ -3502,6 +3502,20 @@ def api_people_social_import(person_id):
         ).fetchone()
         if existing_social:
             duplicate_social = True
+            # Важно: обновляем UID и raw-профиль даже у уже существующей записи.
+            # Ранее повторный импорт оставлял старую строку без UID, из-за чего
+            # импорт фотографий пытался разрешить короткую ссылку через url.getInfo.
+            conn.execute(
+                """UPDATE person_social_profiles
+                   SET title=?, url=?, extra=?, raw=?
+                   WHERE id=? AND person_id=?""",
+                (
+                    display_name, canonical_url,
+                    json.dumps({"uid": uid}, ensure_ascii=False),
+                    json.dumps(profile, ensure_ascii=False),
+                    existing_social["id"], person_id,
+                ),
+            )
         else:
             conn.execute(
                 """INSERT INTO person_social_profiles
@@ -3804,6 +3818,23 @@ def api_people_social_import_photos(person_id):
         if re.fullmatch(r"[0-9]{5,24}", uid):
             break
 
+    # Совместимость со старыми импортами: UID мог сохраниться только
+    # в raw_text записи person_records, а не в person_social_profiles.
+    if not re.fullmatch(r"[0-9]{5,24}", uid):
+        with get_db() as conn:
+            imported_records = conn.execute(
+                """SELECT raw_text FROM person_records
+                   WHERE person_id=? AND category='social_import'
+                   ORDER BY id DESC LIMIT 30""",
+                (person_id,),
+            ).fetchall()
+        for record in imported_records:
+            marker = str(record["raw_text"] or "")
+            match = re.search(r"ok\\.ru:uid:(\\d{5,24})", marker, re.I)
+            if match:
+                uid = match.group(1)
+                break
+
     # Если UID ещё не известен, разрешаем короткую ссылку через официальный API.
     if not re.fullmatch(r"[0-9]{5,24}", uid) and profile_url:
         try:
@@ -3825,9 +3856,9 @@ def api_people_social_import_photos(person_id):
             resolver_error = str(exc)
 
     if not re.fullmatch(r"[0-9]{5,24}", uid):
-        message = "Не удалось определить UID по сохранённой ссылке OK.ru."
+        message = "Не удалось определить UID профиля OK.ru. Повторно импортируйте профиль по полной ссылке."
         if resolver_error:
-            message += " Ответ API: " + resolver_error
+            message += " " + resolver_error
         elif not profile_url:
             message += " В карточке не заполнено поле ссылки на профиль."
         else:
