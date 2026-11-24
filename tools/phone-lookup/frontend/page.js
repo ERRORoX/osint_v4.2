@@ -88,16 +88,12 @@
     const directTitle=document.createElement("strong");
     directTitle.className="ph-link-heading";
     directTitle.textContent="Открыть номер в мессенджере";
-    const directHint=document.createElement("span");
-    directHint.className="ph-source-hint";
-    directHint.textContent="Ссылки передают номер в приложение. Результат зависит от настроек приватности и наличия аккаунта.";
-    const directLinks=document.createElement("div");
+        const directLinks=document.createElement("div");
     directLinks.className="ph-direct-links";
     const addDirectLink=(label,url,noteText)=>{
       const item=document.createElement("div");item.className="ph-direct-item";
       const link=document.createElement("a");link.href=url;link.textContent=label;link.target="_blank";link.rel="noopener noreferrer";
-      link.dataset.tooltip=noteText;link.setAttribute("aria-label",label+". "+noteText);
-      item.append(link);directLinks.append(item);
+      link.dataset.tooltip=noteText;link.setAttribute("aria-label",label+". "+noteText);\n      const icon=document.createElement("span");icon.className="ph-messenger-icon";icon.textContent=label.startsWith("WhatsApp")?"◉":label.startsWith("Telegram")?"➤":"◎";link.prepend(icon);\n      item.append(link);directLinks.append(item);
     };
     addDirectLink("WhatsApp ↗","https://wa.me/"+digits,"Откроет чат, если номер зарегистрирован и доступен в WhatsApp.");
     addDirectLink("Telegram ↗","tg://resolve?phone="+digits,"Попытка открыть профиль по номеру; Telegram может скрыть пользователя настройками приватности.");
