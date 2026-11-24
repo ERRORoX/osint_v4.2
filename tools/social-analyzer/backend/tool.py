@@ -11,7 +11,6 @@ import sys
 from typing import Any
 
 from tools.base import ToolBase
-from tools.dependency_lock import serialized_install
 
 _ANSI = re.compile(r"\x1b\[[?0-9;]*[a-zA-Z]")
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -21,7 +20,6 @@ def _strip_ansi(text: str) -> str:
     return _ANSI.sub("", text)
 
 
-@serialized_install
 def _ensure_social_analyzer(timeout_sec: int = 900) -> tuple[bool, str]:
     """Install Social Analyzer's Python requirements into the panel interpreter."""
     tool_dir = os.path.join(_ROOT, "tools", "social-analyzer")
@@ -59,11 +57,11 @@ def _run_social_analyzer(username: str, timeout_sec: int = 300) -> tuple[str, st
 
     ready, install_error = _ensure_social_analyzer()
     if not ready:
-        return "", "Не удалось автоматически установить зависимости Social Analyzer:\n" + install_error, -1
+        return "", "Не удалось автоматически установить зависимости Social Analyzer:\\n" + install_error, -1
 
     cmd = [
         sys.executable, app_py, "--username", username,
-        "--websites", "all", "--mode", "fast", "--method", "find", "--output", "json",
+        "--websites", "all", "--mode", "fast", "--output", "json",
         "--filter", "good", "--profiles", "detected",
     ]
     try:
@@ -133,19 +131,15 @@ class ToolSocialAnalyzer(ToolBase):
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         username = (params.get("username") or "").strip()
-        if username.startswith("@"):
-            username = username[1:]
-        if not re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", username):
-            return {"success": False, "error": "Username должен содержать 2–64 символа: латинские буквы, цифры, точку, дефис или подчёркивание."}
+        if not username:
+            return {"success": False, "error": "Укажите имя пользователя."}
+        if " " in username:
+            return {"success": False, "error": "Введите одно имя пользователя без пробелов."}
 
-        try:
-            timeout = max(60, min(600, int(params.get("timeout", 300) or 300)))
-        except (TypeError, ValueError):
-            timeout = 300
+        timeout = max(60, min(600, int(params.get("timeout", 300) or 300)))
         out, err, code = _run_social_analyzer(username, timeout_sec=timeout)
         combined = _format_result(out, err)
         return {
-            "success": code == 0,
-            "output": combined or err or "Social Analyzer завершился без вывода.",
-            "error": err if code != 0 else "",
+            "success": code == 0 or bool(out),
+            "output": combined or err or "Нет результатов или ошибка запуска.",
         }
