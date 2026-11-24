@@ -107,7 +107,10 @@ async function persistUsernameGraph(username, rows) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || "Не удалось сохранить результаты в граф.");
-  return { nodes: graph.nodes.length, edges: graph.edges.length };
+  return {
+    nodes: Array.isArray(data.nodes) ? data.nodes.length : graph.nodes.length,
+    edges: Array.isArray(data.edges) ? data.edges.length : graph.edges.length,
+  };
 }
 
 async function runAll(username) {
@@ -186,7 +189,7 @@ async function runAll(username) {
     } else {
       try {
         const saved = await persistUsernameGraph(username, rows);
-        graphStatus.textContent = "Граф обновлён: добавлено " + saved.nodes + " сущностей и " + saved.edges + " связей в активное расследование.";
+        graphStatus.textContent = "Граф обновлён: теперь " + saved.nodes + " сущностей и " + saved.edges + " связей в активном расследовании.";
         graphStatus.dataset.state = "success";
       } catch (error) {
         graphStatus.textContent = "Поиск завершён, но граф не обновлён: " + (error.message || "ошибка сохранения");
