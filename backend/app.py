@@ -3311,6 +3311,240 @@ def api_okru_user_info():
     })
 
 
+
+
+def _okru_signed_request(method, values):
+    """Выполняет подписанный запрос к официальному OK.ru REST API."""
+    access_token = (os.environ.get("OKRU_ACCESS_TOKEN") or "").strip()
+    public_key = (os.environ.get("OKRU_PUBLIC_KEY") or "").strip()
+    session_secret = (os.environ.get("OKRU_SESSION_SECRET_KEY") or "").strip()
+    if not access_token or not public_key or not session_secret:
+        raise ValueError("Сначала подключите OK.ru в настройках API.")
+
+    params = {
+        "application_key": public_key,
+        "format": "json",
+        "method": method,
+        **values,
+        "access_token": access_token,
+    }
+    signature_source = "".join(
+        f"{key}={params[key]}" for key in sorted(params) if key != "access_token"
+    ) + session_secret
+    params["sig"] = hashlib.md5(signature_source.encode("utf-8")).hexdigest()
+    response = requests.post(
+        "https://api.ok.ru/fb.do",
+        data=params,
+        timeout=20,
+        headers={"User-Agent": "OSINT-Panel/OK.ru-profile-import"},
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if isinstance(payload, dict) and payload.get("error_code"):
+        code = payload.get("error_code")
+        messages = {
+            102: "Сессия OK.ru истекла. Повторно подключите аккаунт.",
+            104: "OK.ru отклонил подпись запроса. Проверьте настройки API.",
+            105: "Недостаточно разрешений приложения OK.ru.",
+        }
+        raise RuntimeError(messages.get(code, f"OK.ru API вернул ошибку {code}."))
+    return payload
+
+
+def _okru_profile_from_url(profile_url):
+    """Разрешает URL профиля и получает только доступные несекретные поля."""
+    parsed = urlparse(str(profile_url or "").strip())
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in ("http", "https") or host not in (
+        "ok.ru", "www.ok.ru", "odnoklassniki.ru", "www.odnoklassniki.ru"
+    ):
+        raise ValueError("Поддерживаются только ссылки на ok.ru или odnoklassniki.ru.")
+    if parsed.username or parsed.password:
+        raise ValueError("Ссылка содержит недопустимые данные авторизации.")
+    normalized_url = parsed.geturl()
+
+    resolved = _okru_signed_request("url.getInfo", {"url": normalized_url})
+    if not isinstance(resolved, dict):
+        raise RuntimeError("OK.ru не смог определить объект по этой ссылке.")
+    object_type = str(resolved.get("type") or "").upper()
+    if object_type not in ("USER", "PROFILE", "USER_PROFILE"):
+        raise ValueError("Эта ссылка ведёт не на личный профиль пользователя OK.ru.")
+    uid = str(resolved.get("objectIdStr") or resolved.get("objectId") or "").strip()
+    if not re.fullmatch(r"[0-9]{5,24}", uid):
+        raise RuntimeError("OK.ru не вернул корректный идентификатор профиля.")
+
+    fields = ",".join((
+        "uid", "name", "first_name", "last_name", "gender", "birthday", "age",
+        "location", "pic_2", "pic_3", "pic_4", "pic_5", "url_profile",
+        "bio", "current_status", "registered_date", "followers_count",
+        "friends_count", "total_photos_count", "online", "last_online",
+    ))
+    result = _okru_signed_request("users.getInfo", {
+        "uids": uid,
+        "fields": fields,
+        "emptyPictures": "true",
+    })
+    profiles = result if isinstance(result, list) else ([result] if isinstance(result, dict) else [])
+    profile = next((item for item in profiles if isinstance(item, dict)), None)
+    if not profile:
+        raise RuntimeError("OK.ru не вернул доступные сведения об этом профиле.")
+
+    allowed = (
+        "uid", "name", "first_name", "last_name", "gender", "birthday", "age",
+        "location", "pic_2", "pic_3", "pic_4", "pic_5", "url_profile",
+        "bio", "current_status", "registered_date", "followers_count",
+        "friends_count", "total_photos_count", "online", "last_online",
+    )
+    clean = {key: profile[key] for key in allowed if profile.get(key) not in (None, "")}
+    clean["uid"] = str(clean.get("uid") or uid)
+    clean["url_profile"] = str(clean.get("url_profile") or normalized_url)
+    return clean
+
+
+@app.route("/api/people/<int:person_id>/social/import", methods=["POST"])
+def api_people_social_import(person_id):
+    """Импортирует доступные сведения OK.ru в существующую карточку человека."""
+    if not _local_update_request():
+        return jsonify({"success": False, "error": "Доступ разрешён только с этого компьютера."}), 403
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"success": False, "error": "Нет активного расследования."}), 400
+    payload = request.get_json(silent=True) or {}
+    profile_url = str(payload.get("url") or "").strip()[:1500]
+    if not profile_url:
+        return jsonify({"success": False, "error": "Вставьте ссылку на профиль OK.ru."}), 400
+
+    try:
+        profile = _okru_profile_from_url(profile_url)
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except requests.Timeout:
+        return jsonify({"success": False, "error": "OK.ru не ответил вовремя. Повторите импорт позже."}), 504
+    except requests.RequestException:
+        return jsonify({"success": False, "error": "Не удалось связаться с API OK.ru."}), 502
+    except RuntimeError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 502
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "OK.ru вернул ответ в неизвестном формате."}), 502
+
+    uid = profile["uid"]
+    canonical_url = profile.get("url_profile") or profile_url
+    display_name = str(profile.get("name") or "Профиль OK.ru").strip()[:180]
+    location = profile.get("location") if isinstance(profile.get("location"), dict) else {}
+    city = str(location.get("city") or "").strip()[:120]
+    country = str(location.get("countryName") or location.get("country") or "").strip()[:120]
+    imported_fields = []
+    duplicate_social = False
+    duplicate_record = False
+
+    with get_db() as conn:
+        person = conn.execute(
+            "SELECT id, full_name, city, country, avatar FROM people WHERE id=? AND investigation_id=?",
+            (person_id, active_id),
+        ).fetchone()
+        if not person:
+            return jsonify({"success": False, "error": "Карточка человека не найдена в текущем расследовании."}), 404
+
+        existing_social = conn.execute(
+            """SELECT id FROM person_social_profiles
+               WHERE person_id=? AND lower(platform) IN ('ok.ru','одноклассники','ok')
+               AND (url=? OR raw LIKE ?) LIMIT 1""",
+            (person_id, canonical_url, f"%{uid}%"),
+        ).fetchone()
+        if existing_social:
+            duplicate_social = True
+        else:
+            conn.execute(
+                """INSERT INTO person_social_profiles
+                   (person_id, platform, title, url, extra, raw, created_at)
+                   VALUES (?, 'Одноклассники', ?, ?, ?, ?, ?)""",
+                (
+                    person_id, display_name, canonical_url,
+                    json.dumps({"uid": uid}, ensure_ascii=False),
+                    json.dumps(profile, ensure_ascii=False),
+                    datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                ),
+            )
+            imported_fields.append("социальный профиль")
+
+        summary_lines = [
+            f"Источник: Одноклассники (OK.ru)",
+            f"UID: {uid}",
+            f"Имя: {display_name}",
+        ]
+        if profile.get("bio"):
+            summary_lines.append("Описание: " + str(profile["bio"])[:1500])
+        if profile.get("current_status"):
+            summary_lines.append("Статус: " + str(profile["current_status"])[:500])
+        summary = "\n".join(summary_lines)
+        raw_marker = f"ok.ru:uid:{uid}"
+        existing_record = conn.execute(
+            """SELECT id FROM person_records
+               WHERE person_id=? AND category='social_import' AND raw_text=? LIMIT 1""",
+            (person_id, raw_marker),
+        ).fetchone()
+        if existing_record:
+            duplicate_record = True
+        else:
+            conn.execute(
+                """INSERT INTO person_records
+                   (person_id, text, category, raw_text, created_at)
+                   VALUES (?, ?, 'social_import', ?, ?)""",
+                (person_id, summary, raw_marker, datetime.now(timezone.utc).isoformat(timespec="seconds")),
+            )
+            imported_fields.append("сведения профиля")
+
+        updates = {}
+        if not str(person["full_name"] or "").strip() and display_name != "Профиль OK.ru":
+            updates["full_name"] = display_name
+        if not str(person["city"] or "").strip() and city:
+            updates["city"] = city
+        if not str(person["country"] or "").strip() and country:
+            updates["country"] = country
+        avatar_url = str(profile.get("pic_2") or profile.get("pic_3") or "").strip()
+        if not str(person["avatar"] or "").strip() and avatar_url.startswith("https://"):
+            updates["avatar"] = avatar_url
+        if updates:
+            assignments = ", ".join(f"{key}=?" for key in updates)
+            conn.execute(
+                f"UPDATE people SET {assignments}, updated_at=? WHERE id=? AND investigation_id=?",
+                (*updates.values(), datetime.now(timezone.utc).isoformat(timespec="seconds"), person_id, active_id),
+            )
+            imported_fields.extend(updates.keys())
+
+        source_exists = conn.execute(
+            """SELECT id FROM person_sources
+               WHERE person_id=? AND source_type='social_profile' AND source_url=? LIMIT 1""",
+            (person_id, canonical_url),
+        ).fetchone()
+        if not source_exists:
+            conn.execute(
+                """INSERT INTO person_sources
+                   (person_id, investigation_id, source_type, source_url, source_note,
+                    confidence, observed_at, created_at)
+                   VALUES (?, ?, 'social_profile', ?, ?, 'api_verified', ?, ?)""",
+                (
+                    person_id, active_id, canonical_url, f"OK.ru UID {uid}",
+                    datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                ),
+            )
+
+    return jsonify({
+        "success": True,
+        "profile": profile,
+        "imported": imported_fields,
+        "duplicate": duplicate_social and duplicate_record and not imported_fields,
+        "duplicates": {"social_profile": duplicate_social, "profile_record": duplicate_record},
+        "media": {
+            "photos": "not_imported",
+            "videos": "not_imported",
+            "note": "Медиаимпорт подключается отдельным этапом после проверки прав PHOTO_CONTENT и VIDEO_CONTENT.",
+        },
+        "message": "Доступные сведения OK.ru добавлены в карточку человека. Существующие данные не перезаписаны.",
+    }), 200
+
+
 @app.route("/api/okru/test-connection", methods=["POST"])
 def api_okru_test_connection():
     """Проверяет сохранённую сессию OK.ru через официальный REST API."""
