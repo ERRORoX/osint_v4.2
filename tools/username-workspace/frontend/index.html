@@ -303,7 +303,68 @@
   </footer>
   <script defer src="/js/header-env.js"></script>
   <script defer src="/js/header-ui.js"></script>
-  <script src="/modules/username-workspace/js/username.js?v=4.2.12-unified-fix" type="module"></script>
+  <script src="/modules/username-workspace/js/username.js?v=4.2.13-unified-fallback" type="module"></script>
+  <script>
+    // Last-resort click handler: still provides a working search if a module
+    // import fails before the main workspace JavaScript can initialize.
+    document.addEventListener("DOMContentLoaded", function () {
+      if (window.__osintUnifiedSearchBound) return;
+      const button = document.getElementById("searchBtn");
+      const input = document.getElementById("searchInput");
+      if (!button || !input) return;
+      const status = document.getElementById("usernameGraphStatus");
+      button.addEventListener("click", async function () {
+        const query = (input.value || "").trim();
+        if (!query) { input.focus(); alert("Введите username, имя, email, телефон или домен."); return; }
+        button.disabled = true;
+        if (status) { status.textContent = "Выполняется резервный единый поиск…"; status.dataset.state = "running"; }
+        const pane = document.getElementById("tab-sherlock");
+        if (pane) { pane.classList.add("visible"); pane.textContent = "Поиск выполняется…"; }
+        try {
+          let response = await fetch("/api/osint/unified-search", {
+            method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ query })
+          });
+          let data = await response.json().catch(() => ({}));
+          if (response.status === 403 && data.requires_authorization) {
+            if (!window.confirm("Подтвердите, что это ваши данные или у вас есть разрешение на проверку.")) {
+              if (pane) pane.textContent = "Поиск отменён.";
+              if (status) { status.textContent = "Поиск отменён."; status.dataset.state = "warning"; }
+              return;
+            }
+            response = await fetch("/api/osint/unified-search", {
+              method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+              body: JSON.stringify({ query, authorized: true })
+            });
+            data = await response.json().catch(() => ({}));
+          }
+          if (!response.ok) throw new Error(data.error || "Ошибка HTTP " + response.status);
+          const lines = [
+            "Тип запроса: " + (data.type || "не определён"),
+            "Модулей завершено: " + (data.summary?.modules_completed ?? 0) + " из " + (data.summary?.modules_total ?? 0),
+            "Публичных ссылок: " + (data.summary?.unique_public_urls ?? 0),
+            "Доменов: " + (data.summary?.unique_domains ?? 0),
+            ""
+          ];
+          Object.entries(data.modules || {}).forEach(([name, item]) => {
+            lines.push("===== " + name + " =====");
+            lines.push(String(item.output || item.error || "Нет текстового вывода"));
+          });
+          (data.findings || []).forEach(item => { if (item.url) lines.push(item.url); });
+          if (pane) pane.textContent = lines.join("\n");
+          if (status) { status.textContent = "Резервный поиск завершён."; status.dataset.state = "success"; }
+        } catch (error) {
+          if (pane) pane.textContent = error.message || "Ошибка поиска";
+          if (status) { status.textContent = error.message || "Ошибка поиска"; status.dataset.state = "error"; }
+        } finally {
+          button.disabled = false;
+        }
+      });
+      input.addEventListener("keydown", event => {
+        if (event.key === "Enter") { event.preventDefault(); button.click(); }
+      });
+    }, { once: true });
+  </script>
   <script defer src="/js/workspace.js?v=4.3.2"></script>
   <script defer src="/js/shared-profile.js?v=1.0.0"></script>
 </body>
