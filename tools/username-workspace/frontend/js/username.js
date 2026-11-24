@@ -154,8 +154,8 @@ async function runAll(username) {
         if (ok) {
           setProgressState(card, { mode: "done", pct: 100, status: doneLine });
         } else {
-          const errLine =
-            sec > 0 ? `Через ${sec.toFixed(sec >= 10 ? 1 : 2)} с — неуспешное завершение` : "Завершено с ошибкой";
+          const detail = String(data.error || out || "неизвестная ошибка").replace(/\\s+/g, " ").slice(0, 150);
+          const errLine = (sec > 0 ? `Через ${sec.toFixed(sec >= 10 ? 1 : 2)} с — ` : "") + "ошибка: " + detail;
           setProgressState(card, { mode: "error", pct: 100, status: errLine });
         }
         return { toolId: t.id, toolName: t.title, ok, out, stats };
