@@ -371,9 +371,10 @@ async function runUnified(query) {
   const results = document.getElementById("resultsSection");
   if (empty) empty.style.display = "none";
   if (results) results.style.display = "block";
-  document.querySelectorAll(".tab-btn").forEach((button) => (button.className = "tab-btn"));
+  document.querySelectorAll(".tab-btn").forEach((button) => { button.className = "tab-btn"; button.hidden = true; });
   const firstTab = document.querySelector('.tab-btn[data-tab="sherlock"]');
   if (firstTab) {
+    firstTab.hidden = false;
     firstTab.classList.add("active-cyan");
     firstTab.childNodes.forEach((node) => { if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) node.textContent = " Единый поиск "; });
   }
