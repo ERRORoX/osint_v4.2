@@ -15,7 +15,7 @@ import sys
 import threading
 import uuid
 import zipfile
-from urllib.parse import quote, urlparse, urlencode
+from urllib.parse import quote, urlparse, urlencode, urljoin
 import ipaddress
 import socket
 import sqlite3
@@ -2597,26 +2597,52 @@ def _is_public_host(host: str) -> bool:
 
 
 def _verify_one(url: str, timeout_sec: float = 6.0) -> dict:
+    """Check a public URL without following redirects into private network ranges."""
     u = (url or "").strip()
     try:
-        p = urlparse(u)
-        if p.scheme not in {"http", "https"}:
+        parsed = urlparse(u)
+        if parsed.scheme not in {"http", "https"}:
             return {"url": u, "ok": False, "error": "bad_scheme"}
-        if not _is_public_host(p.hostname or ""):
+        if not _is_public_host(parsed.hostname or ""):
             return {"url": u, "ok": False, "error": "blocked_host"}
+
         t0 = datetime.now().timestamp()
-        r = requests.get(
-            u,
-            timeout=timeout_sec,
-            allow_redirects=True,
-            headers={"User-Agent": "OSINT-Panel/1.0"},
-        )
+        current_url = u
+        visited = set()
+        response = None
+        # Never let requests follow redirects automatically: every hop must
+        # pass the same public-host check to prevent redirect-based SSRF.
+        for _ in range(6):
+            if current_url in visited:
+                return {"url": u, "ok": False, "error": "redirect_loop"}
+            visited.add(current_url)
+            response = requests.get(
+                current_url,
+                timeout=timeout_sec,
+                allow_redirects=False,
+                headers={"User-Agent": "OSINT-Panel/1.0"},
+            )
+            if response.status_code not in {301, 302, 303, 307, 308}:
+                break
+            location = response.headers.get("Location")
+            response.close()
+            if not location:
+                return {"url": u, "ok": False, "error": "redirect_without_location"}
+            next_url = urljoin(current_url, location)
+            next_parsed = urlparse(next_url)
+            if next_parsed.scheme not in {"http", "https"} or not _is_public_host(next_parsed.hostname or ""):
+                return {"url": u, "ok": False, "error": "blocked_redirect"}
+            current_url = next_url
+        else:
+            return {"url": u, "ok": False, "error": "too_many_redirects"}
+
         ms = int((datetime.now().timestamp() - t0) * 1000)
-        code = int(getattr(r, "status_code", 0) or 0)
-        final = str(getattr(r, "url", u) or u)
+        code = int(getattr(response, "status_code", 0) or 0)
+        final = current_url
         # HTTP 200 only proves that a page responded. Many platforms return
         # soft-404 pages or generic landing pages for nonexistent usernames.
-        body = str(getattr(r, "text", "") or "")[:12000].lower()
+        body = str(getattr(response, "text", "") or "")[:12000].lower()
+        response.close()
         soft_404_markers = (
             "page not found", "user not found", "profile not found",
             "account not found", "this page does not exist",
