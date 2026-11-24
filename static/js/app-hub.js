@@ -375,7 +375,7 @@ async function loadSystemHealth(){
   if(state)state.textContent=healthy?"OK":"WARN";
   if(stateLabel)stateLabel.textContent=healthy?"Все проверки пройдены":"Есть замечания";
   if(backend)backend.textContent=backendIssue?"Проблема":"Работает";
-  if(foot)foot.textContent=healthy?"Проверка завершена · критичных проблем нет":"Причина: "+reasons.join(" · ");
+  if(foot)foot.textContent="";
   const ready=Number(data.tools?.ready||0),total=Number(data.tools?.total||0);
   const railTools=document.getElementById("rail-tools");
   const railModules=document.getElementById("rail-modules");
@@ -386,7 +386,7 @@ async function loadSystemHealth(){
    const diskFree=document.getElementById("system-disk-free");
    if(diskFree){
     const freeBytes=Number(data.storage?.free_bytes);
-    diskFree.textContent=Number.isFinite(freeBytes)?(freeBytes/1024/1024/1024).toFixed(1)+" ГБ":"—";
+    diskFree.textContent=(Number.isFinite(freeBytes)?(freeBytes/1024/1024/1024).toFixed(1)+" ГБ":"—")+(hasStorageMetric?" · "+freePct.toFixed(1)+"%":"");
    }
   const rows=[];
   rows.push('<div class="system-health-row '+(data.backend?.status==="ok"?"is-ok":"is-error")+'"><span>Backend / API</span><strong>'+(data.backend?.status==="ok"?"Работает":"Ошибка")+'</strong></div>');
@@ -399,13 +399,13 @@ async function loadSystemHealth(){
   });
   moduleIssues.forEach(item=>rows.push('<div class="system-health-issue"><strong>'+escapeHtml(item.module_id||"Модуль")+'</strong><span>'+escapeHtml(item.message||item.code||"Ошибка загрузки")+'</span></div>'));
   if(!issueCount)rows.push('<div class="system-health-empty">Все проверенные компоненты в норме.</div>');
-  if(details)details.innerHTML=rows.join("");
+  if(details)details.replaceChildren();
   if(checked)checked.textContent="Проверено: "+new Date(data.checked_at||Date.now()).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
  }catch(error){
   if(state)state.textContent="OFF";
   if(stateLabel)stateLabel.textContent="Проверка недоступна";
   if(backend)backend.textContent="Нет ответа";
-  if(foot)foot.textContent="Не удалось получить отчёт мониторинга";
+  if(foot)foot.textContent="";
   if(checked)checked.textContent="Ошибка проверки";
   if(details)details.innerHTML='<div class="system-health-issue"><strong>Ошибка мониторинга</strong><span>'+escapeHtml(error.message||"Неизвестная ошибка")+'</span></div>';
  }finally{if(refresh)refresh.disabled=false;}
