@@ -3552,6 +3552,27 @@ def api_people_social_import(person_id):
                 ),
             )
 
+        history_details = {
+            "uid": uid,
+            "profile_name": display_name,
+            "imported_fields": imported_fields,
+            "duplicate_social_profile": duplicate_social,
+            "duplicate_profile_record": duplicate_record,
+            "photo_import": "separate_action",
+            "videos": "not_imported",
+        }
+        conn.execute(
+            """INSERT INTO person_import_history
+               (person_id, platform, import_type, status, summary, details_json, created_at)
+               VALUES (?, 'Одноклассники', 'profile', ?, ?, ?, ?)""",
+            (
+                person_id, "success" if imported_fields else "duplicate",
+                "Импорт профиля: " + (", ".join(imported_fields) if imported_fields else "данные уже были в карточке"),
+                json.dumps(history_details, ensure_ascii=False),
+                datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            ),
+        )
+
     return jsonify({
         "success": True,
         "profile": profile,
@@ -3827,6 +3848,29 @@ def api_people_social_import_photos(person_id):
             errors.append({"photo_id": photo["id"], "error": str(exc)[:180]})
             if len(errors) >= 10:
                 break
+
+    history_details = {
+        "uid": uid,
+        "scanned": len(photo_items),
+        "imported": imported,
+        "duplicates": duplicates,
+        "skipped": skipped,
+        "errors": errors,
+        "limit": 100,
+    }
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO person_import_history
+               (person_id, platform, import_type, status, summary, details_json, created_at)
+               VALUES (?, 'Одноклассники', 'photos', ?, ?, ?, ?)""",
+            (
+                person_id,
+                "partial" if errors else "success",
+                f"Фотографии: найдено {len(photo_items)}, добавлено {imported}, повторов {duplicates}, пропущено {skipped}, ошибок {len(errors)}",
+                json.dumps(history_details, ensure_ascii=False),
+                datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            ),
+        )
 
     return jsonify({
         "success": True, "uid": uid, "scanned": len(photo_items),
