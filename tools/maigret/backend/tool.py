@@ -60,7 +60,7 @@ def _run_maigret(username: str, timeout_sec: int = 180) -> tuple[str, str, int]:
             return "", "Не удалось автоматически установить Maigret:\n" + install_error, -1
         mg = shutil.which("maigret")
 
-    cmd = [mg, username, "--no-color"] if mg else [sys.executable, "-m", "maigret", username, "--no-color"]
+    cmd = ([mg] if mg else [sys.executable, "-m", "maigret"]) + [username, "--no-color", "--no-progressbar", "--no-autoupdate", "--timeout", "15", "--max-connections", "30", "--retries", "0"]
     try:
         proc = subprocess.run(
             cmd, cwd=_ROOT, capture_output=True, text=True,
@@ -106,5 +106,6 @@ class ToolMaigret(ToolBase):
         combined = (out + "\n" + err).strip()
         return {
             "success": code == 0,
-            "output": combined or "Нет результатов или ошибка.",
+            "output": combined or (err or "Maigret завершился без вывода."),
+            "error": err if code != 0 else "",
         }
