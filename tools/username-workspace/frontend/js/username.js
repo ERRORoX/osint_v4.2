@@ -63,7 +63,7 @@ function buildUsernameGraphPayload(username, rows) {
   const personId = addNode("person", username, provenance);
   const mergedOutput = successful.map((row) => row.out || "").join("\n");
   const profilesByHost = new Map();
-  for (const token of mergedOutput.split(/\\s+/)) {
+  for (const token of mergedOutput.split(/\s+/)) {
     const candidate = token.replace(/[),.;]+$/, "");
     if (!candidate.toLowerCase().startsWith("http://") && !candidate.toLowerCase().startsWith("https://")) continue;
     try {
