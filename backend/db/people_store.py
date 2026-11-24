@@ -114,6 +114,18 @@ def init_people_schema() -> None:
             title TEXT DEFAULT '', url TEXT DEFAULT '', extra TEXT DEFAULT '', raw TEXT DEFAULT '',
             created_at TEXT DEFAULT ''
         );
+        CREATE TABLE IF NOT EXISTS person_import_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            person_id INTEGER NOT NULL,
+            platform TEXT NOT NULL DEFAULT '',
+            import_type TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'success',
+            summary TEXT DEFAULT '',
+            details_json TEXT DEFAULT '{}',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_person_import_history_person
+            ON person_import_history(person_id, created_at DESC, id DESC);
         CREATE TABLE IF NOT EXISTS person_aliases (
             id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL, alias TEXT NOT NULL,
             source TEXT DEFAULT '', created_at TEXT DEFAULT ''
@@ -261,6 +273,11 @@ def get_person(person_id, investigation_id=None):
             person[key] = [dict(r) for r in conn.execute(query, (person_id,)).fetchall()]
         person["sources"] = [dict(r) for r in conn.execute(
             "SELECT * FROM person_sources WHERE person_id=? ORDER BY id DESC", (person_id,)
+        ).fetchall()]
+        person["import_history"] = [dict(r) for r in conn.execute(
+            """SELECT * FROM person_import_history
+               WHERE person_id=? ORDER BY created_at DESC, id DESC LIMIT 100""",
+            (person_id,)
         ).fetchall()]
         person["audit_log"] = [dict(r) for r in conn.execute(
             "SELECT * FROM person_audit_log WHERE entity_id=? ORDER BY created_at DESC, id DESC LIMIT 100",
