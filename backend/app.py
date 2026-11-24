@@ -3232,6 +3232,85 @@ def api_okru_oauth_callback():
     )
 
 
+@app.route("/api/okru/user-info", methods=["POST"])
+def api_okru_user_info():
+    """Получает доступные поля профиля OK.ru по UID через официальный users.getInfo."""
+    if not _local_update_request():
+        return jsonify({"success": False, "error": "Доступ разрешён только с этого компьютера."}), 403
+
+    data = request.get_json(silent=True) or {}
+    uid = str(data.get("uid") or "").strip()
+    if not re.fullmatch(r"[0-9]{5,24}", uid):
+        return jsonify({"success": False, "error": "Укажите корректный числовой UID профиля OK.ru."}), 400
+
+    required = {
+        "OKRU_PUBLIC_KEY": "Public Key",
+        "OKRU_ACCESS_TOKEN": "Access Token",
+        "OKRU_SESSION_SECRET_KEY": "Session Secret Key",
+    }
+    missing = [label for key, label in required.items() if not (os.environ.get(key) or "").strip()]
+    if missing:
+        return jsonify({"success": False, "error": "Не заполнены обязательные настройки: " + ", ".join(missing) + "."}), 400
+
+    params = {
+        "application_key": os.environ["OKRU_PUBLIC_KEY"].strip(),
+        "format": "json",
+        "method": "users.getInfo",
+        "uids": uid,
+        "fields": "uid,name,first_name,last_name,gender,birthday,age,location,pic_2,url_profile",
+        "emptyPictures": "true",
+        "access_token": os.environ["OKRU_ACCESS_TOKEN"].strip(),
+    }
+    signature_source = "".join(
+        f"{key}={params[key]}" for key in sorted(params) if key != "access_token"
+    ) + os.environ["OKRU_SESSION_SECRET_KEY"].strip()
+    params["sig"] = hashlib.md5(signature_source.encode("utf-8")).hexdigest()
+
+    try:
+        response = requests.post(
+            "https://api.ok.ru/fb.do",
+            data=params,
+            timeout=15,
+            headers={"User-Agent": "OSINT-Panel/OK.ru-user-lookup"},
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except requests.Timeout:
+        return jsonify({"success": False, "error": "OK.ru не ответил за 15 секунд. Повторите поиск позже."}), 504
+    except requests.RequestException:
+        return jsonify({"success": False, "error": "Не удалось связаться с API OK.ru."}), 502
+    except ValueError:
+        return jsonify({"success": False, "error": "OK.ru вернул ответ в неизвестном формате."}), 502
+
+    if isinstance(payload, dict) and payload.get("error_code"):
+        code = payload.get("error_code")
+        safe_messages = {
+            102: "Сессия OK.ru истекла. Повторно подключите аккаунт.",
+            104: "Неверная подпись запроса. Проверьте настройки OK.ru.",
+            105: "Недостаточно прав приложения для получения информации профиля.",
+        }
+        return jsonify({
+            "success": False,
+            "error": safe_messages.get(code, f"OK.ru API вернул ошибку {code}: {str(payload.get('error_msg') or '')[:200]}"),
+            "error_code": code,
+        }), 502
+
+    profiles = payload if isinstance(payload, list) else ([payload] if isinstance(payload, dict) else [])
+    profile = next((item for item in profiles if isinstance(item, dict)), None)
+    if not profile:
+        return jsonify({"success": False, "error": "Профиль не найден или OK.ru не вернул доступные данные."}), 404
+
+    allowed_fields = ("uid", "name", "first_name", "last_name", "gender", "birthday", "age", "location", "pic_2", "url_profile")
+    result = {key: profile.get(key) for key in allowed_fields if profile.get(key) not in (None, "")}
+    result["uid"] = str(result.get("uid") or uid)
+    return jsonify({
+        "success": True,
+        "profile": result,
+        "source": "Официальный OK.ru API · users.getInfo",
+        "privacy_note": "Возвращены только поля, доступные приложению через API с учётом настроек приватности OK.ru.",
+    })
+
+
 @app.route("/api/okru/test-connection", methods=["POST"])
 def api_okru_test_connection():
     """Проверяет сохранённую сессию OK.ru через официальный REST API."""
