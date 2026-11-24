@@ -2,6 +2,7 @@
 Точка входа backend: API для панели. Не содержит логики инструментов — только маршруты и вызовы.
 """
 import io
+import hashlib
 import csv
 import base64
 import json
@@ -3097,6 +3098,74 @@ def api_settings_keys_post():
     save_keys_from_api(data)
     load_env_into_os()
     return jsonify({"success": True})
+
+
+@app.route("/api/okru/test-connection", methods=["POST"])
+def api_okru_test_connection():
+    """Проверяет сохранённую сессию OK.ru через официальный REST API."""
+    required = {
+        "OKRU_PUBLIC_KEY": "Public Key",
+        "OKRU_ACCESS_TOKEN": "Access Token",
+        "OKRU_SESSION_SECRET_KEY": "Session Secret Key",
+    }
+    missing = [label for key, label in required.items() if not (os.environ.get(key) or "").strip()]
+    if missing:
+        return jsonify({"success": False, "error": "Не заполнены обязательные поля: " + ", ".join(missing) + "."}), 400
+
+    params = {
+        "application_key": os.environ["OKRU_PUBLIC_KEY"].strip(),
+        "format": "json",
+        "method": "users.getCurrentUser",
+        "access_token": os.environ["OKRU_ACCESS_TOKEN"].strip(),
+    }
+    session_secret = os.environ["OKRU_SESSION_SECRET_KEY"].strip()
+    signature_source = "".join(
+        f"{key}={params[key]}" for key in sorted(params) if key != "access_token"
+    ) + session_secret
+    params["sig"] = hashlib.md5(signature_source.encode("utf-8")).hexdigest()
+
+    try:
+        response = requests.post(
+            "https://api.ok.ru/fb.do",
+            data=params,
+            timeout=15,
+            headers={"User-Agent": "OSINT-Panel/OK.ru-connection-check"},
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except requests.Timeout:
+        return jsonify({"success": False, "error": "OK.ru не ответил за 15 секунд. Повторите проверку позже."}), 504
+    except requests.RequestException:
+        return jsonify({"success": False, "error": "Не удалось связаться с API OK.ru. Проверьте интернет-соединение."}), 502
+    except ValueError:
+        return jsonify({"success": False, "error": "OK.ru вернул ответ в неизвестном формате."}), 502
+
+    if isinstance(payload, dict) and payload.get("error_code"):
+        code = payload.get("error_code")
+        message = str(payload.get("error_msg") or "API отклонил запрос.")
+        safe_messages = {
+            102: "Сессия истекла или недействительна. Нужно получить новый Access Token.",
+            104: "Неверная подпись запроса. Проверьте Public Key и Session Secret Key.",
+            105: "Недостаточно прав приложения для этого метода.",
+        }
+        return jsonify({
+            "success": False,
+            "error": safe_messages.get(code, f"OK.ru API вернул ошибку {code}: {message[:240]}"),
+            "error_code": code,
+        }), 502
+
+    if not isinstance(payload, dict) or not payload.get("uid"):
+        return jsonify({"success": False, "error": "OK.ru ответил, но не вернул UID текущего пользователя."}), 502
+
+    return jsonify({
+        "success": True,
+        "message": "Подключение к OK.ru работает.",
+        "account": {
+            "uid": str(payload.get("uid") or ""),
+            "name": str(payload.get("name") or "").strip(),
+            "profile_url": str(payload.get("url_profile") or ""),
+        },
+    })
 
 
 @app.route("/<path:path>")
