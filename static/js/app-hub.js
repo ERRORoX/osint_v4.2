@@ -905,7 +905,7 @@ function graphSelect(id){
  if(!panel||!node)return;
  panel.hidden=false;
  panel.replaceChildren();
- const drawerClose=document.createElement("button");drawerClose.type="button";drawerClose.className="graph-drawer-close";drawerClose.setAttribute("aria-label","Закрыть панель");drawerClose.textContent="×";drawerClose.addEventListener("click",()=>{panel.hidden=true;graphSelected=null;graphSelectedIds.clear();graphRender();});panel.append(drawerClose);
+ const drawerClose=document.createElement("button");drawerClose.type="button";drawerClose.className="graph-drawer-close";drawerClose.setAttribute("aria-label","Закрыть панель");drawerClose.textContent="×";drawerClose.addEventListener("click",()=>{panel.hidden=true;graphSelected=null;graphSelectedIds.clear();const linkButton=document.getElementById("graph-link-nodes");if(linkButton)linkButton.disabled=true;graphRender();});panel.append(drawerClose);
  const type=document.createElement("span");type.className="graph-detail-type";type.textContent=GRAPH_TYPE_LABELS[node.type].toUpperCase();
  const title=document.createElement("strong");title.textContent=node.label;
  const identity=document.createElement("small");identity.className="graph-detail-id";identity.textContent="ID: "+node.id;
@@ -1127,9 +1127,11 @@ async function graphWire(){
  };
  const setMode=()=>{
   graphSelected=null;graphSelectedIds.clear();
+  const drawer=document.getElementById("graph-node-details");if(drawer)drawer.hidden=true;
   if(badge)badge.textContent=serverGraph.nodes.length?"СОХРАНЕНО":"ПУСТОЕ РАССЛЕДОВАНИЕ";
   if(status&&!serverGraph.nodes.length)status.textContent="Это расследование пока пустое. Запусти анализ — найденные сущности появятся здесь автоматически.";
-  graphFitView();graphRender();
+  graphRender();
+  requestAnimationFrame(()=>{graphFitView();graphRender();});
  };
  const refreshServerGraph=async()=>{
   try{
@@ -1417,6 +1419,15 @@ async function graphWire(){
  });
  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&graphPanel?.classList.contains("graph-fullscreen")&&document.fullscreenElement!==graphPanel)setGraphFullscreenState(false);});
  window.addEventListener("resize",()=>{if(graphPanel?.classList.contains("graph-fullscreen"))requestAnimationFrame(()=>{graphFitView();graphRender();});});
+ svg.addEventListener("click",event=>{
+  const blank=event.target===svg||event.target.id==="graph-viewport"||event.target.id==="graph-edges";
+  if(!blank)return;
+  const drawer=document.getElementById("graph-node-details");
+  if(drawer)drawer.hidden=true;
+  graphSelected=null;graphSelectedIds.clear();
+  const linkButton=document.getElementById("graph-link-nodes");if(linkButton)linkButton.disabled=true;
+  graphRender();
+ });
  svg.addEventListener("wheel",event=>{event.preventDefault();graphScale=Math.max(.035,Math.min(2.5,graphScale*(event.deltaY<0?1.1:.9)));graphApplyTransform();},{passive:false});
  svg.addEventListener("pointerdown",event=>{if(event.button!==0)return;if(event.target===svg||event.target.id==="graph-viewport"||event.target.id==="graph-edges"){event.preventDefault();const point=graphPointerPosition(svg,event);graphDrag={kind:"pan",x:point.x,y:point.y,moved:false};svg.setPointerCapture(event.pointerId);}});
  svg.addEventListener("pointermove",event=>{
