@@ -181,7 +181,7 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
         ("Публичные документы · точное имя", f"{base_name} filetype:pdf"),
     ]
     for variant in variants[2:4]:
-        queries.append(("Дополнительное написание · публичный веб", f"{quoted(variant)}{place}"))
+        queries.append(("Дополнительное написание · публичный веб", quoted(variant)))
 
     services, results, seen = [], [], set()
     interval, last_request = 1.0, 0.0
@@ -194,7 +194,7 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
                     time.sleep(max(0.0, interval - (now - last_request)))
                 last_request = time.monotonic()
                 request = Request(
-                    "https://api.search.brave.com/res/v1/web/search?" + urlencode({"q": query, "count": 10, "safesearch": "moderate"}),
+                    "https://api.search.brave.com/res/v1/web/search?" + urlencode({"q": query, "count": 20, "safesearch": "moderate"}),
                     headers={"Accept": "application/json", "X-Subscription-Token": provider_key,
                              "User-Agent": "OSINT-Panel-PersonSearch/3.0"},
                 )
@@ -210,7 +210,7 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
                     payload = json.loads(response.read(1_000_000).decode("utf-8"))
                 items = payload.get("items") or []
             count = 0
-            for item in items[:10]:
+            for item in items[:20]:
                 link = str(item.get("url") or item.get("link") or "").strip()
                 if not link.startswith(("https://", "http://")) or link in seen:
                     continue
@@ -235,7 +235,7 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
         "configured": True, "status": "completed" if successful else "provider_error",
         "provider": provider, "provider_label": provider, "retrieved_at": retrieved_at,
         "message": f"Поиск завершён: {len(results)} уникальных публичных страниц по {len(queries)} направлениям. Совпадения требуют ручной проверки.",
-        "variants": variants, "services": services, "results": results[:100],
+        "variants": variants, "services": services, "results": results[:500],
         "privacy_note": "Проверяются только публично индексируемые страницы. Закрытые профили, приватные контакты и сырые дампы утечек не проверяются.",
     }
 
