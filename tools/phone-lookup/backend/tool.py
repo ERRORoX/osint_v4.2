@@ -184,9 +184,11 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
         queries.append(("Дополнительное написание · публичный веб", quoted(variant)))
 
     services, results, seen = [], [], set()
+    service_results = {}
     interval, last_request = 1.0, 0.0
     retrieved_at = datetime.now(timezone.utc).isoformat()
     for label, query in queries:
+        service_start = len(results)
         try:
             if provider == "Brave Search":
                 now = time.monotonic()
@@ -226,16 +228,19 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
                 })
                 count += 1
             services.append({"name": label, "status": "found" if count else "no_public_results", "count": count})
+            service_results[label] = results[service_start:]
         except Exception as exc:
             code = getattr(exc, "code", None)
             services.append({"name": label, "status": "error", "count": 0,
                              "message": f"HTTP {code}" if isinstance(code, int) else type(exc).__name__})
+            service_results[label] = []
     successful = sum(item["status"] != "error" for item in services)
     return {
         "configured": True, "status": "completed" if successful else "provider_error",
         "provider": provider, "provider_label": provider, "retrieved_at": retrieved_at,
         "message": f"Поиск завершён: {len(results)} уникальных публичных страниц по {len(queries)} направлениям. Совпадения требуют ручной проверки.",
         "variants": variants, "services": services, "results": results[:500],
+        "platform_results": {"ok_ru": service_results.get("Одноклассники · публичные страницы", [])},
         "privacy_note": "Проверяются только публично индексируемые страницы. Закрытые профили, приватные контакты и сырые дампы утечек не проверяются.",
     }
 
