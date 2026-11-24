@@ -1,16 +1,127 @@
-"""Compatibility adapter; canonical implementation lives in tools/social-analyzer/backend/tool.py."""
-from __future__ import annotations
+"""
+Инструмент Social Analyzer (qeeqbox) — поиск профилей по имени пользователя на 900+ сайтах.
+Запуск Python app.py из tools/social-analyzer.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from typing import Any
 
-import importlib.util
-from pathlib import Path
+from .base import ToolBase
 
-_MODULE_FILE = Path(__file__).resolve().parents[2] / "tools" / "social-analyzer" / "backend" / "tool.py"
-_SPEC = importlib.util.spec_from_file_location("_osint_module_social_analyzer", _MODULE_FILE)
-if _SPEC is None or _SPEC.loader is None:
-    raise ImportError(f"Cannot load social-analyzer module from {_MODULE_FILE}")
-_MODULE = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(_MODULE)
+_ANSI = re.compile(r"\x1b\[[?0-9;]*[a-zA-Z]")
+_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-ToolSocialAnalyzer = _MODULE.ToolSocialAnalyzer
 
-__all__ = ["ToolSocialAnalyzer"]
+def _strip_ansi(text: str) -> str:
+    return _ANSI.sub("", text)
+
+
+def _run_social_analyzer(username: str, timeout_sec: int = 300) -> tuple[str, str, int]:
+    username = (username or "").strip()
+    if not username or " " in username:
+        return "", "Укажите одно имя пользователя без пробелов.", -1
+
+    tool_dir = os.path.join(_ROOT, "tools", "social-analyzer")
+    app_py = os.path.join(tool_dir, "app.py")
+    if not os.path.isfile(app_py):
+        return "", "Social Analyzer не найден. Ожидается tools/social-analyzer/app.py", -1
+
+    # Режим fast, вывод JSON (без --silent, иначе JSON не печатается)
+    cmd = [
+        sys.executable,
+        app_py,
+        "--username", username,
+        "--websites", "all",
+        "--mode", "fast",
+        "--output", "json",
+        "--filter", "good",
+        "--profiles", "detected",
+    ]
+
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=tool_dir,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_sec,
+            env={**os.environ, "PYTHONPATH": tool_dir},
+        )
+        out = _strip_ansi(proc.stdout or "").strip()
+        err = _strip_ansi(proc.stderr or "").strip()
+        return out, err, proc.returncode
+    except subprocess.TimeoutExpired:
+        return "", "Превышено время ожидания ({} сек). Уменьшите число сайтов или увеличьте таймаут.".format(timeout_sec), -1
+    except Exception as e:
+        return "", str(e), -1
+
+
+def _format_result(json_str: str, err: str) -> str:
+    """Преобразует JSON-ответ в читаемый текст для вывода в панели."""
+    if not json_str:
+        return err or "Нет вывода."
+    try:
+        data = json.loads(json_str)
+        lines = []
+        if isinstance(data, dict) and "detected" in data and data["detected"]:
+            lines.append("=== Найденные профили ===")
+            for item in data["detected"]:
+                if isinstance(item, dict):
+                    link = item.get("link") or item.get("url") or ""
+                    rate = item.get("rate", "")
+                    title = (item.get("title") or "")[:80]
+                    if link:
+                        lines.append("  {}".format(link))
+                    if rate:
+                        lines.append("    Оценка: {}".format(rate))
+                    if title:
+                        lines.append("    Заголовок: {}...".format(title) if len(title) >= 80 else "    Заголовок: {}".format(title))
+                    lines.append("")
+            if "unknown" in data and data["unknown"]:
+                lines.append("=== Неопределённые ===")
+                for item in data["unknown"][:20]:
+                    if isinstance(item, dict) and item.get("link"):
+                        lines.append("  {}".format(item["link"]))
+                if len(data["unknown"]) > 20:
+                    lines.append("  ... и ещё {}".format(len(data["unknown"]) - 20))
+        else:
+            lines.append(json_str[:50000] if len(json_str) > 50000 else json_str)
+            if len(json_str) > 50000:
+                lines.append("\n... (вывод обрезан)")
+        return "\n".join(lines) if lines else (json_str[:2000] or err or "Нет данных.")
+    except json.JSONDecodeError:
+        return json_str[:20000] if len(json_str) > 20000 else (json_str or err)
+
+
+class ToolSocialAnalyzer(ToolBase):
+    @property
+    def tool_id(self) -> str:
+        return "social-analyzer"
+
+    @property
+    def name(self) -> str:
+        return "Social Analyzer"
+
+    @property
+    def description(self) -> str:
+        return "Поиск профиля по имени пользователя на 900+ соцсетях и сайтах (qeeqbox)."
+
+    def run(self, params: dict[str, Any]) -> dict[str, Any]:
+        username = (params.get("username") or "").strip()
+        if not username:
+            return {"success": False, "error": "Укажите имя пользователя."}
+        if " " in username:
+            return {"success": False, "error": "Введите одно имя пользователя без пробелов."}
+
+        timeout = max(60, min(600, int(params.get("timeout", 300) or 300)))
+        out, err, code = _run_social_analyzer(username, timeout_sec=timeout)
+        combined = _format_result(out, err)
+        return {
+            "success": code == 0 or bool(out),
+            "output": combined or err or "Нет результатов или ошибка запуска.",
+        }
