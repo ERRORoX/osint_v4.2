@@ -325,7 +325,7 @@ def create_person(data, investigation_id=None):
 
 def update_person(person_id, data, investigation_id=None):
     data = data if isinstance(data, dict) else {}
-    allowed = {"full_name": 180, "birth_date": 20, "city": 120, "country": 120, "notes": 5000, "phone": 80, "email": 180, "operator": 120, "address": 500, "region": 120, "legacy_max": 500, "bank": 120}
+    allowed = {"full_name": 180, "birth_date": 20, "city": 120, "country": 120, "notes": 5000, "phone": 80, "email": 180, "operator": 120, "address": 500, "region": 120, "legacy_max": 500, "bank": 120, "avatar": 100}
     fields, values = [], []
     for key, limit in allowed.items():
         if key in data:
