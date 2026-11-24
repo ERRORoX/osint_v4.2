@@ -1948,24 +1948,41 @@ def api_people_tag_remove(person_id, tag_id):
 def api_people_phone_add(person_id):
     active_id = list_investigations().get("active_id")
     payload = request.get_json(silent=True) or {}
-    phone = str(payload.get("phone") or "").strip()[:80]
-    if len(re.sub(r"\\D", "", phone)) < 7:
+    submitted = str(payload.get("phone") or "").strip()[:80]
+    digits = re.sub(r"\D", "", submitted)
+    if len(digits) < 7:
         return jsonify({"error": "Укажите корректный телефон."}), 400
-    normalized = re.sub(r"[^0-9+]", "", phone)
+    canonical = ("+" + digits) if len(digits) >= 11 and len(digits) <= 15 else re.sub(r"[^0-9+]", "", submitted)
+    normalized = digits
     with get_db() as conn:
         exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
                               (person_id, active_id)).fetchone()
         if not exists:
             return jsonify({"error": "Профиль не найден."}), 404
-        conn.execute("INSERT OR IGNORE INTO person_extra_phones (person_id, phone, label, created_at) VALUES (?, ?, ?, ?)",
-                     (person_id, phone, str(payload.get("label") or "")[:80],
-                      datetime.now(timezone.utc).isoformat(timespec="seconds")))
+        existing_identifier = None
+        for row in conn.execute(
+            "SELECT id, value, normalized_value FROM person_identifiers WHERE person_id=? AND lower(kind)='phone'",
+            (person_id,)
+        ).fetchall():
+            if re.sub(r"\D", "", str(row["normalized_value"] or row["value"] or "")) == normalized:
+                existing_identifier = row
+                break
+        if existing_identifier:
+            conn.execute("UPDATE person_identifiers SET value=?, normalized_value=? WHERE id=?",
+                         (canonical, normalized, existing_identifier["id"]))
+        else:
+            conn.execute(
+                """INSERT OR IGNORE INTO person_identifiers
+                   (person_id, kind, value, normalized_value, confidence)
+                   VALUES (?, 'phone', ?, ?, 'unverified')""",
+                (person_id, canonical, normalized)
+            )
         conn.execute(
-            """INSERT OR IGNORE INTO person_identifiers
-               (person_id, kind, value, normalized_value, confidence)
-               VALUES (?, 'phone', ?, ?, 'unverified')""", (person_id, phone, normalized)
+            "INSERT OR IGNORE INTO person_extra_phones (person_id, phone, label, created_at) VALUES (?, ?, ?, ?)",
+            (person_id, canonical, str(payload.get("label") or "")[:80],
+             datetime.now(timezone.utc).isoformat(timespec="seconds"))
         )
-    return jsonify({"success": True}), 201
+    return jsonify({"success": True, "phone": canonical}), 201
 
 
 @app.route("/api/people/<int:person_id>/aliases", methods=["POST"])
