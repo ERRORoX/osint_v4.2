@@ -811,12 +811,28 @@ actions.append(edit,del);d.append(main,actions);return d});;const relHead=relati
    if(Number.isFinite(Number(details.duplicates)))facts.push("Уже существовало: "+details.duplicates);
    if(Number.isFinite(Number(details.skipped)))facts.push("Пропущено: "+details.skipped);
    if(Number.isFinite(Number(details.errors))&&Number(details.errors)>0)facts.push("Ошибок: "+details.errors);
-   if(Array.isArray(details.errors)&&details.errors.length)facts.push("Ошибки: "+details.errors.map(x=>x.error||x.photo_id||"неизвестная ошибка").join("; "));
+   if(Array.isArray(details.errors)&&details.errors.length)facts.push("Ошибки: "+details.errors.map(x=>(x.photo_id?"Фото "+x.photo_id+": ":"")+(x.error||"неизвестная ошибка")).join("; "));
    if(details.uid)facts.push("UID: "+details.uid);
    if(facts.length){
     const detailList=el("div","pd-import-history-details");
     facts.forEach(fact=>detailList.append(el("div","pd-record-date",fact)));
     entry.append(detailList);
+   }
+   if(Array.isArray(details.diagnostics)&&details.diagnostics.length){
+    const diagnostics=el("div","pd-import-history-diagnostics");
+    diagnostics.append(el("strong","","Результат по каждому фото"));
+    details.diagnostics.forEach(item=>{
+     const line=el("div","pd-import-history-diagnostic");
+     const label=item.status==="saved"?"Сохранено":item.status==="duplicate"?"Уже было":item.status==="skipped_no_url"?"Пропущено: нет ссылки":item.status==="download_error"?"Ошибка загрузки":String(item.status||"Неизвестно");
+     const title=(item.caption||("Фото "+(item.photo_id||"без ID"))).slice(0,120);
+     line.append(el("div","pd-import-history-diagnostic-title",title+" · "+label));
+     if(item.album)line.append(el("div","pd-record-date","Альбом: "+item.album));
+     if(item.reason)line.append(el("div","pd-record-date",item.reason));
+     if(item.url_field)line.append(el("div","pd-record-date","Поле ссылки: "+item.url_field));
+     if(item.available_fields&&item.available_fields.length)line.append(el("div","pd-record-date","Поля ответа: "+item.available_fields.join(", ")));
+     diagnostics.append(line);
+    });
+    entry.append(diagnostics);
    }
    historyList.append(entry);
   });
