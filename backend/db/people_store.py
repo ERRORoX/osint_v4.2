@@ -139,6 +139,8 @@ def init_people_schema() -> None:
             id INTEGER PRIMARY KEY, action TEXT NOT NULL, entity_type TEXT NOT NULL,
             entity_id INTEGER, old_value TEXT, new_value TEXT, created_at TEXT DEFAULT ''
         );
+        CREATE INDEX IF NOT EXISTS idx_person_audit_log_entity
+            ON person_audit_log(entity_type, entity_id, created_at DESC, id DESC);
         CREATE TABLE IF NOT EXISTS person_search_presets (
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, search TEXT DEFAULT '',
             sort TEXT DEFAULT 'updated', tag_id INTEGER, created_at TEXT DEFAULT ''
@@ -280,7 +282,7 @@ def get_person(person_id, investigation_id=None):
             (person_id,)
         ).fetchall()]
         person["audit_log"] = [dict(r) for r in conn.execute(
-            "SELECT * FROM person_audit_log WHERE entity_id=? ORDER BY created_at DESC, id DESC LIMIT 100",
+            "SELECT * FROM person_audit_log WHERE entity_type='person' AND entity_id=? ORDER BY created_at DESC, id DESC LIMIT 100",
             (person_id,)
         ).fetchall()]
         person["relationships"] = [dict(r) for r in conn.execute(
@@ -462,6 +464,10 @@ def delete_person(person_id, investigation_id=None):
         for table in ("person_extra_phones", "person_records", "person_media", "person_tags",
                       "person_social_profiles", "person_aliases", "person_reminders"):
             conn.execute(f"DELETE FROM {table} WHERE person_id=?", (pid,))
+        conn.execute(
+            "DELETE FROM person_audit_log WHERE entity_type='person' AND entity_id=?",
+            (pid,),
+        )
         if investigation_id:
             conn.execute("DELETE FROM people WHERE id=? AND investigation_id=?", (pid, investigation_id))
         else:
