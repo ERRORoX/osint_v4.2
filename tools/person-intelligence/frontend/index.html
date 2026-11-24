@@ -30,7 +30,7 @@
     .people-search-form{display:flex;align-items:center;gap:10px;margin-top:28px;padding:8px;border:1px solid #34413b;border-radius:10px;background:#0a100d;box-shadow:0 14px 44px #0005}
     .people-search-input-wrap{position:relative;flex:1;min-width:0}
     .people-search-form input{display:block;width:100%;height:48px;padding:0 48px 0 14px;border:0;outline:0;background:transparent;color:#eff8f2;font-size:15px}
-    .people-search-form input::placeholder{color:#65716a}
+    .people-search-form input::placeholder{color:#65716a}\n    .people-search-form input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
     .people-search-clear{position:absolute;top:50%;right:7px;display:none;width:32px;height:32px;transform:translateY(-50%);border:0;border-radius:6px;background:#18241d;color:#aab9ae;font-size:21px;line-height:1;cursor:pointer}
     .people-search-clear.is-visible{display:grid;place-items:center}
     .people-search-form button[type=submit],.profile-back{flex:none;min-width:160px;min-height:48px;padding:0 18px;border:1px solid #00e58b66;border-radius:7px;background:#09251a;color:#a5ffd2;font-weight:650;cursor:pointer}
@@ -84,7 +84,7 @@
     .media-card a{display:block;margin-top:8px;color:#9fe9c0;font-size:11px;overflow-wrap:anywhere}
     .media-card p{margin:8px 0 0;color:#aab8ae;font-size:11px;overflow-wrap:anywhere}
     .people-search-footer{margin-top:42px;padding-top:14px;border-top:1px solid #1c2721;color:#58665e;font:10px ui-monospace,monospace;display:flex;justify-content:space-between;gap:12px}
-    @media(max-width:620px){.people-search-main{margin-top:46px}.people-search-title-row{align-items:flex-start;flex-direction:column}.people-search-form{gap:7px}.people-search-form button[type=submit]{min-width:128px;padding:0 10px;font-size:11px}.people-result{gap:10px;padding:12px}.people-result-open{display:none}.people-create-form{flex-direction:column}.people-create-form button{min-height:42px}.profile-grid{grid-template-columns:1fr}.profile-top{flex-direction:column}.profile-back{height:38px}.people-search-footer{flex-direction:column}}
+    @media(max-width:620px){.people-search-main{margin-top:46px}.people-search-title-row{align-items:flex-start;flex-direction:column}.people-search-form{gap:7px}.people-search-form button[type=submit]{min-width:160px;padding:0 10px;font-size:11px}.people-result{gap:10px;padding:12px}.people-result-open{display:none}.people-create-form{flex-direction:column}.people-create-form button{min-height:42px}.profile-grid{grid-template-columns:1fr}.profile-top{flex-direction:column}.profile-back{height:38px}.people-search-footer{flex-direction:column}}
   </style>
 </head>
 <body>
@@ -169,6 +169,13 @@
     function personInitials(name) {
       return String(name || "?").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase() || "?";
     }
+    function countLabel(count, one, few, many) {
+      const n=Math.abs(Number(count)||0), lastTwo=n%100, last=n%10;
+      if(lastTwo>=11&&lastTwo<=14) return n+" "+many;
+      if(last===1) return n+" "+one;
+      if(last>=2&&last<=4) return n+" "+few;
+      return n+" "+many;
+    }
     function openCreatePanel(name) {
       createPanel.hidden = false;
       createName.value = String(name || input.value || "").trim();
@@ -223,8 +230,8 @@
           }
         }
         const mediaCount=Number(person.media_count)||0, recordCount=Number(person.record_count)||0;
-        meta.append(el("span","people-result-count",mediaCount+" "+(mediaCount===1?"файл":"файлов")));
-        meta.append(el("span","people-result-count",recordCount+" "+(recordCount===1?"запись":(recordCount>=2&&recordCount<=4?"записи":"записей"))));
+        meta.append(el("span","people-result-count",countLabel(mediaCount,"файл","файла","файлов")));
+        meta.append(el("span","people-result-count",countLabel(recordCount,"запись","записи","записей")));
         main.append(meta);
         const open = el("button", "people-result-open", "Открыть профиль ↗");
         open.type = "button";
