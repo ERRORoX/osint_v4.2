@@ -12,16 +12,27 @@ export function wireVerifyInPane(pane) {
     btn.textContent = "Проверяю…";
     cards.forEach((c) => { const badge = c.querySelector("[data-verify-badge]"); if (badge) { badge.textContent = "Проверка…"; badge.title = ""; } });
     try {
-      const res = await fetch("/api/verify/links", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ urls }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.success === false) {
-        throw new Error(data.error || `Сервер вернул HTTP ${res.status}`);
+      // The backend intentionally caps each request at 150 URLs.
+      // Split large result sets into batches so every card gets a status.
+      const results = [];
+      const batchSize = 150;
+      const totalBatches = Math.ceil(urls.length / batchSize);
+      for (let offset = 0; offset < urls.length; offset += batchSize) {
+        const batch = urls.slice(offset, offset + batchSize);
+        btn.textContent = totalBatches > 1
+          ? `Проверяю ${Math.floor(offset / batchSize) + 1}/${totalBatches}…`
+          : "Проверяю…";
+        const res = await fetch("/api/verify/links", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ urls: batch }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success === false) {
+          throw new Error(data.error || `Сервер вернул HTTP ${res.status}`);
+        }
+        if (Array.isArray(data.results)) results.push(...data.results);
       }
-      const results = Array.isArray(data.results) ? data.results : [];
       const byUrl = new Map(results.map((r) => [String(r.url || ""), r]));
 
       for (const c of cards) {
