@@ -2,7 +2,7 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const form=$("phone-form"),input=$("phone-input"),submit=$("phone-submit"),status=$("phone-status");
-  const copy=$("phone-copy"),exportBtn=$("phone-export"),empty=$("phone-empty"),result=$("phone-result");
+  const copy=$("phone-copy"),exportBtn=$("phone-export"),addPersonBtn=$("phone-add-person"),empty=$("phone-empty"),result=$("phone-result");
   if(!form||!input||!submit||!status)return;
   let requestId=0,lastReport=null,sessionHistory=[];
   const setStatus=(message,state="idle")=>{status.textContent=message;status.dataset.state=state;};
@@ -18,8 +18,7 @@
       ["Часовые пояса",(metadata.time_zones||[]).join(", ")],
       ["Расширение",metadata.extension],
       ["Значащая часть номера",metadata.national_significant_number],
-      ["Источник кода страны",metadata.country_code_source],
-      ["Код типа номера",metadata.number_type_code],
+      ["Код типа номера",metadata.number_type_code&&metadata.number_type_code!=="UNKNOWN"?metadata.number_type_code:"Не определен"],
       ["Причина проверки",metadata.possible_reason],
       ["Статус плана нумерации",metadata.is_valid?"Номер соответствует известному диапазону":"Не подтверждён"],
       ["Источник данных","Локальная база libphonenumber"]
@@ -97,13 +96,13 @@
     const addDirectLink=(label,url,noteText)=>{
       const item=document.createElement("div");item.className="ph-direct-item";
       const link=document.createElement("a");link.href=url;link.textContent=label;link.target="_blank";link.rel="noopener noreferrer";
-      const note=document.createElement("small");note.textContent=noteText;
-      item.append(link,note);directLinks.append(item);
+      link.dataset.tooltip=noteText;link.setAttribute("aria-label",label+". "+noteText);
+      item.append(link);directLinks.append(item);
     };
     addDirectLink("WhatsApp ↗","https://wa.me/"+digits,"Откроет чат, если номер зарегистрирован и доступен в WhatsApp.");
     addDirectLink("Telegram ↗","tg://resolve?phone="+digits,"Попытка открыть профиль по номеру; Telegram может скрыть пользователя настройками приватности.");
     addDirectLink("imo — поиск публичных упоминаний ↗","https://www.google.com/search?q="+encodeURIComponent('"'+number+'" (site:imo.im OR site:imoapp.com)'),"У imo нет подтверждённой универсальной публичной ссылки для открытия профиля по номеру.");
-    direct.append(directTitle,directHint,directLinks);
+    direct.append(directTitle,directLinks);
     host.append(direct);
     const exact='"'+number+'"';
     const reputation=exact+' (спам OR мошенничество OR нежелательный звонок OR scam OR spam OR robocall)';
@@ -207,8 +206,13 @@
       section.append(options);
       selection.append(section);
     });
-    const actions=document.createElement("div");
-    actions.className="ph-source-actions";
+    const presets=document.createElement("div");presets.className="ph-source-presets";
+    const presetButton=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);presets.append(b);};
+    const setGroup=predicate=>{selection.querySelectorAll("input").forEach(box=>{box.checked=predicate(chosen[Number(box.dataset.sourceIndex)]);});renderSelected();};
+    presetButton("Выбрать все",()=>setGroup(()=>true));presetButton("Снять выделение",()=>setGroup(()=>false));
+    presetButton("Только соцсети",()=>setGroup(item=>/instagram|facebook|vk|tiktok|twitter|linkedin|telegram|whatsapp|imo|youtube|reddit|соцсет/i.test(item.label+" "+item.query)));
+    presetButton("Базы жалоб",()=>setGroup(item=>/жалоб|tellows|whocalls|800notes|shouldianswer|caller reviews/i.test(item.label+" "+item.query)));
+    const actions=document.createElement("div");actions.className="ph-source-actions";
     const build=document.createElement("button");
     build.type="button";
     build.className="ph-source-build";
@@ -241,7 +245,7 @@
       saveSourceSelection([]);
       renderSelected();
     });
-    host.append(controls,selection,actions,linksHost);
+    host.append(controls,presets,actions,selection,linksHost);
     renderSelected();
   };
   const persistGraph=async metadata=>{
@@ -264,12 +268,12 @@
   const renderHistory=()=>{
     const host=$("phone-history");host.replaceChildren();
     if(!sessionHistory.length){const emptyNode=document.createElement("div");emptyNode.className="ph-empty";emptyNode.style.padding="12px";emptyNode.textContent="В этой сессии проверок пока нет.";host.append(emptyNode);return;}
-    sessionHistory.slice().reverse().forEach(item=>{const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");row.className="ph-history-item";btn.type="button";btn.textContent=item.number;btn.addEventListener("click",()=>{input.value=item.input;render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;setStatus("Результат восстановлен из истории текущей сессии","success");});time.textContent=item.time;row.append(btn,time);host.append(row);});
+    sessionHistory.slice().reverse().forEach(item=>{const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");row.className="ph-history-item";btn.type="button";btn.textContent=item.number;btn.addEventListener("click",()=>{input.value=item.input;render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;setStatus("Результат восстановлен из истории текущей сессии","success");});time.textContent=item.time;row.append(btn,time);host.append(row);});
   };
   form.addEventListener("submit",async event=>{
     event.preventDefault();const phone=input.value.trim();
     if(!/^\+[0-9().\s-]{6,30}$/.test(phone)){setStatus("Введите номер в международном формате, начиная с +.","error");input.focus();return;}
-    const current=++requestId;submit.disabled=true;copy.disabled=true;exportBtn.disabled=true;lastReport=null;
+    const current=++requestId;submit.disabled=true;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;lastReport=null;
     setStatus("Проверка локальной базы нумерации…","loading");empty.style.display="block";result.classList.remove("is-visible");
     try{
       const response=await fetch("/api/tools/phone-lookup/run",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({phone,search_public:true})});
@@ -277,7 +281,7 @@
       if(!response.ok||!data.success)throw new Error(data.error||"Не удалось проверить номер.");
       if(current!==requestId)return;
       lastReport={metadata:data.metadata||{},output:data.output||"",input:phone,public_search:data.public_search||null};
-      render(lastReport);copy.disabled=false;exportBtn.disabled=false;
+      render(lastReport);copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;
       sessionHistory=sessionHistory.filter(item=>item.number!==lastReport.metadata.e164);
       sessionHistory.push({number:lastReport.metadata.e164||phone,input:phone,report:lastReport,time:new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})});
       renderHistory();setStatus("Анализ завершён · в Intelligence Center сохранено: "+(data.saved_to_intelligence||0),"success");
@@ -289,7 +293,7 @@
   copy?.addEventListener("click",async()=>{if(!lastReport)return;const m=lastReport.metadata;const text=lastReport.output||JSON.stringify(m,null,2);try{await navigator.clipboard.writeText(text);copy.textContent="Скопировано";setTimeout(()=>copy.textContent="Копировать",1400);}catch(_){setStatus("Копирование недоступно в этом браузере.","error");}});
   exportBtn?.addEventListener("click",()=>{if(!lastReport)return;const blob=new Blob([JSON.stringify({tool:"Phone Intelligence",created_at:new Date().toISOString(),...lastReport},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="phone-intelligence-"+(lastReport.metadata.e164||"report").replace(/[^+0-9a-z-]/gi,"")+".json";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);});
   document.querySelectorAll("[data-example]").forEach(btn=>btn.addEventListener("click",()=>{input.value=btn.dataset.example;input.focus();setStatus("Добавлен код страны. Дополните номер перед анализом.");}));
-  $("phone-clear")?.addEventListener("click",()=>{requestId++;input.value="";lastReport=null;copy.disabled=true;exportBtn.disabled=true;submit.disabled=false;result.classList.remove("is-visible");empty.style.display="block";empty.textContent="После анализа здесь появятся доступные характеристики номера.";setStatus("Форма очищена");input.focus();});
+  $("phone-clear")?.addEventListener("click",()=>{requestId++;input.value="";lastReport=null;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;submit.disabled=false;result.classList.remove("is-visible");empty.style.display="block";empty.textContent="После анализа здесь появятся доступные характеристики номера.";setStatus("Форма очищена");input.focus();});
   $("phone-history-clear")?.addEventListener("click",()=>{sessionHistory=[];renderHistory();setStatus("История текущей сессии очищена");});
   const personForm=$("person-search-form");
   if(personForm){
@@ -331,5 +335,15 @@
       finally{personSubmit.disabled=false;}
     });
   }
+
+  const helpModal=$("phone-help-modal"),personModal=$("phone-person-modal");
+  $("phone-help")?.addEventListener("click",()=>{if(helpModal)helpModal.hidden=false;});
+  helpModal?.querySelectorAll("[data-help-close]").forEach(button=>button.addEventListener("click",()=>helpModal.hidden=true));
+  $("phone-add-person")?.addEventListener("click",()=>{if(!lastReport)return;const m=lastReport.metadata||{};$("ph-person-number").textContent=m.e164||m.international||lastReport.input;$("ph-person-name").value="";$("ph-person-query").value="";$("ph-person-matches").textContent="Введите запрос для поиска профиля.";$("ph-person-status").textContent="";personModal.hidden=false;});
+  personModal?.querySelectorAll("[data-person-close]").forEach(button=>button.addEventListener("click",()=>personModal.hidden=true));
+  $("ph-person-create")?.addEventListener("click",async()=>{const m=lastReport?.metadata||{},name=$("ph-person-name").value.trim(),phone=m.e164||m.international||lastReport?.input;if(name.length<2){$("ph-person-status").textContent="Введите ФИО или имя не короче двух символов.";return;}const button=$("ph-person-create");button.disabled=true;$("ph-person-status").textContent="Создаём профиль…";try{const payload={full_name:name,phone,country:m.country_name||m.region_name||m.region||"",operator:m.carrier||"",identifiers:[{kind:"phone",value:phone,confidence:"unverified"}],notes:"Номер добавлен из Phone Intelligence. Технические сведения не подтверждают владельца номера."};const response=await fetch("/api/people",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)});const data=await response.json().catch(()=>({}));if(!response.ok||!data.success)throw new Error(data.error||"Не удалось создать профиль.");$("ph-person-status").textContent="Профиль создан. Номер сохранён в базе людей.";}catch(error){$("ph-person-status").textContent=error.message;}finally{button.disabled=false;}});
+  let peopleSearchTimer=0;
+  $("ph-person-query")?.addEventListener("input",event=>{clearTimeout(peopleSearchTimer);const query=event.target.value.trim(),host=$("ph-person-matches");if(query.length<2){host.textContent="Введите не менее двух символов.";return;}peopleSearchTimer=setTimeout(async()=>{host.textContent="Поиск профилей…";try{const response=await fetch("/api/people?q="+encodeURIComponent(query)+"&limit=12",{headers:{Accept:"application/json"}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Поиск недоступен.");host.replaceChildren();(data.items||[]).forEach(person=>{const button=document.createElement("button"),small=document.createElement("small");button.type="button";button.textContent=person.full_name||("Профиль #"+person.id);small.textContent="ID #"+person.id;button.append(small);button.addEventListener("click",async()=>{host.querySelectorAll("button").forEach(b=>b.disabled=true);$("ph-person-status").textContent="Прикрепляем номер…";try{const phone=lastReport?.metadata?.e164||lastReport?.metadata?.international||lastReport?.input;const saved=await fetch("/api/people/"+person.id+"/phones",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({phone,label:"Phone Intelligence"})});const result=await saved.json().catch(()=>({}));if(!saved.ok||!result.success)throw new Error(result.error||"Не удалось прикрепить номер.");$("ph-person-status").textContent="Номер прикреплён к профилю "+(person.full_name||("#"+person.id))+".";}catch(error){$("ph-person-status").textContent=error.message;}finally{host.querySelectorAll("button").forEach(b=>b.disabled=false);}});host.append(button);});if(!host.children.length)host.textContent="Профили не найдены.";}catch(error){host.textContent=error.message;}},250);});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"){if(helpModal)helpModal.hidden=true;if(personModal)personModal.hidden=true;}});
 
 })();
