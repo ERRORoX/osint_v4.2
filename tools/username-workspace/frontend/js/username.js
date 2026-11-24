@@ -339,6 +339,7 @@ function formatUnifiedResults(data) {
     else lines.push(JSON.stringify(result, null, 2));
     lines.push("");
   });
+  (data.local_errors || []).forEach((message) => lines.push("Предупреждение: " + message));
   const peopleRows = data.local_people?.results || [];
   if (peopleRows.length) {
     lines.push("===== ЛОКАЛЬНАЯ БАЗА ЛЮДЕЙ (АКТИВНОЕ РАССЛЕДОВАНИЕ) =====");
