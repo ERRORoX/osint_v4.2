@@ -20,6 +20,14 @@ export function initPanel(container) {
       <button type="submit" class="btn btn-primary btn-save">Сохранить</button>
     </form>
     <div id="settings-message" class="settings-message" role="status"></div>
+    <section class="settings-key-row" id="okru-connection-panel" style="margin-top:24px">
+      <h3>Подключение Одноклассников (OK.ru)</h3>
+      <p class="description">Проверяет сохранённые Public Key, Access Token и Session Secret Key через официальный метод users.getCurrentUser. Секретные значения не показываются.</p>
+      <div class="key-input-wrap" style="gap:10px;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" id="btn-test-okru">Проверить подключение OK.ru</button>
+      </div>
+      <div id="okru-connection-status" class="settings-message" role="status" aria-live="polite"></div>
+    </section>
     <section class="settings-key-row" id="tool-dependencies-panel" style="margin-top:24px">
       <h3>Инструменты и зависимости</h3>
       <p class="description">Проверяет инструменты, устанавливает Python-пакеты в окружение панели, а системные программы — через пакетный менеджер вашей ОС (Kali/Debian, Fedora, Arch и другие). Для системной установки откроется системное окно подтверждения прав администратора.</p>
@@ -56,6 +64,37 @@ export function initPanel(container) {
   const listEl = container.querySelector("#settings-keys-list");
   const form = container.querySelector("#form-settings-keys");
   const messageEl = container.querySelector("#settings-message");
+  const okruTestBtn = container.querySelector("#btn-test-okru");
+  const okruStatus = container.querySelector("#okru-connection-status");
+  okruTestBtn.addEventListener("click", async () => {
+    okruTestBtn.disabled = true;
+    okruTestBtn.textContent = "Проверяем…";
+    okruStatus.style.display = "block";
+    okruStatus.className = "settings-message";
+    okruStatus.textContent = "Отправляем тестовый запрос в официальный API OK.ru…";
+    try {
+      const response = await fetch(`${API}/okru/test-connection`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" },
+        body: "{}",
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.error || "Проверка подключения не пройдена.");
+      const account = data.account || {};
+      okruStatus.textContent = "Подключение работает." +
+        (account.name ? ` Аккаунт: ${account.name}.` : "") +
+        (account.uid ? ` UID: ${account.uid}.` : "");
+      okruStatus.className = "settings-message success";
+    } catch (err) {
+      okruStatus.textContent = "Не удалось подключиться: " + err.message;
+      okruStatus.className = "settings-message error";
+    } finally {
+      okruTestBtn.disabled = false;
+      okruTestBtn.textContent = "Проверить подключение OK.ru";
+    }
+  });
+
   const toolCheckBtn = container.querySelector("#btn-check-tools");
   const toolCheckStatus = container.querySelector("#tool-dependencies-status");
   const toolCheckResults = container.querySelector("#tool-dependencies-results");
