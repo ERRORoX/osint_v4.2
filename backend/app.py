@@ -3537,9 +3537,9 @@ def api_people_social_import(person_id):
         "duplicate": duplicate_social and duplicate_record and not imported_fields,
         "duplicates": {"social_profile": duplicate_social, "profile_record": duplicate_record},
         "media": {
-            "photos": "not_imported",
-            "videos": "not_imported",
-            "note": "Медиаимпорт подключается отдельным этапом после проверки прав PHOTO_CONTENT и VIDEO_CONTENT.",
+            "photos": "available_on_demand",
+            "videos": "not_supported_by_rest_api",
+            "note": "Фотографии импортируются отдельной кнопкой из доступных альбомов OK.ru; чтение видео профиля стандартным REST API не подтверждено.",
         },
         "message": "Доступные сведения OK.ru добавлены в карточку человека. Существующие данные не перезаписаны.",
     }), 200
