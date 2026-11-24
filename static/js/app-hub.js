@@ -1110,7 +1110,7 @@ async function graphWire(){
   datasetSelect.replaceChildren();
   investigationItems.forEach(item=>{
    const option=document.createElement("option");option.value=item.id;
-   const label=String(item.name||"").trim();option.textContent=(label&&!/^\d+$/.test(label)?label:"Расследование #"+item.id)+" ("+item.node_count+" объектов)";
+   const label=String(item.name||"").trim();option.textContent=(label&&!/^\d+(?:\s*[-–—]\s*\d+\s*объект.*)?$/i.test(label)?label:"Расследование #"+item.id)+" ("+item.node_count+" объектов)";
    datasetSelect.append(option);
   });
   datasetSelect.value=activeInvestigationId||"";
