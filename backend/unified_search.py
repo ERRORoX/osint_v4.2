@@ -24,7 +24,7 @@ _EMAIL_RE = re.compile(
     r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
 )
 _USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{2,64}$")
-_DOMAIN_RE = re.compile(r"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$")
+_DOMAIN_RE = re.compile(r"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$")
 _URL_RE = re.compile(r"https?://[^\s<>'\"\]]+", re.I)
 _USERNAME_MODULES = ("sherlock", "maigret", "social-analyzer", "blackbird")
 
