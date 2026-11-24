@@ -147,6 +147,7 @@ def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
                 "snippet": str(item.get("snippet") or ""),
                 "source": str(item.get("source") or source),
                 "confidence": "low",
+                "observed_at": str(item.get("retrieved_at") or ""),
                 "note": str(item.get("confidence_reason") or "Публичное совпадение не подтверждает владельца номера."),
             } for item in public.get("results", []) if isinstance(item, dict))
         if source == "public-person-search":
@@ -158,6 +159,7 @@ def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
                 "snippet": str(item.get("snippet") or ""),
                 "source": str(item.get("source") or source),
                 "confidence": "low",
+                "observed_at": str(item.get("retrieved_at") or ""),
                 "note": "Совпадение по имени; личность не подтверждена.",
             } for item in person_search.get("results", []) if isinstance(item, dict))
         for item in candidates:
@@ -174,7 +176,7 @@ def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
     local_matches = local_archive.get("results") if isinstance(local_archive, dict) else []
     local_people_matches = local_people.get("results") if isinstance(local_people, dict) else []
     return {
-        "success": completed > 0 or bool(findings) or bool(local_matches),
+        "success": completed > 0 or bool(findings) or bool(local_matches) or bool(local_people_matches),
         "type": kind,
         "query": clean,
         "modules": results,
@@ -190,6 +192,7 @@ def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
         "findings": findings[:500],
         "local_archive": local_archive,
         "local_people": local_people,
+        "local_errors": local_bundle.get("errors", []) if isinstance(local_bundle, dict) else [],
         "notice": (
             "Результаты относятся к публичным источникам. Совпадение по имени или username "
             "не доказывает, что найденные страницы принадлежат одному человеку."
