@@ -3488,7 +3488,7 @@ def api_people_social_import(person_id):
 
     with get_db() as conn:
         person = conn.execute(
-            "SELECT id, full_name, city, country, avatar FROM people WHERE id=? AND investigation_id=?",
+            "SELECT id, full_name, birth_date, age, city, country, avatar FROM people WHERE id=? AND investigation_id=?",
             (person_id, active_id),
         ).fetchone()
         if not person:
@@ -3585,7 +3585,7 @@ def api_people_social_import(person_id):
         if not str(person["country"] or "").strip() and country:
             updates["country"] = country
         birthday = str(profile.get("birthday") or "").strip()
-        if not str(person.get("birth_date") or "").strip() and birthday:
+        if not str(person["birth_date"] or "").strip() and birthday:
             # OK.ru обычно отдаёт дату как DD.MM.YYYY; поддерживаем также ISO.
             parsed_birthday = None
             for date_format in ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y"):
@@ -3597,7 +3597,7 @@ def api_people_social_import(person_id):
             if parsed_birthday and parsed_birthday.year >= 1900:
                 updates["birth_date"] = parsed_birthday.isoformat()
         api_age = profile.get("age")
-        if not person.get("age") and str(api_age or "").isdigit():
+        if not person["age"] and str(api_age or "").isdigit():
             numeric_age = int(api_age)
             if 0 <= numeric_age <= 120:
                 updates["age"] = numeric_age
