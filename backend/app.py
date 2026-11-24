@@ -34,6 +34,7 @@ _PEOPLE_DATABASE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "people-dat
 _INTELLIGENCE_CENTER_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "intelligence-center", "frontend")
 _DOMAIN_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "domain-workspace", "frontend")
 _USERNAME_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "username-workspace", "frontend")
+_UNIFIED_SEARCH_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "unified-search", "frontend")
 _AI_AGENT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ai-agent", "frontend")
 _HISTORY_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "history", "frontend")
 _GOOGLE_OSINT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "google-osint", "frontend")
@@ -217,6 +218,18 @@ def username_workspace_module_page():
 def username_workspace_module_assets(filename):
     """Serve static assets owned by the Username Workspace module."""
     return send_from_directory(_USERNAME_WORKSPACE_FRONTEND_DIR, filename)
+
+
+@app.route("/modules/unified-search/", methods=["GET"])
+def unified_search_module_page():
+    """Serve the standalone Unified Search frontend."""
+    return send_from_directory(_UNIFIED_SEARCH_FRONTEND_DIR, "index.html")
+
+
+@app.route("/modules/unified-search/<path:filename>", methods=["GET"])
+def unified_search_module_assets(filename):
+    """Serve static assets owned by the Unified Search module."""
+    return send_from_directory(_UNIFIED_SEARCH_FRONTEND_DIR, filename)
 
 
 @app.route("/modules/ai-agent/", methods=["GET"])
