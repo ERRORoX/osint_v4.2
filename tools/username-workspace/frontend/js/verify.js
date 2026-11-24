@@ -18,6 +18,9 @@ export function wireVerifyInPane(pane) {
         body: JSON.stringify({ urls }),
       });
       const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        throw new Error(data.error || `Сервер вернул HTTP ${res.status}`);
+      }
       const results = Array.isArray(data.results) ? data.results : [];
       const byUrl = new Map(results.map((r) => [String(r.url || ""), r]));
 
@@ -53,6 +56,15 @@ export function wireVerifyInPane(pane) {
       }
     } catch (e) {
       console.warn("[username] verify failed", e);
+      cards.forEach((card) => {
+        const badge = card.querySelector("[data-verify-badge]");
+        if (!badge) return;
+        badge.textContent = "Ошибка проверки";
+        badge.classList.remove("is-ok", "is-bad");
+        badge.classList.add("is-warn");
+        badge.title = e?.message || "Не удалось проверить ссылку.";
+      });
+      btn.title = e?.message || "Не удалось проверить ссылки.";
     } finally {
       btn.disabled = false;
       btn.textContent = "Проверить найденные";
