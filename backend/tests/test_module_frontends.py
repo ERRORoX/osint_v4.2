@@ -424,6 +424,20 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn("Не найден", verify)
 
 
+    def test_username_search_verification_and_export_regressions(self):
+        script = (ROOT / "tools" / "username-workspace" / "frontend" / "js" / "username.js").read_text(encoding="utf-8")
+        verify = (ROOT / "tools" / "username-workspace" / "frontend" / "js" / "verify.js").read_text(encoding="utf-8")
+        backend = (ROOT / "backend" / "app.py").read_text(encoding="utf-8")
+        blackbird = (ROOT / "tools" / "blackbird" / "backend" / "tool.py").read_text(encoding="utf-8")
+        self.assertIn("badge?.textContent?.trim()", script)
+        self.assertIn("!card.querySelector('a.result-url[href]')", script)
+        self.assertIn("const batchSize = 150", verify)
+        self.assertIn("!res.ok || data.success === false", verify)
+        self.assertIn("allow_redirects=False", backend)
+        self.assertIn('"blocked_redirect"', backend)
+        self.assertIn("urljoin", backend)
+        self.assertNotIn('"pip", "check"', blackbird)
+
     def test_phone_intelligence_has_structured_metadata_and_report_controls(self):
         page = (ROOT / "tools" / "phone-lookup" / "frontend" / "index.html").read_text(encoding="utf-8")
         script = (ROOT / "tools" / "phone-lookup" / "frontend" / "page.js").read_text(encoding="utf-8")
