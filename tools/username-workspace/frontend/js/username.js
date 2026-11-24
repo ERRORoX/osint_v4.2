@@ -327,6 +327,7 @@ function formatUnifiedResults(data) {
     "Модулей завершено: " + (data.summary?.modules_completed ?? 0) + " из " + (data.summary?.modules_total ?? 0),
     "Уникальных публичных ссылок: " + (data.summary?.unique_public_urls ?? 0),
     "Уникальных доменов: " + (data.summary?.unique_domains ?? 0),
+    "Совпадений в локальной базе людей: " + (data.summary?.local_people_matches ?? 0),
     "Совпадений в локальном архиве: " + (data.summary?.local_archive_matches ?? 0),
     ""
   ];
@@ -338,6 +339,17 @@ function formatUnifiedResults(data) {
     else lines.push(JSON.stringify(result, null, 2));
     lines.push("");
   });
+  const peopleRows = data.local_people?.results || [];
+  if (peopleRows.length) {
+    lines.push("===== ЛОКАЛЬНАЯ БАЗА ЛЮДЕЙ (АКТИВНОЕ РАССЛЕДОВАНИЕ) =====");
+    peopleRows.forEach((person, index) => {
+      lines.push((index + 1) + ". " + (person.full_name || "Без имени") + " · ID " + person.id);
+      ["birth_date", "age", "city", "country", "phone", "email"].forEach((key) => {
+        if (person[key]) lines.push(key + ": " + person[key]);
+      });
+      lines.push("");
+    });
+  }
   const localRows = data.local_archive?.results || [];
   if (localRows.length) {
     lines.push("===== ЛОКАЛЬНАЯ БАЗА =====");
@@ -356,6 +368,7 @@ function formatUnifiedResults(data) {
       if (item.source) lines.push("Источник: " + item.source);
       if (item.snippet) lines.push(item.snippet);
       if (item.note) lines.push("Оценка: " + item.note);
+      if (item.observed_at) lines.push("Получено: " + item.observed_at);
       lines.push("");
     });
   }
