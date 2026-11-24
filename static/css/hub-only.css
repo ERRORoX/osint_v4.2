@@ -1487,3 +1487,5 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .project-info-modal section>button{float:right;border:0;background:none;color:#a9bfd8;font-size:22px;cursor:pointer}
 .project-info-modal section h2{margin:8px 0;font-size:18px}.project-info-modal section p{color:#8ea7c6;font-size:12px;line-height:1.6}
 .activity-symbol{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border:1px solid rgba(75,140,210,.2);border-radius:8px;background:rgba(17,57,96,.3);color:#91c9ff;font-size:13px}
+
+.hub-card-locale{margin-left:auto;color:#648bb8;font-size:7px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
