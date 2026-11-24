@@ -3363,13 +3363,18 @@ def _okru_profile_from_url(profile_url):
         raise ValueError("Ссылка содержит недопустимые данные авторизации.")
     normalized_url = parsed.geturl()
 
-    resolved = _okru_signed_request("url.getInfo", {"url": normalized_url})
-    if not isinstance(resolved, dict):
-        raise RuntimeError("OK.ru не смог определить объект по этой ссылке.")
-    object_type = str(resolved.get("type") or "").upper()
-    if object_type not in ("USER", "PROFILE", "USER_PROFILE"):
-        raise ValueError("Эта ссылка ведёт не на личный профиль пользователя OK.ru.")
-    uid = str(resolved.get("objectIdStr") or resolved.get("objectId") or "").strip()
+    # Для стандартной ссылки ok.ru/profile/<UID> ID уже содержится в URL.
+    # Не заставляем API повторно разрешать такую ссылку через url.getInfo.
+    path_match = re.search(r"/profile/(\d{5,24})(?:/|$)", parsed.path, re.IGNORECASE)
+    uid = path_match.group(1) if path_match else ""
+    if not uid:
+        resolved = _okru_signed_request("url.getInfo", {"url": normalized_url})
+        if not isinstance(resolved, dict):
+            raise RuntimeError("OK.ru не смог определить объект по этой ссылке.")
+        object_type = str(resolved.get("type") or "").upper()
+        if object_type not in ("USER", "PROFILE", "USER_PROFILE"):
+            raise ValueError("Эта ссылка ведёт не на личный профиль пользователя OK.ru.")
+        uid = str(resolved.get("objectIdStr") or resolved.get("objectId") or "").strip()
     if not re.fullmatch(r"[0-9]{5,24}", uid):
         raise RuntimeError("OK.ru не вернул корректный идентификатор профиля.")
 
@@ -3624,27 +3629,51 @@ def api_people_social_import_photos(person_id):
         if not person:
             return jsonify({"success": False, "error": "Карточка человека не найдена."}), 404
         profiles = conn.execute(
-            """SELECT raw, url FROM person_social_profiles
-               WHERE person_id=? AND lower(platform) IN ('одноклассники','ok.ru','ok')
+            """SELECT id, raw, url, extra, title FROM person_social_profiles
+               WHERE person_id=? AND (
+                   lower(platform) IN ('одноклассники','ok.ru','ok')
+                   OR lower(platform) LIKE '%однокласс%'
+               )
                ORDER BY id DESC""",
             (person_id,),
         ).fetchall()
     uid = ""
     profile_url = ""
+    selected_social_id = None
+    resolver_error = ""
     for item in profiles:
-        try:
-            raw = json.loads(item["raw"] or "{}")
-        except (TypeError, ValueError):
-            raw = {}
-        if isinstance(raw, dict) and raw.get("uid"):
-            uid = str(raw["uid"]).strip()
+        raw_text = str(item["raw"] or "").strip()
+        extra_text = str(item["extra"] or "").strip()
+        for candidate in (raw_text, extra_text):
+            try:
+                parsed_data = json.loads(candidate) if candidate else {}
+            except (TypeError, ValueError):
+                parsed_data = {}
+            if isinstance(parsed_data, dict):
+                possible_uid = str(parsed_data.get("uid") or "").strip()
+                if re.fullmatch(r"[0-9]{5,24}", possible_uid):
+                    uid = possible_uid
+                    selected_social_id = item["id"]
+                    break
+            # Старые записи могли содержать UID обычным текстом.
+            match = re.search(r"(?:uid|user(?:_id)?|id)\s*[:=#-]?\s*(\d{5,24})", candidate, re.I)
+            if match and not uid:
+                uid = match.group(1)
+                selected_social_id = item["id"]
         if not profile_url:
             profile_url = str(item["url"] or "").strip()
+            selected_social_id = selected_social_id or item["id"]
+        if not uid:
+            for candidate in (str(item["url"] or ""), raw_text, extra_text):
+                match = re.search(r"https?://(?:www\.)?(?:ok\.ru|odnoklassniki\.ru)/profile/(\d{5,24})", candidate, re.I)
+                if match:
+                    uid = match.group(1)
+                    selected_social_id = item["id"]
+                    break
         if re.fullmatch(r"[0-9]{5,24}", uid):
             break
 
-    # Старые социальные ссылки могли быть добавлены вручную без импорта.
-    # В таком случае получаем UID по уже сохранённой ссылке через официальный API.
+    # Если UID ещё не известен, разрешаем короткую ссылку через официальный API.
     if not re.fullmatch(r"[0-9]{5,24}", uid) and profile_url:
         try:
             imported_profile = _okru_profile_from_url(profile_url)
@@ -3653,20 +3682,37 @@ def api_people_social_import_photos(person_id):
                 with get_db() as conn:
                     conn.execute(
                         """UPDATE person_social_profiles
-                           SET raw=?, extra=CASE WHEN COALESCE(extra,'')='' THEN ? ELSE extra END
-                           WHERE person_id=? AND lower(platform) IN ('одноклассники','ok.ru','ok')
-                             AND url=?""",
+                           SET raw=?, extra=?
+                           WHERE id=? AND person_id=?""",
                         (
                             json.dumps(imported_profile, ensure_ascii=False),
                             json.dumps({"uid": uid}, ensure_ascii=False),
-                            person_id, profile_url,
+                            selected_social_id, person_id,
                         ),
                     )
-        except (ValueError, RuntimeError, requests.RequestException):
-            uid = ""
+        except (ValueError, RuntimeError, requests.RequestException) as exc:
+            resolver_error = str(exc)
 
     if not re.fullmatch(r"[0-9]{5,24}", uid):
-        return jsonify({"success": False, "error": "Не удалось определить UID по сохранённой ссылке OK.ru. Откройте профиль и проверьте, что ссылка доступна."}), 400
+        message = "Не удалось определить UID по сохранённой ссылке OK.ru."
+        if resolver_error:
+            message += " Ответ API: " + resolver_error
+        elif not profile_url:
+            message += " В карточке не заполнено поле ссылки на профиль."
+        else:
+            message += " Поддерживается ссылка вида https://ok.ru/profile/123456789."
+        return jsonify({"success": False, "error": message}), 400
+
+    # Проверяем UID через users.getInfo до запроса альбомов.
+    try:
+        verified = _okru_signed_request("users.getInfo", {
+            "uids": uid, "fields": "uid,name,url_profile", "emptyPictures": "true",
+        })
+        verified_items = verified if isinstance(verified, list) else ([verified] if isinstance(verified, dict) else [])
+        if not any(isinstance(item, dict) and str(item.get("uid") or "") == uid for item in verified_items):
+            return jsonify({"success": False, "error": "OK.ru не подтвердил UID профиля " + uid + "."}), 502
+    except (ValueError, RuntimeError, requests.RequestException) as exc:
+        return jsonify({"success": False, "error": "Не удалось проверить UID через OK.ru: " + str(exc)}), 502
 
     try:
         album_response = _okru_signed_request("photos.getAlbums", {
