@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "id": "username-workspace",
-  "name": "Username Workspace",
+  "name": "Поиск Username",
   "version": "1.0.0",
   "category": "identity",
-  "description": "Единая рабочая область поиска публичных профилей по username через несколько OSINT-инструментов.",
+  "description": "Поиск публичных профилей по username через Sherlock, Maigret, Blackbird и Social Analyzer.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
