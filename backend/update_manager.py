@@ -49,7 +49,7 @@ def _latest_commit() -> str:
         response = requests.get(
             "{}/repos/{}/{}/commits/{}".format(GITHUB_API, OWNER, REPOSITORY, BRANCH),
             headers={"Accept": "application/vnd.github+json", "User-Agent": "OSINT-Panel-Updater"},
-            timeout=(4, 8),
+            timeout=(3, 5),
         )
         response.raise_for_status()
         sha = response.json().get("sha")
@@ -63,7 +63,7 @@ def _latest_commit() -> str:
     try:
         result = subprocess.run(
             ["git", "-c", "http.version=HTTP/1.1", "ls-remote", repository_url, "refs/heads/" + BRANCH],
-            check=True, capture_output=True, text=True, timeout=12,
+            check=True, capture_output=True, text=True, timeout=8,
         )
         for line in result.stdout.splitlines():
             fields = line.strip().split()
@@ -136,7 +136,7 @@ def check_update() -> dict:
                     GITHUB_API, OWNER, REPOSITORY, current, BRANCH
                 ),
                 headers={"Accept": "application/vnd.github+json", "User-Agent": "OSINT-Panel-Updater"},
-                timeout=(4, 8),
+                timeout=(3, 5),
             )
             comparison.raise_for_status()
             payload = comparison.json()
@@ -174,7 +174,7 @@ def check_update() -> dict:
             comparison = requests.get(
                 "{}/repos/{}/{}/compare/{}...{}".format(GITHUB_API, OWNER, REPOSITORY, current, latest),
                 headers={"Accept": "application/vnd.github+json", "User-Agent": "OSINT-Panel-Updater"},
-                timeout=(4, 8),
+                timeout=(3, 5),
             )
             comparison.raise_for_status()
             payload = comparison.json()
