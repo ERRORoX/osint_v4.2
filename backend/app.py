@@ -2069,6 +2069,44 @@ def api_people_reminder_item(reminder_id):
     return jsonify({"success": True})
 
 
+@app.route("/api/people/<int:person_id>/confidence/<kind>/<int:item_id>", methods=["PATCH"])
+def api_people_confidence_item(person_id, kind, item_id):
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 400
+    if kind not in ("identifier", "source", "relationship"):
+        return jsonify({"error": "Неизвестный тип элемента."}), 400
+    payload = request.get_json(silent=True) or {}
+    confidence = str(payload.get("confidence") or "").strip().lower()
+    if confidence not in ("confirmed", "probable", "unverified"):
+        return jsonify({"error": "Недопустимый статус уверенности."}), 400
+    source_url = str(payload.get("source_url") or "").strip()[:1500]
+    if confidence == "confirmed" and not source_url:
+        return jsonify({"error": "Для подтверждённого статуса укажите источник или основание."}), 400
+    if source_url and not re.match(r"^https?://", source_url, re.I):
+        return jsonify({"error": "Ссылка должна начинаться с http:// или https://."}), 400
+    table = {"identifier": "person_identifiers", "source": "person_sources",
+             "relationship": "person_relationships"}[kind]
+    with get_db() as conn:
+        if kind == "relationship":
+            row = conn.execute(
+                "SELECT id FROM person_relationships WHERE id=? AND investigation_id=? AND (person_id=? OR related_person_id=?)",
+                (item_id, active_id, person_id, person_id)).fetchone()
+        elif kind == "source":
+            row = conn.execute(
+                "SELECT id FROM person_sources WHERE id=? AND person_id=? AND investigation_id=?",
+                (item_id, person_id, active_id)).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT i.id FROM person_identifiers i JOIN people p ON p.id=i.person_id WHERE i.id=? AND i.person_id=? AND p.investigation_id=?",
+                (item_id, person_id, active_id)).fetchone()
+        if not row:
+            return jsonify({"error": "Элемент не найден в текущем профиле или расследовании."}), 404
+        conn.execute(f"UPDATE {table} SET confidence=?, source_url=? WHERE id=?",
+                     (confidence, source_url, item_id))
+    return jsonify({"success": True, "confidence": confidence})
+
+
 @app.route("/api/people/relationships/<int:relationship_id>", methods=["PATCH", "DELETE"])
 def api_people_relationship_item(relationship_id):
     active_id = list_investigations().get("active_id")
@@ -2087,8 +2125,16 @@ def api_people_relationship_item(relationship_id):
         notes = str(payload.get("notes") or "").strip()[:2000]
         if not relation:
             return jsonify({"error": "Укажите тип связи."}), 400
-        conn.execute("UPDATE person_relationships SET relationship_type=?, notes=? WHERE id=?",
-                     (relation, notes, relationship_id))
+        confidence = str(payload.get("confidence") or "unverified").strip().lower()
+        if confidence not in ("confirmed", "probable", "unverified"):
+            return jsonify({"error": "Недопустимый статус уверенности."}), 400
+        source_url = str(payload.get("source_url") or "").strip()[:1500]
+        if confidence == "confirmed" and not source_url:
+            return jsonify({"error": "Для подтверждённого статуса укажите источник или основание."}), 400
+        if source_url and not re.match(r"^https?://", source_url, re.I):
+            return jsonify({"error": "Ссылка должна начинаться с http:// или https://."}), 400
+        conn.execute("UPDATE person_relationships SET relationship_type=?, notes=?, confidence=?, source_url=? WHERE id=?",
+                     (relation, notes, confidence, source_url, relationship_id))
     return jsonify({"success": True})
 
 
