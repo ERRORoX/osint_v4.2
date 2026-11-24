@@ -21,26 +21,47 @@
     .people-search-heading strong span{color:var(--people-accent)}
     .people-search-heading small{display:block;margin-top:4px;color:#7d8983;font:10px/1.4 ui-monospace,monospace;letter-spacing:.04em}
     .people-search-main{width:min(1040px,calc(100% - 32px));margin:clamp(42px,8vh,90px) auto 60px}
+    .people-search-title-row{display:flex;align-items:center;justify-content:space-between;gap:18px}
     .people-search-title{margin:0 0 10px;font-size:clamp(25px,4vw,38px);font-weight:650;letter-spacing:-.04em}
     .people-search-title span{color:var(--people-accent)}
+    .people-create-open{flex:none;min-height:38px;padding:0 13px;border:1px solid #00e58b55;border-radius:7px;background:#0b2118;color:#a5ffd2;font-size:12px;font-weight:650;cursor:pointer}
+    .people-create-open:hover{border-color:var(--people-accent);background:#103021}
     .people-search-subtitle{max-width:680px;margin:0;color:#899690;font-size:13px;line-height:1.7}
-    .people-search-form{display:flex;gap:10px;margin-top:28px;padding:8px;border:1px solid #34413b;border-radius:10px;background:#0a100d;box-shadow:0 14px 44px #0005}
-    .people-search-form input{flex:1;min-width:0;height:48px;padding:0 14px;border:0;outline:0;background:transparent;color:#eff8f2;font-size:15px}
+    .people-search-form{display:flex;align-items:center;gap:10px;margin-top:28px;padding:8px;border:1px solid #34413b;border-radius:10px;background:#0a100d;box-shadow:0 14px 44px #0005}
+    .people-search-input-wrap{position:relative;flex:1;min-width:0}
+    .people-search-form input{display:block;width:100%;height:48px;padding:0 48px 0 14px;border:0;outline:0;background:transparent;color:#eff8f2;font-size:15px}
     .people-search-form input::placeholder{color:#65716a}
-    .people-search-form button,.profile-back{min-width:130px;padding:0 18px;border:1px solid #00e58b66;border-radius:7px;background:#09251a;color:#a5ffd2;font-weight:650;cursor:pointer}
-    .people-search-form button:hover,.profile-back:hover{background:#0d3826}
+    .people-search-clear{position:absolute;top:50%;right:7px;display:none;width:32px;height:32px;transform:translateY(-50%);border:0;border-radius:6px;background:#18241d;color:#aab9ae;font-size:21px;line-height:1;cursor:pointer}
+    .people-search-clear.is-visible{display:grid;place-items:center}
+    .people-search-form button[type=submit],.profile-back{flex:none;min-width:160px;min-height:48px;padding:0 18px;border:1px solid #00e58b66;border-radius:7px;background:#09251a;color:#a5ffd2;font-weight:650;cursor:pointer}
+    .people-search-form button[type=submit]:hover,.profile-back:hover{background:#0d3826}
     .people-search-form button:disabled{opacity:.55;cursor:wait}
-    .people-search-hint{margin:10px 2px 0;color:#68766e;font-size:11px}
-    .people-search-status{min-height:25px;margin:22px 0 10px;color:#91a097;font-size:12px}
+    .people-search-status{margin:18px 0 10px;color:#91a097;font-size:12px}
+    .people-search-status:empty{display:none}
     .people-search-results{display:grid;gap:9px}
-    .people-result{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:16px 18px;border:1px solid #26332c;border-radius:9px;background:#0a100d;transition:border-color .15s,background .15s}
-    .people-result:hover{border-color:#38634d;background:#0c1510}
-    .people-result-main{min-width:0}
+    .people-result{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid #26332c;border-radius:9px;background:#0a100d;transition:border-color .15s,background .15s;cursor:pointer;outline:none}
+    .people-result:hover,.people-result:focus-visible{border-color:#38634d;background:#0c1510}
+    .people-result-avatar{width:48px;height:48px;flex:none;display:grid;place-items:center;overflow:hidden;border:1px solid #31453a;border-radius:50%;background:#10251a;color:#a5ffd2;font-size:15px;font-weight:700}
+    .people-result-avatar img{width:100%;height:100%;object-fit:cover}
+    .people-result-main{flex:1;min-width:0}
     .people-result-name{display:block;color:#e8f3ec;font-size:14px;font-weight:650;overflow-wrap:anywhere}
-    .people-result-meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:7px;color:#829188;font-size:11px}
+    .people-result-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:7px;color:#829188;font-size:11px}
+    .people-result-location{color:#9aa99f}
+    .people-result-dot{color:#52645a}
+    .people-result-count{padding:3px 7px;border:1px solid #2b4034;border-radius:5px;background:#101c15;color:#a8c6b2;font-size:10px;white-space:nowrap}
     .people-result-open{flex:none;padding:8px 11px;border:1px solid #30443a;border-radius:6px;background:transparent;color:#9fe9c0;text-decoration:none;font-size:11px;cursor:pointer}
     .people-result-open:hover{border-color:var(--people-accent)}
-    .people-empty{padding:26px 18px;border:1px dashed #2b3931;border-radius:9px;color:#819087;text-align:center;font-size:12px;line-height:1.7}
+    .people-empty{padding:24px 18px;border:1px solid #26332c;border-radius:9px;background:#0a100d;color:#9aa99f;text-align:center;font-size:12px;line-height:1.7}
+    .people-empty p{margin:0 0 13px}
+    .people-empty-create{min-height:36px;padding:0 13px;border:1px solid #00e58b66;border-radius:6px;background:#09251a;color:#a5ffd2;font-size:12px;font-weight:650;cursor:pointer}
+    .people-create-panel{margin-top:18px;padding:16px;border:1px solid #2b4034;border-radius:9px;background:#0a100d}
+    .people-create-panel[hidden]{display:none}
+    .people-create-panel h2{margin:0 0 12px;font-size:14px}
+    .people-create-form{display:flex;gap:9px}
+    .people-create-form input{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid #304238;border-radius:6px;outline:none;background:#070d09;color:#e8f3ec}
+    .people-create-form button{min-height:40px;padding:0 13px;border:1px solid #00e58b66;border-radius:6px;background:#09251a;color:#a5ffd2;cursor:pointer}
+    .people-create-form button[type=button]{border-color:#354139;background:#111914;color:#b4c0b8}
+    .people-create-error{margin:9px 0 0;color:#ff9b9b;font-size:11px}
     .person-profile{margin-top:28px;padding:22px;border:1px solid #29372f;border-radius:12px;background:#0a100d}
     .profile-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}
     .profile-kicker{color:#7e9185;font:10px ui-monospace,monospace;letter-spacing:.1em}
@@ -63,7 +84,7 @@
     .media-card a{display:block;margin-top:8px;color:#9fe9c0;font-size:11px;overflow-wrap:anywhere}
     .media-card p{margin:8px 0 0;color:#aab8ae;font-size:11px;overflow-wrap:anywhere}
     .people-search-footer{margin-top:42px;padding-top:14px;border-top:1px solid #1c2721;color:#58665e;font:10px ui-monospace,monospace;display:flex;justify-content:space-between;gap:12px}
-    @media(max-width:620px){.people-search-main{margin-top:46px}.people-search-form{flex-direction:column}.people-search-form button{height:44px}.people-result{align-items:flex-start;flex-direction:column}.profile-grid{grid-template-columns:1fr}.profile-top{flex-direction:column}.profile-back{height:38px}.people-search-footer{flex-direction:column}}
+    @media(max-width:620px){.people-search-main{margin-top:46px}.people-search-title-row{align-items:flex-start;flex-direction:column}.people-search-form{gap:7px}.people-search-form button[type=submit]{min-width:128px;padding:0 10px;font-size:11px}.people-result{gap:10px;padding:12px}.people-result-open{display:none}.people-create-form{flex-direction:column}.people-create-form button{min-height:42px}.profile-grid{grid-template-columns:1fr}.profile-top{flex-direction:column}.profile-back{height:38px}.people-search-footer{flex-direction:column}}
   </style>
 </head>
 <body>
@@ -73,16 +94,28 @@
   </header>
 
   <main class="people-search-main">
-    <h1 class="people-search-title">Поиск <span>человека</span></h1>
+    <div class="people-search-title-row">
+      <h1 class="people-search-title">Поиск <span>человека</span></h1>
+      <button type="button" class="people-create-open" id="people-create-open">+ Создать профиль</button>
+    </div>
     <p class="people-search-subtitle">Введите полное ФИО или любое одно слово: имя, фамилию либо отчество. Поиск проверит каждую часть отдельно, независимо от порядка слов.</p>
     <form class="people-search-form" id="people-search-form">
-      <input id="people-search-query" type="search" maxlength="160" autocomplete="off" placeholder="Пример: Иванов Иван Иванович" aria-label="Имя, фамилия или отчество" required>
+      <div class="people-search-input-wrap">
+        <input id="people-search-query" type="search" maxlength="160" autocomplete="off" placeholder="Пример: Иванов Иван Иванович" aria-label="Имя, фамилия или отчество">
+        <button type="button" class="people-search-clear" id="people-search-clear" aria-label="Очистить поиск">×</button>
+      </div>
       <button type="submit" id="people-search-submit">Найти человека</button>
     </form>
-    <p class="people-search-hint">Можно указать только имя, фамилию, отчество, часть ФИО или полное ФИО.</p>
-    <div class="people-search-status" id="people-search-status" role="status" aria-live="polite">Введите данные для поиска в базе.</div>
-    <section class="people-search-results" id="people-search-results" aria-label="Результаты поиска">
-      <div class="people-empty">Результаты поиска появятся здесь.</div>
+    <div class="people-search-status" id="people-search-status" role="status" aria-live="polite"></div>
+    <section class="people-search-results" id="people-search-results" aria-label="Результаты поиска"></section>
+    <section class="people-create-panel" id="people-create-panel" hidden>
+      <h2>Создать профиль</h2>
+      <form class="people-create-form" id="people-create-form">
+        <input id="people-create-name" type="text" maxlength="180" placeholder="Имя и фамилия или полное ФИО" aria-label="Имя профиля" required>
+        <button type="submit" id="people-create-submit">Создать профиль</button>
+        <button type="button" id="people-create-cancel">Отмена</button>
+      </form>
+      <p class="people-create-error" id="people-create-error" hidden></p>
     </section>
     <section id="person-profile" class="person-profile" hidden aria-live="polite"></section>
     <footer class="people-search-footer"><span>OSINT PANEL / PEOPLE INTELLIGENCE</span><span>ЛОКАЛЬНАЯ БАЗА ДАННЫХ</span></footer>
@@ -97,6 +130,14 @@
     const status = document.getElementById("people-search-status");
     const results = document.getElementById("people-search-results");
     const profile = document.getElementById("person-profile");
+    const clearButton = document.getElementById("people-search-clear");
+    const createOpen = document.getElementById("people-create-open");
+    const createPanel = document.getElementById("people-create-panel");
+    const createForm = document.getElementById("people-create-form");
+    const createName = document.getElementById("people-create-name");
+    const createSubmit = document.getElementById("people-create-submit");
+    const createCancel = document.getElementById("people-create-cancel");
+    const createError = document.getElementById("people-create-error");
 
     function el(tag, className, value) {
       const node = document.createElement(tag);
@@ -125,38 +166,76 @@
       if (!response.ok) throw new Error(data.error || "Ошибка запроса");
       return data;
     }
-    function renderPeople(items) {
+    function personInitials(name) {
+      return String(name || "?").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase() || "?";
+    }
+    function openCreatePanel(name) {
+      createPanel.hidden = false;
+      createName.value = String(name || input.value || "").trim();
+      createError.hidden = true;
+      createError.textContent = "";
+      createName.focus();
+      createPanel.scrollIntoView({behavior:"smooth",block:"nearest"});
+    }
+    function renderPeople(items, query) {
       results.replaceChildren();
       profile.hidden = true;
       profile.replaceChildren();
       if (!items.length) {
-        results.append(el("div", "people-empty", "Совпадений не найдено. Попробуйте другое имя, фамилию или отчество."));
+        const empty = el("div", "people-empty");
+        empty.append(el("p","","Совпадений не найдено. Попробуйте изменить запрос или создайте новый профиль."));
+        const create = el("button","people-empty-create","Создать профиль с этим именем");
+        create.type = "button";
+        create.addEventListener("click",()=>openCreatePanel(query));
+        empty.append(create);
+        results.append(empty);
         return;
       }
       items.forEach(person => {
         const card = el("article", "people-result");
+        card.tabIndex = 0;
+        card.setAttribute("role","link");
+        card.setAttribute("aria-label","Открыть профиль: "+(person.full_name || "Имя не указано"));
+        card.addEventListener("click",()=>openProfile(person.id));
+        card.addEventListener("keydown",event=>{
+          if(event.key==="Enter"||event.key===" "){event.preventDefault();openProfile(person.id);}
+        });
+        const avatar = el("div","people-result-avatar");
+        const initials = el("span","",personInitials(person.full_name));
+        avatar.append(initials);
+        if(person.avatar){
+          const image=document.createElement("img");
+          image.src=String(person.avatar);
+          image.alt="";
+          image.loading="lazy";
+          avatar.replaceChildren(image);
+          image.addEventListener("error",()=>{image.remove();avatar.append(initials);},{once:true});
+        }
         const main = el("div", "people-result-main");
         main.append(el("strong", "people-result-name", person.full_name || "Имя не указано"));
         const meta = el("div", "people-result-meta");
-        [person.city, person.region, person.country].filter(Boolean).forEach(value => meta.append(el("span", "", value)));
-        meta.append(el("span", "", "Файлов: " + (person.media_count || 0)));
-        meta.append(el("span", "", "Записей: " + (person.record_count || 0)));
+        const location = [person.country,person.city,person.region].filter(Boolean);
+        if(location.length){
+          meta.append(el("span","people-result-location",location[0]));
+          if(location.length>1){
+            meta.append(el("span","people-result-dot","•"));
+            meta.append(el("span","people-result-location",location.slice(1).join(", ")));
+          }
+        }
+        const mediaCount=Number(person.media_count)||0, recordCount=Number(person.record_count)||0;
+        meta.append(el("span","people-result-count",mediaCount+" "+(mediaCount===1?"файл":"файлов")));
+        meta.append(el("span","people-result-count",recordCount+" "+(recordCount===1?"запись":(recordCount>=2&&recordCount<=4?"записи":"записей"))));
         main.append(meta);
         const open = el("button", "people-result-open", "Открыть профиль ↗");
         open.type = "button";
-        open.addEventListener("click", () => openProfile(person.id));
-        card.append(main, open);
+        open.addEventListener("click",event=>{event.stopPropagation();openProfile(person.id);});
+        card.append(avatar,main,open);
         results.append(card);
       });
     }
     async function searchPeople(query) {
-      const terms = [...new Set([query, ...query.split(/\s+/)].filter(Boolean))];
-      const responses = await Promise.all(terms.map(term =>
-        requestJson("/api/people?q=" + encodeURIComponent(term) + "&limit=100")
-      ));
-      const unique = new Map();
-      responses.forEach(data => (Array.isArray(data.items) ? data.items : []).forEach(person => unique.set(String(person.id), person)));
-      return [...unique.values()];
+      const data = await requestJson("/api/people?q=" + encodeURIComponent(query) + "&limit=100");
+      return Array.isArray(data.items) ? data.items : [];
     }
     async function openProfile(personId) {
       if (!personId) return;
@@ -206,25 +285,91 @@
       section(profile,"Напоминания",p.reminders||[],x=>el("div","profile-item",[x.title,x.reminder_date,x.reminder_time].filter(Boolean).join(" · ")));
     }
 
-    form.addEventListener("submit", async event => {
-      event.preventDefault();
-      const query = input.value.trim().replace(/\s+/g," ");
-      if (!query) return;
+    let debounceTimer = null;
+    let searchSequence = 0;
+    async function runSearch(rawQuery) {
+      const query = String(rawQuery || "").trim().replace(/\s+/g," ");
+      const sequence = ++searchSequence;
+      if(query.length < 2){
+        results.replaceChildren();
+        status.textContent = "";
+        profile.hidden = true;
+        return;
+      }
       button.disabled = true;
       button.textContent = "Поиск…";
-      status.textContent = "Ищу совпадения по каждому слову в базе данных…";
+      status.textContent = "Ищу совпадения в базе данных…";
       results.replaceChildren(el("div","people-empty","Выполняется поиск…"));
       profile.hidden = true;
       try {
         const people = await searchPeople(query);
-        renderPeople(people);
+        if(sequence !== searchSequence) return;
+        renderPeople(people,query);
         status.textContent = "Найдено профилей: " + people.length;
       } catch (error) {
+        if(sequence !== searchSequence) return;
         results.replaceChildren(el("div","people-empty",error.message||"Ошибка поиска"));
         status.textContent = "Не удалось выполнить поиск. Проверьте активное расследование и подключение к базе.";
       } finally {
-        button.disabled = false;
-        button.textContent = "Найти человека";
+        if(sequence === searchSequence){
+          button.disabled = false;
+          button.textContent = "Найти человека";
+        }
+      }
+    }
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      clearTimeout(debounceTimer);
+      runSearch(input.value);
+    });
+    input.addEventListener("input",()=>{
+      const value=input.value.trim();
+      clearButton.classList.toggle("is-visible",Boolean(value));
+      createPanel.hidden=true;
+      clearTimeout(debounceTimer);
+      if(value.length<2){
+        searchSequence++;
+        results.replaceChildren();
+        status.textContent="";
+        button.disabled=false;
+        button.textContent="Найти человека";
+        return;
+      }
+      debounceTimer=setTimeout(()=>runSearch(value),300);
+    });
+    clearButton.addEventListener("click",()=>{
+      input.value="";
+      clearButton.classList.remove("is-visible");
+      searchSequence++;
+      results.replaceChildren();
+      status.textContent="";
+      profile.hidden=true;
+      createPanel.hidden=true;
+      button.disabled=false;
+      button.textContent="Найти человека";
+      input.focus();
+    });
+    createOpen.addEventListener("click",()=>openCreatePanel(input.value));
+    createCancel.addEventListener("click",()=>{createPanel.hidden=true;createError.hidden=true;});
+    createForm.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const fullName=createName.value.trim().replace(/\s+/g," ");
+      if(fullName.length<2){createError.textContent="Введите имя не короче двух символов.";createError.hidden=false;return;}
+      createSubmit.disabled=true;
+      createSubmit.textContent="Создание…";
+      createError.hidden=true;
+      try{
+        const response=await fetch("/api/people",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({full_name:fullName})});
+        const data=await response.json();
+        if(!response.ok) throw new Error(data.error||"Не удалось создать профиль.");
+        if(!data.person||!data.person.id) throw new Error("Профиль создан, но сервер не вернул его идентификатор.");
+        window.location.href="/modules/people-database/profile/?id="+encodeURIComponent(data.person.id);
+      }catch(error){
+        createError.textContent=error.message||"Ошибка создания профиля.";
+        createError.hidden=false;
+      }finally{
+        createSubmit.disabled=false;
+        createSubmit.textContent="Создать профиль";
       }
     });
   })();
