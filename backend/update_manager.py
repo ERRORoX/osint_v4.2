@@ -129,6 +129,7 @@ def check_update() -> dict:
 
         latest = ""
         behind = 0
+        compare_status = ""
         try:
             comparison = requests.get(
                 "{}/repos/{}/{}/compare/{}...{}".format(
@@ -139,12 +140,9 @@ def check_update() -> dict:
             )
             comparison.raise_for_status()
             payload = comparison.json()
+            compare_status = str(payload.get("status") or "")
             latest = str((payload.get("head_commit") or {}).get("sha") or "")
-            if payload.get("status") == "ahead":
-                behind = max(1, int(payload.get("ahead_by") or 0))
-            elif payload.get("status") == "identical":
-                behind = 0
-            else:
+            if compare_status in ("ahead", "diverged"):
                 behind = max(1, int(payload.get("ahead_by") or 0))
         except (requests.RequestException, ValueError, TypeError, KeyError):
             latest = ""
@@ -154,7 +152,10 @@ def check_update() -> dict:
             latest = _latest_commit()
             behind = 1 if current != latest else 0
 
-        available = current != latest
+        available = (
+            compare_status in ("ahead", "diverged")
+            if compare_status else current != latest
+        )
         if available and behind < 1:
             behind = 1
         return {
