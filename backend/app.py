@@ -3545,6 +3545,204 @@ def api_people_social_import(person_id):
     }), 200
 
 
+def _okru_photo_download(photo_url):
+    """Скачивает только изображения с официальных CDN-доменов OK.ru."""
+    current = str(photo_url or "").strip()
+    allowed_suffixes = (".okcdn.ru", ".mycdn.me", ".ok.ru")
+    for _ in range(4):
+        parsed = urlparse(current)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme != "https" or not any(host == suffix.lstrip(".") or host.endswith(suffix) for suffix in allowed_suffixes):
+            raise ValueError("OK.ru вернул ссылку на изображение с неподдерживаемого домена.")
+        response = requests.get(
+            current, timeout=20, stream=True, allow_redirects=False,
+            headers={"User-Agent": "OSINT-Panel/OK.ru-media-import"},
+        )
+        if response.is_redirect or response.is_permanent_redirect:
+            location = response.headers.get("Location")
+            response.close()
+            if not location:
+                raise ValueError("CDN OK.ru вернул некорректное перенаправление.")
+            from urllib.parse import urljoin
+            current = urljoin(current, location)
+            continue
+        response.raise_for_status()
+        content_type = (response.headers.get("Content-Type") or "").split(";", 1)[0].lower()
+        extensions = {
+            "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp",
+            "image/gif": ".gif", "image/bmp": ".bmp",
+        }
+        extension = extensions.get(content_type)
+        if not extension:
+            response.close()
+            raise ValueError("Сервер OK.ru вернул неподдерживаемый формат изображения.")
+        chunks, total = [], 0
+        try:
+            for chunk in response.iter_content(64 * 1024):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > 15 * 1024 * 1024:
+                    raise ValueError("Изображение превышает лимит 15 МБ.")
+                chunks.append(chunk)
+        finally:
+            response.close()
+        return b"".join(chunks), extension
+    raise ValueError("Слишком много перенаправлений при загрузке изображения.")
+
+
+@app.route("/api/people/<int:person_id>/social/import-photos", methods=["POST"])
+def api_people_social_import_photos(person_id):
+    """Импортирует доступные фотоальбомы OK.ru в локальную галерею карточки."""
+    if not _local_update_request():
+        return jsonify({"success": False, "error": "Доступ разрешён только с этого компьютера."}), 403
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"success": False, "error": "Нет активного расследования."}), 400
+    with get_db() as conn:
+        person = conn.execute(
+            "SELECT id FROM people WHERE id=? AND investigation_id=?",
+            (person_id, active_id),
+        ).fetchone()
+        if not person:
+            return jsonify({"success": False, "error": "Карточка человека не найдена."}), 404
+        profiles = conn.execute(
+            """SELECT raw, url FROM person_social_profiles
+               WHERE person_id=? AND lower(platform) IN ('одноклассники','ok.ru','ok')
+               ORDER BY id DESC""",
+            (person_id,),
+        ).fetchall()
+    uid = ""
+    for item in profiles:
+        try:
+            raw = json.loads(item["raw"] or "{}")
+        except (TypeError, ValueError):
+            raw = {}
+        if isinstance(raw, dict) and raw.get("uid"):
+            uid = str(raw["uid"]).strip()
+            break
+    if not re.fullmatch(r"[0-9]{5,24}", uid):
+        return jsonify({"success": False, "error": "Сначала импортируйте ссылку на профиль OK.ru."}), 400
+
+    try:
+        album_response = _okru_signed_request("photos.getAlbums", {
+            "fid": uid, "count": "50", "detectTotalCount": "false",
+        })
+        if isinstance(album_response, dict):
+            albums = album_response.get("albums") or album_response.get("items") or []
+        elif isinstance(album_response, list):
+            albums = album_response
+        else:
+            albums = []
+        if isinstance(albums, dict):
+            albums = albums.get("album") or albums.get("items") or []
+        if not isinstance(albums, list):
+            albums = []
+
+        photo_items = []
+        # Личный альбом + до 20 доступных альбомов. Общий лимит одного запуска — 100 фото.
+        album_targets = [{"aid": "", "title": "Личные фотографии"}]
+        for album in albums[:20]:
+            if not isinstance(album, dict):
+                continue
+            aid = str(album.get("aid") or album.get("id") or "").strip()
+            if aid:
+                album_targets.append({"aid": aid, "title": str(album.get("title") or album.get("name") or "Альбом")[:120]})
+        seen_photo_ids = set()
+        for album in album_targets:
+            if len(photo_items) >= 100:
+                break
+            params = {"fid": uid, "count": str(min(100, 100 - len(photo_items))), "detectTotalCount": "false", "mark_as_read": "false"}
+            if album["aid"]:
+                params["aid"] = album["aid"]
+            result = _okru_signed_request("photos.getPhotos", params)
+            if isinstance(result, dict):
+                photos = result.get("photos") or result.get("items") or []
+            elif isinstance(result, list):
+                photos = result
+            else:
+                photos = []
+            if isinstance(photos, dict):
+                photos = photos.get("photo") or photos.get("items") or []
+            if not isinstance(photos, list):
+                continue
+            for photo in photos:
+                if not isinstance(photo, dict):
+                    continue
+                photo_id = str(photo.get("fid") or photo.get("id") or "").strip()
+                if not photo_id or photo_id in seen_photo_ids:
+                    continue
+                seen_photo_ids.add(photo_id)
+                photo_items.append({
+                    "id": photo_id,
+                    "url": photo.get("standard_url") or photo.get("pic_640") or photo.get("pic_320") or photo.get("preview_url") or photo.get("url"),
+                    "caption": str(photo.get("caption") or album["title"])[:500],
+                })
+                if len(photo_items) >= 100:
+                    break
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except requests.Timeout:
+        return jsonify({"success": False, "error": "OK.ru или CDN не ответил вовремя. Повторите сканирование."}), 504
+    except requests.RequestException:
+        return jsonify({"success": False, "error": "Не удалось получить фотографии из OK.ru."}), 502
+    except RuntimeError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 502
+
+    imported, duplicates, skipped, errors = 0, 0, 0, []
+    for photo in photo_items:
+        source_key = "ok.ru:photo:" + photo["id"]
+        with get_db() as conn:
+            exists = conn.execute(
+                "SELECT id FROM person_media WHERE person_id=? AND source_key=? LIMIT 1",
+                (person_id, source_key),
+            ).fetchone()
+        if exists:
+            duplicates += 1
+            continue
+        photo_url = str(photo.get("url") or "").strip()
+        if not photo_url:
+            skipped += 1
+            continue
+        try:
+            content, extension = _okru_photo_download(photo_url)
+            attachment = save_attachment_bytes(
+                content, "okru_" + re.sub(r"[^0-9A-Za-z_-]", "_", photo["id"]) + extension,
+                investigation_id=active_id, source_tool="okru-people-import",
+            )
+            with get_db() as conn:
+                exists = conn.execute(
+                    "SELECT id FROM person_media WHERE person_id=? AND source_key=? LIMIT 1",
+                    (person_id, source_key),
+                ).fetchone()
+                if exists:
+                    duplicates += 1
+                    continue
+                conn.execute(
+                    """INSERT INTO person_media
+                       (person_id, attachment_id, media_type, original_name, caption, created_at, source_key)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        person_id, attachment["id"], attachment.get("media_type") or "image",
+                        attachment["original_name"], photo["caption"],
+                        datetime.now(timezone.utc).isoformat(timespec="seconds"), source_key,
+                    ),
+                )
+            imported += 1
+        except Exception as exc:
+            errors.append({"photo_id": photo["id"], "error": str(exc)[:180]})
+            if len(errors) >= 10:
+                break
+
+    return jsonify({
+        "success": True, "uid": uid, "scanned": len(photo_items),
+        "imported": imported, "duplicates": duplicates, "skipped": skipped,
+        "errors": errors,
+        "message": f"Сканирование завершено: добавлено {imported}, уже было {duplicates}, пропущено {skipped}.",
+        "limit": 100,
+    }), 200
+
+
 @app.route("/api/okru/test-connection", methods=["POST"])
 def api_okru_test_connection():
     """Проверяет сохранённую сессию OK.ru через официальный REST API."""
