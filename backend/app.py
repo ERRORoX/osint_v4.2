@@ -3588,6 +3588,34 @@ def api_people_social_import(person_id):
     }), 200
 
 
+def _okru_extract_photo_url(photo):
+    """Извлекает URL изображения из известных полей ответа OK.ru, включая вложенные размеры."""
+    preferred = (
+        "standard_url", "preview_url", "pic_full", "pic_max", "pic_5",
+        "pic_4", "pic_3", "pic_2", "pic_1", "pic_640", "pic_320",
+        "url",
+    )
+    queue = [photo]
+    visited = set()
+    while queue:
+        current = queue.pop(0)
+        if isinstance(current, dict):
+            identity = id(current)
+            if identity in visited:
+                continue
+            visited.add(identity)
+            for key in preferred:
+                value = current.get(key)
+                if isinstance(value, str) and value.strip().startswith(("https://", "http://")):
+                    return value.strip(), key
+            for value in current.values():
+                if isinstance(value, (dict, list)):
+                    queue.append(value)
+        elif isinstance(current, list):
+            queue.extend(value for value in current if isinstance(value, (dict, list)))
+    return "", ""
+
+
 def _okru_photo_download(photo_url):
     """Скачивает только изображения с официальных CDN-доменов OK.ru."""
     current = str(photo_url or "").strip()
@@ -3788,10 +3816,14 @@ def api_people_social_import_photos(person_id):
                 if not photo_id or photo_id in seen_photo_ids:
                     continue
                 seen_photo_ids.add(photo_id)
+                photo_url, url_field = _okru_extract_photo_url(photo)
                 photo_items.append({
                     "id": photo_id,
-                    "url": photo.get("standard_url") or photo.get("pic_640") or photo.get("pic_320") or photo.get("preview_url") or photo.get("url"),
+                    "url": photo_url,
+                    "url_field": url_field,
                     "caption": str(photo.get("caption") or album["title"])[:500],
+                    "album": album["title"],
+                    "available_fields": sorted(str(key) for key in photo.keys())[:40],
                 })
                 if len(photo_items) >= 100:
                     break
@@ -3805,8 +3837,15 @@ def api_people_social_import_photos(person_id):
         return jsonify({"success": False, "error": str(exc)}), 502
 
     imported, duplicates, skipped, errors = 0, 0, 0, []
+    diagnostics = []
     for photo in photo_items:
         source_key = "ok.ru:photo:" + photo["id"]
+        diagnostic = {
+            "photo_id": photo["id"],
+            "caption": photo.get("caption") or "",
+            "album": photo.get("album") or "",
+            "available_fields": photo.get("available_fields") or [],
+        }
         with get_db() as conn:
             exists = conn.execute(
                 "SELECT id FROM person_media WHERE person_id=? AND source_key=? LIMIT 1",
@@ -3814,11 +3853,19 @@ def api_people_social_import_photos(person_id):
             ).fetchone()
         if exists:
             duplicates += 1
+            diagnostic.update({"status": "duplicate", "reason": "Это фото уже есть в карточке."})
+            diagnostics.append(diagnostic)
             continue
         photo_url = str(photo.get("url") or "").strip()
         if not photo_url:
             skipped += 1
+            diagnostic.update({
+                "status": "skipped_no_url",
+                "reason": "В ответе OK.ru не найден URL изображения в известных полях.",
+            })
+            diagnostics.append(diagnostic)
             continue
+        diagnostic["url_field"] = photo.get("url_field") or ""
         try:
             content, extension = _okru_photo_download(photo_url)
             attachment = save_attachment_bytes(
@@ -3832,6 +3879,8 @@ def api_people_social_import_photos(person_id):
                 ).fetchone()
                 if exists:
                     duplicates += 1
+                    diagnostic.update({"status": "duplicate", "reason": "Фото уже было сохранено параллельным импортом."})
+                    diagnostics.append(diagnostic)
                     continue
                 conn.execute(
                     """INSERT INTO person_media
@@ -3844,10 +3893,11 @@ def api_people_social_import_photos(person_id):
                     ),
                 )
             imported += 1
+            diagnostic.update({"status": "saved", "reason": "Файл сохранён.", "url_field": photo.get("url_field") or ""})
         except Exception as exc:
             errors.append({"photo_id": photo["id"], "error": str(exc)[:180]})
-            if len(errors) >= 10:
-                break
+            diagnostic.update({"status": "download_error", "reason": str(exc)[:180]})
+        diagnostics.append(diagnostic)
 
     history_details = {
         "uid": uid,
@@ -3856,6 +3906,7 @@ def api_people_social_import_photos(person_id):
         "duplicates": duplicates,
         "skipped": skipped,
         "errors": errors,
+        "diagnostics": diagnostics[:100],
         "limit": 100,
     }
     with get_db() as conn:
@@ -3865,7 +3916,7 @@ def api_people_social_import_photos(person_id):
                VALUES (?, 'Одноклассники', 'photos', ?, ?, ?, ?)""",
             (
                 person_id,
-                "partial" if errors else "success",
+                "partial" if errors or skipped else ("duplicate" if duplicates and not imported else "success"),
                 f"Фотографии: найдено {len(photo_items)}, добавлено {imported}, повторов {duplicates}, пропущено {skipped}, ошибок {len(errors)}",
                 json.dumps(history_details, ensure_ascii=False),
                 datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -3876,7 +3927,8 @@ def api_people_social_import_photos(person_id):
         "success": True, "uid": uid, "scanned": len(photo_items),
         "imported": imported, "duplicates": duplicates, "skipped": skipped,
         "errors": errors,
-        "message": f"Сканирование завершено: добавлено {imported}, уже было {duplicates}, пропущено {skipped}.",
+        "diagnostics": diagnostics[:100],
+        "message": f"Сканирование завершено: добавлено {imported}, уже было {duplicates}, пропущено {skipped}, ошибок {len(errors)}.",
         "limit": 100,
     }), 200
 
