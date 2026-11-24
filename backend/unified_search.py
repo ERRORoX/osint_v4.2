@@ -85,7 +85,7 @@ def _search_crtsh(domain: str) -> dict[str, Any]:
     ordered = sorted(names)[:300]
     return {
         "success": True,
-        "output": "crt.sh — найдено уникальных имён: " + str(len(ordered)) + "\\n" + "\\n".join(ordered),
+        "output": "crt.sh — найдено уникальных имён: " + str(len(ordered)) + "\n" + "\n".join(ordered),
         "results": ordered,
     }
 
@@ -120,7 +120,7 @@ def _search_wayback(domain: str) -> dict[str, Any]:
     lines = ["Wayback Machine — сохранённых URL: " + str(len(rows))]
     for row in rows[:100]:
         lines.append(row["timestamp"] + "  " + row["url"])
-    return {"success": True, "output": "\\n".join(lines), "results": rows}
+    return {"success": True, "output": "\n".join(lines), "results": rows}
 
 
 def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
