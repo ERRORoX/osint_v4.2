@@ -3397,11 +3397,16 @@ def _okru_profile_from_url(profile_url):
     if not re.fullmatch(r"[0-9]{5,24}", uid):
         raise RuntimeError("OK.ru не вернул корректный идентификатор профиля.")
 
+    # Запрашиваем расширенный набор полей, документированных OK.ru.
+    # API сам исключает сведения, которые недоступны из-за приватности или прав приложения.
     fields = ",".join((
         "uid", "name", "first_name", "last_name", "gender", "birthday", "age",
-        "location", "pic_2", "pic_3", "pic_4", "pic_5", "url_profile",
-        "bio", "current_status", "registered_date", "followers_count",
-        "friends_count", "total_photos_count", "online", "last_online",
+        "location", "city_of_birth", "location_of_birth", "locale",
+        "pic_2", "pic_3", "pic_4", "pic_5", "pic_full", "pic_max",
+        "pic1024x768", "pic640x480", "url_profile", "bio", "current_status",
+        "current_status_date", "followers_count", "friends_count",
+        "common_friends_count", "online", "last_online", "last_online_ms",
+        "modified_ms", "has_daily_photo", "premium",
     ))
     result = _okru_signed_request("users.getInfo", {
         "uids": uid,
@@ -3415,9 +3420,12 @@ def _okru_profile_from_url(profile_url):
 
     allowed = (
         "uid", "name", "first_name", "last_name", "gender", "birthday", "age",
-        "location", "pic_2", "pic_3", "pic_4", "pic_5", "url_profile",
-        "bio", "current_status", "registered_date", "followers_count",
-        "friends_count", "total_photos_count", "online", "last_online",
+        "location", "city_of_birth", "location_of_birth", "locale",
+        "pic_2", "pic_3", "pic_4", "pic_5", "pic_full", "pic_max",
+        "pic1024x768", "pic640x480", "url_profile", "bio", "current_status",
+        "current_status_date", "followers_count", "friends_count",
+        "common_friends_count", "online", "last_online", "last_online_ms",
+        "modified_ms", "has_daily_photo", "premium",
     )
     clean = {key: profile[key] for key in allowed if profile.get(key) not in (None, "")}
     clean["uid"] = str(clean.get("uid") or uid)
