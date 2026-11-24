@@ -491,21 +491,21 @@ function render(p){
    return {platform:"Telegram",title,url,extra:"",raw};
   }
   const rules=[
-   ["Instagram",/(?:https?:\\/\\/)?(?:www\\.)?instagram\\.com\\/([a-z0-9._]+)/i],
-   ["VK",/(?:https?:\\/\\/)?(?:www\\.)?(?:vk\\.com|vkontakte\\.ru)\\/([a-z0-9_.]+)/i],
-   ["Facebook",/(?:https?:\\/\\/)?(?:www\\.)?facebook\\.com\\/([a-z0-9.]+)/i],
-   ["TikTok",/(?:https?:\\/\\/)?(?:www\\.)?tiktok\\.com\\/@?([a-z0-9._]+)/i],
-   ["YouTube",/(?:https?:\\/\\/)?(?:www\\.)?(?:youtube\\.com\\/(?:@|channel\\/|user\\/)|youtu\\.be\\/)([a-z0-9_-]+)/i],
-   ["X",/(?:https?:\\/\\/)?(?:www\\.)?(?:x\\.com|twitter\\.com)\\/([a-z0-9_]+)/i],
-   ["Одноклассники",/(?:https?:\\/\\/)?(?:www\\.)?ok\\.ru\\/([a-z0-9._]+)/i]
+   ["Instagram",/(?:https?:\/\/)?(?:www\.)?instagram\.com\/([a-z0-9._]+)/i],
+   ["VK",/(?:https?:\/\/)?(?:www\.)?(?:vk\.com|vkontakte\.ru)\/([a-z0-9_.]+)/i],
+   ["Facebook",/(?:https?:\/\/)?(?:www\.)?facebook\.com\/([a-z0-9.]+)/i],
+   ["TikTok",/(?:https?:\/\/)?(?:www\.)?tiktok\.com\/@?([a-z0-9._]+)/i],
+   ["YouTube",/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:@|channel\/|user\/)|youtu\.be\/)([a-z0-9_-]+)/i],
+   ["X",/(?:https?:\/\/)?(?:www\.)?(?:x\.com|twitter\.com)\/([a-z0-9_]+)/i],
+   ["Одноклассники",/(?:https?:\/\/)?(?:www\.)?ok\.ru\/([a-z0-9._]+)/i]
   ];
-  for(const [platform,re] of rules){const m=raw.match(re);if(m){let u=m[0];if(!/^https?:\\/\\//i.test(u))u="https://"+u;return {platform,title:m[1],url:u,extra:"",raw}}}
+  for(const [platform,re] of rules){const m=raw.match(re);if(m){let u=m[0];if(!/^https?:\/\//i.test(u))u="https://"+u;return {platform,title:m[1],url:u,extra:"",raw}}}
   if(/social_profile|social profile|социальн|профиль в сети/i.test(category)){
-   const urlMatch=raw.match(/https?:\\/\\/[^\\s<>"']+/i),url=urlMatch?urlMatch[0]:"";
-   const prefix=raw.match(/^([^:：]{2,40})\\s*[:：]/),host=url?new URL(url).hostname.replace(/^www\\./i,""):"";
-   const known={"ok.ru":"Одноклассники","www.ok.ru":"Одноклассники","vk.com":"VK","instagram.com":"Instagram","facebook.com":"Facebook","tiktok.com":"TikTok","youtube.com":"YouTube","x.com":"X","twitter.com":"X","linkedin.com":"LinkedIn","snapchat.com":"Snapchat","reddit.com":"Reddit","pinterest.com":"Pinterest","threads.net":"Threads","discord.com":"Discord","t.me":"Telegram"};
-   const platform=(host&&known[host])|| (prefix?prefix[1].trim():"") || host || "Социальная сеть";
-   const title=url?(url.replace(/^https?:\\/\\//i,"").split(/[/?#]/)[0]||platform):raw.replace(/^.*?[:：]\\s*/,"").trim();
+   const urlMatch=raw.match(/https?:\/\/[^\s<>"']+/i),url=urlMatch?urlMatch[0]:"";
+   const prefix=raw.match(/^([^:：]{2,40})\s*[:：]/),host=url?new URL(url).hostname.replace(/^www\./i,""):"";
+   const known={"ok.ru":"Одноклассники","vk.com":"VK","instagram.com":"Instagram","facebook.com":"Facebook","tiktok.com":"TikTok","youtube.com":"YouTube","x.com":"X","twitter.com":"X","linkedin.com":"LinkedIn","snapchat.com":"Snapchat","reddit.com":"Reddit","pinterest.com":"Pinterest","threads.net":"Threads","discord.com":"Discord","t.me":"Telegram"};
+   const platform=(host&&known[host])||(prefix?prefix[1].trim():"")||host||"Социальная сеть";
+   const title=url?(url.replace(/^https?:\/\//i,"").split(/[/?#]/)[0]||platform):raw.replace(/^.*?[:：]\s*/,"").trim();
    if(url||prefix)return {platform,title,url,extra:"",raw};
   }
   return null;
