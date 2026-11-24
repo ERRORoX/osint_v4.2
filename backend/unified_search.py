@@ -144,18 +144,19 @@ def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
                 seen_urls.add(url)
                 findings.append(item)
 
-    completed = sum(1 for value in results.values() if value.get("success"))
+    external_results = {key: value for key, value in results.items() if key != "local-archive"}
+    completed = sum(1 for value in external_results.values() if value.get("success"))
     local_archive = results.get("local-archive") or {}
     local_matches = local_archive.get("results") if isinstance(local_archive, dict) else []
     return {
-        "success": completed > 0 or bool(findings),
+        "success": completed > 0 or bool(findings) or bool(local_matches),
         "type": kind,
         "query": clean,
         "modules": results,
         "summary": {
-            "modules_total": len(results),
+            "modules_total": len(external_results),
             "modules_completed": completed,
-            "modules_failed": len(results) - completed,
+            "modules_failed": len(external_results) - completed,
             "unique_public_urls": len(findings),
             "unique_domains": len({item.get("domain") for item in findings if item.get("domain")}),
             "local_archive_matches": len(local_matches or []),
