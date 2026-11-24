@@ -298,6 +298,105 @@ function wireUsernameResultControls() {
 }
 let searchInProgress = false;
 
+async function runUnifiedSearch(query) {
+  const response = await fetch("/api/osint/unified-search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ query })
+  });
+  let data = await response.json().catch(() => ({}));
+  if (response.status === 403 && data.requires_authorization) {
+    const accepted = window.confirm("Проверяется email или номер телефона. Подтвердите, что это ваши данные или у вас есть разрешение на проверку. Продолжить?");
+    if (!accepted) return null;
+    const retry = await fetch("/api/osint/unified-search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ query, authorized: true })
+    });
+    data = await retry.json().catch(() => ({}));
+    if (!retry.ok) throw new Error(data.error || "Не удалось выполнить поиск.");
+  } else if (!response.ok) {
+    throw new Error(data.error || "Не удалось выполнить поиск.");
+  }
+  return data;
+}
+
+function formatUnifiedResults(data) {
+  const lines = [
+    "Тип запроса: " + data.type,
+    "Модулей завершено: " + (data.summary?.modules_completed ?? 0) + " из " + (data.summary?.modules_total ?? 0),
+    "Уникальных публичных ссылок: " + (data.summary?.unique_public_urls ?? 0),
+    "Уникальных доменов: " + (data.summary?.unique_domains ?? 0),
+    ""
+  ];
+  Object.entries(data.modules || {}).forEach(([id, result]) => {
+    lines.push("===== " + id + " =====");
+    const output = result?.output || result?.error;
+    if (output) lines.push(String(output));
+    else lines.push(JSON.stringify(result, null, 2));
+    lines.push("");
+  });
+  if (Array.isArray(data.findings) && data.findings.length) {
+    lines.push("===== ОБЪЕДИНЁННЫЕ ПУБЛИЧНЫЕ РЕЗУЛЬТАТЫ =====");
+    data.findings.forEach((item, index) => {
+      lines.push((index + 1) + ". " + (item.title || item.domain || item.url));
+      if (item.url) lines.push(item.url);
+      if (item.source) lines.push("Источник: " + item.source);
+      if (item.snippet) lines.push(item.snippet);
+      if (item.note) lines.push("Оценка: " + item.note);
+      lines.push("");
+    });
+  }
+  lines.push(data.notice || "Проверяйте каждое совпадение вручную.");
+  return lines.join("\n");
+}
+
+async function runUnified(query) {
+  await rendererReady;
+  resetTabHits();
+  showProgressPanel(false);
+  const empty = document.getElementById("emptyState");
+  const results = document.getElementById("resultsSection");
+  if (empty) empty.style.display = "none";
+  if (results) results.style.display = "block";
+  document.querySelectorAll(".tab-btn").forEach((button) => (button.className = "tab-btn"));
+  const firstTab = document.querySelector('.tab-btn[data-tab="sherlock"]');
+  if (firstTab) {
+    firstTab.classList.add("active-cyan");
+    firstTab.childNodes.forEach((node) => { if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) node.textContent = " Единый поиск "; });
+  }
+  document.querySelectorAll(".tab-content").forEach((tab) => tab.classList.remove("visible"));
+  document.getElementById("tab-sherlock")?.classList.add("visible");
+  setTabLoading("sherlock", "Единый поиск");
+  const status = document.getElementById("usernameGraphStatus");
+  if (status) { status.textContent = "Выполняется единый поиск по подходящим источникам…"; status.dataset.state = "running"; }
+
+  const started = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const data = await runUnifiedSearch(query);
+  if (!data) {
+    renderTabCard("sherlock", "Единый поиск", "Поиск отменён.", false);
+    if (status) { status.textContent = "Поиск отменён пользователем."; status.dataset.state = "warning"; }
+    return;
+  }
+  const output = formatUnifiedResults(data);
+  renderTabCard("sherlock", "Единый поиск · " + data.type, output, Boolean(data.success));
+  setTabHit("sherlock", { unique_hosts: data.summary?.unique_domains || 0 });
+  const elapsed = ((typeof performance !== "undefined" ? performance.now() : Date.now()) - started) / 1000;
+  setSummary({
+    uniqueUrls: data.summary?.unique_public_urls || 0,
+    uniqueDomains: data.summary?.unique_domains || 0,
+    scannedCount: data.summary?.modules_completed || 0,
+    selectedTotal: data.summary?.modules_total || 0,
+    wallSeconds: elapsed
+  });
+  if (status) {
+    status.textContent = data.success
+      ? "Поиск завершён. Найденные совпадения не подтверждают личность; проверяйте источники отдельно."
+      : "Подходящие модули не вернули успешных результатов. Проверьте доступность инструментов и настройки API.";
+    status.dataset.state = data.success ? "success" : "warning";
+  }
+}
+
 function wireSearch() {
   const btn = document.getElementById("searchBtn");
   const input = document.getElementById("searchInput");
@@ -312,11 +411,7 @@ function wireSearch() {
       return;
     }
 
-    if (getEnabledTools().length === 0) {
-      alert("Включите хотя бы один модуль (Sherlock, Maigret, Social Analyzer или Blackbird).");
-      return;
-    }
-
+    
     const empty = document.getElementById("emptyState");
     const results = document.getElementById("resultsSection");
     if (empty) empty.style.display = "none";
@@ -334,7 +429,7 @@ function wireSearch() {
     const graphStatus = document.getElementById("usernameGraphStatus");
     if (graphStatus) { graphStatus.textContent = "Ожидание результатов…"; graphStatus.dataset.state = "running"; }
     try {
-      await runAll(q);
+      await runUnified(q);
     } finally {
       searchInProgress = false;
       btn.disabled = false;
