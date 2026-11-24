@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from tools import get_tool, run_tool
+from db.data_center_search import search_data_center
 
 _EMAIL_RE = re.compile(
     r"^[A-Za-z0-9.!#$%&'*+/=?^`{|}~-]+@"
@@ -71,7 +72,9 @@ def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
             "error": "Подтвердите, что это ваши данные или у вас есть разрешение на проверку.",
         }
 
-    jobs: dict[str, Any] = {}
+    jobs: dict[str, Any] = {
+        "local-archive": lambda: search_data_center(clean[:120], limit=60)
+    }
     if kind == "username":
         for tool_id in _USERNAME_MODULES:
             if get_tool(tool_id) is not None:
@@ -142,6 +145,8 @@ def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
                 findings.append(item)
 
     completed = sum(1 for value in results.values() if value.get("success"))
+    local_archive = results.get("local-archive") or {}
+    local_matches = local_archive.get("results") if isinstance(local_archive, dict) else []
     return {
         "success": completed > 0 or bool(findings),
         "type": kind,
@@ -153,8 +158,10 @@ def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
             "modules_failed": len(results) - completed,
             "unique_public_urls": len(findings),
             "unique_domains": len({item.get("domain") for item in findings if item.get("domain")}),
+            "local_archive_matches": len(local_matches or []),
         },
         "findings": findings[:500],
+        "local_archive": local_archive,
         "notice": (
             "Результаты относятся к публичным источникам. Совпадение по имени или username "
             "не доказывает, что найденные страницы принадлежат одному человеку."
