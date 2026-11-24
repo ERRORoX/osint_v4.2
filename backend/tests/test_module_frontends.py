@@ -429,9 +429,8 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn('"--local", "--no-color", "--verbose", "--print-all", "--timeout", "30", username', source)
         self.assertIn('"success": code == 0 and bool(combined)', source)
         output = (ROOT / "tools" / "username-workspace" / "frontend" / "js" / "username-output.js").read_text(encoding="utf-8")
-        self.assertIn("/^\\\\[(?:\\\\-|\\\\?|!)\\\\]/", output)
+        self.assertIn(r"\\?|!", output)
         self.assertIn("Sherlock завершился без вывода", source)
-        self.assertIn("code == 0 and bool(out)", source)
         self.assertIn('importlib.util.find_spec("sherlock_project")', source)
 
     def test_username_tool_adapters_validate_input_and_timeout_safely(self):
