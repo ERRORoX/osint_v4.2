@@ -2492,6 +2492,23 @@ def api_public_person_search():
     return jsonify(result), 200 if result.get("success") else 400
 
 
+@app.route("/api/osint/unified-search", methods=["POST"])
+def api_unified_osint_search():
+    """Route one query to the appropriate public-source intelligence modules."""
+    data = request.get_json(silent=True) or {}
+    query = str(data.get("query") or "").strip()
+    authorized = data.get("authorized") is True
+    try:
+        from unified_search import run_unified_search
+        result = run_unified_search(query, authorized=authorized)
+    except Exception as exc:
+        app.logger.exception("Unified OSINT search failed")
+        return jsonify({"success": False, "error": "Единый поиск завершился внутренней ошибкой."}), 500
+    if result.get("requires_authorization"):
+        return jsonify(result), 403
+    return jsonify(result), 200 if result.get("success") else 400
+
+
 @app.route("/api/tools/<tool_id>/run", methods=["POST"])
 def api_tool_run(tool_id):
     """Run a tool and automatically persist normalized phone/email findings."""
