@@ -481,7 +481,7 @@ function render(p){
 
  root.className="pd-profile-page";root.replaceChildren();
  const rawFiles=p.media||[],seenMediaHashes=new Set(),files=rawFiles.filter(x=>{const key=String(x.sha256||x.attachment_id||x.id||"");if(!key)return true;if(seenMediaHashes.has(key))return false;seenMediaHashes.add(key);return true;}),photos=files.filter(x=>image(x)&&url(x));
- const avatar=photos.find(x=>String(x.id)===String(currentAvatarId||""))||photos.find(x=>/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")))||photos[0];
+ const avatar=photos.find(x=>String(x.id)===String(p.avatar||""))||photos.find(x=>/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")))||photos[0];
 
  const hero=el("section","pd-profile-hero");
  const pic=el("div","pd-avatar");
@@ -732,7 +732,7 @@ function openGallery(items,onUpload,currentAvatarId){
   const actions=el("div","pd-gallery-item-actions");
   const download=el("a","pd-action-btn","↓");download.href=url(x);download.download=x.original_name||("photo-"+(i+1)+".jpg");download.title="Скачать";download.setAttribute("aria-label","Скачать фото");
   const makeAvatar=el("button","pd-action-btn","☆");makeAvatar.type="button";makeAvatar.title="Сделать аватаром";makeAvatar.setAttribute("aria-label","Сделать аватаром");
-  const isAvatar=String(x.id)===String(p.avatar||"")||(!currentAvatarId&&/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")));
+  const isAvatar=String(x.id)===String(currentAvatarId||"")||(!currentAvatarId&&/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")));
   if(isAvatar){card.classList.add("is-avatar");const badge=el("span","pd-gallery-avatar-badge","Аватар");media.append(badge);makeAvatar.textContent="✓";makeAvatar.disabled=true;makeAvatar.title="Текущий аватар"}
   makeAvatar.addEventListener("click",async event=>{event.stopPropagation();try{makeAvatar.disabled=true;await api("/api/people/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({avatar:String(x.id)})});await reloadProfile();modal.remove()}catch(error){makeAvatar.disabled=false;showProfileToast(error.message||"Не удалось установить аватар")}});
   actions.append(download,makeAvatar);media.append(checkWrap,im,actions);
