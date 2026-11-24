@@ -170,6 +170,22 @@
     function personInitials(name) {
       return String(name || "?").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase() || "?";
     }
+    function safeAvatarSource(value) {
+      const source = String(value || "").trim();
+      if (!source) return "";
+      // Legacy avatar paths inside the Person Intelligence frontend are not
+      // necessarily real files. Only request known attachment routes or
+      // explicit remote/data image URLs; otherwise keep the initials fallback.
+      if (/^\/api\/data-center\/attachments\/[A-Za-z0-9_-]{1,128}\/download$/.test(source)) return source;
+      if (/^https?:\/\//i.test(source)) {
+        try {
+          const parsed = new URL(source, window.location.origin);
+          return ["http:", "https:"].includes(parsed.protocol) ? source : "";
+        } catch (_) { return ""; }
+      }
+      if (/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(source)) return source;
+      return "";
+    }
     function countLabel(count, one, few, many) {
       const n=Math.abs(Number(count)||0), lastTwo=n%100, last=n%10;
       if(lastTwo>=11&&lastTwo<=14) return n+" "+many;
@@ -211,9 +227,10 @@
         const avatar = el("div","people-result-avatar");
         const initials = el("span","",personInitials(person.full_name));
         avatar.append(initials);
-        if(person.avatar){
+        const avatarSource = safeAvatarSource(person.avatar);
+        if(avatarSource){
           const image=document.createElement("img");
-          image.src=String(person.avatar);
+          image.src=avatarSource;
           image.alt="";
           image.loading="lazy";
           avatar.replaceChildren(image);
