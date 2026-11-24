@@ -11,7 +11,6 @@ import sys
 from typing import Any
 
 from tools.base import ToolBase
-from tools.dependency_lock import serialized_install
 
 _ANSI = re.compile(r"\x1b\[[?0-9;]*[a-zA-Z]")
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -21,7 +20,6 @@ def _strip_ansi(text: str) -> str:
     return _ANSI.sub("", text)
 
 
-@serialized_install
 def _ensure_sherlock(timeout_sec: int = 900) -> tuple[bool, str]:
     """Install Sherlock into the active panel interpreter when it is missing."""
     try:
@@ -37,8 +35,6 @@ def _ensure_sherlock(timeout_sec: int = 900) -> tuple[bool, str]:
         )
         if install.returncode != 0:
             return False, (install.stderr or install.stdout or "pip install sherlock-project завершился с ошибкой")[-5000:]
-        if not importlib.util.find_spec("sherlock_project"):
-            return False, "Пакет установлен, но модуль sherlock_project не найден в текущем Python. Проверьте активное окружение панели."
         return True, ""
     except subprocess.TimeoutExpired:
         return False, "Установка Sherlock превысила допустимое время ожидания."
@@ -53,29 +49,17 @@ def _run_sherlock(username: str, timeout_sec: int = 180) -> tuple[str, str, int]
 
     ready, install_error = _ensure_sherlock()
     if not ready:
-        return "", "Не удалось автоматически установить Sherlock:\n" + install_error, -1
+        return "", "Не удалось автоматически установить Sherlock:\\n" + install_error, -1
 
-    # --local avoids downloading Sherlock site definitions from GitHub on every run.
-    # --no-color keeps output deterministic for parsing; --print-all includes negative checks.
-    cmd = [
-        sys.executable, "-m", "sherlock_project",
-        "--local", "--no-color", "--verbose", "--print-all", "--timeout", "30", username,
-    ]
+    cmd = [sys.executable, "-m", "sherlock_project", username, "--print-all", "--timeout", "15"]
     try:
         proc = subprocess.run(
             cmd, cwd=_ROOT, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=timeout_sec,
             env={key: value for key, value in os.environ.items() if key != "PYTHONPATH"},
         )
-        out = _strip_ansi(proc.stdout or "").strip()
-        err = _strip_ansi(proc.stderr or "").strip()
-        if not out and not err:
-            detail = (
-                "Sherlock завершился без вывода (код 0). Проверьте установку sherlock-project и доступность сайтов; это не считается успешным поиском."
-                if proc.returncode == 0
-                else f"Sherlock завершился без вывода с кодом {proc.returncode}."
-            )
-            return "", detail, proc.returncode or -1
+        out = _strip_ansi(proc.stdout or "")
+        err = _strip_ansi(proc.stderr or "")
         return out, err, proc.returncode
     except subprocess.TimeoutExpired:
         return "", "Превышено время ожидания ({} сек).".format(timeout_sec), -1
@@ -100,19 +84,15 @@ class ToolSherlock(ToolBase):
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         username = (params.get("username") or "").strip()
-        if username.startswith("@"):
-            username = username[1:]
-        if not re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", username):
-            return {"success": False, "error": "Username должен содержать 2–64 символа: латинские буквы, цифры, точку, дефис или подчёркивание."}
+        if not username:
+            return {"success": False, "error": "Укажите имя пользователя."}
+        if " " in username:
+            return {"success": False, "error": "Введите одно имя пользователя без пробелов."}
 
-        try:
-            timeout = min(max(int(params.get("timeout", 180) or 180), 60), 300)
-        except (TypeError, ValueError):
-            timeout = 180
+        timeout = min(max(int(params.get("timeout", 180) or 180), 60), 300)
         out, err, code = _run_sherlock(username, timeout_sec=timeout)
         combined = (out + "\n" + err).strip()
         return {
-            "success": code == 0 and bool(combined),
-            "output": combined or "Sherlock завершился без вывода. Проверьте подключение к сети и локальную базу сайтов.",
-            "error": err if code != 0 else "",
+            "success": code == 0,
+            "output": combined or "Нет результатов или ошибка.",
         }
