@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050914">
+  <title>Единый поиск — OSINT Panel</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/proba-theme.css">
+  <link rel="stylesheet" href="/css/unified-workstation.css?v=4.5.0">
+  <link rel="stylesheet" href="/css/geohunter-header.css?v=1.2.6">
+  <style>
+    :root{color-scheme:dark}
+    body{margin:0;background:#050914;color:#dce8f7;font:14px/1.55 Inter,system-ui,sans-serif}
+    .unified-shell{width:min(1120px,calc(100% - 32px));margin:28px auto 70px}
+    .unified-hero{padding:26px;border:1px solid #17304b;border-radius:18px;background:linear-gradient(135deg,#0b1b2d,#07101d 70%);box-shadow:0 18px 60px #0005}
+    .eyebrow{color:#58bfff;font-size:11px;letter-spacing:.18em;font-weight:800}
+    h1{font-size:clamp(26px,4vw,38px);margin:8px 0 4px;color:#f4f8ff}
+    .lead{color:#91a8c2;margin:0 0 22px}
+    .search-row{display:flex;gap:10px}
+    .search-row input{flex:1;min-width:0;background:#050d18;border:1px solid #294560;border-radius:10px;padding:14px 15px;color:#fff;font-size:15px;outline:none}
+    .search-row input:focus{border-color:#21a9ff;box-shadow:0 0 0 3px #21a9ff20}
+    .search-row button{border:0;border-radius:10px;background:#087dcc;color:#fff;padding:0 22px;font-weight:800;cursor:pointer}
+    .search-row button:disabled{opacity:.55;cursor:wait}
+    .hint{color:#7891ad;font-size:12px;margin-top:10px}
+    .status{margin:18px 0 0;color:#8eb4d5;min-height:22px}
+    .status[data-state=error]{color:#ff8e9a}.status[data-state=success]{color:#72e0ad}
+    .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+    .metric,.result-card{background:#091522;border:1px solid #1a3046;border-radius:12px;padding:15px}
+    .metric span{display:block;color:#829ab4;font-size:11px}.metric strong{display:block;font-size:23px;color:#eaf5ff;margin-top:3px}
+    .results{display:grid;gap:12px}
+    .result-card h2{font-size:15px;margin:0 0 10px;color:#8fd4ff}
+    .result-card pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b8c9dc;font:12px/1.6 ui-monospace,monospace;margin:0;max-height:420px;overflow:auto}
+    .finding{padding:10px 0;border-top:1px solid #1b3044;overflow-wrap:anywhere}
+    .finding a{color:#77caff}.finding small{display:block;color:#7891ad}
+    .notice{color:#829ab4;font-size:12px;margin:18px 2px}
+    .empty{padding:28px;text-align:center;border:1px dashed #28425c;border-radius:12px;color:#829ab4}
+    @media(max-width:650px){.search-row{flex-direction:column}.search-row button{min-height:46px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.unified-hero{padding:18px}}
+  </style>
+</head>
+<body>
+  <header class="module-geohunter-header">
+    <a class="module-geohunter-home" href="/" aria-label="На главную">⌂</a>
+    <div class="module-geohunter-title"><strong>UNIFIED SEARCH</strong><small>Отдельная система объединённого поиска</small></div>
+    <div class="module-geohunter-actions app-header-right"><a href="/modules/username-workspace/" class="unified-search-link">Username Search →</a></div>
+  </header>
+  <main class="unified-shell">
+    <section class="unified-hero">
+      <div class="eyebrow">OSINT / MULTI-SOURCE ROUTING</div>
+      <h1>Единый поиск</h1>
+      <p class="lead">Один запрос — подходящие публичные источники и локальная база расследований.</p>
+      <form class="search-row" id="unifiedSearchForm">
+        <input id="unifiedQuery" type="text" maxlength="180" autocomplete="off" placeholder="Username, имя, example.com, email или телефон" aria-label="Поисковый запрос" required>
+        <button id="unifiedSearchButton" type="submit">ИСКАТЬ</button>
+      </form>
+      <div class="hint">Email и телефон проверяются только после подтверждения, что у тебя есть право на такую проверку.</div>
+      <div class="status" id="unifiedStatus" role="status" aria-live="polite">Ожидание запроса.</div>
+    </section>
+    <section class="summary" id="unifiedSummary" hidden aria-label="Сводка результатов">
+      <div class="metric"><span>Тип запроса</span><strong id="metricType">—</strong></div>
+      <div class="metric"><span>Успешных источников</span><strong id="metricModules">—</strong></div>
+      <div class="metric"><span>Публичных ссылок</span><strong id="metricUrls">—</strong></div>
+      <div class="metric"><span>Локальных совпадений</span><strong id="metricLocal">—</strong></div>
+    </section>
+    <section class="results" id="unifiedResults" aria-live="polite">
+      <div class="empty">Результаты поиска появятся здесь.</div>
+    </section>
+    <p class="notice">Совпадение по имени или username не доказывает, что найденные страницы принадлежат одному человеку. Проверяй источник и контекст отдельно.</p>
+  </main>
+  <script defer src="/js/header-env.js"></script>
+  <script defer src="/js/header-ui.js"></script>
+  <script defer src="/modules/unified-search/js/app.js?v=1.0.0"></script>
+  <script defer src="/js/workspace.js?v=4.3.2"></script>
+  <script defer src="/js/shared-profile.js?v=1.0.0"></script>
+</body>
+</html>
