@@ -270,7 +270,7 @@ function render(p){
  }
 
  root.className="pd-profile-page";root.replaceChildren();
- const files=p.media||[],photos=files.filter(x=>image(x)&&url(x));
+ const rawFiles=p.media||[],seenMediaHashes=new Set(),files=rawFiles.filter(x=>{const key=String(x.sha256||x.attachment_id||x.id||"");if(!key)return true;if(seenMediaHashes.has(key))return false;seenMediaHashes.add(key);return true;}),photos=files.filter(x=>image(x)&&url(x));
  const avatar=photos.find(x=>/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")))||photos[0];
 
  const hero=el("section","pd-profile-hero");
