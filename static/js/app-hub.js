@@ -164,6 +164,12 @@ function recentPageTitle(path){
   "/modules/domain-workspace":"Анализ доменов",
   "/modules/photo-workspace":"GeoHunter",
   "/modules/google-osint":"Email OSINT",
+  "/modules/people-database":"База людей",
+  "/p/people-database":"База людей",
+  "/modules/phone-lookup":"Поиск по номеру телефона",
+  "/p/phone-lookup":"Поиск по номеру телефона",
+  "/modules/person-intelligence":"Поиск по ФИО",
+  "/p/person-intelligence":"Поиск по ФИО",
   "/modules/ai-agent":"ИИ-помощник",
   "/p/ai-agent":"ИИ-помощник"
  };
