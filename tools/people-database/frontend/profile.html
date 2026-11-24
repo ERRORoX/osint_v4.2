@@ -713,11 +713,12 @@ actions.append(edit,del);d.append(main,actions);return d});;const relHead=relati
    let label=String(x.display_name||x.name||"").trim();
    if(telegram&&handle)label="@"+(handle[1]||handle[2]);
    else if(!label)label=String(x.title||"").trim();
+   // Не показываем технические сегменты URL вместо имени профиля.
+   if(/^(profile|user|users|id|people|account|accounts|u|page)$/i.test(label))label="";
    if(telegram&&idMatch&&!handle&&!label)label="Аккаунт "+(index+1);
-   if(!label)label="Аккаунт "+(index+1);
    const row=el("div","pd-social-account-row"),main=el("div","pd-social-account-main");
    if(idMatch){const idLine=el("div","pd-social-account-id"),copy=el("button","pd-social-icon-btn pd-social-copy","⧉");copy.type="button";copy.title="Копировать ID";idLine.append(el("span","","ID-"+idMatch[1]),copy);copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(idMatch[1]);showProfileToast("ID скопирован")}catch(e){showProfileToast("Не удалось скопировать ID")}});main.append(idLine)}
-   main.append(el("div","pd-social-account-title",label));row.append(main);
+   if(label)main.append(el("div","pd-social-account-title",label));row.append(main);
    let href=String(x.url||"").trim();if(!href&&telegram){if(handle)href="https://t.me/"+(handle[1]||handle[2]);else if(idMatch)href="tg://user?id="+idMatch[1]}
    if(href){const open=el("a","pd-social-icon-btn pd-social-open","↗");open.href=href;open.target="_blank";open.rel="noopener noreferrer";open.title="Открыть профиль";row.append(open)}
    if(x.id){const actions=el("div","pd-social-account-actions"),edit=el("button","pd-record-icon","✎"),del=el("button","pd-record-icon danger","⌫");edit.type=del.type="button";edit.title="Редактировать";del.title="Удалить";
