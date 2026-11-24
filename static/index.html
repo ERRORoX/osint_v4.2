@@ -72,22 +72,15 @@
         <section class="investigation-visual graph-workspace" id="investigation-graph-panel" aria-label="Интерактивная карта связей">
             <div class="graph-heading"><div><span class="graph-eyebrow">RELATIONSHIP ANALYSIS</span><h2>Карта связей</h2></div><span class="graph-mode-badge" id="graph-data-mode">ЗАГРУЗКА</span></div>
             <div class="graph-toolbar">
-              <div class="graph-investigation-controls"><label class="graph-mode-select" for="graph-investigation-select">Набор данных<select id="graph-investigation-select" aria-label="Выбрать расследование"><option value="">Загрузка…</option></select></label><button type="button" id="graph-save-investigation">Сохранить расследование</button><button type="button" id="graph-investigation-new">+ Новое расследование</button><button type="button" id="graph-investigation-rename">Переименовать</button><button type="button" id="graph-investigation-delete">Удалить расследование</button></div>
-              <div class="graph-zoom-controls" aria-label="Управление масштабом"><button type="button" id="graph-zoom-out" aria-label="Уменьшить">−</button><button type="button" id="graph-zoom-reset" aria-label="Сбросить масштаб">100%</button><button type="button" id="graph-zoom-in" aria-label="Увеличить">+</button><button type="button" id="graph-fit" aria-label="Вписать граф">Вписать</button><label class="graph-layout-select">Раскладка<select id="graph-layout-mode" aria-label="Алгоритм раскладки"><option value="hierarchical">Иерархическая</option><option value="organic">Органическая</option><option value="circular">Круговая</option><option value="grid">Сетка</option></select></label><button type="button" id="graph-auto-layout" aria-label="Автоматически расположить узлы">Автораскладка</button><button type="button" id="graph-fullscreen" aria-label="Развернуть граф на весь экран" aria-pressed="false">На весь экран</button></div>
-            </div>
-            <div class="graph-filter-row" aria-label="Фильтр типов сущностей">
-              <label><input type="checkbox" data-graph-filter="person" checked> Люди</label><label><input type="checkbox" data-graph-filter="domain" checked> Домены</label><label><input type="checkbox" data-graph-filter="ip" checked> IP</label><label><input type="checkbox" data-graph-filter="email" checked> Email</label><label><input type="checkbox" data-graph-filter="organization" checked> Организации</label><label><input type="checkbox" data-graph-filter="phone" checked> Телефоны</label>
-            </div>
-            <div class="graph-canvas-wrap"><svg id="investigation-graph" class="relationship-graph interactive-relationship-graph" viewBox="0 0 760 420" role="img" aria-label="Интерактивный граф сущностей и связей"><g id="graph-viewport"><g id="graph-edges"></g><g id="graph-nodes"></g></g></svg><div class="graph-empty-state" id="graph-empty-state" hidden>Пока нет сохранённых расследований. Запусти анализ домена — найденные сущности появятся автоматически.</div></div>
-            <div class="graph-bottomline"><span id="graph-summary" role="status">Загрузка графа…</span><span>Shift + щелчок — выбрать группу · перетаскивание — переместить узел или группу · колесо — масштаб</span></div>
-            <div class="graph-context-menu" id="graph-context-menu" role="menu" aria-label="Действия с объектом" hidden></div>
-             <div class="graph-detail" id="graph-node-details"><span class="graph-detail-type">ОБЪЕКТ НЕ ВЫБРАН</span><strong>Выберите узел на карте</strong><p>Здесь появятся тип сущности, описание и связанные объекты.</p></div>
-            <div class="graph-workspace-bottom">
+<div class="graph-investigation-controls"><label class="graph-mode-select" for="graph-investigation-select">Расследование<select id="graph-investigation-select" aria-label="Выбрать расследование"><option value="">Загрузка…</option></select></label><button type="button" id="graph-save-investigation">Сохранить</button><button type="button" id="graph-investigation-new">+ Новое</button><button type="button" id="graph-investigation-rename">Переименовать</button><button type="button" id="graph-investigation-delete">Удалить</button></div>
+<div class="graph-zoom-controls" aria-label="Управление графом"><input id="graph-search-input" type="search" list="graph-search-options" placeholder="Найти узел…" aria-label="Поиск по узлам"><datalist id="graph-search-options"></datalist><button type="button" id="graph-search-clear" aria-label="Очистить поиск">×</button><button type="button" id="graph-zoom-out" aria-label="Уменьшить">−</button><button type="button" id="graph-zoom-reset" aria-label="Сбросить масштаб">100%</button><button type="button" id="graph-zoom-in" aria-label="Увеличить">+</button><button type="button" id="graph-fit">Вписать</button><label class="graph-layout-select">Раскладка<select id="graph-layout-mode" aria-label="Алгоритм раскладки"><option value="hierarchical">Иерархическая</option><option value="organic">Органическая</option><option value="circular">Круговая</option><option value="grid">Сетка</option></select></label><button type="button" id="graph-auto-layout">Автораскладка</button><button type="button" id="graph-fullscreen" aria-label="Развернуть граф на весь экран" aria-pressed="false">На весь экран</button><button type="button" id="graph-add-node">+ Добавить узел</button><button type="button" id="graph-link-nodes" disabled>Связать</button><button type="button" id="graph-export-png">PNG</button><button type="button" id="graph-export-svg">SVG</button><button type="button" id="graph-export-json">JSON</button></div></div><div class="graph-canvas-wrap"><svg id="investigation-graph" class="relationship-graph interactive-relationship-graph" viewBox="0 0 760 420" role="img" aria-label="Интерактивный граф сущностей и связей"><g id="graph-viewport"><g id="graph-edges"></g><g id="graph-nodes"></g></g></svg><div class="graph-empty-state" id="graph-empty-state" hidden>Пока нет сохранённых расследований. Запусти анализ домена — найденные сущности появятся автоматически.</div><aside class="graph-detail graph-node-drawer" id="graph-node-details" hidden aria-label="Свойства выбранного узла"><button type="button" class="graph-drawer-close" id="graph-drawer-close" aria-label="Закрыть панель">×</button><span class="graph-detail-type">ОБЪЕКТ НЕ ВЫБРАН</span><strong>Выберите узел на карте</strong><p>Здесь появятся тип сущности, описание и связанные объекты.</p></aside></div>
+<div class="graph-bottomline"><span id="graph-summary" role="status">Загрузка графа…</span><span>Shift + щелчок — выбрать группу · перетаскивание — переместить узел или группу · колесо — масштаб</span></div>
+<div class="graph-context-menu" id="graph-context-menu" role="menu" aria-label="Действия с объектом" hidden></div><div class="graph-workspace-bottom">
             <section class="graph-notes-panel" aria-labelledby="graph-notes-title">
               <div class="graph-notes-heading"><div><span class="graph-eyebrow">CASE NOTES</span><h3 id="graph-notes-title">Заметки расследования</h3></div><span id="graph-notes-count">0 заметок</span></div>
               <label class="graph-notes-label" for="graph-note-input">Зафиксировать наблюдение, гипотезу или следующий шаг</label>
               <textarea id="graph-note-input" rows="3" maxlength="5000" placeholder="Напишите заметку к текущему расследованию…"></textarea>
-              <div class="graph-notes-actions"><span id="graph-notes-status" role="status">Заметки сохраняются отдельно от графа.</span><button type="button" id="graph-note-save">Сохранить заметку</button></div>
+              <div class="graph-notes-actions"><span id="graph-notes-status" role="status">Заметки сохраняются отдельно от графа.</span><span class="graph-autosave-indicator" id="graph-note-save" aria-hidden="true">AUTO-SAVE</span></div>
               <div id="graph-notes-list" class="graph-notes-list"><p class="graph-notes-empty">Заметок пока нет.</p></div>
             </section>
             <aside class="graph-composition-panel" aria-labelledby="graph-composition-title">
@@ -100,8 +93,7 @@
                 <span class="person" id="graph-bar-person"></span><span class="domain" id="graph-bar-domain"></span><span class="ip" id="graph-bar-ip"></span><span class="email" id="graph-bar-email"></span><span class="organization" id="graph-bar-organization"></span><span class="phone" id="graph-bar-phone"></span>
               </div>
               <div class="graph-composition-section-label">ТИПЫ СУЩНОСТЕЙ</div>
-              <div class="graph-composition-grid">
-                <div><span class="graph-stat-dot person"></span><span>Люди</span><strong id="graph-stat-person">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-person"></i></span></div>
+              <div class="graph-composition-grid graph-composition-filters"><button type="button" data-graph-filter="person" aria-pressed="true"><span class="graph-stat-dot person"></span><span>Люди</span><strong id="graph-stat-person">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-person"></i></span></button><button type="button" data-graph-filter="domain" aria-pressed="true"><span class="graph-stat-dot domain"></span><span>Домены</span><strong id="graph-stat-domain">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-domain"></i></span></button><button type="button" data-graph-filter="ip" aria-pressed="true"><span class="graph-stat-dot ip"></span><span>IP-адреса</span><strong id="graph-stat-ip">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-ip"></i></span></button><button type="button" data-graph-filter="email" aria-pressed="true"><span class="graph-stat-dot email"></span><span>Email</span><strong id="graph-stat-email">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-email"></i></span></button><button type="button" data-graph-filter="organization" aria-pressed="true"><span class="graph-stat-dot organization"></span><span>Организации</span><strong id="graph-stat-organization">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-organization"></i></span></button><button type="button" data-graph-filter="phone" aria-pressed="true"><span class="graph-stat-dot phone"></span><span>Телефоны</span><strong id="graph-stat-phone">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-phone"></i></span></button></div>
                 <div><span class="graph-stat-dot domain"></span><span>Домены</span><strong id="graph-stat-domain">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-domain"></i></span></div>
                 <div><span class="graph-stat-dot ip"></span><span>IP-адреса</span><strong id="graph-stat-ip">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-ip"></i></span></div>
                 <div><span class="graph-stat-dot email"></span><span>Email</span><strong id="graph-stat-email">0</strong><span class="graph-stat-track"><i id="graph-stat-bar-email"></i></span></div>
@@ -119,7 +111,7 @@
             <section class="content-panel tools-panel" id="tools-section">
               <div class="section-heading">
                 <div><span class="eyebrow">WORKSPACE</span><h2>Инструменты</h2><p>Выберите модуль для начала исследования.</p></div>
-                <a href="#tools-section" class="text-link" id="show-all-tools">Все инструменты <span>→</span></a>
+                
               </div>
               <div class="hub-filters" role="group" aria-label="Фильтр инструментов">
                 <button class="hub-filter" type="button" data-hub-filter="all" aria-pressed="true">Все</button>
@@ -128,9 +120,9 @@
                 <button class="hub-filter" type="button" data-hub-filter="media" aria-pressed="false">Медиа</button>
                 <button class="hub-filter" type="button" data-hub-filter="analysis" aria-pressed="false">Анализ</button>
                 <button class="hub-filter" type="button" data-hub-filter="workspace" aria-pressed="false">Рабочее место</button>
-                <button class="hub-filter" type="button" data-hub-filter="favorites" aria-pressed="false">★</button>
+                <button class="hub-filter" type="button" data-hub-filter="favorites" aria-pressed="false">★ Избранное</button><label class="hub-tool-search"><span class="sr-only">Поиск инструментов</span><input id="hub-search" type="search" placeholder="Поиск: почта, камера, IP…"></label>
               </div>
-              <div class="catalog-meta"><span id="catalog-result-count" role="status" aria-live="polite">Загрузка каталога…</span><span id="catalog-favorite-count">Избранное: 0</span></div>
+              <div class="catalog-meta"><span id="catalog-result-count" role="status" aria-live="polite">Загрузка каталога…</span></div>
               <div id="hub-cards" class="hub-grid" aria-label="Каталог инструментов"></div>
               <p id="hub-empty" class="hub-empty" hidden>Инструменты не найдены. Измените запрос или фильтр.</p>
               <div class="tools-footnote"><span>●</span> Список разделов загружается из локального сервера.</div>
@@ -144,21 +136,13 @@
               <div class="activity-heading-tools"><span id="hub-activity-count">0 / 5</span><button type="button" id="hub-activity-clear" class="activity-clear-button">Очистить</button></div>
               <div id="hub-activity" class="activity-list"><div class="activity-empty">Здесь появятся недавно открытые разделы.</div></div>
             </section>
-            <section class="content-panel info-panel">
-              <div class="section-heading compact-heading"><div><span class="eyebrow">PROJECT INFO</span><h2>О проекте</h2></div><span class="info-symbol">◈</span></div>
-              <p>OSINT Panel объединяет инструменты для работы с общедоступными источниками, проверки инфраструктуры и анализа цифровых следов.</p>
-              <div class="info-meta"><span>Версия интерфейса</span><strong>4.2</strong></div>
-              <div class="info-meta"><span>Режим</span><strong>Локальный</strong></div>
-            </section>
-            <section class="content-panel safety-panel">
-              <span class="safety-icon">◇</span><div><strong>Ответственное использование</strong><p>Используйте инструменты законно и уважайте приватность других людей.</p></div>
-            </section>
+            <section class="content-panel favorites-panel"><div class="section-heading compact-heading"><div><span class="eyebrow">QUICK ACCESS</span><h2>Избранные инструменты</h2></div><span id="favorites-panel-count">0</span></div><div id="favorites-panel-list" class="favorites-panel-list"><p>Добавьте инструменты кнопкой ☆ в каталоге.</p></div></section><section class="content-panel safety-panel"><span class="safety-icon">◇</span><div><strong>Ответственное использование</strong><p>Используйте инструменты законно и уважайте приватность других людей.</p></div></section>
           </aside>
         </div>
 
       </main>
 
-      <footer class="dashboard-footer"><span>OSINT PANEL 4.2 <i>|</i> Intelligence Workspace</span><span><i class="footer-dot"></i> Локальная панель <b id="footer-clock">—</b></span></footer>
+      <div class="project-info-modal" id="project-info-modal" hidden><div class="project-info-backdrop" data-project-close></div><section role="dialog" aria-modal="true" aria-labelledby="project-info-title"><button type="button" data-project-close aria-label="Закрыть">×</button><span class="eyebrow">PROJECT INFO</span><h2 id="project-info-title">OSINT Panel 4.2</h2><p>Локальная рабочая среда для исследования открытых источников, проверки инфраструктуры и анализа цифровых связей.</p><div class="info-meta"><span>Версия интерфейса</span><strong>4.2</strong></div><div class="info-meta"><span>Режим</span><strong>Локальный</strong></div></section></div><footer class="dashboard-footer"><span>OSINT PANEL 4.2 <i>|</i> Intelligence Workspace <button type="button" id="project-info-open" class="footer-project-link">О проекте</button></span><span><i class="footer-dot"></i> Локальная панель <b id="footer-clock">—</b></span></footer>
     </div>
   </div>
 
