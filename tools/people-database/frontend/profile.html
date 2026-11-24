@@ -318,10 +318,9 @@ function render(p){
  const infoEditors={};
  let infoCount=0;
  infoColumns.forEach(entries=>{const col=el("div","pd-info-column");entries.forEach(([k,key,v])=>{
-  if((v===null||v===undefined||v==="")&&key!=="age"){}
-  if((v===null||v===undefined||v==="")&&!["age"].includes(key)&&!root.classList.contains("pd-editing"))return;
   infoCount++;
-  const row=el("div","pd-info-row");
+  const isEmpty=v===null||v===undefined||v==="";
+  const row=el("div","pd-info-row"+(isEmpty?" pd-info-empty":""));
   const infoIcons={"Дата рождения":"calendar","Возраст":"cake","Телефон":"phone","Email":"mail","Оператор":"radio","Регион":"pin","Страна":"flag","Город":"building","Адрес":"home","Банк":"landmark","Дополнительная информация":"info"};
   const label=el("span","pd-info-label");
   if(k==="Страна")label.append(el("span","pd-country-globe","🌐"),document.createTextNode("Страна"));
@@ -505,6 +504,8 @@ async function start(){if(!id||!/^\d+$/.test(id)){root.textContent="Не ука�
 <style>
 .pd-edit-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .pd-info-row{grid-template-columns:minmax(112px,38%) minmax(0,1fr)}
+.pd-info-empty{display:none}
+.pd-profile-page.pd-editing .pd-info-empty{display:grid}
 .pd-info-editor{display:none;width:100%;min-width:0;max-width:100%;padding:8px 9px;border:1px solid #2a5878;border-radius:7px;background:#071421;color:var(--text);font:12px Inter,system-ui,sans-serif;outline:none}
 .pd-info-editor:focus{border-color:var(--blue);box-shadow:0 0 0 3px #54b9f21a}
 .pd-profile-page.pd-editing .pd-info-edit-value{display:none}
