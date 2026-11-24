@@ -481,7 +481,7 @@ function render(p){
 
  root.className="pd-profile-page";root.replaceChildren();
  const rawFiles=p.media||[],seenMediaHashes=new Set(),files=rawFiles.filter(x=>{const key=String(x.sha256||x.attachment_id||x.id||"");if(!key)return true;if(seenMediaHashes.has(key))return false;seenMediaHashes.add(key);return true;}),photos=files.filter(x=>image(x)&&url(x));
- const avatar=photos.find(x=>String(x.id)===String(p.avatar||""))||photos.find(x=>/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")))||photos[0];
+ const avatar=photos.find(x=>String(x.id)===String(currentAvatarId||""))||photos.find(x=>/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")))||photos[0];
 
  const hero=el("section","pd-profile-hero");
  const pic=el("div","pd-avatar");
@@ -627,7 +627,7 @@ actions.append(edit,del);d.append(main,actions);return d});;const relHead=relati
   });
  };
  renderMedia();media.append(mg);const hiddenUpload=el("input","");hiddenUpload.type="file";hiddenUpload.id="pd-profile-upload";hiddenUpload.accept="image/*";hiddenUpload.multiple=true;hiddenUpload.hidden=true;hiddenUpload.addEventListener("change",async()=>{const chosen=[...hiddenUpload.files];let duplicates=0;for(const file of chosen){const form=new FormData();form.append("file",file);form.append("caption",file.name);try{const response=await fetch("/api/people/"+p.id+"/media",{method:"POST",body:form});const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка загрузки");if(result.duplicate)duplicates++;}catch(e){alert("Не удалось загрузить "+file.name+": "+e.message);break;}}hiddenUpload.value="";await reloadProfile();if(duplicates)showProfileToast("Пропущено дубликатов: "+duplicates)});media.append(hiddenUpload);
- const mediaGalleryBtn=el("button","pd-action-btn pd-media-gallery-button","Открыть галерею ("+photos.length+")");mediaGalleryBtn.type="button";mediaGalleryBtn.addEventListener("click",()=>openGallery(photos,()=>hiddenUpload.click()));media.append(mediaGalleryBtn);right.append(media);
+ const mediaGalleryBtn=el("button","pd-action-btn pd-media-gallery-button","Открыть галерею ("+photos.length+")");mediaGalleryBtn.type="button";mediaGalleryBtn.addEventListener("click",()=>openGallery(photos,()=>hiddenUpload.click(),p.avatar));media.append(mediaGalleryBtn);right.append(media);
  const allSocial=[...(p.social_profiles||[]),...socialFromRecords.map(x=>x.profile)];
  const socialIdentity=x=>{
   const platform=String(x.platform||"").toLowerCase(),title=String(x.title||"").trim(),raw=String(x.raw||x.text||x.raw_text||"").trim(),url=String(x.url||"").trim();
@@ -706,7 +706,7 @@ function openImageLightbox(src,alt="Фото профиля",items=null,index=0)
  const onKey=event=>{if(event.key==="Escape"){overlay.remove();document.removeEventListener("keydown",onKey)}else if(gallery&&event.key==="ArrowLeft")show(current-1);else if(gallery&&event.key==="ArrowRight")show(current+1)};
  document.addEventListener("keydown",onKey);overlay.append(image,close,download,previous,next);document.body.append(overlay)
 }
-function openGallery(items,onUpload){
+function openGallery(items,onUpload,currentAvatarId){
  const modal=el("div","pd-gallery-overlay"),panel=el("div","pd-gallery-panel"),head=el("div","pd-gallery-head");
  const title=el("strong","","Фотографии ("+items.length+")");
  const controls=el("div","pd-gallery-controls");
@@ -732,7 +732,7 @@ function openGallery(items,onUpload){
   const actions=el("div","pd-gallery-item-actions");
   const download=el("a","pd-action-btn","↓");download.href=url(x);download.download=x.original_name||("photo-"+(i+1)+".jpg");download.title="Скачать";download.setAttribute("aria-label","Скачать фото");
   const makeAvatar=el("button","pd-action-btn","☆");makeAvatar.type="button";makeAvatar.title="Сделать аватаром";makeAvatar.setAttribute("aria-label","Сделать аватаром");
-  const isAvatar=String(x.id)===String(p.avatar||"")||(!p.avatar&&/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")));
+  const isAvatar=String(x.id)===String(p.avatar||"")||(!currentAvatarId&&/avatar|аватар|профиль/i.test([x.caption,x.media_type,x.original_name].join(" ")));
   if(isAvatar){card.classList.add("is-avatar");const badge=el("span","pd-gallery-avatar-badge","Аватар");media.append(badge);makeAvatar.textContent="✓";makeAvatar.disabled=true;makeAvatar.title="Текущий аватар"}
   makeAvatar.addEventListener("click",async event=>{event.stopPropagation();try{makeAvatar.disabled=true;await api("/api/people/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({avatar:String(x.id)})});await reloadProfile();modal.remove()}catch(error){makeAvatar.disabled=false;showProfileToast(error.message||"Не удалось установить аватар")}});
   actions.append(download,makeAvatar);media.append(checkWrap,im,actions);
