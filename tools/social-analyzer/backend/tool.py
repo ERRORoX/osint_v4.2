@@ -63,7 +63,7 @@ def _run_social_analyzer(username: str, timeout_sec: int = 300) -> tuple[str, st
 
     cmd = [
         sys.executable, app_py, "--username", username,
-        "--websites", "all", "--mode", "fast", "--output", "json",
+        "--websites", "all", "--mode", "fast", "--method", "find", "--output", "json",
         "--filter", "good", "--profiles", "detected",
     ]
     try:
@@ -145,6 +145,7 @@ class ToolSocialAnalyzer(ToolBase):
         out, err, code = _run_social_analyzer(username, timeout_sec=timeout)
         combined = _format_result(out, err)
         return {
-            "success": code == 0 or bool(out),
-            "output": combined or err or "Нет результатов или ошибка запуска.",
+            "success": code == 0,
+            "output": combined or err or "Social Analyzer завершился без вывода.",
+            "error": err if code != 0 else "",
         }
