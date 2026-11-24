@@ -332,7 +332,7 @@ function formatUnifiedResults(data) {
     ""
   ];
   Object.entries(data.modules || {}).forEach(([id, result]) => {
-    if (id === "local-archive" || id === "local-people") return;
+    if (id === "local-databases") return;
     lines.push("===== " + id + " =====");
     const output = result?.output || result?.error;
     if (output) lines.push(String(output));
