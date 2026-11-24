@@ -239,7 +239,7 @@ export function parseSherlockLines(text) {
       out.push({ platformRaw: m[1].trim(), url: trimUrl(m[2].trim()), found: true });
       continue;
     }
-    m = ln.match(/^\[\-\]\s*([^:]+):\s*(https?:\/\/\S+)?/);
+    m = ln.match(/^\[(?:\-|\?|!)\]\s*([^:]+):\s*(https?:\/\/\S+)?/);
     if (m) {
       out.push({ platformRaw: m[1].trim(), url: m[2] ? trimUrl(m[2].trim()) : "", found: false });
       continue;
