@@ -8,13 +8,14 @@ import base64
 import json
 import os
 import re
+import secrets
 import platform
 import shutil
 import sys
 import threading
 import uuid
 import zipfile
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urlparse, urlencode
 import ipaddress
 import socket
 import sqlite3
@@ -66,6 +67,10 @@ from tool_manager import inspect_tools, install_missing_tools
 # Background update job state for the local UI.
 _UPDATE_JOB_LOCK = threading.Lock()
 _UPDATE_JOB = None
+
+# Короткоживущие state-токены OAuth OK.ru (не сохраняются в .env).
+_OKRU_OAUTH_STATES = {}
+_OKRU_OAUTH_STATE_LOCK = threading.Lock()
 
 
 def _run_update_job(job_id):
@@ -3098,6 +3103,133 @@ def api_settings_keys_post():
     save_keys_from_api(data)
     load_env_into_os()
     return jsonify({"success": True})
+
+
+@app.route("/api/okru/oauth/start", methods=["GET"])
+def api_okru_oauth_start():
+    """Запускает серверный OAuth 2.0 flow OK.ru только из локальной панели."""
+    if not _local_update_request():
+        return jsonify({"success": False, "error": "Доступ разрешён только с этого компьютера."}), 403
+
+    app_id = (os.environ.get("OKRU_APP_ID") or "").strip()
+    redirect_uri = (os.environ.get("OKRU_REDIRECT_URI") or "").strip()
+    if not redirect_uri:
+        redirect_uri = "http://127.0.0.1:5000/api/okru/callback"
+
+    parsed = urlparse(redirect_uri)
+    if (
+        parsed.scheme != "http"
+        or parsed.hostname not in {"127.0.0.1", "localhost"}
+        or parsed.port != 5000
+        or parsed.path != "/api/okru/callback"
+        or parsed.query
+        or parsed.fragment
+    ):
+        return jsonify({
+            "success": False,
+            "error": "Redirect URI должен быть ровно http://127.0.0.1:5000/api/okru/callback.",
+        }), 400
+    if not app_id:
+        return jsonify({"success": False, "error": "Сначала заполните OKRU_APP_ID."}), 400
+
+    state = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    with _OKRU_OAUTH_STATE_LOCK:
+        expired = [
+            key for key, item in _OKRU_OAUTH_STATES.items()
+            if item["created_at"] < now - timedelta(minutes=10)
+        ]
+        for key in expired:
+            _OKRU_OAUTH_STATES.pop(key, None)
+        _OKRU_OAUTH_STATES[state] = {
+            "created_at": now,
+            "redirect_uri": redirect_uri,
+        }
+
+    authorize_url = "https://connect.ok.ru/oauth/authorize?" + urlencode({
+        "client_id": app_id,
+        "scope": "VALUABLE_ACCESS",
+        "response_type": "code",
+        "redirect_uri": redirect_uri,
+        "state": state,
+    })
+    return redirect(authorize_url, code=302)
+
+
+@app.route("/api/okru/callback", methods=["GET"])
+def api_okru_oauth_callback():
+    """Принимает OAuth code от OK.ru, проверяет state и сохраняет токены локально."""
+    if not _local_update_request():
+        return Response("Доступ разрешён только с этого компьютера.", status=403, mimetype="text/plain")
+
+    state = (request.args.get("state") or "").strip()
+    code = (request.args.get("code") or "").strip()
+    oauth_error = (request.args.get("error_description") or request.args.get("error") or "").strip()
+    if oauth_error:
+        return Response(
+            "OK.ru не завершил авторизацию. Вернитесь в панель и повторите подключение.",
+            status=400,
+            mimetype="text/plain",
+        )
+    if not state or not code:
+        return Response("В ответе OK.ru отсутствует code или state.", status=400, mimetype="text/plain")
+
+    now = datetime.now(timezone.utc)
+    with _OKRU_OAUTH_STATE_LOCK:
+        state_data = _OKRU_OAUTH_STATES.pop(state, None)
+    if not state_data or state_data["created_at"] < now - timedelta(minutes=10):
+        return Response(
+            "Запрос авторизации устарел или не прошёл проверку безопасности. Запустите подключение заново.",
+            status=400,
+            mimetype="text/plain",
+        )
+
+    app_id = (os.environ.get("OKRU_APP_ID") or "").strip()
+    app_secret = (os.environ.get("OKRU_SECRET_KEY") or "").strip()
+    if not app_id or not app_secret:
+        return Response("В локальных настройках не заполнены App ID или Secret Key.", status=400, mimetype="text/plain")
+
+    try:
+        token_response = requests.post(
+            "https://api.ok.ru/oauth/token.do",
+            data={
+                "code": code,
+                "redirect_uri": state_data["redirect_uri"],
+                "grant_type": "authorization_code",
+                "client_id": app_id,
+                "client_secret": app_secret,
+            },
+            timeout=20,
+            headers={"User-Agent": "OSINT-Panel/OK.ru-OAuth"},
+        )
+        token_response.raise_for_status()
+        token_payload = token_response.json()
+    except requests.Timeout:
+        return Response("OK.ru не ответил при обмене кода на токен. Повторите авторизацию.", status=504, mimetype="text/plain")
+    except requests.RequestException:
+        return Response("Не удалось связаться с OAuth-сервером OK.ru.", status=502, mimetype="text/plain")
+    except ValueError:
+        return Response("OAuth-сервер OK.ru вернул неизвестный формат ответа.", status=502, mimetype="text/plain")
+
+    access_token = str(token_payload.get("access_token") or "").strip() if isinstance(token_payload, dict) else ""
+    refresh_token = str(token_payload.get("refresh_token") or "").strip() if isinstance(token_payload, dict) else ""
+    if not access_token:
+        return Response("OK.ru не выдал access_token. Проверьте права приложения и повторите авторизацию.", status=502, mimetype="text/plain")
+
+    # Для OAuth-сессии OK.ru REST-подпись использует MD5(access_token + application_secret_key).
+    session_secret = hashlib.md5((access_token + app_secret).encode("utf-8")).hexdigest()
+    save_keys_from_api({
+        "OKRU_ACCESS_TOKEN": access_token,
+        "OKRU_SESSION_SECRET_KEY": session_secret,
+        "OKRU_REFRESH_TOKEN": refresh_token,
+    })
+    load_env_into_os()
+    return Response(
+        "Авторизация OK.ru завершена. Access Token сохранён локально в .env. "
+        "Можно закрыть эту вкладку и проверить подключение в OSINT Panel.",
+        status=200,
+        mimetype="text/plain",
+    )
 
 
 @app.route("/api/okru/test-connection", methods=["POST"])
