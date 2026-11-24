@@ -567,7 +567,7 @@ function graphValidate(value){
 function graphSvg(tag,attrs,parent){const el=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.entries(attrs||{}).forEach(([key,value])=>el.setAttribute(key,String(value)));if(parent)parent.appendChild(el);return el;}
 function graphPointerPosition(svg,event){const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;const matrix=svg.getScreenCTM();if(!matrix)return{x:event.clientX,y:event.clientY};const local=point.matrixTransform(matrix.inverse());return{x:local.x,y:local.y};}
 function graphApplyTransform(){const viewport=document.getElementById("graph-viewport");if(viewport)viewport.setAttribute("transform","translate("+graphPan.x+" "+graphPan.y+") scale("+graphScale+")");const reset=document.getElementById("graph-zoom-reset");if(reset)reset.textContent=Math.round(graphScale*100)+"%";}
-function graphVisibleNodes(){const enabled=new Set([...document.querySelectorAll("[data-graph-filter]:checked")].map(input=>input.dataset.graphFilter));return graphData.nodes.filter(node=>enabled.has(node.type));}
+function graphVisibleNodes(){const enabled=new Set([...document.querySelectorAll("[data-graph-filter][aria-pressed=true]")].map(input=>input.dataset.graphFilter));return graphData.nodes.filter(node=>enabled.has(node.type));}
 function graphVisibleEdges(){return graphData.edges;}
 const GRAPH_TRANSFORMS={
  domain:[
@@ -787,6 +787,7 @@ function graphFocusNode(id){
  graphPan={x:width/2-node.x*graphScale,y:height/2-node.y*graphScale};
  graphApplyTransform();
 }
+function graphFocusNodeSmooth(id){const node=graphData.nodes.find(item=>item.id===id),svg=document.getElementById("investigation-graph");if(!node||!svg)return;const rect=svg.getBoundingClientRect(),width=Math.max(320,rect.width),height=Math.max(220,rect.height),start={...graphPan},target={x:width/2-node.x*graphScale,y:height/2-node.y*graphScale},began=performance.now(),duration=360;const step=now=>{const t=Math.min(1,(now-began)/duration),ease=1-Math.pow(1-t,3);graphPan={x:start.x+(target.x-start.x)*ease,y:start.y+(target.y-start.y)*ease};graphApplyTransform();if(t<1)requestAnimationFrame(step);};requestAnimationFrame(step);}
 function graphContextAction(action,id){
  const node=graphData.nodes.find(item=>item.id===id);if(!node)return;
  if(action==="focus"){graphFocusNode(id);graphHideContextMenu();return;}
@@ -843,8 +844,9 @@ function graphRender(){
   const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id},nodesLayer);
   graphSvg("circle",{r:node.type==="person"?24:19,class:"graph-node-halo"},group);
   graphSvg("circle",{r:node.type==="person"?17:13,class:"graph-node-core type-"+node.type},group);
-  const short=GRAPH_TYPE_LABELS[node.type].toUpperCase();const type=graphSvg("text",{x:0,y:35,class:"graph-node-type","text-anchor":"middle"},group);type.textContent=short;
-  const label=graphSvg("text",{x:0,y:49,class:"graph-node-label","text-anchor":"middle"},group);label.textContent=node.label.length>23?node.label.slice(0,21)+"…":node.label;
+  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎"};const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=nodeIcons[node.type]||"◈";
+  const short=GRAPH_TYPE_LABELS[node.type].toUpperCase();const type=graphSvg("text",{x:0,y:42,class:"graph-node-type","text-anchor":"middle"},group);type.textContent=short;
+  const label=graphSvg("text",{x:0,y:56,class:"graph-node-label","text-anchor":"middle"},group);label.textContent=node.label.length>23?node.label.slice(0,21)+"…":node.label;
   if(graphSelectedIds.has(node.id))group.classList.add("is-group-selected");
   group.addEventListener("click",event=>{
    if(event.shiftKey||event.ctrlKey||event.metaKey){
@@ -882,6 +884,7 @@ function graphSelect(id){
  graphSelected=id;
  const node=graphData.nodes.find(item=>item.id===id),panel=document.getElementById("graph-node-details");
  if(!panel||!node)return;
+ panel.hidden=false;
  panel.replaceChildren();
  const type=document.createElement("span");type.className="graph-detail-type";type.textContent=GRAPH_TYPE_LABELS[node.type].toUpperCase();
  const title=document.createElement("strong");title.textContent=node.label;
@@ -1041,6 +1044,7 @@ function graphSelect(id){
  actions.append(copy,remove);
  const groupInfo=document.createElement("small");groupInfo.className="graph-group-hint";groupInfo.textContent="Shift + щелчок — выбрать несколько узлов. Перетаскивайте выбранные узлы вместе. Правый клик — действия.";
  panel.append(type,title,identity,description,evidence,related,neighbors,actions,groupInfo);
+ const linkButton=document.getElementById("graph-link-nodes");if(linkButton)linkButton.disabled=graphSelectedIds.size<2;
  graphRender();
 }
 function graphResetView(){graphScale=1;graphPan={x:0,y:0};graphApplyTransform();}
@@ -1052,7 +1056,7 @@ function graphFitView(){
  if(!nodes.length){graphResetView();return;}
  const xs=nodes.map(node=>Number(node.x)||0),ys=nodes.map(node=>Number(node.y)||0);
  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
- const pad=90,spanX=Math.max(120,maxX-minX+pad*2),spanY=Math.max(120,maxY-minY+pad*2);
+ const pad=145,spanX=Math.max(160,maxX-minX+pad*2),spanY=Math.max(160,maxY-minY+pad*2);
  graphScale=Math.max(.025,Math.min(2.5,(width-36)/spanX,(height-36)/spanY));
  graphPan={x:width/2-((minX+maxX)/2)*graphScale,y:height/2-((minY+maxY)/2)*graphScale};
  graphApplyTransform();
@@ -1086,7 +1090,7 @@ async function graphWire(){
   datasetSelect.replaceChildren();
   investigationItems.forEach(item=>{
    const option=document.createElement("option");option.value=item.id;
-   option.textContent=item.name+" · "+item.node_count+" объектов";
+   const label=String(item.name||"").trim();option.textContent=(label&&!/^\d+$/.test(label)?label:"Расследование #"+item.id)+" ("+item.node_count+" объектов)";
    datasetSelect.append(option);
   });
   datasetSelect.value=activeInvestigationId||"";
@@ -1157,16 +1161,16 @@ async function graphWire(){
   try{const result=await requestGraph("GET",null,"/investigations/notes"+(activeInvestigationId?"?investigation_id="+encodeURIComponent(activeInvestigationId):""));renderNotes(result.items||[]);}
   catch(error){if(notesStatus)notesStatus.textContent="Не удалось загрузить заметки: "+(error.message||"ошибка");}
  };
- document.getElementById("graph-note-save")?.addEventListener("click",async()=>{
-  const content=String(notesInput?.value||"").trim();
-  if(!content){if(notesStatus)notesStatus.textContent="Сначала введите текст заметки.";return;}
-  try{
-   await requestGraph("POST",{content,investigation_id:activeInvestigationId},"/investigations/notes");
-   if(notesInput)notesInput.value="";
-   if(notesStatus)notesStatus.textContent="Заметка сохранена в текущем расследовании.";
-   await loadNotes();await loadInvestigationList();
-  }catch(error){if(notesStatus)notesStatus.textContent=error.message||"Не удалось сохранить заметку.";}
- });
+ let noteSaveTimer=null,noteSaveBusy=false,noteDraftVersion=0;
+ const saveNote=async()=>{
+  const content=String(notesInput?.value||"").trim(),version=noteDraftVersion,investigationId=activeInvestigationId;
+  if(!content||noteSaveBusy)return;
+  noteSaveBusy=true;if(notesStatus)notesStatus.textContent="Сохранение…";
+  try{await requestGraph("POST",{content,investigation_id:investigationId},"/investigations/notes");if(notesStatus)notesStatus.textContent="Сохранено ✓";if(notesInput&&version===noteDraftVersion)notesInput.value="";await loadNotes();await loadInvestigationList();}
+  catch(error){if(notesStatus)notesStatus.textContent="Ошибка сохранения: "+(error.message||"повторите ввод");}
+  finally{noteSaveBusy=false;if(notesInput&&notesInput.value.trim()&&noteDraftVersion!==version){clearTimeout(noteSaveTimer);noteSaveTimer=setTimeout(saveNote,1000);}}
+ };
+ notesInput?.addEventListener("input",()=>{noteDraftVersion++;clearTimeout(noteSaveTimer);if(notesStatus)notesStatus.textContent=notesInput.value.trim()?"Черновик · сохранение через 1 сек.":"Ожидание заметки";if(notesInput.value.trim())noteSaveTimer=setTimeout(saveNote,1000);});
  const autoLayout=()=>{
   const nodes=graphData.nodes,edges=graphData.edges,count=nodes.length;
   if(!count)return;
@@ -1182,11 +1186,11 @@ async function graphWire(){
   const sorted=nodes.slice().sort((a,b)=>a.type.localeCompare(b.type)||a.label.localeCompare(b.label,"ru"));
   if(mode==="grid"){
    const columns=Math.ceil(Math.sqrt(count));
-   sorted.forEach((node,index)=>{node.x=180+(index%columns)*210;node.y=180+Math.floor(index/columns)*145;});
+   sorted.forEach((node,index)=>{node.x=180+(index%columns)*270;node.y=180+Math.floor(index/columns)*205;});
    normalizeAndRender();return;
   }
   if(mode==="circular"){
-   const radius=Math.max(240,count*27);
+   const radius=Math.max(340,count*38);
    sorted.forEach((node,index)=>{const angle=2*Math.PI*index/count-Math.PI/2;node.x=radius+Math.cos(angle)*radius;node.y=radius+Math.sin(angle)*radius;});
    normalizeAndRender();return;
   }
@@ -1194,12 +1198,12 @@ async function graphWire(){
    const radius=Math.max(250,count*20);
    sorted.forEach((node,index)=>{const angle=2*Math.PI*index/count;node.x=radius+Math.cos(angle)*radius;node.y=radius+Math.sin(angle)*radius;});
    const links=edges.map(edge=>[byId.get(edge.source),byId.get(edge.target)]).filter(pair=>pair[0]&&pair[1]);
-   const ideal=175;
+   const ideal=245;
    for(let iteration=0;iteration<65;iteration++){
     const fx=new Float64Array(count),fy=new Float64Array(count);
     for(let i=0;i<count;i++)for(let k=i+1;k<count;k++){
      const dx=nodes[i].x-nodes[k].x,dy=nodes[i].y-nodes[k].y,d2=dx*dx+dy*dy+1;
-     const force=Math.min(18,5200/d2),distance=Math.sqrt(d2),ux=dx/distance,uy=dy/distance;
+     const force=Math.min(28,11000/d2),distance=Math.sqrt(d2),ux=dx/distance,uy=dy/distance;
      fx[i]+=ux*force;fy[i]+=uy*force;fx[k]-=ux*force;fy[k]-=uy*force;
     }
     links.forEach(([left,right])=>{
@@ -1230,7 +1234,7 @@ async function graphWire(){
    components.push(ids);
   }
   components.sort((a,b)=>b.length-a.length);
-  const gap=360,componentColumns=Math.max(1,Math.ceil(Math.sqrt(components.length)));
+  const gap=440,componentColumns=Math.max(1,Math.ceil(Math.sqrt(components.length)));
   let cursorX=0,cursorY=0,rowHeight=0;
   components.forEach((ids,componentIndex)=>{
    const root=ids.slice().sort((a,b)=>adjacency.get(b).size-adjacency.get(a).size)[0];
@@ -1246,8 +1250,8 @@ async function graphWire(){
    let maxRadius=0;
    for(let level=1;level<=maxLevel;level++){
     const members=groups.get(level)||[];
-    const required=Math.ceil(members.length*142/(Math.PI*2));
-    const radius=Math.max(maxRadius+190,required,190);
+    const required=Math.ceil(members.length*220/(Math.PI*2));
+    const radius=Math.max(maxRadius+250,required,250);
     radiusByLevel.set(level,radius);maxRadius=radius;
    }
    const componentWidth=Math.max(420,maxRadius*2+300),componentHeight=Math.max(420,maxRadius*2+300);
@@ -1317,12 +1321,42 @@ async function graphWire(){
  window.addEventListener("focus",refreshServerGraph);
  window.addEventListener("pageshow",refreshServerGraph);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshServerGraph();});
- document.querySelectorAll("[data-graph-filter]").forEach(control=>control.addEventListener("change",graphRender));
+ document.querySelectorAll("[data-graph-filter]").forEach(control=>control.addEventListener("click",()=>{const active=control.getAttribute("aria-pressed")==="true";control.setAttribute("aria-pressed",String(!active));graphRender();}));
  document.getElementById("graph-auto-layout")?.addEventListener("click",async()=>{
   if(!graphData.nodes.length){if(status)status.textContent="В графе пока нет узлов для расположения.";return;}
   autoLayout();
   try{await persistCurrent();if(status)status.textContent="Расположение узлов обновлено и сохранено.";}catch(error){if(status)status.textContent="Не удалось сохранить расположение: "+(error.message||"ошибка");}
  });
+ document.getElementById("graph-drawer-close")?.addEventListener("click",()=>{const drawer=document.getElementById("graph-node-details");if(drawer)drawer.hidden=true;graphSelected=null;graphSelectedIds.clear();graphRender();});
+ document.getElementById("graph-search-input")?.addEventListener("input",event=>{
+  const query=event.target.value.trim().toLocaleLowerCase("ru"),list=document.getElementById("graph-search-options");
+  if(list){list.replaceChildren();graphData.nodes.filter(node=>node.label.toLocaleLowerCase("ru").includes(query)).slice(0,40).forEach(node=>{const option=document.createElement("option");option.value=node.label;list.append(option);});}
+  if(query.length<2)return;
+  const matches=graphData.nodes.filter(node=>(node.label+" "+node.type+" "+node.id).toLocaleLowerCase("ru").includes(query));
+  if(!matches.length){const summary=document.getElementById("graph-summary");if(summary)summary.textContent="Совпадений не найдено";return;}
+  const node=matches[0],filter=document.querySelector('[data-graph-filter="'+node.type+'"]');if(filter&&filter.getAttribute("aria-pressed")!=="true")filter.setAttribute("aria-pressed","true");
+  graphSelectedIds=new Set([node.id]);graphSelect(node.id);graphRender();graphFocusNodeSmooth(node.id);
+  const summary=document.getElementById("graph-summary");if(summary)summary.textContent="Найдено: "+node.label+(matches.length>1?" · совпадений: "+matches.length:"");
+ });
+ document.getElementById("graph-search-clear")?.addEventListener("click",()=>{const input=document.getElementById("graph-search-input");if(input)input.value="";const list=document.getElementById("graph-search-options");if(list)list.replaceChildren();graphSelected=null;graphSelectedIds.clear();graphRender();const drawer=document.getElementById("graph-node-details");if(drawer)drawer.hidden=true;});
+ document.getElementById("graph-add-node")?.addEventListener("click",async()=>{
+  const type=window.prompt("Тип узла: person, domain, ip, email, organization или phone","domain");if(type===null)return;
+  const normalized=type.trim().toLowerCase();if(!GRAPH_TYPES.includes(normalized)){if(status)status.textContent="Неизвестный тип узла.";return;}
+  const label=window.prompt("Значение нового узла:");if(label===null||!label.trim())return;
+  const id="manual-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),anchor=graphData.nodes.find(node=>node.id===graphSelected)||graphData.nodes[0];
+  const node={id,type:normalized,label:label.trim(),details:"Добавлен вручную в карту связей.",x:anchor?anchor.x+250:380,y:anchor?anchor.y+160:260,provenance:{source:"Ручное добавление",observed_at:new Date().toISOString()}};
+  try{const saved=await requestGraph("PUT",{nodes:[...graphData.nodes,node],edges:graphData.edges});graphData=graphValidate(saved);graphSelectedIds=new Set([id]);graphSelect(id);graphFocusNodeSmooth(id);if(status)status.textContent="Узел добавлен в расследование.";}catch(error){if(status)status.textContent="Не удалось добавить узел: "+(error.message||"ошибка");}
+ });
+ document.getElementById("graph-link-nodes")?.addEventListener("click",async()=>{
+  const ids=[...graphSelectedIds].filter(id=>graphData.nodes.some(node=>node.id===id));if(ids.length<2)return;
+  const label=window.prompt("Тип связи между выбранными узлами:","связан с");if(label===null||!label.trim())return;
+  const additions=ids.slice(1).map(target=>({source:ids[0],target,label:label.trim().slice(0,100),provenance:{source:"Ручная связь",observed_at:new Date().toISOString()}}));
+  try{const saved=await requestGraph("POST",{nodes:[],edges:additions},"/graph/merge");graphData=graphValidate(saved);graphRender();graphSelect(ids[0]);if(status)status.textContent="Добавлено связей: "+additions.length;}catch(error){if(status)status.textContent="Не удалось создать связь: "+(error.message||"ошибка");}
+ });
+ const downloadGraph=(blob,name)=>{const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ document.getElementById("graph-export-json")?.addEventListener("click",()=>downloadGraph(new Blob([JSON.stringify(graphData,null,2)],{type:"application/json"}),"relationship-graph.json"));
+ document.getElementById("graph-export-svg")?.addEventListener("click",()=>{const clone=document.getElementById("investigation-graph").cloneNode(true);clone.setAttribute("xmlns","http://www.w3.org/2000/svg");clone.setAttribute("width","1600");clone.setAttribute("height","900");downloadGraph(new Blob([new XMLSerializer().serializeToString(clone)],{type:"image/svg+xml"}),"relationship-graph.svg");});
+ document.getElementById("graph-export-png")?.addEventListener("click",()=>{const svg=document.getElementById("investigation-graph"),clone=svg.cloneNode(true);clone.setAttribute("xmlns","http://www.w3.org/2000/svg");clone.setAttribute("width","1600");clone.setAttribute("height","900");const source=new XMLSerializer().serializeToString(clone),url=URL.createObjectURL(new Blob([source],{type:"image/svg+xml"})),image=new Image();image.onload=()=>{const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=900;const context=canvas.getContext("2d");context.fillStyle="#07101e";context.fillRect(0,0,1600,900);context.drawImage(image,0,0,1600,900);canvas.toBlob(blob=>{if(blob)downloadGraph(blob,"relationship-graph.png");URL.revokeObjectURL(url);},"image/png");};image.onerror=()=>{URL.revokeObjectURL(url);if(status)status.textContent="Не удалось подготовить PNG.";};image.src=url;});
  document.getElementById("graph-zoom-in")?.addEventListener("click",()=>{graphScale=Math.min(2.5,graphScale*1.2);graphApplyTransform();});
  document.getElementById("graph-zoom-out")?.addEventListener("click",()=>{graphScale=Math.max(.035,graphScale/1.2);graphApplyTransform();});
  document.getElementById("graph-zoom-reset")?.addEventListener("click",graphResetView);
