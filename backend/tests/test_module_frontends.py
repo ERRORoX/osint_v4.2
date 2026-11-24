@@ -452,6 +452,14 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn('"blocked_redirect"', backend)
         self.assertIn("urljoin", backend)
         self.assertNotIn('"pip", "check"', blackbird)
+        maigret = (ROOT / "tools" / "maigret" / "backend" / "tool.py").read_text(encoding="utf-8")
+        social = (ROOT / "tools" / "social-analyzer" / "backend" / "tool.py").read_text(encoding="utf-8")
+        username_page = (ROOT / "tools" / "username-workspace" / "frontend" / "js" / "username.js").read_text(encoding="utf-8")
+        self.assertIn('"--no-autoupdate", "--timeout", "15"', maigret)
+        self.assertIn('"--no-update", "--timeout", "15"', blackbird)
+        self.assertIn("importlib.metadata.version(package)", blackbird)
+        self.assertIn('"--method", "find"', social)
+        self.assertIn('"ошибка: " + detail', username_page)
 
     def test_phone_intelligence_has_structured_metadata_and_report_controls(self):
         page = (ROOT / "tools" / "phone-lookup" / "frontend" / "index.html").read_text(encoding="utf-8")
