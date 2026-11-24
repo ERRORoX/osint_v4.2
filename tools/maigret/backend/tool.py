@@ -10,6 +10,7 @@ import sys
 from typing import Any
 
 from tools.base import ToolBase
+from tools.dependency_lock import serialized_install
 
 _ANSI = re.compile(r"\x1b\[[?0-9;]*[a-zA-Z]")
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -19,6 +20,7 @@ def _strip_ansi(text: str) -> str:
     return _ANSI.sub("", text)
 
 
+@serialized_install
 def _ensure_maigret(timeout_sec: int = 900) -> tuple[bool, str]:
     """Install the published Maigret package into the active app interpreter when absent."""
     try:
