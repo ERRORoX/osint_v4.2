@@ -15,7 +15,7 @@ let renderUsernameTabPane = null;
 
 // Wait for the rich result renderer before starting a search. This avoids
 // rendering the first result in the fallback layout during a fast first click.
-const rendererReady = import("./username-output.js")
+const rendererReady = import("./username-output.js?v=4.2.20-sherlock-statuses")
   .then((m) => {
     if (m && typeof m.renderUsernameTabPane === "function") {
       renderUsernameTabPane = m.renderUsernameTabPane;
