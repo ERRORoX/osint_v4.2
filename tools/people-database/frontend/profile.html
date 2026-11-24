@@ -298,20 +298,67 @@ function render(p){
  hero.append(pic,summary,heroSide);root.append(hero);
  const layout=el("div","pd-profile-columns"),left=el("div","pd-profile-column"),right=el("div","pd-profile-column");
  const info=el("section","pd-panel pd-profile-section");
- const infoHead=el("div","pd-panel-head");infoHead.append(el("h2","","Основная информация"));const editToolbar=el("div","pd-edit-toolbar");const editProfile=el("button","pd-action-btn","Режим редактирования");editProfile.type="button";editProfile.addEventListener("click",()=>{root.classList.toggle("pd-editing");editProfile.textContent=root.classList.contains("pd-editing")?"Завершить редактирование":"Режим редактирования"});const deleteProfile=el("button","pd-action-btn danger pd-edit-only","Удалить профиль");deleteProfile.type="button";deleteProfile.addEventListener("click",async()=>{if(!confirm("Удалить профиль и все связанные с ним записи из текущего расследования? Это действие нельзя отменить."))return;try{await api("/api/people/"+p.id,{method:"DELETE"});location.href="/modules/people-database/"}catch(e){alert("Не удалось удалить профиль: "+e.message)}});editToolbar.append(editProfile,deleteProfile);infoHead.append(editToolbar);info.append(infoHead);
+ const infoHead=el("div","pd-panel-head");infoHead.append(el("h2","","Основная информация"));
+ const editToolbar=el("div","pd-edit-toolbar");
+ const editProfile=el("button","pd-action-btn","Режим редактирования");
+ const saveProfile=el("button","pd-action-btn primary pd-edit-only","Сохранить изменения");
+ const cancelProfile=el("button","pd-action-btn pd-edit-only","Отмена");
+ [editProfile,saveProfile,cancelProfile].forEach(b=>b.type="button");
+ editProfile.addEventListener("click",()=>{root.classList.add("pd-editing");editProfile.hidden=true;});
+ cancelProfile.addEventListener("click",()=>reloadProfile());
+ editToolbar.append(editProfile,saveProfile,cancelProfile);infoHead.append(editToolbar);info.append(infoHead);
  const grid=el("div","pd-info-table");
  const rawRecords=(p.records||[]).map(x=>String(x.text||x.raw_text||"")).join("\n");
- const extractedOperator=rawRecords.match(/оператор\s*[:：]\s*([^\n,;]+)/i);
- const extractedCountry=rawRecords.match(/страна\s*[:：]\s*([^\n,;]+)/i);
- const birthAge=calculateAge(p.birth_date);
+ const extractedOperator=rawRecords.match(/оператор\\s*[:：]\\s*([^\\n,;]+)/i);
+ const extractedCountry=rawRecords.match(/страна\\s*[:：]\\s*([^\\n,;]+)/i);
  const infoColumns=[
-  [["Дата рождения",p.birth_date],["Возраст",birthAge===null?"":birthAge+" лет"],["Телефон",p.phone],["Email",p.email],["Оператор",guessOperator(p.phone,p.country)||p.operator||(extractedOperator&&extractedOperator[1].trim())]],
-  [["Регион",p.region],["Страна",p.country||(extractedCountry&&extractedCountry[1].trim())],["Город",p.city],["Адрес",p.address],["Банк",p.bank],["Дополнительная информация",p.notes||p.legacy_max]]
+  [["Дата рождения","birth_date",p.birth_date],["Возраст","age",calculateAge(p.birth_date)===null?"":calculateAge(p.birth_date)+" лет"],["Телефон","phone",p.phone],["Email","email",p.email],["Оператор","operator",guessOperator(p.phone,p.country)||p.operator||(extractedOperator&&extractedOperator[1].trim())]],
+  [["Регион","region",p.region],["Страна","country",p.country||(extractedCountry&&extractedCountry[1].trim())],["Город","city",p.city],["Адрес","address",p.address],["Банк","bank",p.bank],["Дополнительная информация","notes",p.notes||p.legacy_max]]
  ];
+ const infoEditors={};
  let infoCount=0;
- infoColumns.forEach((entries,index)=>{const col=el("div","pd-info-column");entries.forEach(([k,v])=>{if((v===null||v===undefined||v==="")&&!root.classList.contains("pd-editing"))return;infoCount++;const row=el("div","pd-info-row");const infoIcons={"Дата рождения":"calendar","Возраст":"cake","Телефон":"phone","Email":"mail","Оператор":"radio","Регион":"pin","Страна":"flag","Город":"building","Адрес":"home","Банк":"landmark","Дополнительная информация":"info"};const label=el("span","pd-info-label");if(k==="Страна"){label.append(el("span","pd-country-globe","🌐"),document.createTextNode("Страна"))}else{label.append(makeInfoIcon(infoIcons[k]||"info"),document.createTextNode(k))}row.append(label);const value=el("strong","pd-info-value");if(k==="Страна"){const countryText=String(v);if(/^(россия|российская федерация)$/i.test(countryText))value.append(document.createTextNode("🇷🇺 "))}value.append(document.createTextNode(String(v)));row.append(value);const fieldKeys={"Дата рождения":"birth_date","Телефон":"phone","Email":"email","Оператор":"operator","Регион":"region","Страна":"country","Город":"city","Адрес":"address","Банк":"bank","Дополнительная информация":"notes"};if(fieldKeys[k]){const change=el("button","pd-inline-edit pd-edit-only","Изменить");change.type="button";change.addEventListener("click",()=>{const key=fieldKeys[k],current=key==="notes"?(p.notes||p.legacy_max||""):(p[key]||"");const editor=key==="notes"?el("textarea","pd-inline-editor"):el("input","pd-inline-editor");editor.value=current;editor.setAttribute("aria-label",k);value.replaceWith(editor);change.hidden=true;const actions=el("span","pd-inline-editor-actions");const save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена");save.type=cancel.type="button";save.addEventListener("click",async()=>{const patch={[key]:editor.value};if(key==="phone"){patch.operator=guessOperator(editor.value,p.country)}save.disabled=true;try{await api("/api/people/"+p.id,{method:"PATCH",body:JSON.stringify(patch)});actions.remove();await reloadProfile()}catch(e){save.disabled=false;alert("Не удалось изменить поле: "+e.message)}});cancel.addEventListener("click",()=>{editor.replaceWith(value);actions.remove();change.hidden=false});actions.append(save,cancel);row.append(actions);editor.focus()});row.append(change)}col.append(row)});grid.append(col)});
+ infoColumns.forEach(entries=>{const col=el("div","pd-info-column");entries.forEach(([k,key,v])=>{
+  if((v===null||v===undefined||v==="")&&key!=="age"){}
+  if((v===null||v===undefined||v==="")&&!["age"].includes(key)&&!root.classList.contains("pd-editing"))return;
+  infoCount++;
+  const row=el("div","pd-info-row");
+  const infoIcons={"Дата рождения":"calendar","Возраст":"cake","Телефон":"phone","Email":"mail","Оператор":"radio","Регион":"pin","Страна":"flag","Город":"building","Адрес":"home","Банк":"landmark","Дополнительная информация":"info"};
+  const label=el("span","pd-info-label");
+  if(k==="Страна")label.append(el("span","pd-country-globe","🌐"),document.createTextNode("Страна"));
+  else label.append(makeInfoIcon(infoIcons[k]||"info"),document.createTextNode(k));
+  row.append(label);
+  const value=el("strong","pd-info-value");
+  if(k==="Страна"&&/^(россия|российская федерация)$/i.test(String(v||"")))value.append(document.createTextNode("🇷🇺 "));
+  value.append(document.createTextNode(String(v??"")));
+  row.append(value);
+  if(key!=="age"){
+   const editor=key==="notes"?el("textarea","pd-inline-editor pd-info-editor"):el("input","pd-inline-editor pd-info-editor");
+   editor.value=String(key==="notes"?(p.notes||p.legacy_max||""):(key==="country"?(p.country||(extractedCountry&&extractedCountry[1].trim())||""):(p[key]??"")));
+   editor.setAttribute("aria-label",k);
+   if(key==="birth_date")editor.type="date";
+   else if(key==="phone")editor.type="tel";
+   else if(key==="email")editor.type="email";
+   if(key==="notes")editor.rows=3;
+   infoEditors[key]=editor;
+   value.classList.add("pd-info-edit-value");
+   row.append(editor);
+   if(key==="birth_date")editor.addEventListener("input",()=>{const age=calculateAge(editor.value);value.textContent=age===null?"":age+" лет";});
+  }
+  col.append(row);
+ });grid.append(col)});
  if(!infoCount)grid.append(el("div","pd-empty","Основные сведения пока не заполнены"));
  info.append(grid);
+ const deleteProfile=el("button","pd-action-btn danger pd-delete-profile","Удалить профиль");
+ deleteProfile.type="button";
+ deleteProfile.addEventListener("click",async()=>{if(!confirm("Удалить профиль и все связанные с ним записи из текущего расследования? Это действие нельзя отменить."))return;try{await api("/api/people/"+p.id,{method:"DELETE"});location.href="/modules/people-database/"}catch(e){alert("Не удалось удалить профиль: "+e.message)}});
+ const deleteWrap=el("div","pd-profile-danger-zone");deleteWrap.append(deleteProfile);info.append(deleteWrap);
+ saveProfile.addEventListener("click",async()=>{
+  const data={};Object.entries(infoEditors).forEach(([key,input])=>{data[key]=input.value.trim()});
+  if(data.phone!==undefined)data.operator=data.operator||guessOperator(data.phone,data.country||p.country);
+  saveProfile.disabled=true;cancelProfile.disabled=true;
+  try{await api("/api/people/"+p.id,{method:"PATCH",body:JSON.stringify(data)});await reloadProfile()}
+  catch(e){saveProfile.disabled=false;cancelProfile.disabled=false;alert("Не удалось сохранить изменения: "+e.message)}
+ });
  if(p.created_at){const created=el("div","pd-info-created");created.append(el("span","pd-info-label","Создано"),el("strong","pd-info-value",String(p.created_at)));info.append(created)}
  left.append(info);
  
@@ -454,3 +501,16 @@ function openGallery(items){
 }
 async function start(){if(!id||!/^\d+$/.test(id)){root.textContent="Не указан корректный ID профиля.";return}try{const r=await fetch("/api/people/"+encodeURIComponent(id),{cache:"no-store",headers:{Accept:"application/json"}}),p=await r.json();if(!r.ok)throw new Error(p.error||"Не удалось загрузить профиль");render(p)}catch(e){root.textContent=e.message||"Ошибка загрузки профиля."}}start()})();</script></body>
 </html>
+
+<style>
+.pd-edit-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.pd-info-row{grid-template-columns:minmax(112px,38%) minmax(0,1fr)}
+.pd-info-editor{display:none;width:100%;min-width:0;max-width:100%;padding:8px 9px;border:1px solid #2a5878;border-radius:7px;background:#071421;color:var(--text);font:12px Inter,system-ui,sans-serif;outline:none}
+.pd-info-editor:focus{border-color:var(--blue);box-shadow:0 0 0 3px #54b9f21a}
+.pd-profile-page.pd-editing .pd-info-edit-value{display:none}
+.pd-profile-page.pd-editing .pd-info-editor{display:block}
+.pd-profile-page.pd-editing .pd-info-row{grid-template-columns:minmax(112px,32%) minmax(0,1fr);align-items:center}
+.pd-delete-profile{margin-top:14px}
+.pd-profile-danger-zone{display:flex;justify-content:flex-end;padding-top:10px;border-top:1px solid #1d3852;margin-top:12px}
+@media(max-width:680px){.pd-profile-page.pd-editing .pd-info-row{grid-template-columns:1fr;gap:6px}}
+</style>
