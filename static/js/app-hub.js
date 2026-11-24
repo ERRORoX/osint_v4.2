@@ -127,16 +127,23 @@ function renderHubCards(){
  const count=document.getElementById("catalog-result-count");
  if(count)count.textContent="Показано "+cards.length+" из "+HUB_CARDS.length+" инструментов";
  const favoriteCount=document.getElementById("catalog-favorite-count");
- if(favoriteCount)favoriteCount.textContent="Избранное: "+favorites.length;
+ if(favoriteCount)favoriteCount.remove();
  host.innerHTML=cards.map(card=>{
   const favorite=favorites.includes(card.id);
   const category=categoryLabels[card.category]||"МОДУЛЬ";
-  return '<article class="hub-card"><div class="hub-card-top"><span class="hub-card-icon" aria-hidden="true">'+escapeHtml(card.icon)+'</span><span class="hub-card-category">'+category+'</span><span class="hub-card-index">'+String(HUB_CARDS.indexOf(card)+1).padStart(2,"0")+'</span></div><h3 class="hub-card-title">'+escapeHtml(card.title)+'</h3><p class="hub-card-desc">'+escapeHtml(card.desc)+'</p><div class="hub-card-bottom"><a class="hub-card-open" href="'+escapeHtml(card.href)+'">ОТКРЫТЬ РАЗДЕЛ</a><button class="hub-fav" type="button" data-favorite="'+escapeHtml(card.id)+'" aria-label="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" title="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" aria-pressed="'+favorite+'">'+(favorite?"★":"☆")+"</button></div></article>";
+  return '<article class="hub-card" tabindex="0" data-card-href="'+escapeHtml(card.href)+'"><div class="hub-card-top"><span class="hub-card-icon" aria-hidden="true">'+escapeHtml(card.icon)+'</span><span class="hub-card-category">'+category+'</span><span class="hub-card-index">'+String(HUB_CARDS.indexOf(card)+1).padStart(2,"0")+'</span></div><h3 class="hub-card-title">'+escapeHtml(card.title)+'</h3><p class="hub-card-desc">'+escapeHtml(card.desc)+'</p><div class="hub-card-bottom"><a class="hub-card-open" href="'+escapeHtml(card.href)+'">ОТКРЫТЬ РАЗДЕЛ</a><button class="hub-fav" type="button" data-favorite="'+escapeHtml(card.id)+'" aria-label="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" title="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" aria-pressed="'+favorite+'">'+(favorite?"★":"☆")+"</button></div></article>";
  }).join("");
  const empty=document.getElementById("hub-empty");if(empty){empty.hidden=cards.length!==0;empty.textContent=activeFilter==="favorites"?"В избранном пока нет инструментов. Нажмите ☆ на карточке, чтобы добавить её сюда.":"Инструменты не найдены. Измените запрос или фильтр.";}
- host.querySelectorAll("[data-favorite]").forEach(button=>button.addEventListener("click",()=>{
-  const id=button.dataset.favorite;const next=getFavorites();const updated=next.includes(id)?next.filter(x=>x!==id):[...next,id];setFavorites(updated);renderHubCards();
+ host.querySelectorAll(".hub-card[data-card-href]").forEach(card=>{const open=()=>{location.href=card.dataset.cardHref;};card.addEventListener("click",event=>{if(event.target.closest("[data-favorite]"))return;open();});card.addEventListener("keydown",event=>{if(event.key==="Enter"&&event.target===card){event.preventDefault();open();}});});
+ host.querySelectorAll("[data-favorite]").forEach(button=>button.addEventListener("click",event=>{event.stopPropagation();
+  const id=button.dataset.favorite;const next=getFavorites();const updated=next.includes(id)?next.filter(x=>x!==id):[...next,id];setFavorites(updated);renderHubCards();renderFavoritesPanel();
  }));
+}
+function renderFavoritesPanel(){
+ const host=document.getElementById("favorites-panel-list"),count=document.getElementById("favorites-panel-count");if(!host)return;
+ const favorites=getFavorites(),items=HUB_CARDS.filter(card=>favorites.includes(card.id));if(count)count.textContent=String(items.length);
+ if(!items.length){host.innerHTML='<p>Добавьте инструменты кнопкой ☆ в каталоге.</p>';return;}
+ host.innerHTML=items.slice(0,8).map(card=>'<a href="'+escapeHtml(card.href)+'"><span>'+escapeHtml(card.icon)+'</span><strong>'+escapeHtml(card.title)+'</strong><small>Открыть ↗</small></a>').join("");
 }
 const RECENT_KEY="osint-panel-recent";
 function readRecent(){
@@ -162,6 +169,8 @@ function recentPageTitle(path){
  const last=clean.split("/").filter(Boolean).pop()||"Главная";
  return last.replace(/[-_]+/g," ").replace(/\b\w/g,char=>char.toLocaleUpperCase("ru"));
 }
+function relativeActivityTime(timestamp){const age=Math.max(0,Date.now()-(Number(timestamp)||Date.now()));if(age<60000)return"только что";if(age<3600000)return Math.floor(age/60000)+" мин. назад";if(age<86400000)return"Сегодня, "+new Date(Number(timestamp)).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});if(age<172800000)return"Вчера, "+new Date(Number(timestamp)).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});return new Date(Number(timestamp)).toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});}
+function activityIcon(path){const p=String(path||"").toLowerCase();if(/phone/.test(p))return"☎";if(/person|people/.test(p))return"♟";if(/domain|dns/.test(p))return"◎";if(/ip/.test(p))return"⌖";if(/photo|image|camera/.test(p))return"▧";if(/email|google/.test(p))return"✉";if(/history/.test(p))return"◷";return"◈";}
 function renderActivity(){
  const host=document.getElementById("hub-activity");if(!host)return;
  const items=readRecent();
@@ -172,9 +181,9 @@ function renderActivity(){
  if(!items.length){host.innerHTML='<div class="activity-empty">Пока нет посещённых разделов.</div>';return;}
  host.innerHTML=items.map(item=>{
   const age=Math.max(0,Date.now()-(Number(item.at)||Date.now()));
-  const time=age<60000?"только что":age<3600000?Math.floor(age/60000)+" мин назад":new Date(Number(item.at)||Date.now()).toLocaleDateString("ru-RU",{day:"2-digit",month:"short"});
+  const time=relativeActivityTime(item.at);
   const title=recentPageTitle(item.path);
-  return '<a class="activity-item" href="'+escapeHtml(item.path)+'"><span class="activity-symbol">◷</span><span class="activity-copy"><strong>'+escapeHtml(title)+'</strong><small>'+time+'</small></span><b>→</b></a>';
+  return '<a class="activity-item" href="'+escapeHtml(item.path)+'"><span class="activity-symbol">'+activityIcon(item.path)+'</span><span class="activity-copy"><strong>'+escapeHtml(title)+'</strong><small>'+time+'</small></span><b>→</b></a>';
  }).join("");
 }
 function wireActivity(){
@@ -1467,6 +1476,10 @@ async function init(){
  applyNavigationModules(loadedNavigation);
  renderNav(loadedTools);
  renderHubCards();
+ renderFavoritesPanel();
+ document.getElementById("project-info-open")?.addEventListener("click",()=>{const modal=document.getElementById("project-info-modal");if(modal)modal.hidden=false;});
+ document.querySelectorAll("[data-project-close]").forEach(button=>button.addEventListener("click",()=>{const modal=document.getElementById("project-info-modal");if(modal)modal.hidden=true;}));
+ document.addEventListener("keydown",event=>{if(event.key==="Escape"){const modal=document.getElementById("project-info-modal");if(modal)modal.hidden=true;}});
  updateHubStatus(loadedTools,toolsAvailable);
  document.getElementById("system-health-refresh")?.addEventListener("click",loadSystemHealth);
  await loadSystemHealth();
