@@ -100,6 +100,7 @@ def init_people_schema() -> None:
         if "source_key" not in media_columns:
             conn.execute("ALTER TABLE person_media ADD COLUMN source_key TEXT DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_person_media_source_key ON person_media(person_id, source_key)")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_person_media_source_key_unique ON person_media(person_id, source_key) WHERE source_key <> ''")
         conn.executescript("""
 
         CREATE TABLE IF NOT EXISTS person_tag_catalog (
