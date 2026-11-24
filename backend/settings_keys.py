@@ -107,6 +107,42 @@ KEYS_CONFIG = [
         "helpUrl": "https://openrouter.ai/keys",
     },
     {
+        "id": "OKRU_APP_ID",
+        "label": "Одноклассники (OK.ru): App ID",
+        "helpText": "ID OAuth-приложения Одноклассников. Найдите его в настройках созданного приложения OK.ru.",
+        "helpUrl": "https://apiok.ru/",
+    },
+    {
+        "id": "OKRU_PUBLIC_KEY",
+        "label": "Одноклассники (OK.ru): Public Key",
+        "helpText": "Публичный ключ приложения OK.ru. Не путайте его с секретным ключом.",
+        "helpUrl": "https://apiok.ru/",
+    },
+    {
+        "id": "OKRU_SECRET_KEY",
+        "label": "Одноклассники (OK.ru): Secret Key",
+        "helpText": "Секретный ключ приложения OK.ru. Хранится только в локальном .env; не отправляйте его в чат и не публикуйте.",
+        "helpUrl": "https://apiok.ru/",
+    },
+    {
+        "id": "OKRU_REDIRECT_URI",
+        "label": "Одноклассники (OK.ru): Redirect URI",
+        "helpText": "Точный адрес обратного вызова OAuth. Заполнять после настройки callback в локальном backend.",
+        "helpUrl": "https://apiok.ru/",
+    },
+    {
+        "id": "OKRU_ACCESS_TOKEN",
+        "label": "Одноклассники (OK.ru): Access Token",
+        "helpText": "Токен доступа OK.ru. Секретное значение; оставьте пустым, пока OAuth-интеграция не будет настроена.",
+        "helpUrl": "https://apiok.ru/",
+    },
+    {
+        "id": "OKRU_SESSION_SECRET_KEY",
+        "label": "Одноклассники (OK.ru): Session Secret Key",
+        "helpText": "Секрет сессии, выданный вместе с токеном доступа. Хранится только локально и никогда не публикуется.",
+        "helpUrl": "https://apiok.ru/",
+    },
+    {
         "id": "H8MAIL_HIBP",
         "label": "h8mail: HaveIBeenPwned",
         "helpText": "API-ключ HaveIBeenPwned для h8mail (поиск email в утечках). Без ключа h8mail использует только публичные источники (Hunter public, Scylla — часто недоступны).",
@@ -139,18 +175,28 @@ def _read_env() -> dict[str, str]:
 
 
 def _write_env(current: dict[str, str]) -> None:
-    """Пишет в .env только ключи из KEYS_CONFIG. current — полный словарь ключ→значение."""
-    key_ids = {c["id"] for c in KEYS_CONFIG}
-    os.makedirs(os.path.dirname(_ENV_PATH) or ".", exist_ok=True)
-    with open(_ENV_PATH, "w", encoding="utf-8") as f:
-        f.write("# API keys for OSINT Panel (do not commit secrets)\n")
-        for c in KEYS_CONFIG:
-            kid = c["id"]
-            val = current.get(kid, "")
-            f.write(f'{kid}={val}\n')
-    for k in key_ids:
-        os.environ[k] = current.get(k, "")
-
+    """Сохраняет известные и дополнительные переменные, не удаляя чужие записи из .env."""
+    configured_ids = [c["id"] for c in KEYS_CONFIG]
+    lines = ["# Local OSINT Panel settings (keep this file private)\\n"]
+    written = set()
+    for kid in configured_ids:
+        lines.append(f"{kid}={current.get(kid, '')}\\n")
+        written.add(kid)
+    # Не теряем переменные, которые используются другими модулями проекта.
+    for kid in sorted(current):
+        if kid not in written and kid and "=" not in kid and "\\n" not in kid:
+            lines.append(f"{kid}={current[kid]}\\n")
+    fd = os.open(_ENV_PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.writelines(lines)
+    finally:
+        try:
+            os.chmod(_ENV_PATH, 0o600)
+        except OSError:
+            pass
+    for kid, value in current.items():
+        os.environ[kid] = value
 
 def get_keys_for_api() -> dict[str, Any]:
     """Для GET /api/settings/keys: конфиг ключей + замаскированные значения (установлен/нет)."""
