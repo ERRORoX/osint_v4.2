@@ -305,12 +305,18 @@ function wireSearch() {
 
   async function go() {
     if (searchInProgress) return;
-    const q = (input.value || "").trim();
+    const q = (input.value || "").trim().replace(/^@/, "");
     if (!q) {
       input.focus();
       alert("Введите username для поиска публичных профилей.");
       return;
     }
+    if (q.length < 2 || q.length > 64 || !/^[A-Za-z0-9_.-]+$/.test(q)) {
+      input.focus();
+      alert("Username должен содержать 2–64 символа: латинские буквы, цифры, точку, дефис или подчёркивание.");
+      return;
+    }
+    input.value = q;
 
     
     const empty = document.getElementById("emptyState");
@@ -331,6 +337,7 @@ function wireSearch() {
     if (graphStatus) { graphStatus.textContent = "Поиск username по выбранным платформам…"; graphStatus.dataset.state = "running"; }
     try {
       await runAll(q);
+      refreshUsernameResultControls();
     } catch (error) {
       renderTabCard("sherlock", "Sherlock", error?.message || "Ошибка выполнения поиска.", false);
       const status = document.getElementById("usernameGraphStatus");
@@ -343,7 +350,7 @@ function wireSearch() {
   }
 
   btn.addEventListener("click", () => void go());
-  window.__osintUnifiedSearchBound = true;
+  window.__osintUsernameSearchBound = true;
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -358,7 +365,7 @@ function boot() {
   try {
     wireSearch();
   } catch (error) {
-    console.error("[username] Не удалось подключить единый поиск:", error);
+    console.error("[username] Не удалось подключить Username Search:", error);
     const status = document.getElementById("usernameGraphStatus");
     if (status) {
       status.textContent = "Не удалось подключить кнопку поиска: " + (error?.message || "ошибка интерфейса");
