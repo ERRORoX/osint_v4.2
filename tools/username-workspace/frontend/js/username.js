@@ -8,7 +8,7 @@ import { wireToolToggles, getEnabledTools } from "./toggles.js";
 import { wireTabs, resetTabHits, setTabHit } from "./tabs.js";
 import { setSummary, mergedLinkStats } from "./summary.js";
 import { resetProgressPanel, showProgressPanel, progressCard, setProgressState } from "./progress.js";
-import { setTabLoading, createTabRenderer } from "./render.js";
+import { setTabLoading, createTabRenderer } from "./render.js?v=4.2.17-verify-errors";
 
 /** @type {null | ((el: Element, o: { tabId: string, output: string, success: boolean }) => void)} */
 let renderUsernameTabPane = null;
