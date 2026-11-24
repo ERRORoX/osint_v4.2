@@ -28,6 +28,16 @@ export function initPanel(container) {
       </div>
       <div id="okru-connection-status" class="settings-message" role="status" aria-live="polite"></div>
     </section>
+    <section class="settings-key-row" id="okru-user-lookup-panel" style="margin-top:24px">
+      <h3>Поиск профиля OK.ru по UID</h3>
+      <p class="description">Запрашивает только доступные приложению поля официального API OK.ru. Приватные данные не извлекаются.</p>
+      <div class="key-input-wrap" style="gap:10px;flex-wrap:wrap">
+        <input id="okru-user-uid" type="text" inputmode="numeric" maxlength="24" placeholder="UID пользователя OK.ru" aria-label="UID пользователя OK.ru" style="flex:1;min-width:220px">
+        <button type="button" class="btn btn-primary" id="btn-okru-user-lookup">Найти профиль</button>
+      </div>
+      <div id="okru-user-lookup-status" class="settings-message" role="status" aria-live="polite"></div>
+      <div id="okru-user-lookup-result" style="display:grid;gap:10px;margin-top:12px"></div>
+    </section>
     <section class="settings-key-row" id="tool-dependencies-panel" style="margin-top:24px">
       <h3>Инструменты и зависимости</h3>
       <p class="description">Проверяет инструменты, устанавливает Python-пакеты в окружение панели, а системные программы — через пакетный менеджер вашей ОС (Kali/Debian, Fedora, Arch и другие). Для системной установки откроется системное окно подтверждения прав администратора.</p>
@@ -93,6 +103,96 @@ export function initPanel(container) {
       okruTestBtn.disabled = false;
       okruTestBtn.textContent = "Проверить подключение OK.ru";
     }
+  });
+
+  const okruLookupInput = container.querySelector("#okru-user-uid");
+  const okruLookupBtn = container.querySelector("#btn-okru-user-lookup");
+  const okruLookupStatus = container.querySelector("#okru-user-lookup-status");
+  const okruLookupResult = container.querySelector("#okru-user-lookup-result");
+
+  okruLookupBtn.addEventListener("click", async () => {
+    const uid = (okruLookupInput.value || "").trim();
+    okruLookupResult.replaceChildren();
+    okruLookupStatus.style.display = "block";
+    okruLookupStatus.className = "settings-message";
+    if (!/^[0-9]{5,24}$/.test(uid)) {
+      okruLookupStatus.textContent = "Введите числовой UID длиной от 5 до 24 цифр.";
+      okruLookupStatus.className = "settings-message error";
+      return;
+    }
+    okruLookupBtn.disabled = true;
+    okruLookupBtn.textContent = "Ищем…";
+    okruLookupStatus.textContent = "Запрашиваем доступные сведения через API OK.ru…";
+    try {
+      const response = await fetch(`${API}/okru/user-info`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" },
+        body: JSON.stringify({ uid }),
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.error || "Профиль не найден.");
+      const profile = data.profile || {};
+      const card = document.createElement("article");
+      card.style.cssText = "display:flex;gap:14px;align-items:flex-start;padding:14px;border:1px solid var(--border,rgba(145,170,198,.18));border-radius:10px;background:rgba(8,18,30,.42)";
+      if (profile.pic_2) {
+        const image = document.createElement("img");
+        image.src = profile.pic_2;
+        image.alt = "Фото профиля OK.ru";
+        image.loading = "lazy";
+        image.referrerPolicy = "no-referrer";
+        image.style.cssText = "width:76px;height:76px;object-fit:cover;border-radius:50%;flex:0 0 76px";
+        card.append(image);
+      }
+      const details = document.createElement("div");
+      details.style.cssText = "min-width:0;display:grid;gap:5px";
+      const title = document.createElement("strong");
+      title.textContent = profile.name || [profile.first_name, profile.last_name].filter(Boolean).join(" ") || "Профиль OK.ru";
+      title.style.fontSize = "16px";
+      details.append(title);
+      const fields = [
+        ["UID", profile.uid || uid],
+        ["Имя", profile.first_name],
+        ["Фамилия", profile.last_name],
+        ["Пол", profile.gender],
+        ["Дата рождения", profile.birthday],
+        ["Возраст", profile.age],
+        ["Местоположение", typeof profile.location === "string" ? profile.location : profile.location ? JSON.stringify(profile.location) : ""]
+      ];
+      fields.forEach(([label, value]) => {
+        if (value === undefined || value === null || value === "") return;
+        const line = document.createElement("div");
+        line.style.cssText = "font-size:13px;color:var(--text-muted,#91a2b6);overflow-wrap:anywhere";
+        line.textContent = label + ": " + String(value);
+        details.append(line);
+      });
+      if (profile.url_profile) {
+        const link = document.createElement("a");
+        link.href = profile.url_profile;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Открыть профиль OK.ru ↗";
+        link.style.marginTop = "4px";
+        details.append(link);
+      }
+      card.append(details);
+      okruLookupResult.append(card);
+      const note = document.createElement("p");
+      note.className = "description";
+      note.textContent = data.privacy_note || "Показаны только данные, возвращённые официальным API.";
+      okruLookupResult.append(note);
+      okruLookupStatus.textContent = "Профиль получен.";
+      okruLookupStatus.className = "settings-message success";
+    } catch (err) {
+      okruLookupStatus.textContent = "Поиск не выполнен: " + err.message;
+      okruLookupStatus.className = "settings-message error";
+    } finally {
+      okruLookupBtn.disabled = false;
+      okruLookupBtn.textContent = "Найти профиль";
+    }
+  });
+  okruLookupInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") okruLookupBtn.click();
   });
 
   const toolCheckBtn = container.querySelector("#btn-check-tools");
