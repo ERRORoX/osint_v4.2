@@ -267,7 +267,7 @@
         results.append(el("p","public-search-note",summary));
       }
       const items=Array.isArray(data.results)?data.results:[];
-      const okItems=Array.isArray(data.platform_results)&&Array.isArray(data.platform_results.ok_ru)
+      const okItems=data.platform_results&&Array.isArray(data.platform_results.ok_ru)
         ?data.platform_results.ok_ru
         :items.filter(item=>/Одноклассники|ok\\.ru/i.test(String(item.source||"")+" "+String(item.domain||"")));
       const okHeading=el("h3","public-search-heading","Одноклассники (OK.ru)");
