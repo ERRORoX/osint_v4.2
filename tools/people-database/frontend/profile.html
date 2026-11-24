@@ -714,6 +714,10 @@ actions.append(edit,del);d.append(main,actions);return d});;const relHead=relati
    }else{brand.textContent=platform.slice(0,1).toUpperCase()}
   }
   brand.append(svg);heading.append(brand,el("strong","",platform),el("span","pd-social-count",String(group.accounts.length)));card.append(heading);
+  if(lower.includes("однокласс")||lower.includes("ok.ru")){
+   const scanPhotos=el("button","pd-action-btn","Импортировать фото");scanPhotos.type="button";scanPhotos.title="Сканировать доступные фотоальбомы OK.ru";
+   scanPhotos.addEventListener("click",async()=>{if(!await confirmDelete("Импортировать фотографии OK.ru?","Будут добавлены доступные фотографии из альбомов. Уже импортированные файлы будут пропущены.","Импортировать"))return;scanPhotos.disabled=true;scanPhotos.textContent="Сканирование…";try{const result=await api("/api/people/"+encodeURIComponent(p.id)+"/social/import-photos",{method:"POST",body:JSON.stringify({})});showProfileToast(result.message||"Импорт фотографий завершён");await reloadProfile();if(result.errors&&result.errors.length)alert("Часть фотографий не удалось загрузить. Ошибок: "+result.errors.length)}catch(error){scanPhotos.disabled=false;scanPhotos.textContent="Повторить импорт фото";alert("Не удалось импортировать фотографии: "+error.message)}});heading.append(scanPhotos);
+  }
   const list=el("div","pd-social-account-list");
   group.accounts.forEach((x,index)=>{
    const raw=String(x.raw||x.text||x.raw_text||""),source=String(x.title||"")+" "+raw+" "+String(x.url||"");
