@@ -1384,6 +1384,17 @@ async function graphWire(){
  });
  const downloadGraph=(blob,name)=>{const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  document.getElementById("graph-export-json")?.addEventListener("click",()=>downloadGraph(new Blob([JSON.stringify(graphData,null,2)],{type:"application/json"}),"relationship-graph.json"));
+ document.getElementById("graph-export-graphml")?.addEventListener("click",()=>{
+  const xml=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+  const nodes=graphData.nodes.map(node=>'<node id="'+xml(node.id)+'"><data key="label">'+xml(node.label)+'</data><data key="type">'+xml(node.type)+'</data><data key="details">'+xml(node.details||"")+'</data></node>').join("");
+  const edges=graphData.edges.map((edge,index)=>'<edge id="e'+index+'" source="'+xml(edge.source)+'" target="'+xml(edge.target)+'"><data key="label">'+xml(edge.label||"")+'</data></edge>').join("");
+  const graphml='<?xml version="1.0" encoding="UTF-8"?>'+
+   '<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd">'+
+   '<key id="label" for="all" attr.name="label" attr.type="string"/><key id="type" for="node" attr.name="type" attr.type="string"/><key id="details" for="node" attr.name="details" attr.type="string"/>'+
+   '<graph id="OSINT-Panel" edgedefault="directed">'+nodes+edges+'</graph></graphml>';
+  downloadGraph(new Blob([graphml],{type:"application/graphml+xml;charset=utf-8"}),"osint-graph-gephi.graphml");
+  const status=document.getElementById("graph-summary");if(status)status.textContent="Граф экспортирован в GraphML для Gephi.";
+ });
  document.getElementById("graph-export-svg")?.addEventListener("click",()=>{const clone=document.getElementById("investigation-graph").cloneNode(true);clone.setAttribute("xmlns","http://www.w3.org/2000/svg");clone.setAttribute("width","1600");clone.setAttribute("height","900");downloadGraph(new Blob([new XMLSerializer().serializeToString(clone)],{type:"image/svg+xml"}),"relationship-graph.svg");});
  document.getElementById("graph-export-png")?.addEventListener("click",()=>{const svg=document.getElementById("investigation-graph"),clone=svg.cloneNode(true);clone.setAttribute("xmlns","http://www.w3.org/2000/svg");clone.setAttribute("width","1600");clone.setAttribute("height","900");const source=new XMLSerializer().serializeToString(clone),url=URL.createObjectURL(new Blob([source],{type:"image/svg+xml"})),image=new Image();image.onload=()=>{const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=900;const context=canvas.getContext("2d");context.fillStyle="#07101e";context.fillRect(0,0,1600,900);context.drawImage(image,0,0,1600,900);canvas.toBlob(blob=>{if(blob)downloadGraph(blob,"relationship-graph.png");URL.revokeObjectURL(url);},"image/png");};image.onerror=()=>{URL.revokeObjectURL(url);if(status)status.textContent="Не удалось подготовить PNG.";};image.src=url;});
  document.getElementById("graph-zoom-in")?.addEventListener("click",()=>{graphScale=Math.min(2.5,graphScale*1.2);graphApplyTransform();});
