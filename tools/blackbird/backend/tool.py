@@ -95,12 +95,15 @@ class ToolBlackbird(ToolBase):
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         username = (params.get("username") or "").strip()
-        if not username:
-            return {"success": False, "error": "Укажите имя пользователя."}
-        if " " in username:
-            return {"success": False, "error": "Введите одно имя пользователя без пробелов."}
+        if username.startswith("@"):
+            username = username[1:]
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", username):
+            return {"success": False, "error": "Username должен содержать 2–64 символа: латинские буквы, цифры, точку, дефис или подчёркивание."}
 
-        timeout = max(60, min(600, int(params.get("timeout", 300) or 300)))
+        try:
+            timeout = max(60, min(600, int(params.get("timeout", 300) or 300)))
+        except (TypeError, ValueError):
+            timeout = 300
         out, err, code = _run_blackbird(username, timeout_sec=timeout)
         combined = (out + "\n" + err).strip()
         return {
