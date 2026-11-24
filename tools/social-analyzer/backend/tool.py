@@ -59,7 +59,7 @@ def _run_social_analyzer(username: str, timeout_sec: int = 300) -> tuple[str, st
 
     ready, install_error = _ensure_social_analyzer()
     if not ready:
-        return "", "Не удалось автоматически установить зависимости Social Analyzer:\\n" + install_error, -1
+        return "", "Не удалось автоматически установить зависимости Social Analyzer:\n" + install_error, -1
 
     cmd = [
         sys.executable, app_py, "--username", username,
@@ -133,12 +133,15 @@ class ToolSocialAnalyzer(ToolBase):
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         username = (params.get("username") or "").strip()
-        if not username:
-            return {"success": False, "error": "Укажите имя пользователя."}
-        if " " in username:
-            return {"success": False, "error": "Введите одно имя пользователя без пробелов."}
+        if username.startswith("@"):
+            username = username[1:]
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{2,64}", username):
+            return {"success": False, "error": "Username должен содержать 2–64 символа: латинские буквы, цифры, точку, дефис или подчёркивание."}
 
-        timeout = max(60, min(600, int(params.get("timeout", 300) or 300)))
+        try:
+            timeout = max(60, min(600, int(params.get("timeout", 300) or 300)))
+        except (TypeError, ValueError):
+            timeout = 300
         out, err, code = _run_social_analyzer(username, timeout_sec=timeout)
         combined = _format_result(out, err)
         return {
