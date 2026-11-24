@@ -1892,11 +1892,13 @@ def api_people_media_upload(person_id):
 @app.route("/api/people/media/<int:media_id>", methods=["DELETE"])
 def api_people_media_delete(media_id):
     active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 400
     with get_db() as conn:
         row = conn.execute(
             """SELECT m.id FROM person_media m
                JOIN people p ON p.id=m.person_id
-               WHERE m.id=? AND p.investigation_id IS ?""",
+               WHERE m.id=? AND p.investigation_id=?""",
             (media_id, active_id)
         ).fetchone()
         if not row:
