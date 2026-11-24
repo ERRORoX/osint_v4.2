@@ -2112,7 +2112,7 @@ def api_people_reminder_item(reminder_id):
     return jsonify({"success": True})
 
 
-@app.route("/api/people/<int:person_id>/confidence/<kind>/<int:item_id>", methods=["PATCH"])
+@app.route("/api/people/<int:person_id>/confidence/<kind>/<int:item_id>", methods=["PATCH", "DELETE"])
 def api_people_confidence_item(person_id, kind, item_id):
     active_id = list_investigations().get("active_id")
     if not active_id:
@@ -2145,6 +2145,9 @@ def api_people_confidence_item(person_id, kind, item_id):
                 (item_id, person_id, active_id)).fetchone()
         if not row:
             return jsonify({"error": "Элемент не найден в текущем профиле или расследовании."}), 404
+        if request.method == "DELETE":
+            conn.execute(f"DELETE FROM {table} WHERE id=?", (item_id,))
+            return jsonify({"success": True})
         conn.execute(f"UPDATE {table} SET confidence=?, source_url=? WHERE id=?",
                      (confidence, source_url, item_id))
     return jsonify({"success": True, "confidence": confidence})
