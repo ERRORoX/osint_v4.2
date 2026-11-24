@@ -179,8 +179,8 @@
             </svg>
           </div>
         </div>
-        <h2 class="empty-title">Введите запрос для единого поиска</h2>
-        <p class="empty-desc">Система определит тип запроса, проверит подходящие публичные источники и параллельно выполнит поиск в локальной базе людей и архиве расследований.</p>
+        <h2 class="empty-title">Введите username для поиска публичных профилей</h2>
+        <p class="empty-desc">Username будет проверен через Sherlock, Maigret, Social Analyzer и Blackbird. Совпадения отобразятся на отдельных вкладках.</p>
         <div class="empty-tools">
           <div class="empty-tool">
             <svg class="empty-tool-arrow" viewBox="0 0 24 24" fill="none" stroke="#00f0ff" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -218,7 +218,7 @@
     <div id="resultsSection" style="display:none;">
       <div class="username-results-intro">
         <h2 class="username-results-title">Сводка</h2>
-        <p class="username-results-hint">Результаты внешних источников и локального архива объединяются в одном отчёте.</p>
+        <p class="username-results-hint">Найденные публичные профили по username отобразятся ниже.</p>
         <div class="summary-bar username-results-summary" id="summaryBar" style="display:none;" role="region" aria-label="Сводка по поиску">
           <div class="badge badge-green">
             <span class="badge-dot" style="background:var(--green);"></span>
@@ -251,7 +251,7 @@
         </div>
         <p class="username-results-tools__notice">Найденный профиль — это совпадение по username, а не подтверждение личности. Проверяйте URL и сведения вручную.</p>
       </section>
-      <h2 class="username-tabs-heading">Результаты единого поиска</h2>
+      <h2 class="username-tabs-heading">Результаты поиска Username</h2>
       <div class="tabs-nav" id="tabsNav" role="tablist" aria-label="Вкладки инструментов">
         <button class="tab-btn active-cyan" data-tab="sherlock" type="button">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
