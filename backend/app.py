@@ -1861,6 +1861,17 @@ def api_people_media_upload(person_id):
             source_tool="people-database", allow_large=True,
         )
         with get_db() as conn:
+            duplicate = conn.execute(
+                """SELECT m.id, m.original_name FROM person_media m
+                   JOIN data_attachments a ON a.id=m.attachment_id
+                   WHERE m.person_id=? AND a.sha256=? LIMIT 1""",
+                (person_id, attachment["sha256"]),
+            ).fetchone()
+            if duplicate:
+                return jsonify({"success": True, "duplicate": True,
+                                "message": "Этот файл уже прикреплён к профилю.",
+                                "existing_media_id": duplicate["id"],
+                                "existing_name": duplicate["original_name"]}), 200
             cur = conn.execute(
                 """INSERT INTO person_media
                    (person_id, attachment_id, media_type, original_name, caption, created_at)
