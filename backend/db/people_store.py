@@ -377,6 +377,29 @@ def update_person(person_id, data, investigation_id=None):
         sql += " AND investigation_id=?"
         values.append(investigation_id)
     with get_db() as conn:
+        scope = "SELECT * FROM people WHERE id=?"
+        scope_params = [int(person_id)]
+        if investigation_id:
+            scope += " AND investigation_id=?"
+            scope_params.append(investigation_id)
+        before = conn.execute(scope, scope_params).fetchone()
+        if not before:
+            return None
+        before = dict(before)
+        changed_old, changed_new = {}, {}
+        for key in data:
+            if key not in allowed and key not in ("age", "is_favorite"):
+                continue
+            old_value = before.get(key)
+            if key == "is_favorite":
+                new_value = int(bool(data[key]))
+            elif key == "age":
+                new_value = int(data[key]) if str(data[key]).strip() else None
+            else:
+                new_value = _clean(data[key], allowed[key])
+            if old_value != new_value:
+                changed_old[key] = old_value
+                changed_new[key] = new_value
         cur = conn.execute(sql, values)
         if not cur.rowcount:
             return None
@@ -389,6 +412,16 @@ def update_person(person_id, data, investigation_id=None):
                        VALUES (?, ?, ?, ?, 'unverified')""",
                     (int(person_id), kind, value, _normalize(kind, value)),
                 )
+        if changed_new:
+            conn.execute(
+                """INSERT INTO person_audit_log
+                   (action, entity_type, entity_id, old_value, new_value, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                ("profile_updated", "person", int(person_id),
+                 json.dumps(changed_old, ensure_ascii=False, default=str),
+                 json.dumps(changed_new, ensure_ascii=False, default=str),
+                 datetime.now(timezone.utc).isoformat(timespec="seconds")),
+            )
     return get_person(person_id, investigation_id)
 
 
