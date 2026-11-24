@@ -2082,7 +2082,7 @@ def api_people_confidence_item(person_id, kind, item_id):
         return jsonify({"error": "Недопустимый статус уверенности."}), 400
     source_url = str(payload.get("source_url") or "").strip()[:1500]
     if confidence == "confirmed" and not source_url:
-        return jsonify({"error": "Для подтверждённого статуса укажите источник или основание."}), 400
+        return jsonify({"error": "Для подтверждённого статуса укажите ссылку на источник."}), 400
     if source_url and not re.match(r"^https?://", source_url, re.I):
         return jsonify({"error": "Ссылка должна начинаться с http:// или https://."}), 400
     table = {"identifier": "person_identifiers", "source": "person_sources",
