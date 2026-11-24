@@ -79,7 +79,7 @@ function buildUsernameGraphPayload(username, rows) {
   }
   profilesByHost.forEach((urls, host) => {
     const profileUrl = urls.find((value) => {
-      try { const path = new URL(value).pathname.replace(/\\/+$/, ""); return Boolean(path && path !== ""); } catch (_) { return false; }
+      try { const path = new URL(value).pathname.replace(/\/+$/, ""); return Boolean(path && path !== ""); } catch (_) { return false; }
     }) || urls[0];
     const id = addNode("domain", host, "Профиль найден при поиске " + username + ".\nURL профиля: " + profileUrl + "\n" + provenance);
     addEdge(personId, id, "профиль на платформе");
