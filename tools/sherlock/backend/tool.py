@@ -59,7 +59,7 @@ def _run_sherlock(username: str, timeout_sec: int = 180) -> tuple[str, str, int]
     # --no-color keeps output deterministic for parsing; --print-all includes negative checks.
     cmd = [
         sys.executable, "-m", "sherlock_project",
-        "--local", "--no-color", "--print-all", "--timeout", "30", username,
+        "--local", "--no-color", "--verbose", "--print-all", "--timeout", "30", username,
     ]
     try:
         proc = subprocess.run(
@@ -112,7 +112,7 @@ class ToolSherlock(ToolBase):
         out, err, code = _run_sherlock(username, timeout_sec=timeout)
         combined = (out + "\n" + err).strip()
         return {
-            "success": code == 0 and bool(out),
-            "output": combined or "Sherlock не вернул результатов или диагностического сообщения.",
+            "success": code == 0 and bool(combined),
+            "output": combined or "Sherlock завершился без вывода. Проверьте подключение к сети и локальную базу сайтов.",
             "error": err if code != 0 else "",
         }
