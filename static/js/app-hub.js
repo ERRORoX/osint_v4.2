@@ -42,13 +42,17 @@ function displayToolName(name,id){
   "intelligence center":"Центр разведки",
   "person intelligence":"Поиск по ФИО",
   "phone number intelligence":"Поиск по номеру телефона",
-  "phone intelligence":"Поиск по номеру телефона"
+  "phone intelligence":"Поиск по номеру телефона",
+  "people database":"База людей",
+  "phone lookup":"Поиск по номеру телефона"
  };
  const idLabels={
   "intelligence-center":"Центр разведки",
   "person-intelligence":"Поиск по ФИО",
   "phone-number-intelligence":"Поиск по номеру телефона",
-  "phone-lookup":"Поиск по номеру телефона"
+  "phone-lookup":"Поиск по номеру телефона",
+  "people-database":"База людей",
+  "people-database-ui":"База людей"
  };
  return labels[key]||idLabels[moduleId]||name||id;
 }
@@ -131,7 +135,7 @@ function renderHubCards(){
  host.innerHTML=cards.map(card=>{
   const favorite=favorites.includes(card.id);
   const category=categoryLabels[card.category]||"МОДУЛЬ";
-  return '<article class="hub-card" tabindex="0" data-card-href="'+escapeHtml(card.href)+'"><div class="hub-card-top"><span class="hub-card-icon" aria-hidden="true">'+escapeHtml(card.icon)+'</span><span class="hub-card-category">'+category+'</span><span class="hub-card-index">'+String(HUB_CARDS.indexOf(card)+1).padStart(2,"0")+'</span></div><h3 class="hub-card-title">'+escapeHtml(card.title)+'</h3><p class="hub-card-desc">'+escapeHtml(card.desc)+'</p><div class="hub-card-bottom"><a class="hub-card-open" href="'+escapeHtml(card.href)+'">ОТКРЫТЬ РАЗДЕЛ</a><button class="hub-fav" type="button" data-favorite="'+escapeHtml(card.id)+'" aria-label="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" title="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" aria-pressed="'+favorite+'">'+(favorite?"★":"☆")+"</button></div></article>";
+  return '<article class="hub-card" tabindex="0" data-card-href="'+escapeHtml(card.href)+'"><div class="hub-card-top"><span class="hub-card-icon" aria-hidden="true">'+escapeHtml(card.icon)+'</span><span class="hub-card-category">'+category+'</span><span class="hub-card-locale">'+({ "people-database":"PEOPLE DATABASE","phone-lookup":"PHONE INTELLIGENCE","person-intelligence":"PERSON INTELLIGENCE" }[card.id]||"")+'</span><span class="hub-card-index">'+String(HUB_CARDS.indexOf(card)+1).padStart(2,"0")+'</span></div><h3 class="hub-card-title">'+escapeHtml(card.title)+'</h3><p class="hub-card-desc">'+escapeHtml(card.desc)+'</p><div class="hub-card-bottom"><a class="hub-card-open" href="'+escapeHtml(card.href)+'">ОТКРЫТЬ РАЗДЕЛ</a><button class="hub-fav" type="button" data-favorite="'+escapeHtml(card.id)+'" aria-label="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" title="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" aria-pressed="'+favorite+'">'+(favorite?"★":"☆")+"</button></div></article>";
  }).join("");
  const empty=document.getElementById("hub-empty");if(empty){empty.hidden=cards.length!==0;empty.textContent=activeFilter==="favorites"?"В избранном пока нет инструментов. Нажмите ☆ на карточке, чтобы добавить её сюда.":"Инструменты не найдены. Измените запрос или фильтр.";}
  host.querySelectorAll(".hub-card[data-card-href]").forEach(card=>{const open=()=>{location.href=card.dataset.cardHref;};card.addEventListener("click",event=>{if(event.target.closest("[data-favorite]"))return;open();});card.addEventListener("keydown",event=>{if(event.key==="Enter"&&event.target===card){event.preventDefault();open();}});});
@@ -895,6 +899,7 @@ function graphSelect(id){
  if(!panel||!node)return;
  panel.hidden=false;
  panel.replaceChildren();
+ const drawerClose=document.createElement("button");drawerClose.type="button";drawerClose.className="graph-drawer-close";drawerClose.setAttribute("aria-label","Закрыть панель");drawerClose.textContent="×";drawerClose.addEventListener("click",()=>{panel.hidden=true;graphSelected=null;graphSelectedIds.clear();graphRender();});panel.append(drawerClose);
  const type=document.createElement("span");type.className="graph-detail-type";type.textContent=GRAPH_TYPE_LABELS[node.type].toUpperCase();
  const title=document.createElement("strong");title.textContent=node.label;
  const identity=document.createElement("small");identity.className="graph-detail-id";identity.textContent="ID: "+node.id;
