@@ -2069,6 +2069,29 @@ def api_people_reminder_item(reminder_id):
     return jsonify({"success": True})
 
 
+@app.route("/api/people/relationships/<int:relationship_id>", methods=["PATCH", "DELETE"])
+def api_people_relationship_item(relationship_id):
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Нет активного расследования."}), 400
+    with get_db() as conn:
+        row = conn.execute("SELECT id FROM person_relationships WHERE id=? AND investigation_id=?",
+                           (relationship_id, active_id)).fetchone()
+        if not row:
+            return jsonify({"error": "Связь не найдена."}), 404
+        if request.method == "DELETE":
+            conn.execute("DELETE FROM person_relationships WHERE id=?", (relationship_id,))
+            return jsonify({"success": True})
+        payload = request.get_json(silent=True) or {}
+        relation = str(payload.get("relationship_type") or "Связь").strip()[:80]
+        notes = str(payload.get("notes") or "").strip()[:2000]
+        if not relation:
+            return jsonify({"error": "Укажите тип связи."}), 400
+        conn.execute("UPDATE person_relationships SET relationship_type=?, notes=? WHERE id=?",
+                     (relation, notes, relationship_id))
+    return jsonify({"success": True})
+
+
 @app.route("/api/people/<int:person_id>/relationships", methods=["POST"])
 def api_people_relationships(person_id):
     active_id = list_investigations().get("active_id")
