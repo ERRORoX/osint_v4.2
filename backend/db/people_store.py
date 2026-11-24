@@ -95,6 +95,13 @@ def init_people_schema() -> None:
             created_at TEXT DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_person_media_person ON person_media(person_id);
+        """)
+        media_columns = {row["name"] for row in conn.execute("PRAGMA table_info(person_media)")}
+        if "source_key" not in media_columns:
+            conn.execute("ALTER TABLE person_media ADD COLUMN source_key TEXT DEFAULT ''")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_person_media_source_key ON person_media(person_id, source_key)")
+        conn.executescript("""
+
         CREATE TABLE IF NOT EXISTS person_tag_catalog (
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, color TEXT DEFAULT '#3b82f6', created_at TEXT DEFAULT ''
         );
