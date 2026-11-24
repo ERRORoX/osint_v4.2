@@ -152,11 +152,10 @@ def _normalize(kind, value):
 
 
 def list_people(investigation_id=None, query="", limit=200):
-    """Search people with Unicode-aware, case-insensitive matching.
+    """Search people and related profile data with Unicode-aware matching.
 
-    SQLite LIKE is not reliably case-insensitive for Cyrillic. Fetch the
-    active investigation's candidate rows and perform normalized matching
-    in Python so upper/lowercase and word-order differences work.
+    Related searchable values are fetched in one UNION query rather than
+    issuing multiple SQL statements for every candidate profile.
     """
     limit = max(1, min(int(limit or 200), 500))
     query = _clean(query, 160)
@@ -182,29 +181,46 @@ def list_people(investigation_id=None, query="", limit=200):
         normalize = lambda value: " ".join(str(value or "").casefold().replace("ё", "е").split())
         needle = normalize(query)
         tokens = [part for part in needle.split() if part]
+        if not tokens:
+            return []
+
+        # Include core profile fields and all user-entered searchable details.
+        sources = [
+            ("person_identifiers i", "i.person_id", "COALESCE(i.kind,'') || ' ' || COALESCE(i.value,'')"),
+            ("person_extra_phones ep", "ep.person_id", "COALESCE(ep.label,'') || ' ' || COALESCE(ep.phone,'')"),
+            ("person_records rec", "rec.person_id", "COALESCE(rec.text,'') || ' ' || COALESCE(rec.raw_text,'') || ' ' || COALESCE(rec.category,'')"),
+            ("person_social_profiles sp", "sp.person_id", "COALESCE(sp.platform,'') || ' ' || COALESCE(sp.title,'') || ' ' || COALESCE(sp.url,'') || ' ' || COALESCE(sp.extra,'') || ' ' || COALESCE(sp.raw,'')"),
+            ("person_aliases al", "al.person_id", "COALESCE(al.alias,'')"),
+            ("person_sources src", "src.person_id", "COALESCE(src.source_note,'') || ' ' || COALESCE(src.source_type,'') || ' ' || COALESCE(src.source_url,'')"),
+            ("person_reminders rem", "rem.person_id", "COALESCE(rem.title,'') || ' ' || COALESCE(rem.notes,'')"),
+        ]
+        union_parts = []
+        union_params = []
+        for table, person_expr, content_expr in sources:
+            part = f"SELECT {person_expr} AS person_id, {content_expr} AS content FROM {table} JOIN people p ON p.id={person_expr}"
+            if investigation_id:
+                part += " WHERE p.investigation_id=?"
+                union_params.append(investigation_id)
+            union_parts.append(part)
+        for person_expr in ("r.person_id", "r.related_person_id"):
+            part = f"SELECT {person_expr} AS person_id, COALESCE(r.relationship_type,'') || ' ' || COALESCE(r.notes,'') AS content FROM person_relationships r JOIN people p ON p.id={person_expr}"
+            if investigation_id:
+                part += " WHERE p.investigation_id=?"
+                union_params.append(investigation_id)
+            union_parts.append(part)
+        extra_rows = conn.execute(" UNION ALL ".join(union_parts), union_params).fetchall()
+        searchable = {}
+        for row in extra_rows:
+            searchable.setdefault(row["person_id"], []).append(row["content"])
+
         matched = []
         for person in rows:
-            haystack = normalize(" ".join(str(person.get(key) or "") for key in (
+            base = " ".join(str(person.get(key) or "") for key in (
                 "full_name", "city", "country", "region", "address", "phone",
-                "email", "operator", "bank"
-            )))
-            # Also include identifiers, aliases, notes and related records.
-            pid = person.get("id")
-            extras = []
-            for table, columns in (
-                ("person_identifiers", ("kind", "value")),
-                ("person_extra_phones", ("label", "phone")),
-                ("person_records", ("text", "raw_text")),
-                ("person_social_profiles", ("platform", "title", "url", "extra", "raw")),
-                ("person_aliases", ("alias",)),
-            ):
-                select = ", ".join(columns)
-                extras.extend(" ".join(str(row[c] or "") for c in columns)
-                              for row in conn.execute(
-                                  f"SELECT {select} FROM {table} WHERE person_id=?", (pid,)
-                              ).fetchall())
-            haystack += " " + normalize(" ".join(extras))
-            if needle in haystack or (tokens and all(token in haystack for token in tokens)):
+                "email", "operator", "bank", "notes"
+            ))
+            haystack = normalize(base + " " + " ".join(searchable.get(person["id"], [])))
+            if needle in haystack or all(token in haystack for token in tokens):
                 matched.append(person)
                 if len(matched) >= limit:
                     break
