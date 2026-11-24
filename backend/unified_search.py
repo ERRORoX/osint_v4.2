@@ -77,16 +77,26 @@ def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
         }
 
     active_case = list_investigations().get("active_id")
-    jobs: dict[str, Any] = {
-        "local-archive": lambda: search_data_center(clean[:120], limit=60),
-        "local-people": lambda: {
-            "success": True,
-            "results": [
-                {key: row.get(key) for key in ("id", "full_name", "birth_date", "age", "city", "country", "phone", "email", "updated_at")}
-                for row in list_people(investigation_id=active_case, query=clean, limit=50)
-            ],
-        },
-    }
+    def search_local_databases() -> dict[str, Any]:
+        bundle: dict[str, Any] = {"success": True, "archive": {}, "people": {"success": True, "results": []}, "errors": []}
+        try:
+            bundle["archive"] = search_data_center(clean[:120], limit=60)
+        except Exception as exc:
+            bundle["errors"].append("Локальный архив: " + type(exc).__name__)
+        try:
+            bundle["people"] = {
+                "success": True,
+                "results": [
+                    {key: row.get(key) for key in ("id", "full_name", "birth_date", "age", "city", "country", "phone", "email", "updated_at")}
+                    for row in list_people(investigation_id=active_case, query=clean, limit=50)
+                ],
+            }
+        except Exception as exc:
+            bundle["errors"].append("База людей: " + type(exc).__name__)
+        bundle["success"] = not bundle["errors"] or bool(bundle["archive"]) or bool(bundle["people"].get("results"))
+        return bundle
+
+    jobs: dict[str, Any] = {"local-databases": search_local_databases}
     if kind == "username":
         for tool_id in _USERNAME_MODULES:
             if get_tool(tool_id) is not None:
@@ -156,11 +166,12 @@ def run_unified_search(query: str, authorized: bool = False) -> dict[str, Any]:
                 seen_urls.add(url)
                 findings.append(item)
 
-    external_results = {key: value for key, value in results.items() if key not in {"local-archive", "local-people"}}
+    external_results = {key: value for key, value in results.items() if key != "local-databases"}
     completed = sum(1 for value in external_results.values() if value.get("success"))
-    local_archive = results.get("local-archive") or {}
+    local_bundle = results.get("local-databases") or {}
+    local_archive = local_bundle.get("archive") if isinstance(local_bundle, dict) else {}
+    local_people = local_bundle.get("people") if isinstance(local_bundle, dict) else {}
     local_matches = local_archive.get("results") if isinstance(local_archive, dict) else []
-    local_people = results.get("local-people") or {}
     local_people_matches = local_people.get("results") if isinstance(local_people, dict) else []
     return {
         "success": completed > 0 or bool(findings) or bool(local_matches),
