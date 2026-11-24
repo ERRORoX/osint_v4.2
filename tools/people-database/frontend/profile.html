@@ -480,13 +480,20 @@ function calculateAge(value){if(!value)return null;const raw=String(value).trim(
 function render(p){
  function detectSocialRecord(x){
   const raw=String(x.text||x.raw_text||"").trim();
+  const explicitUrl=String(x.url||"").trim();
+  const source=[raw,explicitUrl].filter(Boolean).join(" ");
   const category=String(x.category||"").toLowerCase();
-  const hay=(category+" "+raw).toLowerCase();
-  const telegramUrl=raw.match(/https?:\/\/(?:www\.)?(?:t\.me|telegram\.me)\/(?:\+[a-z0-9_-]+|[a-z0-9_]{3,})(?:\?[^\s]*)?/i);
+  const hay=(category+" "+source).toLowerCase();
+  const extractUrl=value=>{
+   const match=String(value||"").match(/https?:\/\/[^\s<>"']+/i);
+   return match?match[0].replace(/[),.;]+$/,""):"";
+  };
+  const storedUrl=extractUrl(explicitUrl)||extractUrl(raw);
+  const telegramUrl=source.match(/https?:\/\/(?:www\.)?(?:t\.me|telegram\.me)\/(?:\+[a-z0-9_-]+|[a-z0-9_]{3,})(?:\?[^\s]*)?/i);
   if(/telegram|телеграм/i.test(hay)){
-   const handle=raw.match(/(?:telegram|телеграм)\s*[:：]?\s*@([a-z0-9_]{3,})/i)||raw.match(/@([a-z0-9_]{3,})/i);
-   const numeric=raw.match(/(?:telegram|телеграм)\s*[:：#№-]?\s*(?:ID\s*[-:#]?\s*)?(\d{5,})/i)||raw.match(/\bID\s*[-:#]?\s*(\d{5,})\b/i)||raw.match(/\b(\d{8,})\b/);
-   const url=telegramUrl?telegramUrl[0]:(handle?"https://t.me/"+handle[1]:"");
+   const handle=source.match(/(?:telegram|телеграм)\s*[:：]?\s*@([a-z0-9_]{3,})/i)||source.match(/@([a-z0-9_]{3,})/i);
+   const numeric=source.match(/(?:telegram|телеграм)\s*[:：#№-]?\s*(?:ID\s*[-:#]?\s*)?(\d{5,})/i)||source.match(/\bID\s*[-:#]?\s*(\d{5,})\b/i)||source.match(/\b(\d{8,})\b/);
+   const url=storedUrl|| (telegramUrl?telegramUrl[0]:(handle?"https://t.me/"+handle[1]:""));
    const title=handle?"@"+handle[1]:(numeric?"ID-"+numeric[1]:(url?url.replace(/^https?:\/\/(?:www\.)?(?:t\.me|telegram\.me)\//i,""):"Telegram"));
    return {platform:"Telegram",title,url,extra:"",raw};
   }
@@ -499,11 +506,13 @@ function render(p){
    ["X",/(?:https?:\/\/)?(?:www\.)?(?:x\.com|twitter\.com)\/([a-z0-9_]+)/i],
    ["Одноклассники",/(?:https?:\/\/)?(?:www\.)?ok\.ru\/([a-z0-9._]+)/i]
   ];
-  for(const [platform,re] of rules){const m=raw.match(re);if(m){let u=m[0];if(!/^https?:\/\//i.test(u))u="https://"+u;return {platform,title:m[1],url:u,extra:"",raw}}}
+  for(const [platform,re] of rules){const m=source.match(re);if(m){let u=storedUrl||m[0];if(!/^https?:\/\//i.test(u))u="https://"+u;return {platform,title:m[1],url:u,extra:"",raw}}}
   if(/social_profile|social profile|социальн|профиль в сети/i.test(category)){
-   const urlMatch=raw.match(/https?:\/\/[^\s<>"']+/i),url=urlMatch?urlMatch[0]:"";
-   const prefix=raw.match(/^([^:：]{2,40})\s*[:：]/),host=url?new URL(url).hostname.replace(/^www\./i,""):"";
+   const url=storedUrl;
+   let host="";
+   try{if(url)host=new URL(url).hostname.replace(/^www\./i,"")}catch(e){}
    const known={"ok.ru":"Одноклассники","vk.com":"VK","instagram.com":"Instagram","facebook.com":"Facebook","tiktok.com":"TikTok","youtube.com":"YouTube","x.com":"X","twitter.com":"X","linkedin.com":"LinkedIn","snapchat.com":"Snapchat","reddit.com":"Reddit","pinterest.com":"Pinterest","threads.net":"Threads","discord.com":"Discord","t.me":"Telegram"};
+   const prefix=raw.match(/^([^:：]{2,40})\s*[:：]/);
    const platform=(host&&known[host])||(prefix?prefix[1].trim():"")||host||"Социальная сеть";
    const title=url?(url.replace(/^https?:\/\//i,"").split(/[/?#]/)[0]||platform):raw.replace(/^.*?[:：]\s*/,"").trim();
    if(url||prefix)return {platform,title,url,extra:"",raw};
