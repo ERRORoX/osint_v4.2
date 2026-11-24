@@ -1362,9 +1362,15 @@ async function graphWire(){
  document.getElementById("graph-add-node")?.addEventListener("click",async()=>{
   const type=window.prompt("Тип узла: person, domain, ip, email, organization или phone","domain");if(type===null)return;
   const normalized=type.trim().toLowerCase();if(!GRAPH_TYPES.includes(normalized)){if(status)status.textContent="Неизвестный тип узла.";return;}
-  const label=window.prompt("Значение нового узла:");if(label===null||!label.trim())return;
-  const id="manual-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),anchor=graphData.nodes.find(node=>node.id===graphSelected)||graphData.nodes[0];
-  const node={id,type:normalized,label:label.trim(),details:"Добавлен вручную в карту связей.",x:anchor?anchor.x+250:380,y:anchor?anchor.y+160:260,provenance:{source:"Ручное добавление",observed_at:new Date().toISOString()}};
+  const label=window.prompt(normalized==="person"?"Введите ФИО или часть имени для поиска в базе людей:":"Значение нового узла:");if(label===null||!label.trim())return;
+  let personRecord=null;
+  if(normalized==="person"){
+   try{const response=await fetch("/api/people?q="+encodeURIComponent(label.trim())+"&limit=10",{headers:{Accept:"application/json"}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Не удалось обратиться к базе людей.");const matches=Array.isArray(data.items)?data.items:Array.isArray(data.people)?data.people:[];if(matches.length){const choice=matches.length>1?window.prompt("Найдено профилей:\n"+matches.map((item,index)=>(index+1)+". "+(item.full_name||item.name||"Без имени")+" · ID "+item.id).join("\n")+"\nВведите номер профиля:", "1"):"1";if(choice===null)return;personRecord=matches[Number(choice)-1]||null;}}
+   catch(error){if(status)status.textContent="Поиск в базе людей недоступен: "+(error.message||"ошибка");return;}
+  }
+  const anchor=graphData.nodes.find(node=>node.id===graphSelected)||graphData.nodes[0];
+  const id=personRecord?"people-db-"+personRecord.id:"manual-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
+  const node={id,type:normalized,label:personRecord?(personRecord.full_name||personRecord.name||label.trim()):label.trim(),details:personRecord?["Профиль People Database #"+personRecord.id,personRecord.phone?"Телефон: "+personRecord.phone:"",personRecord.country?"Страна: "+personRecord.country:"",personRecord.operator?"Оператор: "+personRecord.operator:""].filter(Boolean).join("\n"):"Добавлен вручную в карту связей.",x:anchor?anchor.x+250:380,y:anchor?anchor.y+160:260,provenance:{source:personRecord?"People Database":"Ручное добавление",evidence:personRecord?"Импортирован существующий профиль из локальной базы людей.":"Узел добавлен вручную.",person_id:personRecord?personRecord.id:undefined,observed_at:new Date().toISOString()}};
   try{const saved=await requestGraph("PUT",{nodes:[...graphData.nodes,node],edges:graphData.edges});graphData=graphValidate(saved);graphSelectedIds=new Set([id]);graphSelect(id);graphFocusNodeSmooth(id);if(status)status.textContent="Узел добавлен в расследование.";}catch(error){if(status)status.textContent="Не удалось добавить узел: "+(error.message||"ошибка");}
  });
  document.getElementById("graph-link-nodes")?.addEventListener("click",async()=>{
