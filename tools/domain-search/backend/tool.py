@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import requests
 from pathlib import Path
 from typing import Any
 
@@ -44,10 +45,48 @@ class ToolDomainSearch(ToolBase):
                 "error": result.get("error") or "Ошибка поиска домена.",
                 "output": result.get("output") or "",
             }
+        output = result.get("output") or ""
+        sections = result.get("sections") or {}
+
+        # Free public archive source. Only the normalized domain is sent to
+        # the fixed Internet Archive endpoint; no arbitrary URL is fetched.
+        try:
+            archive_response = requests.get(
+                "https://web.archive.org/cdx/search/cdx",
+                params={
+                    "url": domain + "/*",
+                    "output": "json",
+                    "fl": "timestamp,original,statuscode,mimetype",
+                    "filter": "statuscode:200",
+                    "collapse": "urlkey",
+                    "limit": "60",
+                },
+                headers={"User-Agent": "OSINT-Panel/1.0 (public archive lookup)"},
+                timeout=(5, 15),
+            )
+            archive_response.raise_for_status()
+            archive_payload = archive_response.json()
+            archive_rows = []
+            if isinstance(archive_payload, list):
+                for row in archive_payload[1:]:
+                    if isinstance(row, list) and len(row) >= 4:
+                        archive_rows.append({
+                            "timestamp": str(row[0]),
+                            "url": str(row[1]),
+                            "status": str(row[2]),
+                            "mimetype": str(row[3]),
+                        })
+            sections["wayback"] = {"success": True, "count": len(archive_rows), "results": archive_rows}
+            output += "\\n\\nWayback Machine — архивных URL: " + str(len(archive_rows))
+            output += "".join("\\n" + item["timestamp"] + "  " + item["url"] for item in archive_rows)
+        except Exception as exc:
+            sections["wayback"] = {"success": False, "error": type(exc).__name__}
+            output += "\\n\\nWayback Machine: источник временно недоступен (" + type(exc).__name__ + ")."
+
         return {
             "success": True,
-            "output": result.get("output") or "",
-            "sections": result.get("sections") or {},
+            "output": output,
+            "sections": sections,
         }
 
 
