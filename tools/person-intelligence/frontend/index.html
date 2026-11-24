@@ -259,7 +259,7 @@
       const heading=el("h2","public-search-heading","Публичный интернет и социальные сети");
       results.append(heading);
       const note=el("p","public-search-note",
-        data.message||"Результаты найдены по точному введённому имени в публичных поисковых индексах. Совпадение имени не подтверждает личность.");
+        data.message||"Проверяются только публично индексируемые страницы. Совпадение имени не подтверждает личность.");
       results.append(note);
       const services=Array.isArray(data.services)?data.services:[];
       if(services.length){
@@ -267,23 +267,37 @@
         results.append(el("p","public-search-note",summary));
       }
       const items=Array.isArray(data.results)?data.results:[];
-      if(!items.length){
-        results.append(el("div","public-search-empty",data.configured===false
-          ?"Автоматический поиск не настроен. Добавь ключ BRAVE_SEARCH_API_KEY или GOOGLE_CSE_API_KEY и GOOGLE_CSE_CX в настройки сервера."
-          :"Публичные страницы по этому запросу не найдены в подключённом поисковом индексе."));
-        return 0;
+      const okItems=Array.isArray(data.platform_results)&&Array.isArray(data.platform_results.ok_ru)
+        ?data.platform_results.ok_ru
+        :items.filter(item=>/Одноклассники|ok\\.ru/i.test(String(item.source||"")+" "+String(item.domain||"")));
+      const okHeading=el("h3","public-search-heading","Одноклассники (OK.ru)");
+      okHeading.style.marginTop="14px";
+      results.append(okHeading);
+      const appendCards=(list)=>{
+        list.forEach(item=>{
+          const card=el("article","public-search-result");
+          const link=el("a","",item.title||"Открыть найденную страницу");
+          link.href=String(item.url||"#");
+          link.target="_blank";
+          link.rel="noopener noreferrer";
+          card.append(link);
+          if(item.snippet) card.append(el("p","",item.snippet));
+          card.append(el("small","",[item.source||"OK.ru",item.domain].filter(Boolean).join(" · ")+" · Совпадение по имени, требует проверки"));
+          results.append(card);
+        });
+      };
+      if(okItems.length) appendCards(okItems);
+      else results.append(el("div","public-search-empty",data.configured===false
+        ?"Поиск OK.ru не запущен: на сервере не настроен поисковый API. Добавьте BRAVE_SEARCH_API_KEY либо GOOGLE_CSE_API_KEY вместе с GOOGLE_CSE_CX."
+        :"В подключённом поисковом индексе не найдено публичных страниц OK.ru по этому имени. Закрытые и неиндексируемые профили таким способом не обнаруживаются."));
+      const otherItems=items.filter(item=>!okItems.includes(item));
+      if(otherItems.length){
+        results.append(el("h3","public-search-heading","Другие публичные источники"));
+        appendCards(otherItems);
       }
-      items.forEach(item=>{
-        const card=el("article","public-search-result");
-        const link=el("a","",item.title||"Открыть найденную страницу");
-        link.href=String(item.url||"#");
-        link.target="_blank";
-        link.rel="noopener noreferrer";
-        card.append(link);
-        if(item.snippet) card.append(el("p","",item.snippet));
-        card.append(el("small","",[item.source,item.domain].filter(Boolean).join(" · ")+" · Совпадение по имени, требует проверки"));
-        results.append(card);
-      });
+      if(!items.length&&data.configured!==false){
+        results.append(el("div","public-search-empty","В других подключённых публичных источниках совпадений не найдено."));
+      }
       return items.length;
     }
     async function openProfile(personId) {
