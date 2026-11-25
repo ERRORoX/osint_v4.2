@@ -64,12 +64,6 @@ def init_people_schema() -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_person_sources_person ON person_sources(person_id);
         """)
-        # Remove the synthetic Android-import provenance rows previously attached
-        # to every imported contact; they are not evidence about the person.
-        conn.execute(
-            """DELETE FROM person_sources
-               WHERE source_note LIKE 'Импорт контактов с Android-устройства %'"""
-        )
         # Legacy PeopleDB fields and normalized child collections.
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(people)")}
         additions = {
