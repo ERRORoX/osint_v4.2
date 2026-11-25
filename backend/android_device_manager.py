@@ -447,17 +447,18 @@ def _import_vcf(serial, raw):
         try:
             phones = _unique_contact_values(item.get("phones", []), phone=True)
             emails = _unique_contact_values(item.get("emails", []))
-            if not phones:
+            if not phones and not emails:
                 skipped.append({
                     "contact": item.get("name") or f"Контакт {contact_index}",
-                    "reason": "Нет номера телефона для поиска дубликата и создания карточки.",
+                    "reason": "Нет телефона или email для надёжного поиска дубликата.",
                 })
                 continue
 
-            phone = phones[0][:80]
+            phone = phones[0][:80] if phones else ""
             normalized = re.sub(r"[^0-9+]", "", phone)
             normalized_digits = re.sub(r"[^0-9]", "", normalized)
-            if not normalized_digits:
+            normalized_email = emails[0].casefold() if emails else ""
+            if phones and not normalized_digits:
                 skipped.append({
                     "contact": item.get("name") or f"Контакт {contact_index}",
                     "reason": "Номер не содержит цифр; невозможно безопасно проверить дубликат.",
@@ -468,9 +469,9 @@ def _import_vcf(serial, raw):
             if len(raw_name) >= 2:
                 name = raw_name
             elif raw_name:
-                name = f"Контакт «{raw_name}» ({phone})"
+                name = f"Контакт «{raw_name}» ({phone or normalized_email})"
             else:
-                name = normalized or phone
+                name = normalized or normalized_email
             if len(name.strip()) < 2:
                 name = f"Без имени (контакт {contact_index})"
             name = name[:180]
@@ -504,15 +505,18 @@ def _import_vcf(serial, raw):
                        LEFT JOIN person_identifiers i ON i.person_id=p.id
                        WHERE p.investigation_id IS ?
                          AND (
-                           (i.kind='phone' AND i.normalized_value=?)
+                           (i.kind='phone' AND ?<>'' AND i.normalized_value=?)
+                           OR (i.kind='email' AND ?<>'' AND i.normalized_value=?)
                            OR (
-                             p.phone IS NOT NULL AND p.phone<>''
+                             ?<>'' AND p.phone IS NOT NULL AND p.phone<>''
                              AND replace(replace(replace(replace(replace(p.phone,' ',''),'-',''),'(',''),')',''),'+','')
                                  LIKE ?
                            )
+                           OR (?<>'' AND lower(p.email)=?)
                          )
                        ORDER BY p.id LIMIT 1""",
-                    (active_id, normalized, "%" + normalized_digits[-10:]),
+                    (active_id, normalized, normalized, normalized_email, normalized_email,
+                     normalized_digits, "%" + normalized_digits[-10:], normalized_email, normalized_email),
                 ).fetchone()
 
             if row:
