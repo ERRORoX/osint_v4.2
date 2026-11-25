@@ -3,6 +3,13 @@
  * Keeps navigation/API integration while adding searchable categories and local favorites.
  */
 const API="/api";
+let graphReplayReadOnly=false;
+function graphReplayWriteBlocked(){
+ if(!graphReplayReadOnly)return false;
+ const status=document.getElementById("graph-import-status");
+ if(status)status.textContent="Исторический снимок доступен только для чтения. Вернитесь к текущему графу, чтобы вносить изменения.";
+ return true;
+}
 const TAB_ICONS={
  "domain-tools":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>',
  "username-tools":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
@@ -1136,6 +1143,7 @@ async function graphWire(){
  let graphReplayOriginal=null;
  const graphReplayControlIds=["graph-investigation-select","graph-save-investigation","graph-investigation-new","graph-investigation-rename","graph-investigation-delete","graph-add-node","graph-link-nodes","graph-clear-button","graph-import-button"];
  const setGraphReplayMode=active=>{
+  graphReplayReadOnly=Boolean(active);
   graphReplayControlIds.forEach(id=>{
    const control=document.getElementById(id);
    if(!control)return;
@@ -1150,6 +1158,19 @@ async function graphWire(){
   const badge=document.getElementById("graph-data-mode");
   if(badge)badge.textContent=active?"ИСТОРИЧЕСКИЙ СНИМОК":(serverUpdatedAt?"СОХРАНЕНО":"АКТУАЛЬНЫЙ ГРАФ");
  };
+ document.addEventListener("click",event=>{
+  if(!graphReplayReadOnly)return;
+  const control=event.target.closest("#graph-investigation-select,#graph-save-investigation,#graph-investigation-new,#graph-investigation-rename,#graph-investigation-delete,#graph-add-node,#graph-link-nodes,#graph-clear-button,#graph-import-button,#graph-auto-layout,.graph-create-link,.graph-delete-node,[data-graph-chain],[data-transform],[data-action]");
+  if(!control)return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  graphReplayWriteBlocked();
+ },true);
+ svg.addEventListener("pointerdown",event=>{
+  if(!graphReplayReadOnly||!event.target.closest(".graph-node"))return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+ },true);
  document.addEventListener("graph:replay",event=>{
   try{
    const detail=event.detail||{};
@@ -1168,6 +1189,9 @@ async function graphWire(){
   if(status)status.textContent="Возвращено текущее состояние графа. Изменения не вносились.";
  });
  const requestGraph=async(method="GET",payload=null,path="/graph")=>{
+  const normalizedMethod=String(method||"GET").toUpperCase();
+  const isInvestigationWrite=(path.startsWith("/graph")||path.startsWith("/investigations"))&&!path.startsWith("/investigations/notes");
+  if(graphReplayReadOnly&&normalizedMethod!=="GET"&&isInvestigationWrite)throw new Error("Исторический снимок доступен только для чтения. Вернитесь к текущему графу, чтобы вносить изменения.");
   const response=await fetch(API+path,{method,headers:{"Content-Type":"application/json",Accept:"application/json"},body:payload?JSON.stringify(payload):undefined,cache:"no-store"});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||"Не удалось обратиться к хранилищу графа.");
