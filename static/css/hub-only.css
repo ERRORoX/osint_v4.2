@@ -1631,3 +1631,32 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
   }
 }
 
+
+
+/* Advanced graph provenance filters and clustered layouts. */
+.graph-advanced-filters{
+ display:flex;align-items:end;gap:9px;flex-wrap:wrap;
+ margin:10px 0 12px;padding:12px;
+ border:1px solid rgba(77,137,204,.2);border-radius:9px;
+ background:rgba(7,20,36,.52)
+}
+.graph-advanced-filters label{
+ display:grid;gap:5px;min-width:125px;flex:1;
+ color:#829db9;font-size:9px;font-weight:700;letter-spacing:.04em
+}
+.graph-advanced-filters input,.graph-advanced-filters select{
+ width:100%;min-width:0;box-sizing:border-box;padding:8px 9px;
+ border:1px solid rgba(88,150,210,.3);border-radius:7px;
+ background:#071629;color:#d9eaff;font:inherit;font-size:11px
+}
+.graph-advanced-filters button{
+ min-height:32px;padding:7px 11px;border:1px solid rgba(77,137,204,.3);
+ border-radius:7px;background:rgba(15,48,83,.55);color:#b8d4f3;
+ font-size:10px;cursor:pointer
+}
+.graph-advanced-filters button:hover{border-color:rgba(105,183,255,.7);color:#fff}
+@media(max-width:760px){
+ .graph-advanced-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+ .graph-advanced-filters label{min-width:0}
+ .graph-advanced-filters button{grid-column:1/-1}
+}
