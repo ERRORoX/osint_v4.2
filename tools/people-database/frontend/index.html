@@ -79,7 +79,7 @@ button,input,textarea,select{font:inherit}
   <div class="pd-fold-body">
    <div class="pd-field full" style="padding-top:13px"><label for="pd-import-text">Текст анкеты или результат OSINT-поиска</label><textarea id="pd-import-text" class="pd-search" placeholder="Вставьте текст: ФИО, телефон, email, дата рождения, адрес, username и другие сведения…"></textarea></div>
    <div class="pd-actions"><button class="pd-btn primary" id="pd-import-preview" type="button">Разобрать и проверить совпадения</button><label class="pd-btn" for="pd-import-file">Загрузить TXT / CSV / VCF</label><input id="pd-import-file" type="file" accept=".txt,.csv,.vcf,.vcard,text/plain,text/csv,text/vcard" style="display:none"><button class="pd-btn" id="pd-import-clear" type="button">Очистить</button></div>
-   <div id="pd-import-results" class="pd-section"></div><div class="pd-status" id="pd-import-status" role="status"></div>
+   <div id="pd-import-results" class="pd-section"></div><div class="pd-status" id="pd-import-status" role="status"></div><div class="pd-migration-action" style="margin-top:12px;padding-top:10px;border-top:1px solid #1d3043"><button class="pd-btn" id="pd-migrate" type="button">Перенести старую базу</button><span class="pd-muted" id="pd-migration-help">Проверка состояния…</span></div>
   </div>
  </details>
  <details class="pd-fold" id="pd-create-fold" style="margin-top:8px">
