@@ -843,6 +843,41 @@ function graphEvidenceSnapshot(provenance){
  if(typeof value.confidence==="number"&&Number.isFinite(value.confidence))entry.confidence=Math.max(0,Math.min(1,value.confidence));
  return entry;
 }
+function graphEvidenceStats(provenance){
+ const value=provenance&&typeof provenance==="object"?provenance:{};
+ const history=Array.isArray(value.history)?value.history:[];
+ const observations=history.slice();
+ if(value.source||value.tool_id||value.evidence||value.source_url||typeof value.confidence==="number"){
+  const current={source:value.source,tool_id:value.tool_id,evidence:value.evidence,source_url:value.source_url,confidence:value.confidence,observed_at:value.observed_at};
+  const signature=item=>JSON.stringify([item.source||"",item.tool_id||"",item.evidence||"",item.source_url||"",item.observed_at||"",item.confidence??null]);
+  if(!observations.some(item=>signature(item)===signature(current)))observations.push(current);
+ }
+ const unique=(items,key)=>[...new Set(items.map(item=>String(item?.[key]||"").trim()).filter(Boolean))];
+ const tools=unique(observations,"tool_id"),sources=unique(observations,"source");
+ const scores=observations.map(item=>item?.confidence).filter(item=>typeof item==="number"&&Number.isFinite(item)&&item>=0&&item<=1);
+ return {observations:observations.length,tools,sources,scores};
+}
+function graphAppendEvidenceSummary(container,provenance){
+ const stats=graphEvidenceStats(provenance);
+ const summary=document.createElement("small");
+ summary.className="graph-evidence-summary";
+ if(!stats.observations){
+  summary.textContent="Сопоставление: подтверждающие наблюдения не зарегистрированы.";
+ }else{
+  summary.textContent="Сопоставление: наблюдений "+stats.observations+" · инструментов "+stats.tools.length+" · источников "+stats.sources.length+".";
+  if(stats.scores.length>1){
+   const low=Math.round(Math.min(...stats.scores)*100),high=Math.round(Math.max(...stats.scores)*100);
+   if(high-low>=35){
+    const spread=document.createElement("small");
+    spread.className="graph-evidence-spread";
+    spread.textContent="Разброс оценок уверенности: "+low+"–"+high+"%. Проверьте основания наблюдений; это не доказывает противоречие фактов.";
+    container.append(summary,spread);
+    return;
+   }
+  }
+ }
+ container.append(summary);
+}
 function graphFormatEvidenceDate(value){
  if(!value)return"Дата не указана";
  const date=new Date(value);
@@ -925,6 +960,7 @@ function graphSelect(id){
  if(typeof provenance.confidence==="number")evidenceRows.push("Уверенность: "+Math.round(provenance.confidence*100)+"%");
  if(provenance.evidence)evidenceRows.push("Основание: "+provenance.evidence);
  evidenceRows.forEach(value=>{const line=document.createElement("p");line.textContent=value;evidence.append(line);});
+ graphAppendEvidenceSummary(evidence,provenance);
  if(provenance.source_url){try{const u=new URL(provenance.source_url);if(["http:","https:"].includes(u.protocol)){const link=document.createElement("a");link.href=u.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Открыть источник";evidence.append(link);}}catch(_){}}
  if(!evidenceRows.length&&!provenance.source_url){const empty=document.createElement("small");empty.textContent="Метаданные источника пока не добавлены.";evidence.append(empty);}
  const edges=graphData.edges.filter(edge=>edge.source===id||edge.target===id);
@@ -1059,7 +1095,8 @@ function graphSelect(id){
     graphData=graphValidate(saved);graphRender();graphSelect(id);
    }catch(error){window.alert(error.message||"Ошибка сохранения связи.");}
   });
-  row.append(label,status,meta,timeline,edit);edgeEvidence.append(row);
+  graphAppendEvidenceSummary(row,edgeProvenance);
+ row.append(label,status,meta,timeline,edit);edgeEvidence.append(row);
  });
  if(edges.length)panel.append(edgeEvidence);
  const actions=document.createElement("div");actions.className="graph-detail-actions";
