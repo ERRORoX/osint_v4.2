@@ -54,7 +54,7 @@ def detect_finding_conflicts(findings):
             "entity_type": entity_type,
             "entity_label": next((str(x.get("entity_label")) for x in observations if x.get("entity_label")), entity_label),
             "category": category,
-            "attribute": next((str((x.get("metadata") or {}).get("attribute") or x.get("title")) for x in observations if isinstance(x.get("metadata"), dict) or x.get("title")), attribute),
+            "attribute": next((str(((x.get("metadata") if isinstance(x.get("metadata"), dict) else {}) or {}).get("attribute") or x.get("title")) for x in observations if x.get("title") or (isinstance(x.get("metadata"), dict) and x["metadata"].get("attribute"))), attribute),
             "values": values,
             "source_count": len({o["module_id"] for v in values for o in v["observations"] if o.get("module_id")}),
             "observation_count": sum(len(v["observations"]) for v in values),
