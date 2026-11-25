@@ -61,8 +61,9 @@ def _run_blackbird(username: str, timeout_sec: int = 300) -> tuple[str, str, int
 
     cmd = [sys.executable, script, "--username", username]
     try:
-        py_path_parts = [tool_dir, os.path.join(tool_dir, "src"), os.path.join(tool_dir, "src", "modules")]
-        py_path = os.pathsep.join(py_path_parts)
+        # Keep the bundled src root first; blackbird.py also promotes it
+        # to sys.path[0] before importing the "modules" package.
+        py_path = os.path.join(tool_dir, "src")
         proc = subprocess.run(
             cmd, cwd=tool_dir, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=timeout_sec,
