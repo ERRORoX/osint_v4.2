@@ -610,12 +610,25 @@ def _import_vcf(serial, raw):
             )
             continue
 
+    field_counts = {
+        "contacts": len(contacts),
+        "phone_numbers": sum(len(item.get("phones", [])) for item in contacts),
+        "emails": sum(len(item.get("emails", [])) for item in contacts),
+        "addresses": sum(len(item.get("addresses", [])) for item in contacts),
+        "websites": sum(len(item.get("websites", [])) for item in contacts),
+        "birthdays": sum(bool(item.get("birthday")) for item in contacts),
+        "organizations": sum(bool(item.get("organization")) for item in contacts),
+        "job_titles": sum(bool(item.get("title")) for item in contacts),
+        "nicknames": sum(bool(item.get("nickname")) for item in contacts),
+        "notes": sum(bool(_clean_note_text(item.get("notes"))) for item in contacts),
+    }
     return {
         "total": len(contacts),
         "imported": imported,
         "updated": updated,
         "skipped": len(skipped),
         "metadata_contacts": metadata_contacts,
+        "field_counts": field_counts,
         "skipped_contacts": skipped[:100],
         "summary": f"Добавлено: {imported}, обновлено: {updated}, пропущено: {len(skipped)}, с дополнительными данными: {metadata_contacts}",
     }
@@ -921,8 +934,13 @@ def register_android_device_routes(app):
                 card["lines"].append("ORG:" + vcard_escape(value))
                 if row.get("data4"):
                     card["lines"].append("TITLE:" + vcard_escape(row["data4"]))
+                organization_details = []
                 if row.get("data5"):
-                    card["lines"].append("NOTE:" + vcard_escape("Отдел: " + row["data5"]))
+                    organization_details.append("Отдел: " + row["data5"])
+                if row.get("data6"):
+                    organization_details.append("Описание должности: " + row["data6"])
+                if organization_details:
+                    card["lines"].append("NOTE:" + vcard_escape(" | ".join(organization_details)))
             elif "postal-address" in mimetype:
                 card["lines"].append("ADR:;;" + vcard_escape(value) + ";;;;")
             elif "event" in mimetype:
@@ -937,7 +955,17 @@ def register_android_device_routes(app):
             elif "nickname" in mimetype:
                 card["lines"].append("NICKNAME:" + vcard_escape(value))
             elif "im" in mimetype:
-                line = "NOTE:" + vcard_escape("Мессенджер/IM: " + value)
+                protocol = _clean_contact_text(row.get("data5") or row.get("data2") or "")
+                im_value = value + (" (" + protocol + ")" if protocol else "")
+                line = "NOTE:" + vcard_escape("Мессенджер/IM: " + im_value)
+                if line.casefold() not in {old.casefold() for old in card["lines"]}:
+                    card["lines"].append(line)
+            elif "sip_address" in mimetype:
+                line = "NOTE:" + vcard_escape("SIP-адрес: " + value)
+                if line.casefold() not in {old.casefold() for old in card["lines"]}:
+                    card["lines"].append(line)
+            elif "identity" in mimetype:
+                line = "NOTE:" + vcard_escape("Идентификатор: " + value)
                 if line.casefold() not in {old.casefold() for old in card["lines"]}:
                     card["lines"].append(line)
             elif "relation" in mimetype:
