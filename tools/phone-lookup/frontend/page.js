@@ -126,55 +126,6 @@
     if(!sessionHistory.length){const emptyNode=document.createElement("div");emptyNode.className="ph-empty";emptyNode.style.padding="12px";emptyNode.textContent="В этой сессии проверок пока нет.";host.append(emptyNode);return;}
     sessionHistory.slice().reverse().forEach(item=>{const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");row.className="ph-history-item";btn.type="button";btn.textContent=item.number;btn.addEventListener("click",()=>{input.value=normalizePhoneInput(item.input);updatePhoneStatus();render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;lookupSavedPeopleByPhone(item.report.metadata?.e164||item.input);setStatus("Результат восстановлен из истории текущей сессии","success");});time.textContent=item.time;row.append(btn,time);host.append(row);});
   };
-  const sfState=$("phone-sf-state"),sfTime=$("phone-sf-time"),sfCount=$("phone-sf-count"),sfNote=$("phone-sf-note"),sfEvents=$("phone-sf-events"),sfStop=$("phone-sf-stop"),sfProgress=$("phone-sf-progress");
-  const sfProfile=$("phone-sf-profile"),sfProfileHelp=$("phone-sf-profile-help");
-  const sfProfileDescriptions={
-    passive:"Passive: использует внешние источники и не выполняет активное сканирование самой цели. Рекомендуемый стартовый режим для номера.",
-    footprint:"Footprint: изучает цифровой след и связанные ресурсы. Многие модули ориентированы на домены и IP, поэтому для номера результаты ограничены.",
-    investigate:"Investigate: добавляет проверки репутации и угроз. Применимость к телефонным номерам зависит от поддержки конкретными модулями.",
-    all:"All: запускает все доступные модули. Это дольше и может включать активные проверки; больше результатов для номера не гарантирует."
-  };
-  sfProfile?.addEventListener("change",()=>{if(sfProfileHelp)sfProfileHelp.textContent=sfProfileDescriptions[sfProfile.value]||sfProfileDescriptions.passive;});
-  let sfScanId=null,sfPollTimer=null,sfClockTimer=null,sfStartedAt=0,sfEventTotal=0;
-  const sfLabels={queued:"В очереди",running:"SpiderFoot сканирует номер",stopping:"Остановка сканирования…",completed:"Сканирование завершено",failed:"Ошибка сканирования",cancelled:"Сканирование остановлено"};
-  const formatElapsed=seconds=>{const s=Math.max(0,Math.floor(seconds));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");};
-  const sfStatus=(message,error=false)=>{sfState.textContent=message;sfState.style.color=error?"#ff9aa8":"#a9bfd3";};
-  const sfApi=async(path,options={})=>{const response=await fetch("/api/spiderfoot"+path,{cache:"no-store",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{})},...options});const data=await response.json().catch(()=>({}));if(!response.ok||data.success===false)throw new Error(data.error||("HTTP "+response.status));return data;};
-  const renderSfEvents=events=>{
-    sfEvents.replaceChildren();
-    if(!events.length){const row=document.createElement("tr"),cell=document.createElement("td");cell.colSpan=3;cell.textContent="События пока не получены. SpiderFoot продолжает проверку.";row.append(cell);sfEvents.append(row);return;}
-    events.forEach(item=>{const row=document.createElement("tr");[item.type,typeof item.data==="string"?item.data:JSON.stringify(item.data??""),[item.source,item.module].filter(Boolean).join(" · ")||"—"].forEach(value=>{const cell=document.createElement("td");cell.textContent=String(value??"—");row.append(cell);});sfEvents.append(row);});
-  };
-  const renderSfScan=scan=>{
-    const events=scan.events||[];sfEventTotal=scan.event_count??events.length;
-    sfCount.textContent="Найдено событий: "+sfEventTotal;
-    sfProgress.style.width=scan.status==="completed"?"100%":["queued","running","stopping"].includes(scan.status)?"35%":"0%";
-    sfStatus((sfLabels[scan.status]||scan.status)+(scan.error?" · "+scan.error:""),scan.status==="failed");
-    sfStop.disabled=!["queued","running","stopping"].includes(scan.status);
-    submit.disabled=!sfStop.disabled;
-    renderSfEvents(events);
-    if(!sfStop.disabled){sfNote.textContent="Сканирование выполняется. События обновляются автоматически; точный процент завершения SpiderFoot не предоставляет.";}
-    else if(scan.status==="completed"){sfNote.textContent="Проверка завершена. Собрано "+sfEventTotal+" событий. Совпадения требуют ручной оценки и не доказывают принадлежность номера человеку.";sfProgress.style.width="100%";}
-    else if(scan.status==="failed"){sfNote.textContent="SpiderFoot не смог завершить проверку. Технический анализ номера сохранён отдельно.";}
-    else if(scan.status==="cancelled"){sfNote.textContent="Сканирование остановлено. Уже полученные события сохранены на экране.";}
-    if(sfStop.disabled){if(sfPollTimer){clearInterval(sfPollTimer);sfPollTimer=null;}if(sfClockTimer){clearInterval(sfClockTimer);sfClockTimer=null;}}
-  };
-  const pollSpiderFoot=async()=>{
-    if(!sfScanId)return;
-    try{const data=await sfApi("/scans/"+encodeURIComponent(sfScanId)+"?offset=0&limit=250");renderSfScan(data.scan);}
-    catch(error){sfStatus("Ошибка обновления: "+error.message,true);sfNote.textContent="Не удалось получить новые события. Попробуйте обновить страницу позже.";}
-  };
-  const startSpiderFoot=async metadata=>{
-    if(sfPollTimer){clearInterval(sfPollTimer);sfPollTimer=null;}if(sfClockTimer){clearInterval(sfClockTimer);sfClockTimer=null;}
-    sfScanId=null;sfStartedAt=Date.now();sfEventTotal=0;sfCount.textContent="Найдено событий: 0";sfTime.textContent="Время: 00:00";sfProgress.style.width="0%";renderSfEvents([]);sfStop.disabled=true;sfStatus("Подготовка SpiderFoot…");sfNote.textContent="Проверяется готовность движка и запускается пассивный профиль.";
-    sfClockTimer=setInterval(()=>{sfTime.textContent="Время: "+formatElapsed((Date.now()-sfStartedAt)/1000);},1000);
-    try{
-      const data=await sfApi("/scans",{method:"POST",body:JSON.stringify({target:metadata.e164||metadata.international,profile:sfProfile?.value||"passive",timeout:3600,max_threads:3})});
-      sfScanId=data.scan.id;renderSfScan(data.scan);await pollSpiderFoot();
-      if(!sfStop.disabled)sfPollTimer=setInterval(pollSpiderFoot,2500);
-    }catch(error){sfStatus("Не удалось запустить SpiderFoot: "+error.message,true);sfNote.textContent="Локальный анализ номера выполнен. Проверьте установку SpiderFoot и его зависимости.";sfStop.disabled=true;if(sfClockTimer){clearInterval(sfClockTimer);sfClockTimer=null;}}
-  };
-  sfStop?.addEventListener("click",async()=>{if(!sfScanId)return;sfStop.disabled=true;sfStatus("Отправка команды остановки…");try{await sfApi("/scans/"+encodeURIComponent(sfScanId)+"/stop",{method:"POST"});await pollSpiderFoot();}catch(error){sfStatus("Не удалось остановить: "+error.message,true);sfStop.disabled=false;}});
   form.addEventListener("submit",async event=>{
     event.preventDefault();updatePhoneStatus();const phone="+"+normalizePhoneInput(input.value);
     if(!/^\+[0-9().\s-]{6,30}$/.test(phone)){setStatus("Введите номер в международном формате, начиная с +.","error");input.focus();return;}
@@ -190,10 +141,9 @@
       await lookupSavedPeopleByPhone(lastReport.metadata.e164||phone);
       sessionHistory=sessionHistory.filter(item=>item.number!==lastReport.metadata.e164);
       sessionHistory.push({number:lastReport.metadata.e164||phone,input:phone,report:lastReport,time:new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})});
-      renderHistory();setStatus("Шаг 1/2 завершён · технические сведения получены · запуск SpiderFoot…","loading");
+      renderHistory();setStatus("Технический анализ завершён · поиск в базе людей выполнен","success");
       try{await persistGraph(lastReport.metadata);}catch(error){setStatus("Технический анализ завершён; не удалось обновить граф: "+error.message,"error");}
-      await startSpiderFoot(lastReport.metadata);
-      if(current===requestId)setStatus("Технический анализ завершён · подробный статус SpiderFoot показан ниже","success");
+      if(current===requestId)setStatus("Технический анализ завершён","success");
     }catch(error){if(current!==requestId)return;setStatus(error.message||"Ошибка проверки.","error");empty.style.display="block";empty.textContent=error.message||"Проверка не выполнена.";}
     finally{if(current===requestId)submit.disabled=!!sfScanId&&!sfStop.disabled;}
   });
