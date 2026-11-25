@@ -78,25 +78,10 @@
     if(digits.length<7){peopleMatchSection.message.textContent="Недостаточно цифр для поиска в базе людей.";return;}
     peopleMatchSection.message.textContent="Ищем точные совпадения среди сохранённых профилей…";
     try{
-      const response=await fetch("/api/people?q="+encodeURIComponent(digits.slice(-7))+"&limit=100",{headers:{Accept:"application/json"},cache:"no-store"});
+      const response=await fetch("/api/people/by-phone?phone="+encodeURIComponent(phone),{headers:{Accept:"application/json"},cache:"no-store"});
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.error||"Не удалось выполнить поиск по базе людей.");
-      const candidates=Array.isArray(data.items)?data.items:[];
-      const details=await Promise.all(candidates.map(async candidate=>{
-        const item=await fetch("/api/people/"+encodeURIComponent(candidate.id),{headers:{Accept:"application/json"},cache:"no-store"});
-        if(!item.ok)return null;
-        return item.json();
-      }));
-      const matches=details.filter(person=>{
-        if(!person||!person.id)return false;
-        const values=[
-          person.phone,
-          ...(Array.isArray(person.phone_numbers)?person.phone_numbers.map(item=>typeof item==="string"?item:item?.phone):[]),
-          ...(Array.isArray(person.extra_phones)?person.extra_phones.map(item=>item?.phone):[]),
-          ...(Array.isArray(person.identifiers)?person.identifiers.filter(item=>item?.kind==="phone").map(item=>item.value):[])
-        ];
-        return values.some(value=>normalizePhoneDigits(value)===digits);
-      });
+      const matches=Array.isArray(data.items)?data.items:[];
       if(!matches.length){
         peopleMatchSection.message.textContent="Точных совпадений в текущей базе людей не найдено. Внешний поиск владельца номера не выполняется.";
         return;
@@ -110,7 +95,7 @@
         link.rel="noopener noreferrer";
         link.style.cssText="display:block;padding:10px 12px;border:1px solid var(--ph-line);border-radius:9px;color:var(--ph-accent,#62b9f4);text-decoration:none;font-weight:600";
         const detail=document.createElement("small");
-        detail.textContent="Профиль #"+person.id+" · "+(person.phone||"номер указан в дополнительных данных");
+        detail.textContent="Профиль #"+person.id+" · Совпавший номер: "+(person.matched_phone||person.phone||"—");
         detail.style.cssText="display:block;margin-top:3px;color:var(--ph-muted,#9aafc4);font-weight:400";
         link.append(detail);
         peopleMatchSection.list.append(link);
