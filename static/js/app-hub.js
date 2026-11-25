@@ -558,7 +558,7 @@ function showInitNotice(message){
 const GRAPH_STORAGE_KEY="osint-panel-graph-data-v1";
 const GRAPH_TYPES=["person","domain","ip","email","organization","phone"];
 const GRAPH_TYPE_LABELS={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон"};
-let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null,graphChainRunning=false,graphPathNodeIds=new Set(),graphPathEdgeIds=new Set();
+let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null,graphChainRunning=false,graphPathNodeIds=new Set(),graphPathEdgeIds=new Set(),graphLayoutClusters=[];
 function graphReadLocal(){try{const value=JSON.parse(localStorage.getItem(GRAPH_STORAGE_KEY)||"null");return value&&Array.isArray(value.nodes)&&Array.isArray(value.edges)?value:null;}catch{return null;}}
 function graphValidate(value){
  if(!value||!Array.isArray(value.nodes)||!Array.isArray(value.edges))throw new Error("Ожидаются массивы nodes и edges.");
@@ -919,6 +919,7 @@ function graphRender(){
  const svg=document.getElementById("investigation-graph"),nodesLayer=document.getElementById("graph-nodes"),edgesLayer=document.getElementById("graph-edges");if(!svg||!nodesLayer||!edgesLayer)return;
  nodesLayer.replaceChildren();edgesLayer.replaceChildren();
  const visible=graphVisibleNodes(),visibleIds=new Set(visible.map(node=>node.id));
+ graphLayoutClusters.forEach(cluster=>{const count=cluster.ids.reduce((total,id)=>total+(visibleIds.has(id)?1:0),0);if(!count)return;const label=cluster.label+" · "+count,width=Math.max(150,Math.min(300,label.length*7+24));const rect=graphSvg("rect",{x:cluster.x,y:cluster.y,width,height:30,rx:8,class:"graph-cluster-label-bg"},edgesLayer);const title=graphSvg("title",{},rect);title.textContent=label;const text=graphSvg("text",{x:cluster.x+12,y:cluster.y+20,class:"graph-cluster-label"},edgesLayer);text.textContent=label;});
  graphVisibleEdges().forEach(edge=>{if(!visibleIds.has(edge.source)||!visibleIds.has(edge.target))return;const a=graphData.nodes.find(node=>node.id===edge.source),b=graphData.nodes.find(node=>node.id===edge.target);if(!a||!b)return;
   const related=graphSelected&&(edge.source===graphSelected||edge.target===graphSelected);
   const edgeKey=JSON.stringify([edge.source,edge.target,String(edge.label||"").toLocaleLowerCase("ru")]);
@@ -1324,8 +1325,9 @@ async function graphWire(){
   const mode=document.getElementById("graph-layout-mode")?.value||"hierarchical";
   const byId=new Map(nodes.map(node=>[node.id,node]));
   const normalizeAndRender=()=>{
-   const minX=Math.min(...nodes.map(node=>node.x)),minY=Math.min(...nodes.map(node=>node.y));
-   nodes.forEach(node=>{node.x=node.x-minX+180;node.y=node.y-minY+180;});
+   const minX=Math.min(...nodes.map(node=>node.x)),minY=Math.min(...nodes.map(node=>node.y)),shiftX=180-minX,shiftY=180-minY;
+   nodes.forEach(node=>{node.x+=shiftX;node.y+=shiftY;});
+   graphLayoutClusters.forEach(cluster=>{cluster.x+=shiftX;cluster.y+=shiftY;});
    const maxX=Math.max(...nodes.map(node=>node.x)),maxY=Math.max(...nodes.map(node=>node.y));
    svg.setAttribute("viewBox","0 0 "+Math.max(760,maxX+180)+" "+Math.max(420,maxY+180));
    graphPan={x:0,y:0};graphScale=1;graphRender();graphFitView();
@@ -1333,6 +1335,7 @@ async function graphWire(){
   const sorted=nodes.slice().sort((a,b)=>a.type.localeCompare(b.type)||a.label.localeCompare(b.label,"ru"));
   if(mode.startsWith("group-")){
    const grouping=mode.slice(6),buckets=new Map();
+   graphLayoutClusters=[];
    if(grouping==="component"){
     const adjacency=new Map(nodes.map(node=>[node.id,new Set()]));
     edges.forEach(edge=>{if(adjacency.has(edge.source)&&adjacency.has(edge.target)){adjacency.get(edge.source).add(edge.target);adjacency.get(edge.target).add(edge.source);}});
@@ -1351,6 +1354,7 @@ async function graphWire(){
    groups.forEach(([key,items],groupIndex)=>{
     const centerX=240+(groupIndex%columns)*520,centerY=220+Math.floor(groupIndex/columns)*440;
     const radius=Math.max(70,Math.min(230,items.length*22));
+    graphLayoutClusters.push({label:key,ids:items.map(item=>item.id),x:centerX-radius-32,y:centerY-radius-48});
     items.slice().sort((a,b)=>a.label.localeCompare(b.label,"ru")).forEach((node,index)=>{
      const angle=2*Math.PI*index/Math.max(1,items.length)-Math.PI/2;
      node.x=centerX+(items.length===1?0:Math.cos(angle)*radius);
@@ -1359,6 +1363,7 @@ async function graphWire(){
    });
    normalizeAndRender();return;
   }
+  graphLayoutClusters=[];
   if(mode==="grid"){
    const columns=Math.ceil(Math.sqrt(count));
    sorted.forEach((node,index)=>{node.x=180+(index%columns)*270;node.y=180+Math.floor(index/columns)*205;});
