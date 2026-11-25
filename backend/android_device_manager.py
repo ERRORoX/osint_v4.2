@@ -389,7 +389,7 @@ def _import_vcf(serial, raw):
                            )
                          )
                        ORDER BY p.id LIMIT 1""",
-                    (active_id, normalized, "%" + re.sub(r"[^0-9]", "", normalized)[-10:]),
+                    (active_id, normalized, "%" + normalized_digits[-10:]),
                 ).fetchone()
 
             if row:
