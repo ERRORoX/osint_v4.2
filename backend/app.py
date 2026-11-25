@@ -2225,7 +2225,7 @@ def api_people_confidence_item(person_id, kind, item_id):
     with get_db() as conn:
         if kind == "relationship":
             row = conn.execute(
-                "SELECT id FROM person_relationships WHERE id=? AND investigation_id=? AND (person_id=? OR related_person_id=?)",
+                "SELECT * FROM person_relationships WHERE id=? AND investigation_id=? AND (person_id=? OR related_person_id=?)",
                 (item_id, active_id, person_id, person_id)).fetchone()
         elif kind == "source":
             row = conn.execute(
@@ -2246,10 +2246,25 @@ def api_people_confidence_item(person_id, kind, item_id):
         if not row:
             return jsonify({"error": "Элемент не найден в текущем профиле или расследовании."}), 404
         if request.method == "DELETE":
-            conn.execute(f"DELETE FROM {table} WHERE id=?", (item_id,))
+            if kind == "relationship":
+                old_relation = dict(row)
+                conn.execute(f"DELETE FROM {table} WHERE id=?", (item_id,))
+                for audit_person_id in {old_relation["person_id"], old_relation["related_person_id"]}:
+                    _audit_person_change(conn, audit_person_id, "relationship_deleted", old_relation, {})
+            else:
+                conn.execute(f"DELETE FROM {table} WHERE id=?", (item_id,))
             return jsonify({"success": True})
-        conn.execute(f"UPDATE {table} SET confidence=?, source_url=? WHERE id=?",
-                     (confidence, source_url, item_id))
+        if kind == "relationship":
+            old_relation = dict(row)
+            conn.execute(f"UPDATE {table} SET confidence=?, source_url=? WHERE id=?",
+                         (confidence, source_url, item_id))
+            new_relation = dict(conn.execute("SELECT * FROM person_relationships WHERE id=?", (item_id,)).fetchone())
+            if old_relation != new_relation:
+                for audit_person_id in {old_relation["person_id"], old_relation["related_person_id"]}:
+                    _audit_person_change(conn, audit_person_id, "relationship_updated", old_relation, new_relation)
+        else:
+            conn.execute(f"UPDATE {table} SET confidence=?, source_url=? WHERE id=?",
+                         (confidence, source_url, item_id))
     return jsonify({"success": True, "confidence": confidence})
 
 
