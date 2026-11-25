@@ -784,7 +784,10 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
  // AUTO_PHONE_LINK строятся той же функцией canonicalPhone, что используется для дедупликации.
  const socialPhoneValues=[p.phone,...(p.identifiers||[]).filter(x=>/^(phone|mobile|телефон)$/i.test(String(x.kind||"").trim())).map(x=>x.normalized_value||x.value),...(p.extra_phones||[]).map(x=>x.phone)];
  const phones=[...new Set(socialPhoneValues.map(canonicalPhone).filter(Boolean))];
- const virtualPhoneSocial=phones.map(digits=>({platform:"WhatsApp",title:"+"+digits,url:"https://wa.me/"+digits,raw:"AUTO_PHONE_LINK|"+digits,autoPhone:true,virtual:true}));
+ const virtualPhoneSocial=phones.flatMap(digits=>[
+  {platform:"WhatsApp",title:"+"+digits,url:"https://wa.me/"+digits,raw:"AUTO_PHONE_LINK|"+digits,autoPhone:true,virtual:true},
+  {platform:"Telegram",title:"+"+digits,url:"https://t.me/+"+digits,raw:"AUTO_PHONE_LINK|"+digits,autoPhone:true,virtual:true}
+ ]);
  // Старые сохранённые AUTO_PHONE_LINK не являются ручными профилями и никогда
  // не используются как источник: это устраняет устаревшие номера после удаления.
  const allSocial=[
