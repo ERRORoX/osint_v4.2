@@ -26,40 +26,76 @@
 <body>
 <header class="pd-header"><a href="/" style="color:#62b9f4;text-decoration:none;font-size:20px">⌂</a><div class="pd-brand"><strong><span style="color:#62b9f4">OSINT</span> УСТРОЙСТВА</strong><small>Android · ADB · синхронизация контактов</small></div><nav class="pd-nav"><a href="/">Главная</a><a href="/modules/people-database/">База людей</a><a class="active" href="/modules/people-database/devices.html">Устройства</a></nav><div class="app-header-right"></div></header>
 <main class="wrap">
-<section class="hero"><div><div class="eyebrow">DEVICE MANAGEMENT / LOCAL USB</div><h1>Подключённые устройства</h1><p class="muted">Подключайте Android-телефоны по USB. OSINT Panel обнаружит устройство, установит компаньон и импортирует разрешённые контакты в общую базу.</p></div><div class="actions"><button class="btn" id="refresh">↻ Обновить список</button></div></section>
-<section class="stats"><div class="stat"><small>Подключено</small><strong id="count">—</strong></div><div class="stat"><small>Автосинхронизация</small><strong id="watch">—</strong></div><div class="stat"><small>Последнее обновление</small><strong id="updated" style="font-size:15px">—</strong></div></section>
-<section class="panel"><div class="watch-row"><div><h2>Автоматическое обнаружение</h2><div class="muted">При подключении нового подтверждённого телефона программа сама установит приложение и запустит импорт. Устройства обрабатываются по очереди.</div></div><label class="switch"><input type="checkbox" id="watch-toggle"><span>Включить автосинхронизацию</span></label></div><div class="notice">При первом подключении разблокируйте телефон, подтвердите «Всегда разрешать отладку по USB» и разрешите приложению доступ к контактам. Эти системные подтверждения Android нельзя пропустить.</div><div class="status" id="global-status" role="status"></div></section>
-<section class="panel"><div class="watch-row"><div><h2>Список устройств</h2><div class="muted">Показываются только устройства со статусом ADB «device» — подтверждённые на телефоне.</div></div><span class="pill"><span class="dot"></span> Локальный режим</span></div><div class="devices" id="devices"><div class="empty">Проверяю USB-устройства…</div></div></section>
-<section class="panel"><h2>Как работает импорт</h2><p class="muted">Синхронизация получает vCard из приложения-компаньона, сопоставляет телефоны с существующими профилями и добавляет новые контакты в центральную базу текущего расследования. Повторные номера не создают новые карточки.</p></section>
+<section class="hero"><div><div class="eyebrow">DEVICE MANAGEMENT / LOCAL USB</div><h1>Подключённые устройства</h1><p class="muted">Подключайте Android-телефоны по USB. OSINT Panel попробует получить контакты напрямую через ADB без установки приложения. Если Android запретит доступ, используйте импорт VCF.</p></div><div class="actions"><button class="btn" id="refresh">↻ Обновить список</button></div></section>
+<section class="stats"><div class="stat"><small>Подключено</small><strong id="count">—</strong></div><div class="stat"><small>Режим работы</small><strong id="mode" style="font-size:15px">Без приложения</strong></div><div class="stat"><small>Последнее обновление</small><strong id="updated" style="font-size:15px">—</strong></div></section>
+<section class="panel"><h2>Передача контактов без приложения</h2><p class="muted">Сначала можно попробовать прямое чтение через ADB. Android может запретить его системной защитой. В таком случае экспортируйте контакты на телефоне в файл .vcf и загрузите его здесь.</p><div class="notice">Программа не устанавливает APK и не запрашивает доступ к телефону через стороннее приложение. Для USB-разблокировки всё равно требуется включить отладку по USB и подтвердить доверие этому компьютеру на экране телефона.</div><div class="upload-row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><input id="vcf-file" type="file" accept=".vcf,.vcard,text/vcard" style="max-width:100%;color:var(--muted)"><button class="btn primary" id="vcf-upload">Импортировать VCF в базу</button></div><div class="status" id="global-status" role="status"></div></section>
+<section class="panel"><div class="watch-row"><div><h2>Список устройств</h2><div class="muted">Показываются все состояния ADB. Для прямого запроса подходят только устройства со статусом «device».</div></div><span class="pill"><span class="dot"></span> Локальный режим</span></div><div class="devices" id="devices"><div class="empty">Проверяю USB-устройства…</div></div></section>
+<section class="panel"><h2>Обработка контактов</h2><p class="muted">Импорт выполняется в базу текущего расследования. Система сопоставляет номера с существующими профилями, чтобы не создавать повторные карточки. Контакты без телефонного номера пропускаются.</p></section>
 </main>
 <script>
-(()=> {
+(()=>{
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-async function api(url,options={}){const response=await fetch(url,{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});let data={};try{data=await response.json()}catch{}if(!response.ok||data.success===false)throw new Error(data.error||"Ошибка запроса");return data}
-let syncingSerial=null,syncStartedAt=0,syncTicker=null;
-function render(devices){$("count").textContent=devices.length;$("devices").innerHTML=devices.length?devices.map(d=>'<article class="device"><div class="device-head"><div><h3>'+esc([d.manufacturer,d.model].filter(Boolean).join(" ")||"Android устройство")+'</h3><p>Android '+esc(d.android||"не определена")+'</p></div><span class="pill"><span class="dot"></span> Подключено</span></div><p>ADB ID: '+esc(d.serial)+'</p><p>Компаньон: '+(d.app_installed?'<span style="color:#69d7a5">установлен</span>':'<span style="color:#e8bd70">будет установлен при синхронизации</span>')+'</p><p>Последняя синхронизация: '+esc(d.last_sync||"ещё не выполнялась")+'</p><p>Добавлено / обновлено: '+esc(d.imported||0)+'</p>'+(d.last_error?'<p style="color:#f08b98">Ошибка: '+esc(d.last_error)+'</p>':'')+'<div class="device-actions"><button class="btn primary" data-sync="'+esc(d.serial)+'">Установить / синхронизировать</button></div></article>').join(""):'<div class="empty">Android-устройства не обнаружены.<br>Подключите телефон кабелем USB и включите отладку по USB.</div>'}
-async function refresh(){if(syncingSerial)return;const button=$("refresh");button.disabled=true;try{const data=await api("/api/android/devices");if(syncingSerial)return;render(data.devices||[]);$("watch-toggle").checked=!!data.watching;$("watch").textContent=data.watching?"ВКЛ":"ВЫКЛ";$("updated").textContent=new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});}catch(e){$("devices").innerHTML='<div class="empty">'+esc(e.message)+'</div>';$("global-status").textContent=e.message;$("watch").textContent="—"}finally{button.disabled=false}}
-$("refresh").addEventListener("click",refresh);
-$("watch-toggle").addEventListener("change",async()=>{const enabled=$("watch-toggle").checked;try{const data=await api("/api/android/watch",{method:"POST",body:JSON.stringify({enabled})});$("watch").textContent=data.watching?"ВКЛ":"ВЫКЛ";$("global-status").textContent=data.watching?"Автосинхронизация включена. Новые подтверждённые телефоны будут обработаны автоматически.":"Автосинхронизация остановлена."}catch(e){$("watch-toggle").checked=!enabled;$("global-status").textContent=e.message}});
-$("devices").addEventListener("click",async event=>{
- const button=event.target.closest("[data-sync]");if(!button||syncingSerial)return;
- syncingSerial=button.dataset.sync;syncStartedAt=Date.now();
- const card=button.closest(".device");if(card)card.classList.add("is-busy");
- button.disabled=true;button.innerHTML='<span class="progress"><span class="spinner"></span> Подготовка…</span>';
- $("refresh").disabled=true;
- $("global-status").innerHTML='<span class="progress"><span class="spinner"></span><span>Запускаю синхронизацию. Не отключайте телефон и не закрывайте страницу.</span></span>';
- syncTicker=setInterval(()=>{if(!syncingSerial)return;const seconds=Math.floor((Date.now()-syncStartedAt)/1000);const phase=seconds<15?"Подготавливаю Java 17 и Gradle…":seconds<90?"Собираю Android-компаньон…":seconds<150?"Устанавливаю приложение на телефон…":"Получаю и импортирую контакты…";$("global-status").innerHTML='<span class="progress"><span class="spinner"></span><span>'+phase+' ('+seconds+' сек.)</span></span>';},1000);
+let busy=false;
+async function api(url,options={}){
+ const headers=options.body instanceof FormData?{...(options.headers||{})}:{"Content-Type":"application/json",...(options.headers||{})};
+ const response=await fetch(url,{...options,headers});
+ let data={};try{data=await response.json()}catch{}
+ if(!response.ok||data.success===false)throw new Error(data.error||"Ошибка запроса");
+ return data;
+}
+function stateLabel(state){
+ if(state==="device")return ["Подключено",""];
+ if(state==="unauthorized")return ["Подтвердите USB","warn"];
+ if(state==="offline")return ["Не в сети","bad"];
+ return [state||"Неизвестно","warn"];
+}
+function render(devices){
+ $("count").textContent=devices.length;
+ $("devices").innerHTML=devices.length?devices.map(d=>{
+  const status=stateLabel(d.state);
+  const action=d.state==="device"?'<button class="btn primary" data-direct="'+esc(d.serial)+'">Попробовать чтение через ADB</button>':'<span class="muted">Разблокируйте телефон и проверьте USB-отладку.</span>';
+  return '<article class="device"><div class="device-head"><div><h3>'+esc([d.manufacturer,d.model].filter(Boolean).join(" ")||"Android устройство")+'</h3><p>Android '+esc(d.android||"не определена")+'</p></div><span class="pill"><span class="dot '+status[1]+'"></span>'+esc(status[0])+'</span></div><p>ADB ID: '+esc(d.serial)+'</p><p>Синхронизация: '+esc(d.last_sync||"ещё не выполнялась")+'</p><p>Добавлено / обновлено: '+esc(d.imported||0)+'</p>'+(d.last_error?'<p style="color:#f08b98">Ошибка: '+esc(d.last_error)+'</p>':'')+'<div class="device-actions">'+action+'</div></article>';
+ }).join(""):'<div class="empty">Android-устройства не обнаружены.<br>Подключите телефон кабелем USB и включите отладку по USB.</div>';
+}
+async function refresh(){
+ if(busy)return;
+ const button=$("refresh");button.disabled=true;
  try{
-  const data=await api("/api/android/devices/"+encodeURIComponent(syncingSerial)+"/sync",{method:"POST",body:"{}"});
+  const data=await api("/api/android/devices");
+  if(busy)return;
+  render(data.devices||[]);
+  $("updated").textContent=new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+ }catch(e){$("devices").innerHTML='<div class="empty">'+esc(e.message)+'</div>';$("global-status").textContent=e.message}
+ finally{button.disabled=false}
+}
+$("refresh").addEventListener("click",refresh);
+$("devices").addEventListener("click",async event=>{
+ const button=event.target.closest("[data-direct]");
+ if(!button||busy)return;
+ busy=true;button.disabled=true;button.textContent="Проверяю доступ Android…";
+ $("global-status").textContent="Пробую прочитать контакты через системный Content Provider. Приложение на телефон не устанавливается.";
+ try{
+  const data=await api("/api/android/devices/"+encodeURIComponent(button.dataset.direct)+"/direct-import",{method:"POST",body:"{}"});
   const r=data.result||{};
-  $("global-status").textContent="Синхронизация завершена. Новых профилей: "+(r.imported||0)+", обновлено: "+(r.updated||0)+", без телефона пропущено: "+(r.skipped_without_phone||0)+", всего контактов: "+(r.total||0)+".";
- }catch(e){$("global-status").textContent="Синхронизация не выполнена: "+e.message;}
- finally{
-  clearInterval(syncTicker);syncTicker=null;syncingSerial=null;
-  $("refresh").disabled=false;
-  await refresh();
- }
+  $("global-status").textContent="Готово. Новых профилей: "+(r.imported||0)+", обновлено: "+(r.updated||0)+", пропущено без телефона: "+(r.skipped_without_phone||0)+", всего записей: "+(r.total||0)+".";
+ }catch(e){$("global-status").textContent="Прямой доступ не выполнен: "+e.message+" Если Android блокирует чтение, используйте импорт VCF ниже."}
+ finally{busy=false;await refresh()}
+});
+$("vcf-upload").addEventListener("click",async()=>{
+ if(busy)return;
+ const file=$("vcf-file").files[0];
+ if(!file){$("global-status").textContent="Сначала выберите файл .vcf.";return}
+ busy=true;$("vcf-upload").disabled=true;$("vcf-upload").textContent="Импортирую…";
+ const form=new FormData();form.append("file",file);
+ $("global-status").textContent="Проверяю VCF и добавляю контакты в текущую базу…";
+ try{
+  const data=await api("/api/android/import-vcf",{method:"POST",body:form});
+  const r=data.result||{};
+  $("global-status").textContent="Импорт завершён. Новых профилей: "+(r.imported||0)+", обновлено: "+(r.updated||0)+", без телефона пропущено: "+(r.skipped_without_phone||0)+", всего записей: "+(r.total||0)+".";
+  $("vcf-file").value="";
+ }catch(e){$("global-status").textContent="Ошибка импорта VCF: "+e.message}
+ finally{busy=false;$("vcf-upload").disabled=false;$("vcf-upload").textContent="Импортировать VCF в базу";await refresh()}
 });
 refresh();setInterval(refresh,7000);
 })();
