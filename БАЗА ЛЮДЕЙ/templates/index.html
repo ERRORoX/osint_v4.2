@@ -178,10 +178,21 @@ Telegram: 123456789"></textarea>
             <button class="btn btn-primary" id="findDuplicatesBtn">Найти дубликаты</button>
           </div>
           <div class="tool-item">
+            <h3>Неполные профили</h3>
+            <p>Контакты, где сохранено только имя. Они не удаляются автоматически.</p>
+            <button class="btn btn-ghost" id="findIncompleteBtn">Показать неполные профили</button>
+          </div>
+          <div class="tool-item">
             <h3>Хранение</h3>
             <p id="storageInfo" class="hint">—</p>
           </div>
         </div>
+      </div>
+
+      <div class="card section-gap hidden" id="incompleteCard">
+        <h3>Неполные профили — только имя</h3>
+        <p class="hint">Эти записи сохранены и не удаляются. Добавьте сведения вручную или оставьте их как есть.</p>
+        <div id="incompleteList" class="duplicates-list"></div>
       </div>
 
       <div class="card section-gap hidden" id="duplicatesCard">
