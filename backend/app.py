@@ -2043,13 +2043,18 @@ def api_people_phone_add(person_id):
     digits = re.sub(r"\D", "", submitted)
     if len(digits) < 7:
         return jsonify({"error": "Укажите корректный телефон."}), 400
-    canonical = ("+" + digits) if len(digits) >= 11 and len(digits) <= 15 else re.sub(r"[^0-9+]", "", submitted)
+    canonical = ("+" + digits) if 11 <= len(digits) <= 15 else re.sub(r"[^0-9+]", "", submitted)
     normalized = digits
+    label = str(payload.get("label") or "")[:80]
     with get_db() as conn:
-        exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
-                              (person_id, active_id)).fetchone()
-        if not exists:
+        person = conn.execute(
+            "SELECT id, phone FROM people WHERE id=? AND investigation_id=?",
+            (person_id, active_id)
+        ).fetchone()
+        if not person:
             return jsonify({"error": "Профиль не найден."}), 404
+
+        already_saved = re.sub(r"\D", "", str(person["phone"] or "")) == normalized
         existing_identifier = None
         for row in conn.execute(
             "SELECT id, value, normalized_value FROM person_identifiers WHERE person_id=? AND lower(kind)='phone'",
@@ -2057,24 +2062,33 @@ def api_people_phone_add(person_id):
         ).fetchall():
             if re.sub(r"\D", "", str(row["normalized_value"] or row["value"] or "")) == normalized:
                 existing_identifier = row
+                already_saved = True
                 break
-        if existing_identifier:
-            conn.execute("UPDATE person_identifiers SET value=?, normalized_value=? WHERE id=?",
-                         (canonical, normalized, existing_identifier["id"]))
-        else:
+
+        existing_extra = False
+        for row in conn.execute(
+            "SELECT phone FROM person_extra_phones WHERE person_id=?",
+            (person_id,)
+        ).fetchall():
+            if re.sub(r"\D", "", str(row["phone"] or "")) == normalized:
+                existing_extra = True
+                already_saved = True
+                break
+
+        if not already_saved:
             conn.execute(
                 """INSERT OR IGNORE INTO person_identifiers
                    (person_id, kind, value, normalized_value, confidence)
                    VALUES (?, 'phone', ?, ?, 'unverified')""",
                 (person_id, canonical, normalized)
             )
-        conn.execute(
-            "INSERT OR IGNORE INTO person_extra_phones (person_id, phone, label, created_at) VALUES (?, ?, ?, ?)",
-            (person_id, canonical, str(payload.get("label") or "")[:80],
-             datetime.now(timezone.utc).isoformat(timespec="seconds"))
-        )
-        _audit_person_change(conn, person_id, "phone_added", {}, {"phone": canonical, "label": str(payload.get("label") or "")[:80]})
-    return jsonify({"success": True, "phone": canonical}), 201
+            conn.execute(
+                "INSERT OR IGNORE INTO person_extra_phones (person_id, phone, label, created_at) VALUES (?, ?, ?, ?)",
+                (person_id, canonical, label, datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            )
+            _audit_person_change(conn, person_id, "phone_added", {}, {"phone": canonical, "label": label})
+
+    return jsonify({"success": True, "phone": canonical, "already_exists": already_saved}), (200 if already_saved else 201)
 
 
 @app.route("/api/people/<int:person_id>/aliases", methods=["POST"])
