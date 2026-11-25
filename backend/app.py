@@ -1780,6 +1780,43 @@ def api_people_import_commit():
         return jsonify({"error": "Не удалось сохранить импортируемые данные."}), 500
 
 
+@app.route("/api/people/by-phone", methods=["GET"])
+def api_people_by_phone():
+    """Find exact phone matches only inside the active People Database investigation."""
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
+    digits = re.sub(r"\\D", "", str(request.args.get("phone") or ""))
+    if not 7 <= len(digits) <= 15:
+        return jsonify({"error": "Введите номер длиной от 7 до 15 цифр."}), 400
+
+    def compact(column):
+        expression = f"COALESCE({column}, '')"
+        for character in ("+", " ", "-", "(", ")", ".", "/", "\\t"):
+            expression = f"REPLACE({expression}, '{character}', '')"
+        return expression
+
+    sql = f"""
+        SELECT DISTINCT p.id, p.full_name, p.phone, p.phone AS matched_phone
+        FROM people p
+        WHERE p.investigation_id=? AND {compact("p.phone")}=?
+        UNION
+        SELECT DISTINCT p.id, p.full_name, p.phone, i.value AS matched_phone
+        FROM people p JOIN person_identifiers i ON i.person_id=p.id
+        WHERE p.investigation_id=? AND i.kind='phone'
+          AND REPLACE(COALESCE(i.normalized_value, ''), '+', '')=?
+        UNION
+        SELECT DISTINCT p.id, p.full_name, p.phone, ep.phone AS matched_phone
+        FROM people p JOIN person_extra_phones ep ON ep.person_id=p.id
+        WHERE p.investigation_id=? AND {compact("ep.phone")}=?
+        ORDER BY full_name COLLATE NOCASE, id
+        LIMIT 100
+    """
+    with get_db() as conn:
+        rows = conn.execute(sql, (active_id, digits, active_id, digits, active_id, digits)).fetchall()
+    return jsonify({"items": [dict(row) for row in rows], "count": len(rows)})
+
+
 @app.route("/api/people", methods=["GET", "POST"])
 def api_people_collection():
     active_id = list_investigations().get("active_id")
