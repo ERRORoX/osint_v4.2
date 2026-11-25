@@ -4,7 +4,6 @@
 """
 import os
 import re
-import importlib.util
 import shutil
 import subprocess
 import sys
@@ -42,29 +41,36 @@ def _ensure_sherlock(timeout_sec: int = 900) -> tuple[bool, str]:
         return False, str(exc)
 
 
-def _run_sherlock(username: str, timeout_sec: int = 180) -> tuple[str, str, int]:
+def _run_sherlock(username: str, timeout_sec: int = 240) -> tuple[str, str, int]:
     username = (username or "").strip()
     if not username or " " in username:
         return "", "Укажите одно имя пользователя без пробелов.", -1
 
-    ready, install_error = _ensure_sherlock()
-    if not ready:
-        return "", "Не удалось автоматически установить Sherlock:\\n" + install_error, -1
+    # Use the repository's bundled site database. Without --local Sherlock
+    # downloads data.json from data.sherlockproject.xyz on every cold start.
+    tool_dir = os.path.join(_ROOT, "tools", "sherlock")
+    if not os.path.isfile(os.path.join(tool_dir, "sherlock_project", "resources", "data.json")):
+        return "", "Локальная база сайтов Sherlock не найдена.", -1
 
-    cmd = [sys.executable, "-m", "sherlock_project", username, "--print-all", "--timeout", "15"]
+    cmd = [
+        sys.executable, "-m", "sherlock_project", username,
+        "--local", "--print-all", "--timeout", "8", "--no-color",
+    ]
     try:
         proc = subprocess.run(
-            cmd, cwd=_ROOT, capture_output=True, text=True,
+            cmd, cwd=tool_dir, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=timeout_sec,
-            env={key: value for key, value in os.environ.items() if key != "PYTHONPATH"},
+            env={**os.environ, "PYTHONPATH": tool_dir},
         )
         out = _strip_ansi(proc.stdout or "")
         err = _strip_ansi(proc.stderr or "")
         return out, err, proc.returncode
-    except subprocess.TimeoutExpired:
-        return "", "Превышено время ожидания ({} сек).".format(timeout_sec), -1
+    except subprocess.TimeoutExpired as exc:
+        out = _strip_ansi(exc.stdout or "") if isinstance(exc.stdout, str) else ""
+        err = _strip_ansi(exc.stderr or "") if isinstance(exc.stderr, str) else ""
+        return out, (err + "\\nПоиск Sherlock превысил лимит времени.").strip(), -1
     except FileNotFoundError:
-        return "", "Модуль Sherlock установлен, но не запускается в текущем Python.", -1
+        return "", "Не найден Python-модуль Sherlock. Проверьте его зависимости.", -1
     except Exception as exc:
         return "", str(exc), -1
 
@@ -89,7 +95,7 @@ class ToolSherlock(ToolBase):
         if " " in username:
             return {"success": False, "error": "Введите одно имя пользователя без пробелов."}
 
-        timeout = min(max(int(params.get("timeout", 180) or 180), 60), 300)
+        timeout = min(max(int(params.get("timeout", 240) or 240), 60), 360)
         out, err, code = _run_sherlock(username, timeout_sec=timeout)
         combined = (out + "\n" + err).strip()
         return {
