@@ -72,9 +72,7 @@
       try{await api("/scans/"+encodeURIComponent(state.id)+"/stop",{method:"POST"});status("Отправлена команда остановки…");await poll();}
       catch(error){status(error.message,true);}
     });
-    const domainInput=document.querySelector("#domainInput");
-    const usernameInput=document.querySelector("#searchInput");
-    const source=domainInput||usernameInput;
+    const source=document.querySelector("#domainInput, #searchInput, #ip-address, #phone-input");
     if(source){$("sf-embed-target").value=source.value||"";source.addEventListener("input",()=>{if(!state.active)$("sf-embed-target").value=source.value||"";});}
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount,{once:true});else mount();
