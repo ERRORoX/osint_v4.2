@@ -33,15 +33,11 @@ class PhoneLookupSearchTests(unittest.TestCase):
         urlopen.assert_not_called()
 
     def test_brave_person_search_queries_public_sources_and_deduplicates(self):
-        payload = {
-            "web": {
-                "results": [{
-                    "title": "Public contact page",
-                    "url": "https://example.org/contact",
-                    "description": "Publicly indexed contact reference",
-                }]
-            }
-        }
+        payload = {"web": {"results": [{
+            "title": "Public contact page",
+            "url": "https://example.org/contact",
+            "description": "Publicly indexed contact reference",
+        }]}}
         with patch.dict(os.environ, {"BRAVE_SEARCH_API_KEY": "test-token"}, clear=True):
             with patch.object(PHONE_MODULE, "urlopen", side_effect=lambda *a, **k: self._response(payload)) as urlopen:
                 with patch.object(PHONE_MODULE.time, "sleep") as sleep:
@@ -63,7 +59,6 @@ class PhoneLookupSearchTests(unittest.TestCase):
         query = parse_qs(urlparse(first_request.full_url).query)["q"][0]
         self.assertIn("Иван Иванов", query)
         self.assertIn("Душанбе", query)
-
         queries = [
             parse_qs(urlparse(call.args[0].full_url).query)["q"][0]
             for call in urlopen.call_args_list
@@ -73,17 +68,12 @@ class PhoneLookupSearchTests(unittest.TestCase):
         self.assertTrue(any("filetype:pdf" in query for query in queries))
 
     def test_legacy_google_cse_remains_supported_for_person_search(self):
-        payload = {
-            "items": [{
-                "title": "Legacy result",
-                "link": "https://example.net/page",
-                "snippet": "A public page",
-            }]
-        }
-        env = {
-            "GOOGLE_CSE_API_KEY": "legacy-key",
-            "GOOGLE_CSE_CX": "engine-id",
-        }
+        payload = {"items": [{
+            "title": "Legacy result",
+            "link": "https://example.net/page",
+            "snippet": "A public page",
+        }]}
+        env = {"GOOGLE_CSE_API_KEY": "legacy-key", "GOOGLE_CSE_CX": "engine-id"}
         with patch.dict(os.environ, env, clear=True):
             with patch.object(PHONE_MODULE, "urlopen", side_effect=lambda *a, **k: self._response(payload)) as urlopen:
                 result = PHONE_MODULE._search_public_person("Иван Иванов")
@@ -91,8 +81,7 @@ class PhoneLookupSearchTests(unittest.TestCase):
         self.assertEqual(result["provider"], "Google Custom Search")
         self.assertEqual(result["results"][0]["title"], "Legacy result")
         self.assertEqual(urlopen.call_count, 17)
-        first_request = urlopen.call_args_list[0].args[0]
-        params = parse_qs(urlparse(first_request.full_url).query)
+        params = parse_qs(urlparse(urlopen.call_args_list[0].args[0].full_url).query)
         self.assertEqual(params["key"], ["legacy-key"])
         self.assertEqual(params["cx"], ["engine-id"])
 
@@ -117,8 +106,12 @@ class PhoneLookupSearchTests(unittest.TestCase):
             "url": "https://ok.ru/profile/123",
             "description": "Publicly indexed profile",
         }]}}
+        def response_for_ok_query(request, *args, **kwargs):
+            query = parse_qs(urlparse(request.full_url).query)["q"][0]
+            return self._response(payload if "site:ok.ru" in query else {"web": {"results": []}})
+
         with patch.dict(os.environ, {"BRAVE_SEARCH_API_KEY": "test-token"}, clear=True):
-            with patch.object(PHONE_MODULE, "urlopen", side_effect=lambda *a, **k: self._response(payload)):
+            with patch.object(PHONE_MODULE, "urlopen", side_effect=response_for_ok_query):
                 with patch.object(PHONE_MODULE.time, "sleep"):
                     result = PHONE_MODULE._search_public_person("Иван Иванов", "Душанбе")
 
