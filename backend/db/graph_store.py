@@ -795,7 +795,10 @@ def get_graph_timeline(investigation_id=None, limit=200):
             if node_id not in previous_nodes:
                 add_event("node_added", captured_at, node.get("type", "entity"), label, "Объект появился в сохранённом графе.", snapshot_id=row["id"])
             provenance = node.get("provenance") if isinstance(node.get("provenance"), dict) else {}
-            for entry in provenance.get("history", []) if isinstance(provenance.get("history"), list) else []:
+            provenance_history = provenance.get("history") if isinstance(provenance.get("history"), list) else []
+            if not provenance_history and any(provenance.get(key) not in (None, "") for key in ("source", "tool_id", "evidence", "source_url", "confidence")):
+                provenance_history = [provenance]
+            for entry in provenance_history:
                 if not isinstance(entry, dict):
                     continue
                 signature = (("node", node_id), _graph_item_signature(entry))
@@ -815,7 +818,10 @@ def get_graph_timeline(investigation_id=None, limit=200):
             if edge_key not in previous_edges:
                 add_event("edge_added", captured_at, "relationship", description, "Связь появилась в сохранённом графе.", snapshot_id=row["id"])
             provenance = edge.get("provenance") if isinstance(edge.get("provenance"), dict) else {}
-            for entry in provenance.get("history", []) if isinstance(provenance.get("history"), list) else []:
+            provenance_history = provenance.get("history") if isinstance(provenance.get("history"), list) else []
+            if not provenance_history and any(provenance.get(key) not in (None, "") for key in ("source", "tool_id", "evidence", "source_url", "confidence")):
+                provenance_history = [provenance]
+            for entry in provenance_history:
                 if not isinstance(entry, dict):
                     continue
                 signature = (("edge", edge_key), _graph_item_signature(entry))
