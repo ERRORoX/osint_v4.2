@@ -835,7 +835,9 @@ actions.append(edit,del);d.append(main,actions);return d});;const relHead=relati
    else if(!label)label=String(x.title||"").trim();
    // Не показываем технические сегменты URL вместо имени профиля.
    if(/^(profile|user|users|id|people|account|accounts|u|page)$/i.test(label))label="";
-   const labelDigits=label.replace(/\\D/g,""),sameAsId=!!(idMatch&&labelDigits&&labelDigits===idMatch[1]);\n   if((telegram||lower.includes("whatsapp"))&&idMatch&&!handle&&sameAsId)label="";\n   if(telegram&&idMatch&&!handle&&!label)label="Аккаунт "+(index+1);
+   const labelDigits=label.replace(/\\D/g,""),sameAsId=!!(idMatch&&labelDigits&&labelDigits===idMatch[1]);
+   if((telegram||lower.includes("whatsapp"))&&idMatch&&!handle&&sameAsId)label="";
+   if(telegram&&idMatch&&!handle&&!label)label="Аккаунт "+(index+1);
    const row=el("div","pd-social-account-row"),main=el("div","pd-social-account-main");
    if(idMatch){const idLine=el("div","pd-social-account-id"),copy=el("button","pd-social-icon-btn pd-social-copy","⧉");copy.type="button";copy.title="Копировать ID";idLine.append(el("span","","ID-"+idMatch[1]),copy);copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(idMatch[1]);showProfileToast("ID скопирован")}catch(e){showProfileToast("Не удалось скопировать ID")}});main.append(idLine)}
    if(label)main.append(el("div","pd-social-account-title",label));row.append(main);
