@@ -225,6 +225,129 @@ def _terminate_process(process: subprocess.Popen) -> None:
             pass
 
 
+
+def _managed_process_ids() -> list[int]:
+    """Find only SpiderFoot CLI processes launched from this project's entrypoint."""
+    if not Path("/proc").is_dir():
+        return []
+    expected = str(ENTRYPOINT.resolve())
+    found: list[int] = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            args = (entry / "cmdline").read_bytes().split(b"\\0")
+            decoded = [item.decode("utf-8", errors="replace") for item in args if item]
+            if any(os.path.realpath(arg) == expected for arg in decoded[1:]):
+                found.append(int(entry.name))
+        except (OSError, ProcessLookupError, ValueError):
+            continue
+    return found
+
+
+def _terminate_managed_pid(pid: int, grace_seconds: float = 5.0) -> None:
+    """Stop a verified project SpiderFoot process without touching unrelated PIDs."""
+    if pid <= 1:
+        return
+    proc_cmdline = Path("/proc") / str(pid) / "cmdline"
+    try:
+        args = [item.decode("utf-8", errors="replace") for item in proc_cmdline.read_bytes().split(b"\\0") if item]
+    except OSError:
+        return
+    expected = str(ENTRYPOINT.resolve())
+    if not any(os.path.realpath(arg) == expected for arg in args[1:]):
+        return
+    try:
+        if os.name != "nt" and os.getpgid(pid) == pid:
+            os.killpg(pid, signal.SIGTERM)
+        else:
+            os.kill(pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError, OSError):
+        return
+    deadline = time.monotonic() + grace_seconds
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        except PermissionError:
+            return
+        time.sleep(0.1)
+    try:
+        if os.name != "nt" and os.getpgid(pid) == pid:
+            os.killpg(pid, signal.SIGKILL)
+        else:
+            os.kill(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
+def _recover_interrupted_scans() -> None:
+    """Stop orphaned scans from an earlier panel process and repair their saved states."""
+    for pid in _managed_process_ids():
+        _terminate_managed_pid(pid)
+
+    if not SCAN_ROOT.is_dir():
+        return
+    for path in SCAN_ROOT.glob("*.json"):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            if payload.get("status") not in {"queued", "running", "stopping"}:
+                continue
+            raw_path = Path(str(payload.get("stdout_path") or ""))
+            raw = raw_path.read_text(encoding="utf-8", errors="replace") if raw_path.is_file() else ""
+            events = [_normalise_event(item) for item in _decode_events(raw)]
+            payload.update({
+                "status": "failed",
+                "finished_at": _now(),
+                "pid": None,
+                "return_code": -1,
+                "error": "Сканирование было прервано при перезапуске OSINT Panel. Сохранённые события оставлены в истории.",
+                "events": events,
+                "event_count": len(events),
+                "summary": _summary(events),
+            })
+            temporary = path.with_suffix(".json.tmp")
+            temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            temporary.replace(path)
+            if raw_path.is_file():
+                raw_path.unlink(missing_ok=True)
+        except (OSError, json.JSONDecodeError, ValueError):
+            continue
+
+
+def shutdown_spiderfoot() -> None:
+    """Stop this panel process's active SpiderFoot jobs during normal shutdown."""
+    with _LOCK:
+        active = [(scan_id, _PROCESSES.get(scan_id), _JOBS.get(scan_id)) for scan_id in list(_PROCESSES)]
+        for _, _, job in active:
+            if job:
+                job["cancel_requested"] = True
+                job["status"] = "stopping"
+    for scan_id, process, job in active:
+        if process and process.poll() is None:
+            _terminate_process(process)
+        if not job:
+            continue
+        with _LOCK:
+            raw_path = Path(str(job.get("stdout_path") or ""))
+            raw = raw_path.read_text(encoding="utf-8", errors="replace") if raw_path.is_file() else ""
+            events = [_normalise_event(item) for item in _decode_events(raw)]
+            job.update({
+                "status": "cancelled",
+                "finished_at": _now(),
+                "pid": None,
+                "return_code": -1,
+                "error": "Сканирование остановлено при завершении OSINT Panel.",
+                "events": events,
+                "event_count": len(events),
+                "summary": _summary(events),
+            })
+            _persist(job, events)
+            _PROCESSES.pop(scan_id, None)
+
+
+
 def _worker(scan_id: str) -> None:
     with _LOCK:
         job = _JOBS.get(scan_id)
@@ -268,6 +391,7 @@ def _worker(scan_id: str) -> None:
                 _PROCESSES[scan_id] = process
                 job = _JOBS[scan_id]
                 job["pid"] = process.pid
+                _persist(job)
                 cancel_requested = bool(job.get("cancel_requested"))
             if cancel_requested:
                 _terminate_process(process)
@@ -501,3 +625,9 @@ def run_spiderfoot_sync(payload: dict[str, Any]) -> dict[str, Any]:
         time.sleep(1)
     stop_spiderfoot_scan(job["id"])
     return {"success": False, "scan_id": job["id"], "error": "Превышено время ожидания результата."}
+
+# Repair orphaned jobs on every panel start. Normal shutdown is handled via atexit;
+# startup recovery also covers SIGKILL and crashes where atexit cannot run.
+_recover_interrupted_scans()
+import atexit
+atexit.register(shutdown_spiderfoot)
