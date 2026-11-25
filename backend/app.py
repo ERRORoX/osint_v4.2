@@ -47,7 +47,7 @@ from flask_cors import CORS
 from datetime import datetime, timezone, timedelta
 
 from db import init_db, save_run, get_run_history, get_last_successful_run, delete_run, clear_runs
-from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes)
+from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes, get_graph_timeline)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person
 from db.people_migration import migrate_legacy_people_db
@@ -2521,6 +2521,18 @@ def api_relationship_graph():
 def api_relationship_graph_changes():
     """Compare the two latest distinct graph states in the active investigation."""
     return jsonify(get_graph_changes(request.args.get("investigation_id")))
+
+
+@app.route("/api/graph/timeline", methods=["GET"])
+def api_relationship_graph_timeline():
+    """Return entity and relationship history for the selected investigation."""
+    try:
+        return jsonify(get_graph_timeline(
+            request.args.get("investigation_id"),
+            request.args.get("limit", 200),
+        ))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 404
 
 
 @app.route("/api/graph/merge", methods=["POST"], strict_slashes=False)
