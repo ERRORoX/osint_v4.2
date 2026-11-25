@@ -551,7 +551,7 @@ function showInitNotice(message){
 const GRAPH_STORAGE_KEY="osint-panel-graph-data-v1";
 const GRAPH_TYPES=["person","domain","ip","email","organization","phone"];
 const GRAPH_TYPE_LABELS={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон"};
-let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null,graphChainRunning=false;
+let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null,graphChainRunning=false,graphPathNodeIds=new Set(),graphPathEdgeIds=new Set();
 function graphReadLocal(){try{const value=JSON.parse(localStorage.getItem(GRAPH_STORAGE_KEY)||"null");return value&&Array.isArray(value.nodes)&&Array.isArray(value.edges)?value:null;}catch{return null;}}
 function graphValidate(value){
  if(!value||!Array.isArray(value.nodes)||!Array.isArray(value.edges))throw new Error("Ожидаются массивы nodes и edges.");
@@ -854,14 +854,16 @@ function graphRender(){
  const visible=graphVisibleNodes(),visibleIds=new Set(visible.map(node=>node.id));
  graphVisibleEdges().forEach(edge=>{if(!visibleIds.has(edge.source)||!visibleIds.has(edge.target))return;const a=graphData.nodes.find(node=>node.id===edge.source),b=graphData.nodes.find(node=>node.id===edge.target);if(!a||!b)return;
   const related=graphSelected&&(edge.source===graphSelected||edge.target===graphSelected);
-  const confidence=graphEdgeConfidence(edge);
-  const line=graphSvg("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:"graph-edge-line is-"+confidence.key+(related?" is-related":""),"aria-label":edge.label+" · "+confidence.label},edgesLayer);
+  const edgeKey=JSON.stringify([edge.source,edge.target,String(edge.label||"").toLocaleLowerCase("ru")]);
+  const onPath=graphPathEdgeIds.has(edgeKey),confidence=graphEdgeConfidence(edge);
+  const line=graphSvg("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":""),"aria-label":edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined},edgesLayer);
   const tooltip=graphSvg("title",{},line);
   tooltip.textContent=edge.label+" · "+confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%")+(edge.provenance?.source?" · "+edge.provenance.source:"");
-  if(graphData.edges.length<=35||related){const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;const label=graphSvg("text",{x:mx,y:my-7,class:"graph-edge-label is-"+confidence.key,"text-anchor":"middle"},edgesLayer);label.textContent=edge.label;}
+  if((graphData.edges.length<=35||related||onPath)&&(!graphPathEdgeIds.size||onPath)){const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;const label=graphSvg("text",{x:mx,y:my-7,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle"},edgesLayer);label.textContent=edge.label;}
  });
  visible.forEach(node=>{
-  const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id},nodesLayer);
+  const onPath=graphPathNodeIds.has(node.id);
+  const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":"")+(onPath?" is-path":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id,opacity:graphPathNodeIds.size&&!onPath?"0.24":"1"},nodesLayer);
   graphSvg("circle",{r:node.type==="person"?24:19,class:"graph-node-halo"},group);
   graphSvg("circle",{r:node.type==="person"?17:13,class:"graph-node-core type-"+node.type},group);
   const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎"};const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=nodeIcons[node.type]||"◈";
@@ -890,6 +892,8 @@ function graphRender(){
  });
  const empty=document.getElementById("graph-empty-state");if(empty)empty.hidden=visible.length>0;
  const summary=document.getElementById("graph-summary");if(summary)summary.textContent=visible.length+" узлов · "+graphData.edges.filter(edge=>visibleIds.has(edge.source)&&visibleIds.has(edge.target)).length+" связей";
+ const pathButton=document.getElementById("graph-find-path");if(pathButton)pathButton.disabled=graphSelectedIds.size<2;
+ const clearPathButton=document.getElementById("graph-clear-path");if(clearPathButton)clearPathButton.disabled=!graphPathNodeIds.size;
   const typeCounts={person:0,domain:0,ip:0,email:0,organization:0,phone:0};
   graphData.nodes.forEach(node=>{if(Object.prototype.hasOwnProperty.call(typeCounts,node.type))typeCounts[node.type]++;});
   const setStat=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=String(value);};
@@ -1376,6 +1380,33 @@ async function graphWire(){
   const existing=graphData.nodes.find(node=>node.id===id);if(existing){graphSelectedIds=new Set([id]);graphSelect(id);graphFocusNodeSmooth(id);if(status)status.textContent="Этот профиль уже присутствует на карте.";return;}
   const node={id,type:normalized,label:personRecord?(personRecord.full_name||personRecord.name||label.trim()):label.trim(),details:personRecord?["Профиль People Database #"+personRecord.id,personRecord.phone?"Телефон: "+personRecord.phone:"",personRecord.country?"Страна: "+personRecord.country:"",personRecord.operator?"Оператор: "+personRecord.operator:""].filter(Boolean).join("\n"):"Добавлен вручную в карту связей.",x:anchor?anchor.x+250:380,y:anchor?anchor.y+160:260,provenance:{source:personRecord?"People Database":"Ручное добавление",evidence:personRecord?"Импортирован существующий профиль из локальной базы людей.":"Узел добавлен вручную.",person_id:personRecord?personRecord.id:undefined,observed_at:new Date().toISOString()}};
   try{const saved=await requestGraph("PUT",{nodes:[...graphData.nodes,node],edges:graphData.edges});graphData=graphValidate(saved);graphSelectedIds=new Set([id]);graphSelect(id);graphFocusNodeSmooth(id);if(status)status.textContent="Узел добавлен в расследование.";}catch(error){if(status)status.textContent="Не удалось добавить узел: "+(error.message||"ошибка");}
+ });
+ document.getElementById("graph-find-path")?.addEventListener("click",()=>{
+  const selected=[...graphSelectedIds].filter(id=>graphData.nodes.some(node=>node.id===id));
+  if(selected.length<2){if(status)status.textContent="Выберите два узла: щёлкните по первому, затем Shift + щелчок по второму.";return;}
+  const start=selected[0],finish=selected[1],visibleIds=new Set(graphVisibleNodes().map(node=>node.id));
+  const adjacency=new Map([...visibleIds].map(id=>[id,[]]));
+  graphData.edges.forEach((edge,index)=>{
+   if(!visibleIds.has(edge.source)||!visibleIds.has(edge.target))return;
+   adjacency.get(edge.source).push({id:edge.target,key:JSON.stringify([edge.source,edge.target,String(edge.label||"").toLocaleLowerCase("ru")])});
+   adjacency.get(edge.target).push({id:edge.source,key:JSON.stringify([edge.source,edge.target,String(edge.label||"").toLocaleLowerCase("ru")])});
+  });
+  if(!adjacency.has(start)||!adjacency.has(finish)){if(status)status.textContent="Один из выбранных узлов скрыт текущими фильтрами.";return;}
+  const queue=[start],previous=new Map([[start,null]]);
+  for(let cursor=0;cursor<queue.length&&!previous.has(finish);cursor++){
+   const current=queue[cursor];
+   (adjacency.get(current)||[]).forEach(next=>{if(!previous.has(next.id)){previous.set(next.id,{id:current,key:next.key});queue.push(next.id);}});
+  }
+  if(!previous.has(finish)){graphPathNodeIds.clear();graphPathEdgeIds.clear();graphRender();if(status)status.textContent="Между выбранными объектами нет пути в текущем графе (с учётом фильтров).";return;}
+  graphPathNodeIds=new Set([finish]);graphPathEdgeIds.clear();
+  let cursor=finish;
+  while(cursor!==start){const step=previous.get(cursor);if(!step)break;graphPathEdgeIds.add(step.key);graphPathNodeIds.add(step.id);cursor=step.id;}
+  graphRender();graphFocusNodeSmooth(start);
+  if(status)status.textContent="Найден кратчайший путь: "+graphPathNodeIds.size+" узлов, "+graphPathEdgeIds.size+" связей.";
+ });
+ document.getElementById("graph-clear-path")?.addEventListener("click",()=>{
+  graphPathNodeIds.clear();graphPathEdgeIds.clear();graphRender();
+  if(status)status.textContent="Подсветка пути сброшена.";
  });
  document.getElementById("graph-link-nodes")?.addEventListener("click",async()=>{
   const ids=[...graphSelectedIds].filter(id=>graphData.nodes.some(node=>node.id===id));if(ids.length<2)return;
