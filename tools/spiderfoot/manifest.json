@@ -15,9 +15,7 @@
     "tool_class": "ToolSpiderFoot"
   },
   "dependencies": {
-    "python": [
-      "SpiderFoot dependencies from the main project requirements.txt"
-    ],
+    "python": [],
     "system": [],
     "optional": [
       "API keys for selected third-party data providers"
@@ -40,7 +38,7 @@
   ],
   "notes": [
     "SpiderFoot выполняется внутри основного процесса OSINT Panel через встроенный backend adapter; отдельный SpiderFoot web server и отдельное Python-окружение не требуются.",
-    "Все Python-зависимости SpiderFoot устанавливаются из корневого requirements.txt в то же окружение, что и остальные инструменты панели.",
+    "Python-зависимости SpiderFoot перечислены в корневом requirements.txt; отдельный список пакетов в manifest не используется.",
     "Сканирование, история, выбор модулей и экспорт JSON/CSV доступны на канонической странице /modules/spiderfoot/.",
     "Профиль passive выбран по умолчанию; запускайте сканирование только для целей, которые вы вправе проверять."
   ]
