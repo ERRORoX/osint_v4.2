@@ -71,7 +71,7 @@
     if(raw&&raw.parentNode)raw.parentNode.insertBefore(section,raw);
     return {section,message,list};
   })();
-  const normalizePhoneDigits=value=>String(value||"").replace(/\\D/g,"");
+  const normalizePhoneDigits=value=>String(value||"").replace(/\D/g,"");
   const lookupSavedPeopleByPhone=async phone=>{
     const digits=normalizePhoneDigits(phone);
     peopleMatchSection.list.replaceChildren();
