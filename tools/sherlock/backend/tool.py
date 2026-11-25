@@ -3,6 +3,7 @@
 Приоритет: папка tools/sherlock, затем системный sherlock-project.
 """
 import os
+import importlib.util
 import re
 import shutil
 import subprocess
