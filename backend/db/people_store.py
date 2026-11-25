@@ -367,6 +367,19 @@ def create_person(data, investigation_id=None):
 
 def update_person(person_id, data, investigation_id=None):
     data = data if isinstance(data, dict) else {}
+    phone_numbers = data.get("phone_numbers")
+    if isinstance(phone_numbers, list):
+        cleaned_phones = []
+        seen_phones = set()
+        for item in phone_numbers[:30]:
+            value = _clean(item, 80)
+            normalized = _normalize("phone", value)
+            if value and normalized and normalized not in seen_phones:
+                cleaned_phones.append((value, normalized))
+                seen_phones.add(normalized)
+        data["phone"] = cleaned_phones[0][0] if cleaned_phones else ""
+    else:
+        cleaned_phones = None
     allowed = {"full_name": 180, "birth_date": 20, "city": 120, "country": 120, "notes": 5000, "phone": 80, "email": 180, "operator": 120, "address": 500, "region": 120, "legacy_max": 500, "bank": 120, "avatar": 100}
     fields, values = [], []
     for key, limit in allowed.items():
@@ -420,8 +433,18 @@ def update_person(person_id, data, investigation_id=None):
         cur = conn.execute(sql, values)
         if not cur.rowcount:
             return None
+        if cleaned_phones is not None:
+            conn.execute("DELETE FROM person_identifiers WHERE person_id=? AND lower(kind)='phone'", (int(person_id),))
+            conn.execute("DELETE FROM person_extra_phones WHERE person_id=?", (int(person_id),))
+            for value, normalized in cleaned_phones:
+                conn.execute(
+                    """INSERT OR IGNORE INTO person_identifiers
+                       (person_id, kind, value, normalized_value, confidence)
+                       VALUES (?, 'phone', ?, ?, 'unverified')""",
+                    (int(person_id), value, normalized),
+                )
         for kind, field in (("phone", "phone"), ("email", "email")):
-            if field in data and _clean(data[field], 500):
+            if field in data and _clean(data[field], 500) and cleaned_phones is None:
                 value = _clean(data[field], 500)
                 conn.execute(
                     """INSERT OR IGNORE INTO person_identifiers
