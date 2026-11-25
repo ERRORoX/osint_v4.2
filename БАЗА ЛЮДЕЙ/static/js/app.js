@@ -469,6 +469,28 @@ async function doBackup() {
   document.getElementById(id)?.addEventListener("click", doBackup);
 });
 
+// Name-only profiles: show for manual review, never delete automatically.
+document.getElementById("findIncompleteBtn")?.addEventListener("click", async () => {
+  try {
+    const rows = await api("/api/people/incomplete");
+    const card = document.getElementById("incompleteCard");
+    const list = document.getElementById("incompleteList");
+    if (!rows.length) {
+      list.innerHTML = '<p class="empty">Профилей только с именем не найдено</p>';
+    } else {
+      list.innerHTML = rows.map(person => `
+        <div class="duplicate-item">
+          <div class="duplicate-info"><strong>${esc(person.name)}</strong> <span>Профиль #${person.id}</span></div>
+          <a class="btn btn-sm btn-ghost" href="/person/${person.id}">Открыть профиль</a>
+        </div>
+      `).join("");
+    }
+    card.classList.remove("hidden");
+  } catch (e) {
+    toast(e.message, "err");
+  }
+});
+
 // Duplicates
 document.getElementById("findDuplicatesBtn").addEventListener("click", async () => {
   try {
