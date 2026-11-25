@@ -574,6 +574,22 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn('raw breach output or account lists', app)
 
 
+    def test_people_database_search_spans_all_investigations(self):
+        backend = (ROOT / "backend" / "app.py").read_text(encoding="utf-8")
+        store = (ROOT / "backend" / "db" / "people_store.py").read_text(encoding="utf-8")
+        people_page = (ROOT / "tools" / "people-database" / "frontend" / "index.html").read_text(encoding="utf-8")
+        profile_page = (ROOT / "tools" / "people-database" / "frontend" / "profile.html").read_text(encoding="utf-8")
+        phone_script = (ROOT / "tools" / "phone-lookup" / "frontend" / "page.js").read_text(encoding="utf-8")
+        self.assertIn('request.args.get("scope", "").lower() == "all"', backend)
+        self.assertIn('LEFT JOIN investigations inv ON inv.id = p.investigation_id', store)
+        self.assertIn('/api/people?scope=all&q=', people_page)
+        self.assertIn('data-investigation=', people_page)
+        self.assertIn('/api/investigations/"+encodeURIComponent(investigationId)+"/activate', people_page)
+        self.assertIn('scope=all&phone=', phone_script)
+        self.assertIn('investigation_id=', phone_script)
+        self.assertIn('profileParams.get("investigation_id")', profile_page)
+
+
 if __name__ == "__main__":
     unittest.main()
 
