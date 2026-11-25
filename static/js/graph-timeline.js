@@ -28,6 +28,97 @@
       return element;
     }
 
+    async function addReplayControls() {
+      const section = document.createElement("section");
+      section.className = "graph-replay-controls";
+      section.style.cssText = "border:1px solid var(--border-color, #334155);border-radius:10px;padding:12px;margin:12px 0;background:rgba(100,116,139,.08)";
+      add(section, "strong", "Воспроизведение графа");
+      add(section, "p", "Выберите сохранённый снимок. Просмотр не меняет данные расследования.");
+      drawer.appendChild(section);
+
+      const response = await fetch("/api/graph/replay", { headers: { Accept: "application/json" } });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Не удалось получить снимки графа.");
+      const snapshots = Array.isArray(payload.snapshots) ? payload.snapshots : [];
+      if (!snapshots.length) {
+        add(section, "p", "Сохранённых снимков пока нет. Они создаются при изменении и сохранении графа.");
+        return;
+      }
+
+      let activeIndex = snapshots.length - 1;
+      const dateLabel = add(section, "small", "");
+      const countLabel = add(section, "small", "");
+      const range = document.createElement("input");
+      range.type = "range";
+      range.min = "0";
+      range.max = String(snapshots.length - 1);
+      range.step = "1";
+      range.value = String(activeIndex);
+      range.style.width = "100%";
+      range.setAttribute("aria-label", "Выбрать снимок графа по времени");
+      section.appendChild(range);
+
+      const controls = document.createElement("div");
+      controls.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
+      const previous = add(controls, "button", "← Предыдущий");
+      previous.type = "button";
+      const next = add(controls, "button", "Следующий →");
+      next.type = "button";
+      const exit = add(controls, "button", "Вернуться к текущему графу");
+      exit.type = "button";
+      section.appendChild(controls);
+
+      const formatDate = value => {
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? String(value || "Время не указано") : date.toLocaleString("ru-RU");
+      };
+      const updateLabels = () => {
+        const snapshot = snapshots[activeIndex];
+        dateLabel.textContent = formatDate(snapshot.captured_at);
+        countLabel.textContent = snapshot.node_count + " узлов · " + snapshot.edge_count + " связей · снимок " + (activeIndex + 1) + " из " + snapshots.length;
+        range.value = String(activeIndex);
+        previous.disabled = activeIndex <= 0;
+        next.disabled = activeIndex >= snapshots.length - 1;
+      };
+
+      let requestSequence = 0;
+      const replay = async index => {
+        activeIndex = Math.max(0, Math.min(snapshots.length - 1, index));
+        updateLabels();
+        const sequence = ++requestSequence;
+        const snapshot = snapshots[activeIndex];
+        try {
+          const result = await fetch("/api/graph/replay?snapshot_id=" + encodeURIComponent(snapshot.id), {
+            headers: { Accept: "application/json" }
+          });
+          const body = await result.json();
+          if (!result.ok) throw new Error(body.error || "Не удалось загрузить снимок.");
+          if (sequence !== requestSequence) return;
+          document.dispatchEvent(new CustomEvent("graph:replay", {
+            detail: { graph: body.snapshot.graph, snapshot: body.snapshot }
+          }));
+        } catch (error) {
+          if (sequence === requestSequence) {
+            add(section, "p", error.message || "Ошибка воспроизведения.");
+          }
+        }
+      };
+
+      range.addEventListener("input", () => {
+        activeIndex = Number(range.value);
+        updateLabels();
+      });
+      range.addEventListener("change", () => replay(Number(range.value)));
+      previous.addEventListener("click", () => replay(activeIndex - 1));
+      next.addEventListener("click", () => replay(activeIndex + 1));
+      exit.addEventListener("click", () => {
+        requestSequence++;
+        document.dispatchEvent(new CustomEvent("graph:replay-exit"));
+      });
+      updateLabels();
+      await replay(activeIndex);
+    }
+
     function show(items, payload) {
       drawer.replaceChildren();
       const close = document.createElement("button");
@@ -89,6 +180,11 @@
         if (!response.ok) throw new Error(payload.error || "Не удалось загрузить историю.");
         const items = Array.isArray(payload.items) ? payload.items : [];
         show(items, payload);
+        try {
+          await addReplayControls();
+        } catch (replayError) {
+          add(drawer, "p", "Воспроизведение снимков недоступно: " + (replayError.message || "ошибка"));
+        }
         if (summary) summary.textContent = "Событий в истории: " + items.length;
       } catch (error) {
         show([], { available: false, reason: error.message || "Ошибка запроса." });
