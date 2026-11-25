@@ -309,7 +309,7 @@ def _clean_contact_text(value):
     value = str(value or "").strip()
     if value.casefold() in {"null", "none", "nil", "n/a"}:
         return ""
-    return re.sub(r"\\s+", " ", value).strip()
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def _unique_contact_values(values, phone=False):
@@ -329,14 +329,14 @@ def _unique_contact_values(values, phone=False):
 
 def _clean_note_text(value):
     """Remove repeated metadata fields and NULL placeholders, including inline repeats."""
-    source = str(value or "").replace("\\r", "")
+    source = str(value or "").replace("\r", "")
     label_pattern = re.compile(
         r"(Мессенджер/IM|Псевдоним|Заметки телефона|Организация|Должность|Адреса|"
-        r"День рождения|Сайты|Связь)\\s*[:：]",
+        r"День рождения|Сайты|Связь)\s*[:：]",
         re.I,
     )
     expanded = []
-    for raw_line in source.split("\\n"):
+    for raw_line in source.split("\n"):
         matches = list(label_pattern.finditer(raw_line))
         if len(matches) > 1:
             for index, match in enumerate(matches):
@@ -347,18 +347,18 @@ def _clean_note_text(value):
 
     result, seen = [], set()
     for raw_line in expanded:
-        line = re.sub(r"\\s+", " ", raw_line).strip(" ;,")
+        line = re.sub(r"\s+", " ", raw_line).strip(" ;,")
         if not line:
             continue
         if line.casefold() in {"null", "none", "nil", "n/a"}:
             continue
-        if re.match(r"^(?:псевдоним|заметки телефона|заметка|мессенджер/im|организация|должность|адреса|день рождения|сайты|связь)\\s*[:：]\\s*(?:null|none|nil|n/?a)?$", line, re.I):
+        if re.match(r"^(?:псевдоним|заметки телефона|заметка|мессенджер/im|организация|должность|адреса|день рождения|сайты|связь)\s*[:：]\s*(?:null|none|nil|n/?a)?$", line, re.I):
             continue
         key = line.casefold()
         if key not in seen:
             seen.add(key)
             result.append(line)
-    return "\\n".join(result)
+    return "\n".join(result)
 
 def _parse_vcf(raw):
     """Parse standard VCF fields used by Android Contacts Provider."""
