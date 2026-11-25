@@ -35,14 +35,43 @@ def _local_only():
     return request.remote_addr in {"127.0.0.1", "::1"}
 
 
+def _format_command_error(result, limit=2400):
+    parts = []
+    if result.stdout and result.stdout.strip():
+        parts.append("STDOUT:\\n" + result.stdout.strip())
+    if result.stderr and result.stderr.strip():
+        parts.append("STDERR:\\n" + result.stderr.strip())
+    message = "\\n".join(parts) or "Команда завершилась с ошибкой без текста."
+    if len(message) <= limit:
+        return message
+    half = (limit - 40) // 2
+    return message[:half] + "\\n… середина сообщения сокращена …\\n" + message[-half:]
+
+
 def _run(args, timeout=20, cwd=ROOT):
-    result = subprocess.run(
-        args, cwd=str(cwd), capture_output=True, text=True,
-        timeout=timeout, check=False,
-    )
+    try:
+        result = subprocess.run(
+            args, cwd=str(cwd), capture_output=True, text=True,
+            timeout=timeout, check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        output = exc.stdout or ""
+        error = exc.stderr or ""
+        if isinstance(output, bytes):
+            output = output.decode(errors="replace")
+        if isinstance(error, bytes):
+            error = error.decode(errors="replace")
+        raise RuntimeError(
+            f"Превышено время ожидания ({timeout} сек.) для команды "
+            f"{args[0]}.\\n{output}\\n{error}".strip()
+        ) from exc
+    except OSError as exc:
+        raise RuntimeError(f"Не удалось запустить {args[0]}: {exc}") from exc
     if result.returncode:
-        message = (result.stderr or result.stdout or "Команда завершилась с ошибкой.").strip()
-        raise RuntimeError(message[-1200:])
+        raise RuntimeError(
+            f"Код завершения: {result.returncode}\\n"
+            + _format_command_error(result)
+        )
     return result.stdout.strip()
 
 
@@ -103,9 +132,21 @@ def _build_apk():
     if not gradle:
         raise RuntimeError("Не найден Gradle 8.9+. Необходимо установить Gradle 8.9 или новее.")
     try:
-        version = _run([gradle, "--version"], 15)
+        version = _run([gradle, "--version"], 20)
     except Exception as exc:
-        raise RuntimeError(f"Не удалось проверить Gradle: {exc}") from exc
+        from shutil import which as find_executable
+        java = find_executable("java")
+        java_info = "Java: не найдена в PATH."
+        if java:
+            try:
+                java_info = "Java (" + java + "):\\n" + _run([java, "-version"], 10)
+            except Exception as java_exc:
+                java_info = "Java (" + java + ") также завершилась с ошибкой: " + str(java_exc)
+        raise RuntimeError(
+            "Не удалось запустить проверку Gradle.\\n"
+            f"Путь Gradle: {gradle}\\n{java_info}\\n"
+            f"Подробности Gradle: {exc}"
+        ) from exc
     match = re.search(r"Gradle\s+(\d+\.\d+)", version)
     if not match or tuple(map(int, match.group(1).split("."))) < (8, 9):
         raise RuntimeError("Для сборки Android-компаньона требуется Gradle 8.9 или новее.")
