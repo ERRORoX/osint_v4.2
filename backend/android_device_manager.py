@@ -38,14 +38,14 @@ def _local_only():
 def _format_command_error(result, limit=2400):
     parts = []
     if result.stdout and result.stdout.strip():
-        parts.append("STDOUT:\\n" + result.stdout.strip())
+        parts.append("STDOUT:\n" + result.stdout.strip())
     if result.stderr and result.stderr.strip():
-        parts.append("STDERR:\\n" + result.stderr.strip())
-    message = "\\n".join(parts) or "Команда завершилась с ошибкой без текста."
+        parts.append("STDERR:\n" + result.stderr.strip())
+    message = "\n".join(parts) or "Команда завершилась с ошибкой без текста."
     if len(message) <= limit:
         return message
     half = (limit - 40) // 2
-    return message[:half] + "\\n… середина сообщения сокращена …\\n" + message[-half:]
+    return message[:half] + "\n… середина сообщения сокращена …\n" + message[-half:]
 
 
 def _run(args, timeout=20, cwd=ROOT):
@@ -63,13 +63,13 @@ def _run(args, timeout=20, cwd=ROOT):
             error = error.decode(errors="replace")
         raise RuntimeError(
             f"Превышено время ожидания ({timeout} сек.) для команды "
-            f"{args[0]}.\\n{output}\\n{error}".strip()
+            f"{args[0]}.\n{output}\n{error}".strip()
         ) from exc
     except OSError as exc:
         raise RuntimeError(f"Не удалось запустить {args[0]}: {exc}") from exc
     if result.returncode:
         raise RuntimeError(
-            f"Код завершения: {result.returncode}\\n"
+            f"Код завершения: {result.returncode}\n"
             + _format_command_error(result)
         )
     return result.stdout.strip()
