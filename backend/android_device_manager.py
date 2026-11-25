@@ -538,6 +538,7 @@ def _import_vcf(serial, raw, source_device=None):
     imported = updated = metadata_contacts = 0
     skipped = []
     empty_contacts_removed = 0
+    photos_imported = 0
 
     # Remove only legacy Android-import placeholders that contain absolutely
     # no profile data. Keep named contacts and every record with any user data.
@@ -780,7 +781,8 @@ def _import_vcf(serial, raw, source_device=None):
                             (person_id, value[:500], value.casefold()),
                         )
             if item.get("photo_b64"):
-                _save_imported_contact_photo(person_id, item["photo_b64"], active_id)
+                if _save_imported_contact_photo(person_id, item["photo_b64"], active_id):
+                    photos_imported += 1
 
         except Exception as exc:
             skipped.append({
@@ -804,6 +806,7 @@ def _import_vcf(serial, raw, source_device=None):
         "job_titles": sum(bool(item.get("title")) for item in contacts),
         "nicknames": sum(bool(item.get("nickname")) for item in contacts),
         "notes": sum(bool(_clean_note_text(item.get("notes"))) for item in contacts),
+        "photo_contacts": sum(bool(item.get("photo_b64")) for item in contacts),
     }
     return {
         "total": len(contacts),
@@ -812,6 +815,7 @@ def _import_vcf(serial, raw, source_device=None):
         "skipped": len(skipped),
         "metadata_contacts": metadata_contacts,
         "empty_contacts_removed": empty_contacts_removed,
+        "photos_imported": photos_imported,
         "field_counts": field_counts,
         "skipped_contacts": skipped[:100],
         "summary": f"Добавлено: {imported}, обновлено: {updated}, пропущено: {len(skipped)}, пустых контактов удалено: {empty_contacts_removed}, с дополнительными данными: {metadata_contacts}",
@@ -823,7 +827,21 @@ def _sync_one_unlocked(serial):
     apk = _build_apk()
     _run([adb, "-s", serial, "install", "-r", str(apk)], timeout=90)
     _run([adb, "-s", serial, "shell", "am", "start", "-n", PACKAGE + "/.MainActivity"], 20)
-    time.sleep(1)
+    permission_deadline = time.time() + 60
+    permission_state = ""
+    while time.time() < permission_deadline:
+        permission_state = _run(
+            [adb, "-s", serial, "shell", "pm", "check-permission",
+             "android.permission.READ_CONTACTS", PACKAGE], 10
+        ).strip().lower()
+        if permission_state == "granted":
+            break
+        time.sleep(1)
+    if permission_state != "granted":
+        raise RuntimeError(
+            "На телефоне разреши приложению ERRORoX Contacts доступ к контактам, "
+            "затем повтори импорт."
+        )
     _run([adb, "-s", serial, "shell", "run-as", PACKAGE, "rm", "-f", "files/contacts.vcf"], 10)
     _run([adb, "-s", serial, "shell", "am", "broadcast", "-a", ACTION, "-n", PACKAGE + "/.SyncReceiver"], 20)
     deadline = time.time() + 60
