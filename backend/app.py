@@ -3567,23 +3567,6 @@ def api_people_social_item(social_id):
     return jsonify({"success": True})
 
 
-@app.route("/api/people/social/<int:social_id>", methods=["DELETE"])
-def api_people_social_delete(social_id):
-    """Удаляет социальный профиль по ID записи person_social_profiles."""
-    active_id = list_investigations().get("active_id")
-    with get_db() as conn:
-        row = conn.execute(
-            """SELECT s.id FROM person_social_profiles s
-               JOIN people p ON p.id=s.person_id
-               WHERE s.id=? AND p.investigation_id=?""",
-            (social_id, active_id),
-        ).fetchone()
-        if not row:
-            return jsonify({"error": "Социальный профиль не найден в текущем расследовании."}), 404
-        conn.execute("DELETE FROM person_social_profiles WHERE id=?", (social_id,))
-    return jsonify({"success": True})
-
-
 @app.route("/api/people/<int:person_id>/social/import", methods=["POST"])
 def api_people_social_import(person_id):
     """Импортирует доступные сведения OK.ru в существующую карточку человека."""
