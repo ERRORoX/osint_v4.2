@@ -364,7 +364,12 @@ def _phone_metadata(phone):
         if not phonenumbers.is_possible_number(parsed):
             return {}
         region = phonenumbers.region_code_for_number(parsed) or ""
-        country = geocoder.description_for_number(parsed, "ru") or region
+        country_names = {
+            "TJ": "Таджикистан", "RU": "Россия", "DE": "Германия",
+            "US": "США", "GB": "Великобритания", "KZ": "Казахстан",
+            "UZ": "Узбекистан", "KG": "Кыргызстан", "UA": "Украина",
+        }
+        country = country_names.get(region) or geocoder.description_for_number(parsed, "ru") or region
         operator = carrier.name_for_number(parsed, "ru") or ""
         result = {}
         if country:
@@ -430,18 +435,14 @@ def _import_vcf(serial, raw):
                 details.append("Заметки телефона: " + item["notes"])
 
             numbering = _phone_metadata(phone)
-            if numbering.get("country"):
-                details.append("Страна номера (по телефонному коду): " + numbering["country"])
-            if numbering.get("operator"):
-                details.append("Предполагаемый оператор (по номерному диапазону; не подтверждён текущим оператором): " + numbering["operator"])
-
             metadata_note = "\n".join(details).strip()
             if metadata_note:
                 metadata_contacts += 1
 
             with get_db() as conn:
                 row = conn.execute(
-                    """SELECT p.id, p.full_name, p.phone, p.email, p.notes
+                    """SELECT p.id, p.full_name, p.phone, p.email, p.notes,
+                              p.operator, p.address, p.country, p.birth_date
                        FROM people p
                        LEFT JOIN person_identifiers i ON i.person_id=p.id
                        WHERE p.investigation_id IS ?
@@ -469,6 +470,14 @@ def _import_vcf(serial, raw):
                 existing_notes = str(row["notes"] or "").strip()
                 if metadata_note and metadata_note not in existing_notes:
                     changes["notes"] = (existing_notes + "\n" + metadata_note).strip()
+                if not row["operator"] and numbering.get("operator"):
+                    changes["operator"] = numbering["operator"]
+                if not row["country"] and numbering.get("country"):
+                    changes["country"] = numbering["country"]
+                if not row["address"] and item.get("addresses"):
+                    changes["address"] = item["addresses"][0][:500]
+                if not row["birth_date"] and item.get("birthday"):
+                    changes["birth_date"] = item["birthday"][:20]
                 if changes:
                     update_person(person_id, changes, active_id)
                 updated += 1
@@ -477,10 +486,15 @@ def _import_vcf(serial, raw):
                     "full_name": name,
                     "phone": phone,
                     "email": emails[0] if emails else "",
+                    "operator": numbering.get("operator", ""),
+                    "country": numbering.get("country", ""),
+                    "address": item.get("addresses", [""])[0][:500] if item.get("addresses") else "",
+                    "birth_date": item.get("birthday", "")[:20],
                     "notes": metadata_note,
                     "identifiers": (
                         [{"kind": "phone", "value": value} for value in phones]
                         + [{"kind": "email", "value": value} for value in emails]
+                        + [{"kind": "website", "value": value} for value in item.get("websites", [])]
                     ),
                     "source_note": "Импорт контактов с Android-устройства " + str(serial),
                     "confidence": "unverified",
@@ -505,6 +519,15 @@ def _import_vcf(serial, raw):
                            VALUES (?,'email',?,?,'unverified')""",
                         (person_id, email[:500], value),
                     )
+                for website in item.get("websites", []):
+                    value = str(website).strip()
+                    if value:
+                        conn.execute(
+                            """INSERT OR IGNORE INTO person_identifiers
+                               (person_id,kind,value,normalized_value,confidence)
+                               VALUES (?,'website',?,?,'unverified')""",
+                            (person_id, value[:500], value.casefold()),
+                        )
 
         except Exception as exc:
             skipped.append({
