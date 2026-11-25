@@ -83,7 +83,7 @@
     if(digits.length<7){peopleMatchSection.message.textContent="Недостаточно цифр для поиска в базе людей.";return {ok:false};}
     peopleMatchSection.message.textContent="Ищем точные совпадения среди сохранённых профилей…";
     try{
-      const response=await fetchWithTimeout("/api/people/by-phone?phone="+encodeURIComponent(phone),{headers:{Accept:"application/json"},cache:"no-store"},12000);
+      const response=await fetchWithTimeout("/api/people/by-phone?scope=all&phone="+encodeURIComponent(phone),{headers:{Accept:"application/json"},cache:"no-store"},12000);
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.error||"Не удалось выполнить поиск по базе людей.");
       if(expectedRequestId!==requestId||lookupId!==peopleLookupId)return {ok:false,stale:true};
@@ -95,13 +95,13 @@
       peopleMatchSection.message.textContent="Найдено точных совпадений: "+matches.length+". Откройте нужную карточку для просмотра данных.";
       matches.forEach(person=>{
         const link=document.createElement("a");
-        link.href="/modules/people-database/profile/?id="+encodeURIComponent(person.id);
+        link.href="/modules/people-database/profile/?id="+encodeURIComponent(person.id)+"&investigation_id="+encodeURIComponent(person.investigation_id||"");
         link.textContent=person.full_name||("Профиль #"+person.id);
         link.target="_blank";
         link.rel="noopener noreferrer";
         link.style.cssText="display:block;padding:10px 12px;border:1px solid var(--ph-line);border-radius:9px;color:var(--ph-accent,#62b9f4);text-decoration:none;font-weight:600";
         const detail=document.createElement("small");
-        detail.textContent="Профиль #"+person.id+" · Совпавший номер: "+(person.matched_phone||person.phone||"—");
+        detail.textContent="Профиль #"+person.id+" · "+(person.investigation_name||"Расследование")+" · Совпавший номер: "+(person.matched_phone||person.phone||"—");
         detail.style.cssText="display:block;margin-top:3px;color:var(--ph-muted,#9aafc4);font-weight:400";
         link.append(detail);
         peopleMatchSection.list.append(link);
@@ -139,7 +139,7 @@
         id:personNodeId,
         type:"person",
         label:fullName,
-        details:["Источник: локальная база людей","ID профиля: "+personId,"Совпадение: номер телефона найден в сохранённых телефонах профиля","Открыть профиль: /modules/people-database/profile/?id="+personId].join("\n"),
+        details:["Источник: локальная база людей","ID профиля: "+personId,"Совпадение: номер телефона найден в сохранённых телефонах профиля","Открыть профиль: /modules/people-database/profile/?id="+personId+"&investigation_id="+encodeURIComponent(person.investigation_id||"")].join("\n"),
         provenance:{source:"Phone / локальная база людей",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Точное совпадение нормализованного номера с номером, сохранённым в профиле."}
       });
       edges.push({
