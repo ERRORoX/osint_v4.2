@@ -455,7 +455,10 @@ def _watch_loop():
 
 def register_android_device_routes(app):
     global _WATCH_THREAD, _WATCH_ENABLED
-    # Companion-based automatic sync is intentionally disabled; no app is installed on phones.\n    _WATCH_ENABLED = False\n\n    @app.get("/api/android/devices")
+    # Companion-based automatic sync is intentionally disabled; no app is installed on phones.
+    _WATCH_ENABLED = False
+
+    @app.get("/api/android/devices")
     def android_devices_list():
         if not _local_only():
             return jsonify({"success": False, "error": "Доступно только локально."}), 403
@@ -495,10 +498,10 @@ def register_android_device_routes(app):
             def parse_content_rows(text):
                 rows = []
                 for line in text.splitlines():
-                    if not re.match(r"^Row:\\s*\\d+", line.strip()):
+                    if not re.match(r"^Row:\s*\d+", line.strip()):
                         continue
                     fields = {}
-                    matches = list(re.finditer(r"(?:^|,\\s*)([A-Za-z0-9_]+)=", line.strip()))
+                    matches = list(re.finditer(r"(?:^|,\s*)([A-Za-z0-9_]+)=", line.strip()))
                     for pos, match in enumerate(matches):
                         value_start = match.end()
                         value_end = matches[pos + 1].start() if pos + 1 < len(matches) else len(line)
@@ -510,7 +513,7 @@ def register_android_device_routes(app):
             if not rows:
                 raise RuntimeError("ADB получил доступ к запросу, но Android не вернул контакты. Используйте импорт VCF.")
             def vcard_escape(value):
-                return str(value or "").replace("\\\\", "\\\\\\\\").replace(";", "\\\\;").replace(",", "\\\\,").replace("\\r", " ").replace("\\n", " ")
+                return str(value or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r", " ").replace("\n", " ")
             cards = []
             for row in rows:
                 name = row.get("display_name", "").strip()
@@ -518,7 +521,7 @@ def register_android_device_routes(app):
                 if not phone:
                     continue
                 cards.extend(["BEGIN:VCARD", "VERSION:3.0", "FN:" + vcard_escape(name or phone), "TEL:" + vcard_escape(phone), "END:VCARD"])
-            raw = "\\r\\n".join(cards)
+            raw = "\r\n".join(cards)
             if not raw:
                 raise RuntimeError("В доступных записях Android не оказалось телефонных номеров.")
             imported = _import_vcf(serial + " (прямой ADB)", raw)
