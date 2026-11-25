@@ -62,7 +62,7 @@ def _run_social_analyzer(username: str, timeout_sec: int = 300) -> tuple[str, st
     cmd = [
         sys.executable, app_py, "--username", username,
         "--websites", "all", "--mode", "fast", "--output", "json",
-        "--filter", "good", "--profiles", "detected",
+        "--filter", "good", "--profiles", "detected", "--top", "120",
     ]
     try:
         proc = subprocess.run(
@@ -73,8 +73,11 @@ def _run_social_analyzer(username: str, timeout_sec: int = 300) -> tuple[str, st
         out = _strip_ansi(proc.stdout or "").strip()
         err = _strip_ansi(proc.stderr or "").strip()
         return out, err, proc.returncode
-    except subprocess.TimeoutExpired:
-        return "", "Превышено время ожидания ({} сек). Уменьшите число сайтов или увеличьте таймаут.".format(timeout_sec), -1
+    except subprocess.TimeoutExpired as exc:
+        partial_out = _strip_ansi(exc.stdout or "") if isinstance(exc.stdout, str) else ""
+        partial_err = _strip_ansi(exc.stderr or "") if isinstance(exc.stderr, str) else ""
+        message = "Превышено время ожидания ({} сек); Social Analyzer проверяет ограниченный список из 120 сайтов.".format(timeout_sec)
+        return partial_out, (partial_err + "\\n" + message).strip(), -1
     except Exception as exc:
         return "", str(exc), -1
 
@@ -136,7 +139,7 @@ class ToolSocialAnalyzer(ToolBase):
         if " " in username:
             return {"success": False, "error": "Введите одно имя пользователя без пробелов."}
 
-        timeout = max(60, min(600, int(params.get("timeout", 300) or 300)))
+        timeout = max(120, min(600, int(params.get("timeout", 360) or 360)))
         out, err, code = _run_social_analyzer(username, timeout_sec=timeout)
         combined = _format_result(out, err)
         return {
