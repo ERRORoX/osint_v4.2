@@ -54,7 +54,7 @@ function render(devices){
  $("count").textContent=devices.length;
  $("devices").innerHTML=devices.length?devices.map(d=>{
   const status=stateLabel(d.state);
-  const action=d.state==="device"?'<button class="btn primary" data-direct="'+esc(d.serial)+'">Попробовать чтение через ADB</button>':'<span class="muted">Разблокируйте телефон и проверьте USB-отладку.</span>';
+  const action=d.state==="device"?'<button class="btn" data-check="'+esc(d.serial)+'">Проверить доступность данных</button><button class="btn primary" data-direct="'+esc(d.serial)+'">Импортировать контакты</button>':'<span class="muted">Разблокируйте телефон и проверьте USB-отладку.</span>';
   return '<article class="device"><div class="device-head"><div><h3>'+esc([d.manufacturer,d.model].filter(Boolean).join(" ")||"Android устройство")+'</h3><p>Android '+esc(d.android||"не определена")+'</p></div><span class="pill"><span class="dot '+status[1]+'"></span>'+esc(status[0])+'</span></div><p>ADB ID: '+esc(d.serial)+'</p><p>Синхронизация: '+esc(d.last_sync||"ещё не выполнялась")+'</p><p>Добавлено / обновлено: '+esc(d.imported||0)+'</p>'+(d.last_error?'<p style="color:#f08b98">Ошибка: '+esc(d.last_error)+'</p>':'')+'<div class="device-actions">'+action+'</div></article>';
  }).join(""):'<div class="empty">Android-устройства не обнаружены.<br>Подключите телефон кабелем USB и включите отладку по USB.</div>';
 }
@@ -71,6 +71,19 @@ async function refresh(){
 }
 $("refresh").addEventListener("click",refresh);
 $("devices").addEventListener("click",async event=>{
+ const checkButton=event.target.closest("[data-check]");
+ if(checkButton&&!busy){
+  const serial=String(checkButton.dataset.check||"").trim();
+  busy=true;checkButton.disabled=true;checkButton.textContent="Проверяю…";
+  $("global-status").textContent="Проверяю доступность системных разделов Android. Содержимое личных данных не считывается.";
+  try{
+   const report=await api("/api/android/devices/"+encodeURIComponent(serial)+"/diagnostics",{method:"POST",body:"{}"});
+   const lines=(report.results||[]).map(item=>{const state={available:"ДОСТУПНО",empty:"ПУСТО",blocked:"ЗАПРЕЩЕНО ANDROID",timeout:"ТАЙМ-АУТ",error:"ОШИБКА"}[item.status]||item.status;return "["+state+"] "+item.title+(item.count?" — записей: "+item.count:"")+"\\n  "+item.detail;});
+   $("global-status").textContent="Проверка завершена: доступно "+report.available+" из "+report.total+" разделов.\\n\\n"+lines.join("\\n\\n")+"\\n\\n"+report.privacy;
+  }catch(e){$("global-status").textContent="Не удалось проверить устройство: "+e.message}
+  finally{busy=false;checkButton.disabled=false;checkButton.textContent="Проверить доступность данных"}
+  return;
+ }
  const button=event.target.closest("[data-direct]");
  if(!button||busy)return;
  const deviceId=String(button.dataset.direct||"").trim();
