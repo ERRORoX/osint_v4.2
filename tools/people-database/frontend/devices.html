@@ -73,6 +73,8 @@ $("refresh").addEventListener("click",refresh);
 $("devices").addEventListener("click",async event=>{
  const button=event.target.closest("[data-direct]");
  if(!button||busy)return;
+ const deviceId=String(button.dataset.direct||"").trim();
+ if(!deviceId){$("global-status").textContent="Не удалось определить ADB ID устройства.";return}
  busy=true;button.disabled=true;button.textContent="Проверяю доступ Android…";
  $("global-status").textContent="Пробую прочитать контакты через системный Content Provider. Приложение на телефон не устанавливается.";
  try{
