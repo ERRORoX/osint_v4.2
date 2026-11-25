@@ -1187,3 +1187,14 @@ body {
   .username-v2 .blackbird-confidence{ display: none; }
   .username-v2 .tabs-nav{ overflow-x: auto; }
 }
+
+
+/* Maigret cards: same row height, aligned bottom action */
+.username-v2 .results-grid { align-items:stretch; grid-auto-rows:1fr; }
+.username-v2 .u-rich-card { height:100%; min-height:220px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; }
+.username-v2 .u-rich-card .u-card-main { min-width:0; }
+.username-v2 .u-rich-card .u-card-footer { margin-top:auto; padding-top:10px; border-top:1px solid rgba(255,255,255,.06); display:flex; justify-content:flex-end; }
+.username-v2 .u-rich-card .u-more-link { color:var(--cyan); font-size:11px; font-weight:600; text-decoration:none; }
+.username-v2 .u-rich-card .u-more-link:hover { color:var(--green); }
+.username-v2 .u-avatar--fallback { display:inline-flex; align-items:center; justify-content:center; flex:0 0 34px; color:#fff; font-size:14px; font-weight:700; background:linear-gradient(145deg,hsl(var(--avatar-hue,210) 72% 48%),hsl(calc(var(--avatar-hue,210) + 35) 68% 28%)); border-color:rgba(255,255,255,.16); }
+.username-v2 .u-avatar { flex:0 0 34px; }
