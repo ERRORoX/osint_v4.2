@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import subprocess
@@ -14,6 +15,8 @@ from flask import jsonify, request
 from db.database import get_db
 from db.people_store import create_person, update_person
 from db.graph_store import list_investigations
+
+logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPANION = ROOT / "БАЗА ЛЮДЕЙ" / "android-companion"
@@ -91,7 +94,9 @@ def _devices():
         parts = line.split()
         if len(parts) < 2 or parts[0].startswith("*"):
             continue
-        serial, adb_state = parts[0], parts[1]
+        serial, adb_state = parts[0].strip(), parts[1].strip()
+        if not serial:
+            continue
         props = {}
         for item in parts[2:]:
             if ":" in item:
@@ -471,70 +476,147 @@ def register_android_device_routes(app):
     def android_device_direct_import(serial):
         if not _local_only():
             return jsonify({"success": False, "error": "Доступно только локально."}), 403
-        if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", serial):
-            return jsonify({"success": False, "error": "Некорректный идентификатор устройства."}), 400
+
+        # URL path parameters can contain encoded whitespace/newlines from ADB output.
+        device_id = str(serial or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", device_id):
+            return jsonify({"success": False, "error": "Некорректный идентификатор устройства после очистки пробелов."}), 400
+
         try:
-            devices = {d["serial"]: d for d in _devices()}
-            device = devices.get(serial)
+            devices = {str(d["serial"]).strip(): d for d in _devices()}
+            device = devices.get(device_id)
             if not device:
-                return jsonify({"success": False, "error": "Устройство не обнаружено ADB."}), 404
-            if device["state"] != "device":
-                return jsonify({"success": False, "error": "ADB-состояние устройства: " + device["state"] + ". Разблокируйте телефон и подтвердите отладку по USB."}), 409
+                return jsonify({"success": False, "error": "Устройство не обнаружено ADB. Обновите список устройств и подключите телефон заново."}), 404
+            state = str(device.get("state", "")).strip()
+            if state == "unauthorized":
+                return jsonify({"success": False, "error": "Устройство не авторизовано: разблокируйте телефон и подтвердите RSA-ключ этого компьютера в запросе «Разрешить отладку по USB»."}), 409
+            if state != "device":
+                return jsonify({"success": False, "error": "Устройство недоступно для ADB. Текущее состояние: " + (state or "неизвестно") + "."}), 409
+        except Exception as exc:
+            logger.exception("ADB device discovery failed for %r", device_id)
+            return jsonify({"success": False, "error": "Не удалось получить список ADB-устройств: " + str(exc)}), 500
 
+        # Try the modern Contacts Provider URI first, then Android's legacy phone URI.
+        queries = [
+            ("content://com.android.contacts/data/phones",
+             "display_name:data1:contact_id"),
+            ("content://contacts/phones/",
+             "display_name:number:_id"),
+        ]
+        adb_output = ""
+        adb_errors = []
+        try:
             adb = _adb()
-            command = [adb, "-s", serial, "shell", "content", "query",
-                       "--uri", "content://com.android.contacts/data/phones",
-                       "--projection", "display_name:data1:contact_id"]
-            result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False)
-            if result.returncode != 0:
-                detail = (result.stderr or result.stdout or "").strip()
-                if "SecurityException" in detail or "Permission Denial" in detail or "permission" in detail.lower():
-                    message = ("Android запретил ADB доступ к контактам (READ_CONTACTS). "
-                               "Без приложения с разрешением или ручного экспорта VCF прочитать их напрямую нельзя.")
-                else:
-                    message = "Не удалось запросить системную базу контактов Android: " + (detail[:900] or "неизвестная ошибка")
-                raise RuntimeError(message)
-
-            def parse_content_rows(text):
-                rows = []
-                for line in text.splitlines():
-                    row_text = re.sub(r"^Row:\s*\d+\s*", "", line.strip())
-                    if not row_text:
-                        continue
-                    fields = {}
-                    matches = list(re.finditer(r"(?:^|,\s*)([A-Za-z0-9_]+)=", row_text))
-                    for pos, match in enumerate(matches):
-                        value_start = match.end()
-                        value_end = matches[pos + 1].start() if pos + 1 < len(matches) else len(row_text)
-                        fields[match.group(1)] = row_text[value_start:value_end].strip().strip('"')
-                    rows.append(fields)
-                return rows
-
-            rows = parse_content_rows(result.stdout)
-            if not rows:
-                raise RuntimeError("ADB получил доступ к запросу, но Android не вернул контакты. Используйте импорт VCF.")
-            def vcard_escape(value):
-                return str(value or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r", " ").replace("\n", " ")
-            cards = []
-            for row in rows:
-                name = row.get("display_name", "").strip()
-                phone = row.get("data1", "").strip()
-                if not phone:
+            for uri, projection in queries:
+                command = [
+                    adb, "-s", device_id, "shell", "content", "query",
+                    "--uri", uri, "--projection", projection,
+                ]
+                try:
+                    result = subprocess.run(
+                        command, capture_output=True, text=True,
+                        timeout=30, check=False,
+                    )
+                except subprocess.TimeoutExpired as exc:
+                    detail = "Превышено время ожидания команды ADB (30 секунд)."
+                    if exc.stderr:
+                        detail += " STDERR: " + str(exc.stderr)
+                    adb_errors.append(uri + ": " + detail)
+                    logger.error("ADB query timeout for %s (%s): %s", device_id, uri, detail, exc_info=True)
                     continue
-                cards.extend(["BEGIN:VCARD", "VERSION:3.0", "FN:" + vcard_escape(name or phone), "TEL:" + vcard_escape(phone), "END:VCARD"])
-            raw = "\r\n".join(cards)
-            if not raw:
-                raise RuntimeError("В доступных записях Android не оказалось телефонных номеров.")
-            imported = _import_vcf(serial + " (прямой ADB)", raw)
+                except Exception as exc:
+                    adb_errors.append(uri + ": " + str(exc))
+                    logger.exception("ADB query execution failed for %s (%s)", device_id, uri)
+                    continue
+
+                if result.returncode != 0:
+                    detail = (result.stderr or result.stdout or "").strip()
+                    adb_errors.append(uri + ": " + (detail or "код завершения " + str(result.returncode)))
+                    logger.error(
+                        "ADB contacts query failed: device=%s uri=%s exit=%s stdout=%r stderr=%r",
+                        device_id, uri, result.returncode, result.stdout, result.stderr,
+                    )
+                    continue
+
+                adb_output = result.stdout or ""
+                if adb_output.strip():
+                    break
+                adb_errors.append(uri + ": Android вернул пустой список.")
+                logger.warning("ADB contacts query returned no rows: device=%s uri=%s", device_id, uri)
+
+        except Exception as exc:
+            logger.exception("ADB setup failed for %s", device_id)
+            return jsonify({"success": False, "error": "Не удалось запустить ADB: " + str(exc)}), 500
+
+        def parse_content_rows(output):
+            rows = []
+            for line in output.splitlines():
+                row_text = re.sub(r"^Row:\s*\d+\s*", "", line.strip())
+                if not row_text:
+                    continue
+                fields = {}
+                matches = list(re.finditer(r"(?:^|,\s*)([A-Za-z0-9_]+)=", row_text))
+                for pos, match in enumerate(matches):
+                    value_start = match.end()
+                    value_end = matches[pos + 1].start() if pos + 1 < len(matches) else len(row_text)
+                    fields[match.group(1)] = row_text[value_start:value_end].strip().strip('"')
+                rows.append(fields)
+            return rows
+
+        rows = parse_content_rows(adb_output)
+        cards = []
+        for row in rows:
+            name = (row.get("display_name") or "").strip()
+            phone = (row.get("data1") or row.get("number") or "").strip()
+            if not phone:
+                continue
+            def vcard_escape(value):
+                return (str(value or "").replace("\\", "\\\\")
+                        .replace(";", "\\;").replace(",", "\\,")
+                        .replace("\r", " ").replace("\n", " "))
+            cards.extend([
+                "BEGIN:VCARD", "VERSION:3.0",
+                "FN:" + vcard_escape(name or phone),
+                "TEL:" + vcard_escape(phone), "END:VCARD",
+            ])
+        raw = "\r\n".join(cards)
+
+        if not raw:
+            details = " | ".join(adb_errors)
+            lower = details.lower()
+            if "securityexception" in lower or "permission denial" in lower or "read_contacts" in lower or "permission" in lower:
+                message = (
+                    "Android отклонил доступ к контактам (SecurityException / READ_CONTACTS). "
+                    "Обычный ADB shell не имеет разрешения на чтение контактов. "
+                    "Альтернативный URI также не предоставил доступ. "
+                    "Используйте экспорт контактов в VCF либо приложение-компаньон с явно выданным разрешением."
+                )
+                status = 403
+            elif rows:
+                message = "ADB получил строки от Android, но не нашёл телефонных номеров. Проверьте формат ответа Contacts Provider."
+                status = 422
+            else:
+                message = "Оба способа чтения не вернули контакты. Подробности: " + (details or "Android вернул пустой ответ.")
+                status = 502
+            logger.error("Direct contacts import failed for %s: %s", device_id, message)
             with _LOCK:
-                _LAST_SYNC[serial] = time.strftime("%Y-%m-%d %H:%M:%S")
-                _LAST_ERROR.pop(serial, None)
-                _IMPORTED[serial] = imported["imported"] + imported["updated"]
+                _LAST_ERROR[device_id] = message[:500]
+            return jsonify({"success": False, "error": message, "adb_errors": adb_errors}), status
+
+        # Keep database import isolated so its traceback is distinguishable from ADB failures.
+        try:
+            imported = _import_vcf(device_id + " (прямой ADB)", raw)
+            with _LOCK:
+                _LAST_SYNC[device_id] = time.strftime("%Y-%m-%d %H:%M:%S")
+                _LAST_ERROR.pop(device_id, None)
+                _IMPORTED[device_id] = imported["imported"] + imported["updated"]
             return jsonify({"success": True, "result": imported, "method": "adb"})
         except Exception as exc:
+            logger.exception("Contacts database import failed for device %s: %s", device_id, exc)
+            message = "ADB прочитал контакты, но запись в базу завершилась ошибкой: " + str(exc)
             with _LOCK:
-                _LAST_ERROR[serial] = str(exc)[:500]
-            return jsonify({"success": False, "error": str(exc)}), 503
+                _LAST_ERROR[device_id] = message[:500]
+            return jsonify({"success": False, "error": message}), 500
 
     @app.post("/api/android/import-vcf")
     def android_import_vcf():
