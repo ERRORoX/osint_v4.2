@@ -124,14 +124,14 @@ function setWorkflowStep(step) {
 }
 function normalizeUsername(value) {
   let q = String(value || "").trim();
-  if (/^https?:\\/\\//i.test(q)) {
+  if (q.toLowerCase().startsWith("https://") || q.toLowerCase().startsWith("http://")) {
     try {
       const url = new URL(q);
       const parts = url.pathname.split("/").filter(Boolean);
       q = parts.length ? parts[parts.length - 1] : url.hostname.split(".")[0];
     } catch (_) {}
   }
-  return q.replace(/^@+/, "").replace(/\\s+/g, "").trim();
+  return q.replace(/^@+/, "").replace(/\s+/g, "").trim();
 }
 function getRecentUsernames() {
   try {
