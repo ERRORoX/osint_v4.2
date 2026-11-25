@@ -56,7 +56,7 @@ jobs:
         run: python -m py_compile backend/app.py backend/tools/dependency_lock.py tools/sherlock/backend/tool.py tools/maigret/backend/tool.py tools/social-analyzer/backend/tool.py tools/blackbird/backend/tool.py
 
       - name: Compile database, admin and SpiderFoot backend modules
-        run: python -m py_compile backend/app.py backend/spiderfoot_manager.py tools/spiderfoot/backend/tool.py backend/db/attachment_store.py backend/db/data_center_search.py backend/db/document_indexer.py backend/db/people_store.py backend/db/people_migration.py backend/db/people_import.py backend/db/people_tools.py
+        run: python -m py_compile backend/app.py backend/spiderfoot_manager.py backend/spiderfoot_graph.py tools/spiderfoot/backend/tool.py backend/db/attachment_store.py backend/db/data_center_search.py backend/db/document_indexer.py backend/db/people_store.py backend/db/people_migration.py backend/db/people_import.py backend/db/people_tools.py
 
       - name: Check People Database JavaScript syntax
         run: |
@@ -81,6 +81,8 @@ jobs:
 
       - name: Test embedded SpiderFoot scan manager
         run: python -m unittest discover -s backend/tests -p "test_spiderfoot_manager.py" -v
+      - name: Test SpiderFoot relationship graph import
+        run: python -m unittest discover -s backend/tests -p "test_spiderfoot_graph.py" -v
 
       - name: Check SpiderFoot frontend JavaScript syntax
         run: node --check tools/spiderfoot/frontend/page.js
