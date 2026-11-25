@@ -2128,8 +2128,6 @@ def api_people_confidence_item(person_id, kind, item_id):
     if request.method == "PATCH":
         if confidence not in ("confirmed", "probable", "unverified"):
             return jsonify({"error": "Недопустимый статус уверенности."}), 400
-        if confidence == "confirmed" and not source_url:
-            return jsonify({"error": "Для подтверждённого статуса укажите ссылку на источник."}), 400
         if source_url and not re.match(r"^https?://", source_url, re.I):
             return jsonify({"error": "Ссылка должна начинаться с http:// или https://."}), 400
     table = {"identifier": "person_identifiers", "source": "person_sources",
@@ -2141,8 +2139,16 @@ def api_people_confidence_item(person_id, kind, item_id):
                 (item_id, active_id, person_id, person_id)).fetchone()
         elif kind == "source":
             row = conn.execute(
-                "SELECT s.id FROM person_sources s JOIN people p ON p.id=s.person_id WHERE s.id=? AND s.person_id=? AND p.investigation_id=?",
+                """SELECT s.id, s.source_type, s.source_note
+                   FROM person_sources s JOIN people p ON p.id=s.person_id
+                   WHERE s.id=? AND s.person_id=? AND p.investigation_id=?""",
                 (item_id, person_id, active_id)).fetchone()
+            is_adb_source = bool(row and (
+                str(row["source_type"] or "").strip().lower() == "adb"
+                or str(row["source_note"] or "").startswith("Импорт контактов с Android-устройства ")
+            ))
+            if request.method == "PATCH" and confidence == "confirmed" and not source_url and not is_adb_source:
+                return jsonify({"error": "Для подтверждённого статуса укажите ссылку на источник."}), 400
         else:
             row = conn.execute(
                 "SELECT i.id FROM person_identifiers i JOIN people p ON p.id=i.person_id WHERE i.id=? AND i.person_id=? AND p.investigation_id=?",
