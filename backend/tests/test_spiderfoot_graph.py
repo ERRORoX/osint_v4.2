@@ -51,7 +51,9 @@ class SpiderFootGraphImportTests(unittest.TestCase):
         ]
         first = build_spiderfoot_graph_payload("example.com", events, scan_id="a")
         second = build_spiderfoot_graph_payload("example.com", events, scan_id="b")
-        self.assertEqual(first["nodes"], second["nodes"])
+        self.assertEqual([node["id"] for node in first["nodes"]], [node["id"] for node in second["nodes"]])
+        self.assertIn("Сканирование: a", first["nodes"][1]["provenance"]["evidence"])
+        self.assertIn("Сканирование: b", second["nodes"][1]["provenance"]["evidence"])
         self.assertEqual(len(first["nodes"]), 2)
         self.assertEqual(len(first["edges"]), 1)
 
