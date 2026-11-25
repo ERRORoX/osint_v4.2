@@ -88,15 +88,13 @@ function renderNav(tools){
   {label:"ОБЗОР",ids:[],cards:[]},
   {label:"РАЗВЕДКА",ids:["domain-tools","ip-rdap"],cards:["domain-tools","ip-rdap"]},
   {label:"ИДЕНТИФИКАТОРЫ",ids:["username-tools","google-osint"],cards:["username-tools","google-osint"]},
-  {label:"ЕДИНЫЙ ПОИСК",ids:["unified-search"],cards:["unified-search"]},
   {label:"МЕДИА",ids:["photo-search","grabcam"],cards:["photo-search","grabcam"]},
  ];
  const cardById=new Map(HUB_CARDS.map(card=>[card.id,card]));
  const workspaceHrefs={
   "domain-tools":pageById.get("domain-workspace"),
   "username-tools":pageById.get("username-workspace"),
-  "photo-search":pageById.get("photo-workspace"),
-  "unified-search":pageById.get("unified-search")
+  "photo-search":pageById.get("photo-workspace")
  };
  const makeLink=(id,label,href,icon)=>'<a href="'+escapeHtml(href)+'" class="tool-link" data-tool-id="'+escapeHtml(id)+'" title="'+escapeHtml(label)+'">'+(iconSpan(id)||'<span class="tab-icon sidebar-generic-icon" aria-hidden="true">'+(icon||"◈")+'</span>')+'<span class="sidebar-link-label">'+escapeHtml(label)+'</span></a>';
  const chunks=[];
