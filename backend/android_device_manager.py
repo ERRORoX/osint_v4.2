@@ -340,11 +340,11 @@ def _build_apk():
     build_env["ANDROID_SDK_ROOT"] = sdk
     # Gradle reads local.properties even when the app was launched without a shell environment.
     local_properties = COMPANION / "local.properties"
-    sdk_property = "sdk.dir=" + sdk.replace("\\\\", "\\\\\\\\").replace(":", "\\\\:")
+    sdk_property = "sdk.dir=" + sdk.replace("\\", "\\\\").replace(":", "\\:")
     current_properties = local_properties.read_text(encoding="utf-8") if local_properties.is_file() else ""
     lines = [line for line in current_properties.splitlines() if not line.strip().startswith("sdk.dir=")]
     lines.append(sdk_property)
-    local_properties.write_text("\\n".join(lines).strip() + "\\n", encoding="utf-8")
+    local_properties.write_text("\n".join(lines).strip() + "\n", encoding="utf-8")
 
     _run([gradle, "assembleDebug"], timeout=600, cwd=COMPANION, env=build_env)
     if not APK.is_file():
