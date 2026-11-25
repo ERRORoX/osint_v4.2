@@ -1,5 +1,6 @@
 """Regression tests for safe SQLite database path discovery."""
 import os
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -12,23 +13,32 @@ sys.path.insert(0, str(BACKEND_DIR))
 from db import database
 
 
+def _make_db(path, people=0):
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE people (id INTEGER PRIMARY KEY, full_name TEXT)")
+        conn.executemany(
+            "INSERT INTO people (full_name) VALUES (?)",
+            [(f"Person {index}",) for index in range(people)],
+        )
+
+
 class DatabasePathResolutionTests(unittest.TestCase):
     def test_uses_backend_database_when_data_database_is_missing(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "backend").mkdir()
-            (root / "backend" / "osint_panel.db").write_bytes(b"existing-db")
+            _make_db(root / "backend" / "osint_panel.db", people=2)
             with patch.object(database, "BASE_DIR", str(root)), patch.dict(os.environ, {}, clear=False):
                 os.environ.pop("OSINT_DB_PATH", None)
                 self.assertEqual(database._resolve_db_path(), str(root / "backend" / "osint_panel.db"))
 
-    def test_uses_backend_database_when_data_file_is_empty(self):
+    def test_uses_backend_database_when_data_people_table_is_empty(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "data").mkdir()
             (root / "backend").mkdir()
-            (root / "data" / "osint_panel.db").touch()
-            (root / "backend" / "osint_panel.db").write_bytes(b"existing-db")
+            _make_db(root / "data" / "osint_panel.db", people=0)
+            _make_db(root / "backend" / "osint_panel.db", people=2)
             with patch.object(database, "BASE_DIR", str(root)), patch.dict(os.environ, {}, clear=False):
                 os.environ.pop("OSINT_DB_PATH", None)
                 self.assertEqual(database._resolve_db_path(), str(root / "backend" / "osint_panel.db"))
@@ -38,8 +48,8 @@ class DatabasePathResolutionTests(unittest.TestCase):
             root = Path(directory)
             (root / "data").mkdir()
             (root / "backend").mkdir()
-            (root / "data" / "osint_panel.db").write_bytes(b"canonical-db")
-            (root / "backend" / "osint_panel.db").write_bytes(b"legacy-db")
+            _make_db(root / "data" / "osint_panel.db", people=3)
+            _make_db(root / "backend" / "osint_panel.db", people=2)
             with patch.object(database, "BASE_DIR", str(root)), patch.dict(os.environ, {}, clear=False):
                 os.environ.pop("OSINT_DB_PATH", None)
                 self.assertEqual(database._resolve_db_path(), str(root / "data" / "osint_panel.db"))
