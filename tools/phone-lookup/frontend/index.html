@@ -72,10 +72,20 @@
 </section>
 
 <section class="ph-card ph-sf-panel" id="phone-spiderfoot" aria-live="polite">
-  <div class="ph-card-head"><div><div class="ph-eyebrow">SPIDERFOOT / PASSIVE SCAN</div><strong>ХОД РАСШИРЕННОЙ ПРОВЕРКИ</strong></div><button class="ph-btn secondary" id="phone-sf-stop" type="button" disabled>Остановить сканирование</button></div>
+  <div class="ph-card-head"><div><div class="ph-eyebrow">SPIDERFOOT / SCAN PROFILE</div><strong>ПРОФИЛЬ РАСШИРЕННОЙ ПРОВЕРКИ</strong></div><button class="ph-btn secondary" id="phone-sf-stop" type="button" disabled>Остановить сканирование</button></div>
+  <div style="padding:15px 18px 4px">
+    <label for="phone-sf-profile" style="display:block;color:#a9bfd3;font-size:.76rem;margin-bottom:7px">Режим SpiderFoot</label>
+    <select id="phone-sf-profile" style="width:100%;max-width:520px;padding:11px 12px;border:1px solid #31516b;border-radius:9px;background:#081522;color:#e6f0fb">
+      <option value="passive" selected>Passive — пассивный сбор (рекомендуется для телефона)</option>
+      <option value="footprint">Footprint — цифровой след</option>
+      <option value="investigate">Investigate — расследование и репутация</option>
+      <option value="all">All — все доступные модули</option>
+    </select>
+    <p class="ph-sf-note" id="phone-sf-profile-help">Passive: использует внешние источники и не выполняет активное сканирование самой цели. Рекомендуемый стартовый режим для номера.</p>
+  </div>
   <div class="ph-sf-meta"><span id="phone-sf-state">Ожидает запуска</span><span id="phone-sf-time">Время: 00:00</span><span id="phone-sf-count">Найдено событий: 0</span></div>
   <div class="ph-sf-track"><span id="phone-sf-progress"></span></div>
-  <p class="ph-sf-note" id="phone-sf-note">SpiderFoot запускается автоматически вместе с анализом номера. Показываем фактические события и прошедшее время, а не выдуманный процент. Длительность зависит от сети и доступности источников; лимит одного сканирования — 60 минут.</p>
+  <p class="ph-sf-note" id="phone-sf-note">Выбранный профиль запускается автоматически вместе с техническим анализом номера. Показываем фактические события и прошедшее время, а не выдуманный процент. Лимит одного сканирования — 60 минут.</p>
   <div class="ph-sf-results"><table><thead><tr><th>Тип</th><th>Найденные данные</th><th>Источник / модуль</th></tr></thead><tbody id="phone-sf-events"><tr><td colspan="3">Пока нет событий.</td></tr></tbody></table></div>
 </section>
 
