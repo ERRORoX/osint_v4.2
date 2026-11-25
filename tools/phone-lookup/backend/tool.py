@@ -164,28 +164,30 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
                 "platform_results": {"ok_ru": []},
                 "privacy_note": "Без подключённого поискового провайдера выдача внешних сайтов недоступна; закрытые профили не проверяются."}
 
-    # Ищем только по введённому имени/ФИО. Не добавляем город,
-    # возраст, профессию или другие признаки, которых пользователь не вводил.
+    # Используем только введённые пользователем имя/ФИО и, если указано, город/страну.
     quoted = lambda value: '"' + value.replace('"', " ").strip() + '"'
     base_name = quoted(variants[0])
+    location_term = f" {quoted(location)}" if location else ""
+    primary_query = base_name + location_term
+    alternative_name = quoted(variants[1]) if len(variants) > 1 else base_name
     queries = [
-        ("Весь публичный веб · точное совпадение", base_name),
-        ("Весь публичный веб · альтернативное написание", quoted(variants[1]) if len(variants) > 1 else base_name),
-        ("Одноклассники · публичные страницы", f"site:ok.ru {base_name}"),
-        ("ВКонтакте · публичные страницы", f"site:vk.com {base_name}"),
-        ("Telegram · публичные страницы", f"site:t.me {base_name}"),
-        ("Facebook · публичные страницы", f"site:facebook.com {base_name}"),
-        ("Instagram · публичные страницы", f"site:instagram.com {base_name}"),
-        ("LinkedIn · публичные страницы", f"site:linkedin.com {base_name}"),
-        ("TikTok · публичные страницы", f"site:tiktok.com {base_name}"),
-        ("YouTube · публичные страницы", f"site:youtube.com {base_name}"),
-        ("GitHub · публичные страницы", f"site:github.com {base_name}"),
-        ("Публичные документы · точное имя", f"{base_name} filetype:pdf"),
+        ("Весь публичный веб · точное совпадение", primary_query),
+        ("Весь публичный веб · альтернативное написание", alternative_name + location_term),
+        ("Одноклассники · публичные страницы", f"site:ok.ru {primary_query}"),
+        ("ВКонтакте · публичные страницы", f"site:vk.com {primary_query}"),
+        ("Telegram · публичные страницы", f"site:t.me {primary_query}"),
+        ("Facebook · публичные страницы", f"site:facebook.com {primary_query}"),
+        ("Instagram · публичные страницы", f"site:instagram.com {primary_query}"),
+        ("LinkedIn · публичные страницы", f"site:linkedin.com {primary_query}"),
+        ("TikTok · публичные страницы", f"site:tiktok.com {primary_query}"),
+        ("YouTube · публичные страницы", f"site:youtube.com {primary_query}"),
+        ("GitHub · публичные страницы", f"site:github.com {primary_query}"),
+        ("Публичные документы · точное имя", f"{primary_query} filetype:pdf"),
     ]
     for variant in variants[1:]:
-        queries.append(("Одноклассники · альтернативное написание", f"site:ok.ru {quoted(variant)}"))
+        queries.append(("Одноклассники · альтернативное написание", f"site:ok.ru {quoted(variant)}{location_term}"))
     for variant in variants[2:4]:
-        queries.append(("Дополнительное написание · публичный веб", quoted(variant)))
+        queries.append(("Дополнительное написание · публичный веб", quoted(variant) + location_term))
 
     services, results, seen = [], [], set()
     service_results = {}
