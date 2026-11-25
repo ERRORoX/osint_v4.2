@@ -15,9 +15,13 @@
     "tool_class": "ToolSpiderFoot"
   },
   "dependencies": {
-    "python": ["SpiderFoot requirements (isolated environment)"],
+    "python": [
+      "SpiderFoot dependencies from the main project requirements.txt"
+    ],
     "system": [],
-    "optional": ["API keys for selected third-party data providers"]
+    "optional": [
+      "API keys for selected third-party data providers"
+    ]
   },
   "capabilities": [
     "domain-osint",
@@ -35,8 +39,9 @@
     "spiderfoot/"
   ],
   "notes": [
-    "Сканирования выполняются из OSINT Panel через CLI SpiderFoot; отдельный SpiderFoot web server не запускается.",
-    "Первый запуск требует однократной установки зависимостей в spiderfoot/.venv.",
+    "SpiderFoot выполняется внутри основного процесса OSINT Panel через встроенный backend adapter; отдельный SpiderFoot web server и отдельное Python-окружение не требуются.",
+    "Все Python-зависимости SpiderFoot устанавливаются из корневого requirements.txt в то же окружение, что и остальные инструменты панели.",
+    "Сканирование, история, выбор модулей и экспорт JSON/CSV доступны на канонической странице /modules/spiderfoot/.",
     "Профиль passive выбран по умолчанию; запускайте сканирование только для целей, которые вы вправе проверять."
   ]
 }
