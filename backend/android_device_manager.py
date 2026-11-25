@@ -915,7 +915,7 @@ def _adb_export_contacts_vcf(serial):
         for index, field_match in enumerate(starts):
             key = field_match.group(1)
             value_start = field_match.end()
-            value_end = starts[index + 1].start() - 1 if index + 1 < len(starts) else len(row_text)
+            value_end = starts[index + 1].start() if index + 1 < len(starts) else len(row_text)
             fields[key] = row_text[value_start:value_end].strip()
         contact_id = fields.get("contact_id", "")
         mimetype = fields.get("mimetype", "")
