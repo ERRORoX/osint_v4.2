@@ -13,7 +13,7 @@ from pathlib import Path
 from flask import jsonify, request
 
 from db.database import get_db
-from db.people_store import create_person, update_person
+from db.people_store import create_person, update_person, delete_person
 from db.graph_store import list_investigations
 
 logger = logging.getLogger(__name__)
@@ -481,6 +481,54 @@ def _import_vcf(serial, raw, source_device=None):
     contacts = _parse_vcf(raw)
     imported = updated = metadata_contacts = 0
     skipped = []
+    empty_contacts_removed = 0
+
+    # Remove only legacy Android-import placeholders that contain absolutely
+    # no profile data. Keep named contacts and every record with any user data.
+    with get_db() as conn:
+        empty_rows = conn.execute(
+            """SELECT p.id
+               FROM people p
+               WHERE p.investigation_id IS ?
+                 AND p.full_name LIKE 'Без имени (контакт %'
+                 AND COALESCE(TRIM(p.phone), '') = ''
+                 AND COALESCE(TRIM(p.email), '') = ''
+                 AND COALESCE(TRIM(p.notes), '') = ''
+                 AND COALESCE(TRIM(p.operator), '') = ''
+                 AND COALESCE(TRIM(p.address), '') = ''
+                 AND COALESCE(TRIM(p.country), '') = ''
+                 AND COALESCE(TRIM(p.city), '') = ''
+                 AND COALESCE(TRIM(p.region), '') = ''
+                 AND COALESCE(TRIM(p.legacy_max), '') = ''
+                 AND COALESCE(TRIM(p.bank), '') = ''
+                 AND COALESCE(p.age, 0) = 0
+                 AND COALESCE(p.is_favorite, 0) = 0
+                 AND COALESCE(TRIM(p.avatar), '') = ''
+                 AND EXISTS (
+                     SELECT 1 FROM person_sources src
+                     WHERE src.person_id=p.id AND src.source_type='adb'
+                 )
+                 AND NOT EXISTS (
+                     SELECT 1 FROM person_sources src
+                     WHERE src.person_id=p.id AND src.source_type<>'adb'
+                 )
+                 AND NOT EXISTS (SELECT 1 FROM person_identifiers i WHERE i.person_id=p.id)
+                 AND NOT EXISTS (SELECT 1 FROM person_extra_phones ep WHERE ep.person_id=p.id)
+                 AND NOT EXISTS (SELECT 1 FROM person_records rec WHERE rec.person_id=p.id)
+                 AND NOT EXISTS (SELECT 1 FROM person_media med WHERE med.person_id=p.id)
+                 AND NOT EXISTS (SELECT 1 FROM person_social_profiles sp WHERE sp.person_id=p.id)
+                 AND NOT EXISTS (SELECT 1 FROM person_aliases al WHERE al.person_id=p.id)
+                 AND NOT EXISTS (SELECT 1 FROM person_reminders rem WHERE rem.person_id=p.id)
+                 AND NOT EXISTS (SELECT 1 FROM person_import_history h WHERE h.person_id=p.id)
+                 AND NOT EXISTS (
+                     SELECT 1 FROM person_relationships rel
+                     WHERE rel.person_id=p.id OR rel.related_person_id=p.id
+                 )
+               ORDER BY p.id"""
+        , (active_id,)).fetchall()
+    for empty_row in empty_rows:
+        if delete_person(empty_row["id"], active_id):
+            empty_contacts_removed += 1
 
     for contact_index, item in enumerate(contacts, start=1):
         try:
@@ -523,6 +571,15 @@ def _import_vcf(serial, raw, source_device=None):
                 details.append("Сайты: " + " | ".join(item["websites"]))
             if _clean_note_text(item.get("notes")):
                 details.append("Заметки телефона: " + _clean_note_text(item["notes"]))
+
+            # A contact with no name, phone, email or other meaningful fields
+            # is an empty address-book row and must never become a PeopleDB person.
+            if not any((raw_name, phones, emails, details)):
+                skipped.append({
+                    "contact": f"Контакт {contact_index}",
+                    "reason": "Пустой контакт: нет имени, телефона, email и дополнительных данных.",
+                })
+                continue
 
             numbering = _phone_metadata(phone)
             metadata_note = _clean_note_text("\n".join(details))
@@ -696,9 +753,10 @@ def _import_vcf(serial, raw, source_device=None):
         "updated": updated,
         "skipped": len(skipped),
         "metadata_contacts": metadata_contacts,
+        "empty_contacts_removed": empty_contacts_removed,
         "field_counts": field_counts,
         "skipped_contacts": skipped[:100],
-        "summary": f"Добавлено: {imported}, обновлено: {updated}, пропущено: {len(skipped)}, с дополнительными данными: {metadata_contacts}",
+        "summary": f"Добавлено: {imported}, обновлено: {updated}, пропущено: {len(skipped)}, пустых контактов удалено: {empty_contacts_removed}, с дополнительными данными: {metadata_contacts}",
     }
 
 
