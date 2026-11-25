@@ -305,11 +305,16 @@ def _unescape_vcard(value):
 
 
 def _parse_vcf(raw):
+    """Parse standard VCF fields used by Android Contacts Provider."""
     cards = re.findall(r"BEGIN:VCARD[\s\S]*?END:VCARD", raw, flags=re.I)
     parsed = []
     for card in cards:
         card = re.sub(r"\r?\n[ \t]", "", card)
-        item = {"phones": [], "emails": [], "name": "", "notes": ""}
+        item = {
+            "phones": [], "emails": [], "name": "", "notes": "",
+            "organization": "", "title": "", "addresses": [],
+            "birthday": "", "websites": [], "nickname": "",
+        }
         for line in card.splitlines():
             if ":" not in line:
                 continue
@@ -324,19 +329,56 @@ def _parse_vcf(raw):
                 item["phones"].append(value)
             elif key == "EMAIL" and value:
                 item["emails"].append(value)
-            elif key in ("NOTE", "ORG") and value:
-                item["notes"] = (item["notes"] + " " + value).strip()
+            elif key == "ORG" and value:
+                item["organization"] = value.replace(";", " / ")
+            elif key == "TITLE" and value:
+                item["title"] = value
+            elif key == "ADR" and value:
+                address = ", ".join(part for part in value.split(";") if part)
+                if address:
+                    item["addresses"].append(address)
+            elif key == "BDAY" and value:
+                item["birthday"] = value
+            elif key == "URL" and value:
+                item["websites"].append(value)
+            elif key == "NICKNAME" and value:
+                item["nickname"] = value
+            elif key == "NOTE" and value:
+                item["notes"] = (item["notes"] + "\n" + value).strip()
         item["phones"] = list(dict.fromkeys(item["phones"]))
         item["emails"] = list(dict.fromkeys(item["emails"]))
-        if item["name"] or item["phones"] or item["emails"]:
+        item["addresses"] = list(dict.fromkeys(item["addresses"]))
+        item["websites"] = list(dict.fromkeys(item["websites"]))
+        if item["name"] or item["phones"] or item["emails"] or item["notes"]:
             parsed.append(item)
     return parsed
 
 
+def _phone_metadata(phone):
+    """Return best-effort numbering metadata; carrier is explicitly an estimate."""
+    try:
+        import phonenumbers
+        from phonenumbers import carrier, geocoder
+
+        parsed = phonenumbers.parse(phone, None)
+        if not phonenumbers.is_possible_number(parsed):
+            return {}
+        region = phonenumbers.region_code_for_number(parsed) or ""
+        country = geocoder.description_for_number(parsed, "ru") or region
+        operator = carrier.name_for_number(parsed, "ru") or ""
+        result = {}
+        if country:
+            result["country"] = country
+        if operator:
+            result["operator"] = operator
+        return result
+    except Exception:
+        return {}
+
 def _import_vcf(serial, raw):
     active_id = list_investigations().get("active_id")
     contacts = _parse_vcf(raw)
-    imported = updated = 0
+    imported = updated = metadata_contacts = 0
     skipped = []
 
     for contact_index, item in enumerate(contacts, start=1):
@@ -359,24 +401,47 @@ def _import_vcf(serial, raw):
                     "reason": "Номер не содержит цифр; невозможно безопасно проверить дубликат.",
                 })
                 continue
-            raw_name = re.sub(r"\s+", " ", str(item.get("name") or "")).strip()
 
-            # Preserve a short display name as context, but always meet People DB validation.
+            raw_name = re.sub(r"\s+", " ", str(item.get("name") or "")).strip()
             if len(raw_name) >= 2:
                 name = raw_name
             elif raw_name:
                 name = f"Контакт «{raw_name}» ({phone})"
             else:
-                # Prefer the normalized phone as a useful, stable fallback name.
                 name = normalized or phone
             if len(name.strip()) < 2:
                 name = f"Без имени (контакт {contact_index})"
             name = name[:180]
 
-            # Auto-Merge: search by normalized phone in identifiers first, then legacy phone field.
+            details = []
+            if item.get("organization"):
+                details.append("Организация: " + item["organization"])
+            if item.get("title"):
+                details.append("Должность: " + item["title"])
+            if item.get("nickname"):
+                details.append("Псевдоним: " + item["nickname"])
+            if item.get("addresses"):
+                details.append("Адреса: " + " | ".join(item["addresses"]))
+            if item.get("birthday"):
+                details.append("День рождения: " + item["birthday"])
+            if item.get("websites"):
+                details.append("Сайты: " + " | ".join(item["websites"]))
+            if item.get("notes"):
+                details.append("Заметки телефона: " + item["notes"])
+
+            numbering = _phone_metadata(phone)
+            if numbering.get("country"):
+                details.append("Страна номера (по телефонному коду): " + numbering["country"])
+            if numbering.get("operator"):
+                details.append("Предполагаемый оператор (по номерному диапазону; не подтверждён текущим оператором): " + numbering["operator"])
+
+            metadata_note = "\n".join(details).strip()
+            if metadata_note:
+                metadata_contacts += 1
+
             with get_db() as conn:
                 row = conn.execute(
-                    """SELECT p.id, p.full_name, p.phone, p.email
+                    """SELECT p.id, p.full_name, p.phone, p.email, p.notes
                        FROM people p
                        LEFT JOIN person_identifiers i ON i.person_id=p.id
                        WHERE p.investigation_id IS ?
@@ -399,10 +464,11 @@ def _import_vcf(serial, raw):
                     changes["phone"] = phone
                 if not row["email"] and emails:
                     changes["email"] = emails[0]
-                # Do not overwrite a meaningful existing name; replace only an empty/placeholder name.
-                existing_name = str(row["full_name"] or "").strip()
-                if len(existing_name) < 2:
+                if len(str(row["full_name"] or "").strip()) < 2:
                     changes["full_name"] = name
+                existing_notes = str(row["notes"] or "").strip()
+                if metadata_note and metadata_note not in existing_notes:
+                    changes["notes"] = (existing_notes + "\n" + metadata_note).strip()
                 if changes:
                     update_person(person_id, changes, active_id)
                 updated += 1
@@ -411,7 +477,7 @@ def _import_vcf(serial, raw):
                     "full_name": name,
                     "phone": phone,
                     "email": emails[0] if emails else "",
-                    "notes": item.get("notes", ""),
+                    "notes": metadata_note,
                     "identifiers": (
                         [{"kind": "phone", "value": value} for value in phones]
                         + [{"kind": "email", "value": value} for value in emails]
@@ -421,7 +487,6 @@ def _import_vcf(serial, raw):
                 }, active_id)
                 imported += 1
 
-            # Attach all additional numbers and email addresses to the matched/created person.
             with get_db() as conn:
                 for extra in phones:
                     value = re.sub(r"[^0-9+]", "", extra)
@@ -457,9 +522,11 @@ def _import_vcf(serial, raw):
         "imported": imported,
         "updated": updated,
         "skipped": len(skipped),
+        "metadata_contacts": metadata_contacts,
         "skipped_contacts": skipped[:100],
-        "summary": f"Добавлено: {imported}, обновлено: {updated}, пропущено: {len(skipped)}",
+        "summary": f"Добавлено: {imported}, обновлено: {updated}, пропущено: {len(skipped)}, с дополнительными данными: {metadata_contacts}",
     }
+
 
 def _sync_one_unlocked(serial):
     adb = _adb()
@@ -564,8 +631,10 @@ def register_android_device_routes(app):
             logger.exception("ADB device discovery failed for %r", device_id)
             return jsonify({"success": False, "error": "Не удалось получить список ADB-устройств: " + str(exc)}), 500
 
-        # Try the modern Contacts Provider URI first, then Android's legacy phone URI.
+        # Read all Contacts Provider data rows, not only phone rows.
         queries = [
+            ("content://com.android.contacts/data",
+             "contact_id:display_name:mimetype:data1:data2:data3:data4:data5:data6"),
             ("content://com.android.contacts/data/phones",
              "display_name:data1:contact_id"),
             ("content://contacts/phones/",
@@ -583,10 +652,10 @@ def register_android_device_routes(app):
                 try:
                     result = subprocess.run(
                         command, capture_output=True, text=True,
-                        timeout=30, check=False,
+                        timeout=45, check=False,
                     )
                 except subprocess.TimeoutExpired as exc:
-                    detail = "Превышено время ожидания команды ADB (30 секунд)."
+                    detail = "Превышено время ожидания команды ADB (45 секунд)."
                     if exc.stderr:
                         detail += " STDERR: " + str(exc.stderr)
                     adb_errors.append(uri + ": " + detail)
@@ -631,22 +700,64 @@ def register_android_device_routes(app):
                 rows.append(fields)
             return rows
 
+        def vcard_escape(value):
+            return (str(value or "").replace("\\", "\\\\")
+                    .replace(";", "\\;").replace(",", "\\,")
+                    .replace("\r", " ").replace("\n", " "))
+
         rows = parse_content_rows(adb_output)
-        cards = []
-        for row in rows:
-            name = (row.get("display_name") or "").strip()
-            phone = (row.get("data1") or row.get("number") or "").strip()
-            if not phone:
+        grouped = {}
+        for row_index, row in enumerate(rows, start=1):
+            contact_id = (row.get("contact_id") or row.get("_id") or "").strip()
+            key = contact_id or f"row-{row_index}"
+            card = grouped.setdefault(key, {
+                "name": (row.get("display_name") or "").strip(),
+                "phones": [], "emails": [], "lines": [],
+            })
+            mimetype = (row.get("mimetype") or "").lower()
+            value = (row.get("data1") or row.get("number") or "").strip()
+            if not value:
                 continue
-            def vcard_escape(value):
-                return (str(value or "").replace("\\", "\\\\")
-                        .replace(";", "\\;").replace(",", "\\,")
-                        .replace("\r", " ").replace("\n", " "))
-            cards.extend([
-                "BEGIN:VCARD", "VERSION:3.0",
-                "FN:" + vcard_escape(name or phone),
-                "TEL:" + vcard_escape(phone), "END:VCARD",
-            ])
+            if "phone" in mimetype or (not mimetype and ("data1" in row or "number" in row)):
+                if value not in card["phones"]:
+                    card["phones"].append(value)
+            elif "email" in mimetype:
+                if value not in card["emails"]:
+                    card["emails"].append(value)
+            elif "organization" in mimetype:
+                card["lines"].append("ORG:" + vcard_escape(value))
+                if row.get("data4"):
+                    card["lines"].append("TITLE:" + vcard_escape(row["data4"]))
+                if row.get("data5"):
+                    card["lines"].append("NOTE:" + vcard_escape("Отдел: " + row["data5"]))
+            elif "postal-address" in mimetype:
+                card["lines"].append("ADR:;;" + vcard_escape(value) + ";;;;")
+            elif "event" in mimetype:
+                if row.get("data2") == "3":
+                    card["lines"].append("BDAY:" + vcard_escape(value))
+                else:
+                    card["lines"].append("NOTE:" + vcard_escape("Событие: " + value))
+            elif "note" in mimetype:
+                card["lines"].append("NOTE:" + vcard_escape(value))
+            elif "website" in mimetype:
+                card["lines"].append("URL:" + vcard_escape(value))
+            elif "nickname" in mimetype:
+                card["lines"].append("NICKNAME:" + vcard_escape(value))
+            elif "im" in mimetype:
+                card["lines"].append("NOTE:" + vcard_escape("Мессенджер/IM: " + value))
+            elif "relation" in mimetype:
+                card["lines"].append("NOTE:" + vcard_escape("Связь: " + value))
+
+        cards = []
+        for card in grouped.values():
+            if not card["phones"] and not card["emails"] and not card["lines"]:
+                continue
+            cards.extend(["BEGIN:VCARD", "VERSION:3.0",
+                          "FN:" + vcard_escape(card["name"] or (card["phones"][0] if card["phones"] else "Контакт"))])
+            cards.extend("TEL:" + vcard_escape(value) for value in card["phones"])
+            cards.extend("EMAIL:" + vcard_escape(value) for value in card["emails"])
+            cards.extend(card["lines"])
+            cards.append("END:VCARD")
         raw = "\r\n".join(cards)
 
         if not raw:
