@@ -1786,13 +1786,13 @@ def api_people_by_phone():
     active_id = list_investigations().get("active_id")
     if not active_id:
         return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
-    digits = re.sub(r"\\D", "", str(request.args.get("phone") or ""))
+    digits = re.sub(r"\D", "", str(request.args.get("phone") or ""))
     if not 7 <= len(digits) <= 15:
         return jsonify({"error": "Введите номер длиной от 7 до 15 цифр."}), 400
 
     def compact(column):
         expression = f"COALESCE({column}, '')"
-        for character in ("+", " ", "-", "(", ")", ".", "/", "\\t"):
+        for character in ("+", " ", "-", "(", ")", ".", "/"):
             expression = f"REPLACE({expression}, '{character}', '')"
         return expression
 
