@@ -813,14 +813,14 @@ def register_android_device_routes(app):
                 "phones": [], "emails": [], "lines": [],
             })
             mimetype = (row.get("mimetype") or "").lower()
-            value = (row.get("data1") or row.get("number") or "").strip()
+            value = _clean_contact_text(row.get("data1") or row.get("number") or "")
             if not value:
                 continue
             if "phone" in mimetype or (not mimetype and ("data1" in row or "number" in row)):
-                if value not in card["phones"]:
+                if not any(re.sub(r"[^0-9]", "", old) == re.sub(r"[^0-9]", "", value) for old in card["phones"]):
                     card["phones"].append(value)
             elif "email" in mimetype:
-                if value not in card["emails"]:
+                if value.casefold() not in {old.casefold() for old in card["emails"]}:
                     card["emails"].append(value)
             elif "organization" in mimetype:
                 card["lines"].append("ORG:" + vcard_escape(value))
@@ -842,12 +842,22 @@ def register_android_device_routes(app):
             elif "nickname" in mimetype:
                 card["lines"].append("NICKNAME:" + vcard_escape(value))
             elif "im" in mimetype:
-                card["lines"].append("NOTE:" + vcard_escape("Мессенджер/IM: " + value))
+                line = "NOTE:" + vcard_escape("Мессенджер/IM: " + value)
+                if line.casefold() not in {old.casefold() for old in card["lines"]}:
+                    card["lines"].append(line)
             elif "relation" in mimetype:
-                card["lines"].append("NOTE:" + vcard_escape("Связь: " + value))
+                line = "NOTE:" + vcard_escape("Связь: " + value)
+                if line.casefold() not in {old.casefold() for old in card["lines"]}:
+                    card["lines"].append(line)
 
         cards = []
         for card in grouped.values():
+            card["phones"] = _unique_contact_values(card["phones"], phone=True)
+            card["emails"] = _unique_contact_values(card["emails"])
+            card["lines"] = list(dict.fromkeys(
+                line for line in card["lines"]
+                if _clean_contact_text(line.split(":", 1)[-1]) and line.casefold() not in {"note:null", "nickname:null"}
+            ))
             if not card["phones"] and not card["emails"] and not card["lines"]:
                 continue
             cards.extend(["BEGIN:VCARD", "VERSION:3.0",
