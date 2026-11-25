@@ -65,6 +65,7 @@ from module_runtime import get_runtime_module_issues
 from update_manager import check_update, install_update, UpdateError
 from tool_manager import inspect_tools, install_missing_tools
 from spiderfoot_manager import (get_spiderfoot_catalog, create_spiderfoot_scan, list_spiderfoot_scans, get_spiderfoot_scan, stop_spiderfoot_scan, export_spiderfoot_scan)
+from spiderfoot_graph import build_spiderfoot_graph_payload
 from android_device_manager import register_android_device_routes
 
 
@@ -4402,6 +4403,60 @@ def api_spiderfoot_scan_detail(scan_id):
     if not scan:
         return jsonify({"success": False, "error": "Сканирование не найдено."}), 404
     return jsonify({"success": True, "scan": scan})
+
+
+@app.route("/api/spiderfoot/scans/<scan_id>/graph-import", methods=["POST"])
+def api_spiderfoot_scan_graph_import(scan_id):
+    """Import a completed SpiderFoot scan into the active relationship graph."""
+    if not _spiderfoot_local_request():
+        return jsonify({"success": False, "error": "SpiderFoot доступен только с локального компьютера."}), 403
+    try:
+        first = get_spiderfoot_scan(scan_id, offset=0, limit=500)
+        if not first:
+            return jsonify({"success": False, "error": "Сканирование не найдено."}), 404
+        if first.get("status") != "completed":
+            return jsonify({"success": False, "error": "В граф можно импортировать только успешно завершённое сканирование."}), 409
+
+        events = list(first.get("events") or [])
+        total = int(first.get("event_count") or len(events))
+        offset = len(events)
+        while offset < total:
+            page = get_spiderfoot_scan(scan_id, offset=offset, limit=500)
+            if not page:
+                break
+            batch = page.get("events") or []
+            if not batch:
+                break
+            events.extend(batch)
+            offset += len(batch)
+
+        payload = build_spiderfoot_graph_payload(
+            target=first.get("target", ""),
+            events=events,
+            scan_id=scan_id,
+            observed_at=first.get("finished_at") or first.get("created_at") or "",
+        )
+        if not payload["nodes"]:
+            return jsonify({
+                "success": True, "imported": False, "nodes_added": 0, "edges_added": 0,
+                "message": "В результатах нет поддерживаемых типов сущностей для графа.",
+            })
+
+        before = get_graph_data()
+        saved = merge_graph_data(payload)
+        nodes_added = max(0, len(saved.get("nodes", [])) - len(before.get("nodes", [])))
+        edges_added = max(0, len(saved.get("edges", [])) - len(before.get("edges", [])))
+        return jsonify({
+            "success": True, "imported": True,
+            "nodes_processed": len(payload["nodes"]), "edges_processed": len(payload["edges"]),
+            "nodes_added": nodes_added, "edges_added": edges_added,
+            "nodes_merged": max(0, len(payload["nodes"]) - nodes_added),
+            "edges_merged": max(0, len(payload["edges"]) - edges_added),
+            "investigation_id": saved.get("investigation_id"),
+            "message": "Результаты SpiderFoot добавлены в активное расследование.",
+        })
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
 
 
 @app.route("/api/spiderfoot/scans/<scan_id>/stop", methods=["POST"])
