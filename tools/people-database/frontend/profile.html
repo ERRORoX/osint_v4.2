@@ -598,13 +598,12 @@ function render(p){
  const infoHead=el("div","pd-panel-head");infoHead.append(el("h2","","Основная информация"));
  const editToolbar=el("div","pd-edit-toolbar");
  const editProfile=el("button","pd-action-btn","Режим редактирования");
- const editFullName=el("button","pd-action-btn","Изменить ФИО и профиль");editFullName.type="button";editFullName.addEventListener("click",()=>editPerson(p));
  const saveProfile=el("button","pd-action-btn primary pd-edit-only","Сохранить изменения");
  const cancelProfile=el("button","pd-action-btn pd-edit-only","Отмена");
  [editProfile,saveProfile,cancelProfile].forEach(b=>b.type="button");
  editProfile.addEventListener("click",()=>{root.classList.add("pd-editing");editProfile.hidden=true;});
  cancelProfile.addEventListener("click",()=>reloadProfile());
- editToolbar.append(editProfile,editFullName,saveProfile,cancelProfile);infoHead.append(editToolbar);info.append(infoHead);
+ editToolbar.append(editProfile,saveProfile,cancelProfile);infoHead.append(editToolbar);info.append(infoHead);
  const grid=el("div","pd-info-table");
  const rawRecords=(p.records||[]).map(x=>String(x.text||x.raw_text||"")).join("\n");
  const extractedOperator=rawRecords.match(/оператор\s*[:：]\s*([^\n,;]+)/i);
@@ -634,7 +633,7 @@ function render(p){
  };
 const formatBirthDate=value=>{const match=String(value||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);return match?match[3]+"."+match[2]+"."+match[1]:String(value||"")};
 const infoColumns=[
-  [["Дата рождения","birth_date",p.birth_date],["Возраст","age",(calculateAge(p.birth_date)??(Number.isFinite(Number(p.age))?Number(p.age):null))===null?"":(calculateAge(p.birth_date)??Number(p.age))+" лет"],["Телефон","phone",p.phone],["Email","email",p.email],["Оператор","operator",p.operator||(extractedOperator&&extractedOperator[1].trim())||guessOperator(p.phone,p.country)||"Не определен"]],
+  [["ФИО","full_name",p.full_name],["Дата рождения","birth_date",p.birth_date],["Возраст","age",(calculateAge(p.birth_date)??(Number.isFinite(Number(p.age))?Number(p.age):null))===null?"":(calculateAge(p.birth_date)??Number(p.age))+" лет"],["Телефон","phone",p.phone],["Email","email",p.email],["Оператор","operator",p.operator||(extractedOperator&&extractedOperator[1].trim())||guessOperator(p.phone,p.country)||"Не определен"]],
   [["Регион","region",p.region],["Страна","country",p.country||(extractedCountry&&extractedCountry[1].trim())],["Город","city",p.city],["Адрес","address",p.address],["Банк","bank",p.bank],["Дополнительная информация","notes",cleanProfileNotes(p.notes||p.legacy_max)]]
  ];
  const infoEditors={};
@@ -654,7 +653,7 @@ const infoColumns=[
   const isPhoneField=k==="Телефон";
   const isEmpty=isPhoneField?!uniquePhones.length:(v===null||v===undefined||v==="");
   const row=el("div","pd-info-row"+(isEmpty?" pd-info-empty":""));
-  const infoIcons={"Дата рождения":"calendar","Возраст":"cake","Телефон":"phone","Email":"mail","Оператор":"radio","Регион":"pin","Страна":"flag","Город":"building","Адрес":"home","Банк":"landmark","Дополнительная информация":"info"};
+  const infoIcons={"ФИО":"user-round","Дата рождения":"calendar","Возраст":"cake","Телефон":"phone","Email":"mail","Оператор":"radio","Регион":"pin","Страна":"flag","Город":"building","Адрес":"home","Банк":"landmark","Дополнительная информация":"info"};
   const label=el("span","pd-info-label");
   if(k==="Страна")label.append(el("span","pd-country-globe","🌐"),document.createTextNode("Страна"));
   else label.append(makeInfoIcon(infoIcons[k]||"info"),document.createTextNode(k));
@@ -999,53 +998,6 @@ async function api(url,options={}){const r=await fetch(url,{...options,headers:{
 
 function confirmDelete(title,message,actionLabel="Удалить"){return new Promise(resolve=>{const overlay=document.createElement("div");overlay.className="pd-confirm-overlay";overlay.setAttribute("role","presentation");const dialog=document.createElement("section");dialog.className="pd-confirm-dialog";dialog.setAttribute("role","alertdialog");dialog.setAttribute("aria-modal","true");const heading=document.createElement("h3");heading.textContent=title;const copy=document.createElement("p");copy.textContent=message;const actions=document.createElement("div");actions.className="pd-confirm-actions";const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Отмена";const accept=document.createElement("button");accept.type="button";accept.className="pd-confirm-danger";accept.textContent=actionLabel;actions.append(cancel,accept);dialog.append(heading,copy,actions);overlay.append(dialog);document.body.append(overlay);let closed=false;const finish=value=>{if(closed)return;closed=true;document.removeEventListener("keydown",onKey);overlay.remove();resolve(value)};const onKey=e=>{if(e.key==="Escape")finish(false);if(e.key==="Enter"&&document.activeElement===accept)finish(true)};cancel.addEventListener("click",()=>finish(false));accept.addEventListener("click",()=>finish(true));overlay.addEventListener("click",e=>{if(e.target===overlay)finish(false)});document.addEventListener("keydown",onKey);cancel.focus()})}
 async function reloadProfile(){const r=await api("/api/people/"+encodeURIComponent(id));render(r)}
-async function editPerson(p){
- const overlay=document.createElement("div");overlay.className="pd-edit-overlay";overlay.setAttribute("role","presentation");
- const dialog=document.createElement("form");dialog.className="pd-edit-dialog";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-labelledby","pd-edit-title");
- const head=document.createElement("div");head.className="pd-edit-head";
- const title=document.createElement("h2");title.id="pd-edit-title";title.textContent="Редактирование профиля";
- const close=document.createElement("button");close.type="button";close.className="pd-edit-close";close.textContent="×";close.setAttribute("aria-label","Закрыть");
- head.append(title,close);
- const hint=document.createElement("p");hint.className="pd-edit-hint";hint.textContent="Измените нужные поля. Остальные данные профиля сохранятся без изменений.";
- const grid=document.createElement("div");grid.className="pd-edit-grid";
- const fields=[
-  ["full_name","ФИО","text",p.full_name],["birth_date","Дата рождения","date",p.birth_date],
-  ["age","Возраст","number",p.age],["phone","Основной телефон","tel",p.phone],
-  ["email","Email","email",p.email],["operator","Оператор связи","text",p.operator],
-  ["country","Страна","text",p.country],["region","Регион / область","text",p.region],
-  ["city","Город","text",p.city],["address","Адрес","text",p.address],
-  ["bank","Банк","text",p.bank],["legacy_max","Дополнительный идентификатор","text",p.legacy_max]
- ];
- const controls={};
- for(const [key,label,type,value] of fields){
-  const wrap=document.createElement("label");wrap.className="pd-edit-field";wrap.append(document.createElement("span"));
-  wrap.firstChild.textContent=label;
-  const input=document.createElement("input");input.type=type;input.name=key;input.value=value==null?"":String(value);
-  if(key==="age"){input.min="0";input.max="150";input.placeholder="Не указан"}
-  if(key==="full_name")input.required=true;
-  wrap.append(input);grid.append(wrap);controls[key]=input;
- }
- const notesWrap=document.createElement("label");notesWrap.className="pd-edit-field pd-edit-wide";const notesLabel=document.createElement("span");notesLabel.textContent="Заметки и дополнительная информация";
- const notes=document.createElement("textarea");notes.name="notes";notes.rows=4;notes.value=p.notes||"";notes.placeholder="Добавьте важные сведения…";notesWrap.append(notesLabel,notes);grid.append(notesWrap);
- const favoriteWrap=document.createElement("label");favoriteWrap.className="pd-edit-favorite";const favorite=document.createElement("input");favorite.type="checkbox";favorite.checked=!!Number(p.is_favorite);const favoriteText=document.createElement("span");favoriteText.textContent="Добавить в избранное";favoriteWrap.append(favorite,favoriteText);
- const actions=document.createElement("div");actions.className="pd-edit-actions";
- const cancel=document.createElement("button");cancel.type="button";cancel.className="pd-btn";cancel.textContent="Отмена";
- const save=document.createElement("button");save.type="submit";save.className="pd-btn primary";save.textContent="Сохранить изменения";
- actions.append(cancel,save);dialog.append(head,hint,grid,favoriteWrap,actions);overlay.append(dialog);document.body.append(overlay);
- let closed=false;const finish=()=>{if(closed)return;closed=true;document.removeEventListener("keydown",onKey);overlay.remove()};
- const onKey=e=>{if(e.key==="Escape")finish()};document.addEventListener("keydown",onKey);
- close.addEventListener("click",finish);cancel.addEventListener("click",finish);overlay.addEventListener("click",e=>{if(e.target===overlay)finish()});
- dialog.addEventListener("submit",async e=>{
-  e.preventDefault();const data={};for(const [key,input] of Object.entries(controls))data[key]=input.value.trim();
-  data.age=data.age===""?"":Number(data.age);data.notes=notes.value.trim();data.is_favorite=favorite.checked;
-  if(data.age!==""&&(!Number.isInteger(data.age)||data.age<0||data.age>150)){controls.age.focus();showProfileToast("Укажите корректный возраст от 0 до 150 лет.");return}
-  if(data.full_name.length<2){controls.full_name.focus();showProfileToast("Укажите имя не короче двух символов.");return}
-  save.disabled=true;cancel.disabled=true;save.textContent="Сохранение…";
-  try{await api("/api/people/"+encodeURIComponent(p.id),{method:"PATCH",body:JSON.stringify(data)});finish();await reloadProfile();showProfileToast("Профиль обновлён")}
-  catch(error){save.disabled=false;cancel.disabled=false;save.textContent="Сохранить изменения";showProfileToast(error.message||"Не удалось сохранить профиль")}
- });
- controls.full_name.focus();
-}
 function showProfileToast(message){let toast=document.querySelector(".pd-profile-toast");if(!toast){toast=el("div","pd-profile-toast");document.body.append(toast)}toast.textContent=message;toast.classList.add("visible");clearTimeout(toast._timer);toast._timer=setTimeout(()=>toast.classList.remove("visible"),1800)}
 function openImageLightbox(src,alt="Фото профиля",items=null,index=0){
  const overlay=el("div","pd-image-lightbox"),image=el("img"),close=el("button","pd-image-lightbox-close","×"),download=el("a","pd-image-lightbox-download","↓");
