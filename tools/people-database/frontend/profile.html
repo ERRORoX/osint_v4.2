@@ -674,18 +674,19 @@ const sourceEntries=[...webRecords,...evidenceRecords,...(p.sources||[]).filter(
 function confidenceEditor(kind,x){
  const wrap=el("div","pd-confidence-editor"),statusMap={confirmed:["Подтверждено","confirmed"],probable:["Вероятно","probable"],unverified:["Не проверено","unverified"]};
  const current=["confirmed","probable","unverified"].includes(String(x.confidence||"").toLowerCase())?String(x.confidence).toLowerCase():"unverified";
+ const isAdbSource=kind==="source"&&(String(x.source_type||"").toLowerCase()==="adb"||String(x.source_note||"").startsWith("Импорт контактов с Android-устройства "));
  const [label,cls]=statusMap[current];
  const toggle=el("button","pd-confidence-badge pd-confidence-badge-"+cls,label);toggle.type="button";toggle.setAttribute("aria-label","Изменить статус и источник");
  const form=el("div","pd-confidence-form");form.hidden=true;
  const select=el("select","pd-inline-editor pd-confidence-select");
  [["unverified","Не проверено"],["probable","Вероятно"],["confirmed","Подтверждено"]].forEach(([v,t])=>{const o=new Option(t,v);select.add(o);o.style.background="#0a1928";o.style.color="#dceaf5"});
  select.value=current;
- const evidence=el("input","pd-inline-editor");evidence.type="url";evidence.value=x.source_url||"";evidence.placeholder="Ссылка на источник (https://…)";
+ const evidence=el("input","pd-inline-editor");evidence.type="url";evidence.value=x.source_url||"";evidence.placeholder=isAdbSource?"Ссылка на источник (необязательно)":"Ссылка на источник (https://…)";
  const save=el("button","pd-action-btn","Сохранить оценку");save.type="button";
  const cancel=el("button","pd-action-btn","Отмена");cancel.type="button";
  toggle.addEventListener("click",()=>{form.hidden=!form.hidden});
  cancel.addEventListener("click",()=>{select.value=current;evidence.value=x.source_url||"";form.hidden=true});
- save.addEventListener("click",async()=>{if(select.value==="confirmed"&&!evidence.value.trim())return alert("Для статуса «Подтверждено» укажите ссылку на источник.");save.disabled=true;try{await api("/api/people/"+p.id+"/confidence/"+kind+"/"+x.id,{method:"PATCH",body:JSON.stringify({confidence:select.value,source_url:evidence.value.trim()})});await reloadProfile()}catch(e){save.disabled=false;alert("Не удалось сохранить оценку: "+e.message)}});
+ save.addEventListener("click",async()=>{if(select.value==="confirmed"&&!evidence.value.trim()&&!isAdbSource)return alert("Для статуса «Подтверждено» укажите ссылку на источник.");save.disabled=true;try{await api("/api/people/"+p.id+"/confidence/"+kind+"/"+x.id,{method:"PATCH",body:JSON.stringify({confidence:select.value,source_url:evidence.value.trim()})});await reloadProfile()}catch(e){save.disabled=false;alert("Не удалось сохранить оценку: "+e.message)}});
  form.append(select,evidence,save,cancel);wrap.append(toggle,form);return wrap
 }
 const identifierItems=(()=>{const technical=(p.identifiers||[]).filter(x=>{const kind=String(x.kind||"").trim().toLowerCase(),value=String(x.value||"").trim();const nameKind=/alias|nickname|username|name|псевдоним|ник|имя|фио/i.test(kind);const nameValue=/^(доктор|сапаргелди ахмедович к\.?|[А-ЯЁ][а-яё]+(?:\s+[А-ЯЁ][а-яё]+){1,3})$/i.test(value);return !nameKind&&!nameValue});const byKey=new Map();for(const x of technical){const kind=String(x.kind||"").trim().toLowerCase(),raw=String(x.value||"").trim(),isPhone=/phone|телефон|mobile|номер/i.test(kind),digits=raw.replace(/\D/g,""),normalized=isPhone?digits:raw.toLowerCase().replace(/^@/,""),key=(isPhone?"phone:":"other:")+normalized;if(!normalized)continue;const rank={confirmed:3,probable:2,unverified:1},old=byKey.get(key);if(!old||(rank[String(x.confidence||"").toLowerCase()]||0)>(rank[String(old.confidence||"").toLowerCase()]||0)){byKey.set(key,{...x,_displayValue:isPhone?(raw.startsWith("+")?raw:(digits.length>=10&&digits.length<=15?"+"+digits:raw)):raw});}}return [...byKey.values()]})();
