@@ -17,7 +17,7 @@ const TAB_ONLY_TOOL_IDS=["photo-search"];
 const HUB_CARDS=[
  {id:"domain-tools",href:"/domain/",title:"Анализ доменов",desc:"WHOIS, DNS, поддомены и открытая инфраструктура.",category:"recon",icon:"◎"},
  {id:"ip-rdap",href:"/p/ip-rdap/",title:"IP / RDAP",desc:"Пассивная информация о публичном IP: сеть, организация-владелец, страна и даты регистрации.",category:"recon",icon:"⌁"},
- {id:"spiderfoot",href:"/p/spiderfoot/",title:"SpiderFoot",desc:"Автоматизированная OSINT-разведка по доменам, IP, email и другим публичным идентификаторам.",category:"recon",icon:"◉"},
+ {id:"spiderfoot",href:"/modules/spiderfoot/",title:"SpiderFoot",desc:"Автоматизированная OSINT-разведка по доменам, IP, email и другим публичным идентификаторам.",category:"recon",icon:"◉"},
  {id:"username-tools",href:"/username/",title:"Поиск username",desc:"Проверка публичных профилей по имени пользователя.",category:"recon",icon:"＠"},
  {id:"google-osint",href:"/p/google-osint/",title:"Email OSINT",desc:"Публичные сигналы и проверка доступных источников по email.",category:"identity",icon:"✉"},
  {id:"photo-search",href:"/photo/",title:"GeoHunter",desc:"Проверка метаданных EXIF, хешей и доступных сведений об изображении.",category:"media",icon:"▧"},
