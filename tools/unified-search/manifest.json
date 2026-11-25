@@ -5,9 +5,9 @@
   "version": "1.0.0",
   "category": "workspace",
   "description": "Единая точка поиска по username, имени, домену, email и телефону с объединением публичных источников и локальных баз.",
-  "status": "integrated",
-  "enabled": true,
-  "show_in_navigation": true,
+  "status": "disabled",
+  "enabled": false,
+  "show_in_navigation": false,
   "entrypoints": {
     "page_url": "/modules/unified-search/",
     "frontend": "tools/unified-search/frontend/index.html",
@@ -16,7 +16,12 @@
   "dependencies": {
     "python": [],
     "system": [],
-    "optional": ["Sherlock", "Maigret", "Blackbird", "Social Analyzer"]
+    "optional": [
+      "Sherlock",
+      "Maigret",
+      "Blackbird",
+      "Social Analyzer"
+    ]
   },
   "capabilities": [
     "unified-public-source-search",
