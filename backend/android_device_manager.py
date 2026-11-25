@@ -358,7 +358,7 @@ def _phone_metadata(phone):
     """Return best-effort numbering metadata; carrier is explicitly an estimate."""
     try:
         import phonenumbers
-        from phonenumbers import carrier, geocoder
+        from phonenumbers import carrier
 
         parsed = phonenumbers.parse(phone, None)
         if not phonenumbers.is_possible_number(parsed):
@@ -369,7 +369,7 @@ def _phone_metadata(phone):
             "US": "США", "GB": "Великобритания", "KZ": "Казахстан",
             "UZ": "Узбекистан", "KG": "Кыргызстан", "UA": "Украина",
         }
-        country = country_names.get(region) or geocoder.description_for_number(parsed, "ru") or region
+        country = country_names.get(region) or region
         operator = carrier.name_for_number(parsed, "ru") or ""
         result = {}
         if country:
