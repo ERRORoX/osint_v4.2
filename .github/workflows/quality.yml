@@ -55,8 +55,8 @@ jobs:
       - name: Compile Username Search backend modules
         run: python -m py_compile backend/app.py backend/tools/dependency_lock.py tools/sherlock/backend/tool.py tools/maigret/backend/tool.py tools/social-analyzer/backend/tool.py tools/blackbird/backend/tool.py
 
-      - name: Compile database and admin backend modules
-        run: python -m py_compile backend/app.py backend/db/attachment_store.py backend/db/data_center_search.py backend/db/document_indexer.py backend/db/people_store.py backend/db/people_migration.py backend/db/people_import.py backend/db/people_tools.py
+      - name: Compile database, admin and SpiderFoot backend modules
+        run: python -m py_compile backend/app.py backend/spiderfoot_manager.py tools/spiderfoot/backend/tool.py backend/db/attachment_store.py backend/db/data_center_search.py backend/db/document_indexer.py backend/db/people_store.py backend/db/people_migration.py backend/db/people_import.py backend/db/people_tools.py
 
       - name: Check People Database JavaScript syntax
         run: |
@@ -78,6 +78,12 @@ jobs:
       - name: Report legacy frontend regression tests
         continue-on-error: true
         run: python -m unittest discover -s backend/tests -p "test_module_frontends.py" -v
+
+      - name: Test embedded SpiderFoot scan manager
+        run: python -m unittest discover -s backend/tests -p "test_spiderfoot_manager.py" -v
+
+      - name: Check SpiderFoot frontend JavaScript syntax
+        run: node --check tools/spiderfoot/frontend/page.js
 
       - name: Test central tool registry
         run: python -m unittest discover -s backend/tests -p "test_central_registry.py" -v

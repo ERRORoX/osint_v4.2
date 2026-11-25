@@ -2,6 +2,7 @@ import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
@@ -55,14 +56,13 @@ def test_job_file_rejects_path_traversal():
         raise AssertionError("unsafe scan id was accepted")
 
 
-def test_catalog_parses_module_and_event_type_lists(monkeypatch):
-    calls = iter([
+def test_catalog_parses_module_and_event_type_lists():
+    calls = [
         SimpleNamespace(returncode=0, stdout="sfp_dnsresolve          DNS Resolver\n", stderr=""),
         SimpleNamespace(returncode=0, stdout="IP_ADDRESS               IP Address\n", stderr=""),
-    ])
-    monkeypatch.setattr(manager, "_run_cli", lambda args, timeout=90: next(calls))
-    monkeypatch.setattr(manager, "_CATALOG", None)
-    result = manager.get_spiderfoot_catalog(force=True)
+    ]
+    with patch.object(manager, "_run_cli", side_effect=calls), patch.object(manager, "_CATALOG", None):
+        result = manager.get_spiderfoot_catalog(force=True)
     assert result["success"] is True
     assert result["modules"] == [{"id": "sfp_dnsresolve", "description": "DNS Resolver"}]
     assert result["event_types"] == [{"id": "IP_ADDRESS", "description": "IP Address"}]
