@@ -4,7 +4,7 @@
   "name": "SpiderFoot",
   "version": "4.0.0",
   "category": "domain",
-  "description": "Полноценный движок OSINT-разведки SpiderFoot, встроенный в интерфейс OSINT Panel.",
+  "description": "Самостоятельный раздел автоматизированной OSINT-разведки с запуском сканирований, выбором модулей, историей и экспортом результатов.",
   "status": "integrated",
   "enabled": true,
   "show_in_navigation": true,
@@ -37,6 +37,7 @@
     "spiderfoot/"
   ],
   "notes": [
+    "SpiderFoot доступен как отдельный раздел OSINT Panel по адресу /modules/spiderfoot/; встраивание в Phone Lookup, Domain Workspace и Username Workspace отключено.",
     "SpiderFoot выполняется внутри основного процесса OSINT Panel через встроенный backend adapter; отдельный SpiderFoot web server и отдельное Python-окружение не требуются.",
     "Python-зависимости SpiderFoot перечислены в корневом requirements.txt; отдельный список пакетов в manifest не используется.",
     "Сканирование, история, выбор модулей и экспорт JSON/CSV доступны на канонической странице /modules/spiderfoot/.",
