@@ -48,11 +48,11 @@ def _format_command_error(result, limit=2400):
     return message[:half] + "\n… середина сообщения сокращена …\n" + message[-half:]
 
 
-def _run(args, timeout=20, cwd=ROOT):
+def _run(args, timeout=20, cwd=ROOT, env=None):
     try:
         result = subprocess.run(
             args, cwd=str(cwd), capture_output=True, text=True,
-            timeout=timeout, check=False,
+            timeout=timeout, check=False, env=env,
         )
     except subprocess.TimeoutExpired as exc:
         output = exc.stdout or ""
@@ -171,6 +171,93 @@ def _managed_gradle():
         ) from exc
 
 
+def _managed_jdk17():
+    """Find or provision an isolated Temurin JDK 17 without changing system Java."""
+    import hashlib
+    import platform
+    import tarfile
+    import urllib.request
+
+    cache_root = Path.home() / ".cache" / "errorox" / "java"
+    home = cache_root / "jdk-17"
+    java_bin = home / "bin" / "java"
+    if java_bin.is_file():
+        return home
+
+    candidates = [
+        Path("/usr/lib/jvm/java-17-openjdk-amd64"),
+        Path("/usr/lib/jvm/java-17-openjdk"),
+        Path("/usr/lib/jvm/temurin-17-jdk-amd64"),
+        Path("/opt/java/openjdk"),
+    ]
+    for candidate in candidates:
+        executable = candidate / "bin" / "java"
+        if executable.is_file():
+            try:
+                result = subprocess.run([str(executable), "-version"], capture_output=True, text=True, timeout=10)
+                text_version = result.stderr or result.stdout
+                match = re.search(r'version "(\\d+)', text_version)
+                if result.returncode == 0 and match and int(match.group(1)) == 17:
+                    return candidate
+            except Exception:
+                pass
+
+    machine = platform.machine().lower()
+    arch = {"x86_64": "x64", "amd64": "x64", "aarch64": "aarch64", "arm64": "aarch64"}.get(machine)
+    if not arch:
+        raise RuntimeError(f"Не удалось определить архитектуру для установки JDK 17: {machine}")
+    cache_root.mkdir(parents=True, exist_ok=True)
+    archive = cache_root / f"temurin-17-{arch}.tar.gz"
+    api = f"https://api.adoptium.net/v3/assets/latest/17/hotspot?architecture={arch}&heap_size=normal&image_type=jdk&jvm_impl=hotspot&os=linux&page_size=1"
+    try:
+        request = urllib.request.Request(api, headers={"User-Agent": "ERRORoX-OSINT"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            assets = json.loads(response.read().decode("utf-8"))
+        package = assets[0]["binary"]["package"]
+        download_url = package["link"]
+        expected = package["checksum"].lower()
+        if not archive.is_file():
+            request = urllib.request.Request(download_url, headers={"User-Agent": "ERRORoX-OSINT"})
+            with urllib.request.urlopen(request, timeout=90) as response, archive.open("wb") as target:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    target.write(chunk)
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        if not re.fullmatch(r"[0-9a-f]{64}", expected) or digest != expected:
+            archive.unlink(missing_ok=True)
+            raise RuntimeError("SHA-256 архива JDK 17 не совпала с контрольной суммой Adoptium.")
+
+        staging = cache_root / "extracting"
+        if staging.exists():
+            import shutil
+            shutil.rmtree(staging)
+        staging.mkdir(parents=True)
+        with tarfile.open(archive, "r:gz") as bundle:
+            root = staging.resolve()
+            for member in bundle.getmembers():
+                target = (staging / member.name).resolve()
+                if target != root and root not in target.parents:
+                    raise RuntimeError("Архив JDK содержит недопустимый путь.")
+            bundle.extractall(staging)
+        extracted = next((p for p in staging.iterdir() if p.is_dir() and (p / "bin" / "java").is_file()), None)
+        if extracted is None:
+            raise RuntimeError("В архиве Adoptium не найден JDK 17.")
+        if home.exists():
+            import shutil
+            shutil.rmtree(home)
+        extracted.rename(home)
+        import shutil
+        shutil.rmtree(staging, ignore_errors=True)
+        return home
+    except Exception as exc:
+        raise RuntimeError(
+            "Не удалось автоматически подготовить отдельный JDK 17 от Eclipse Adoptium. "
+            f"Проверьте интернет-доступ к api.adoptium.net и GitHub Releases: {exc}"
+        ) from exc
+
+
 def _build_apk():
     if APK.is_file():
         source_files = (
@@ -182,22 +269,14 @@ def _build_apk():
         if source_files and APK.stat().st_mtime >= max(p.stat().st_mtime for p in source_files):
             return APK
 
-    from shutil import which
-    java = which("java")
-    if not java:
-        raise RuntimeError("Не найдена Java. Для Android Gradle Plugin 8.7.3 требуется JDK 17 или новее.")
-    try:
-        java_result = subprocess.run([java, "-version"], capture_output=True, text=True, timeout=10)
-        java_text = (java_result.stderr or java_result.stdout or "").strip()
-        version_match = re.search(r'version "(\\d+)', java_text)
-        if java_result.returncode or not version_match or int(version_match.group(1)) < 17:
-            raise RuntimeError("Требуется JDK 17+. Обнаружено: " + (java_text or "версия не определена"))
-    except Exception as exc:
-        raise RuntimeError("Проверка Java не пройдена: " + str(exc)) from exc
+    jdk_home = _managed_jdk17()
+    build_env = os.environ.copy()
+    build_env["JAVA_HOME"] = str(jdk_home)
+    build_env["PATH"] = str(jdk_home / "bin") + os.pathsep + build_env.get("PATH", "")
 
     gradle = _managed_gradle()
-    version = _run([gradle, "--version"], 30)
-    match = re.search(r"Gradle\s+(\d+\.\d+)", version)
+    version = _run([gradle, "--version"], 45, env=build_env)
+    match = re.search(r"Gradle\\s+(\\d+\\.\\d+)", version)
     if not match or tuple(map(int, match.group(1).split("."))) < (8, 9):
         raise RuntimeError("Для сборки Android-компаньона требуется Gradle 8.9 или новее.")
 
@@ -210,7 +289,7 @@ def _build_apk():
             os.environ["ANDROID_SDK_ROOT"] = sdk
     if not sdk:
         raise RuntimeError("Не найден Android SDK. Требуется Android SDK Platform 35.")
-    _run([gradle, "assembleDebug"], timeout=600, cwd=COMPANION)
+    _run([gradle, "assembleDebug"], timeout=600, cwd=COMPANION, env=build_env)
     if not APK.is_file():
         raise RuntimeError("Gradle завершил сборку, но debug APK не найден.")
     return APK
