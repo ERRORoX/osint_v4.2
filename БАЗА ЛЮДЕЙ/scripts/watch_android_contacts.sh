@@ -1,41 +1,89 @@
 #!/usr/bin/env bash
-# Автоматически обнаруживает Android по ADB, запрашивает экспорт у ERRORoX Contacts
-# и отправляет VCF прямо в локальный API PeopleDB.
+# Обнаруживает все подключённые ADB-устройства, при необходимости устанавливает
+# ERRORoX Contacts, запускает приложение и синхронизирует контакты с PeopleDB.
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ANDROID_DIR="$ROOT/android-companion"
+APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
 PACKAGE="ru.errorox.contacts"
 API="${PEOPLEDB_URL:-http://127.0.0.1:5000/api/import/vcf}"
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/errorox-contacts"
-mkdir -p "$STATE_DIR"
-SEEN="$STATE_DIR/last_device"
+POLL_SECONDS="${POLL_SECONDS:-3}"
+RETRY_SECONDS="${RETRY_SECONDS:-8}"
 
-command -v adb >/dev/null || { echo "Установите android-tools-adb" >&2; exit 1; }
-command -v curl >/dev/null || { echo "Не найден curl" >&2; exit 1; }
+for bin in adb curl gradle; do
+  command -v "$bin" >/dev/null || { echo "Не найдена команда: $bin" >&2; exit 1; }
+done
 
-last=""
-echo "ERRORoX: ожидание Android по USB. Ctrl+C — выход."
+if [[ ! -f "$APK" ]] || find "$ANDROID_DIR" -type f \( -name '*.kt' -o -name '*.xml' -o -name '*.gradle' \) -newer "$APK" -print -quit | grep -q .; then
+  echo "Собираю ERRORoX Contacts..."
+  (cd "$ANDROID_DIR" && gradle --no-daemon assembleDebug)
+fi
+[[ -s "$APK" ]] || { echo "APK не создан: $APK" >&2; exit 1; }
+
+declare -A DEVICE_STATE=()
+declare -A LAST_TRY=()
+
+echo "ERRORoX: ожидание Android-устройств. Можно подключать несколько телефонов."
+echo "APK будет устанавливаться автоматически на каждое новое разрешённое ADB-устройство."
+echo "Ctrl+C — остановка."
+
 while true; do
-  device="$(adb devices | awk 'NR>1 && $2=="device" {print $1; exit}')"
-  if [[ -n "$device" && "$device" != "$last" ]]; then
-    echo "Обнаружено устройство: $device"
-    if adb shell pm path "$PACKAGE" >/dev/null 2>&1; then
-      adb shell am broadcast -n "$PACKAGE/.SyncReceiver" -a ru.errorox.contacts.SYNC >/dev/null
-      sleep 2
-      tmp="$(mktemp --suffix=.vcf)"
-      if adb exec-out run-as "$PACKAGE" cat files/contacts.vcf > "$tmp" 2>/dev/null && [[ -s "$tmp" ]]; then
-        response="$(curl --fail --silent --show-error -F "file=@$tmp;filename=phone-contacts.vcf" "$API")" || { rm -f "$tmp"; echo "Ошибка отправки в PeopleDB" >&2; last="$device"; sleep 3; continue; }
-        echo "Импорт завершён: $response"
-      else
-        echo "Не удалось получить контакты. Откройте ERRORoX Contacts и разрешите доступ к контактам."
-      fi
-      rm -f "$tmp"
-    else
-      echo "На телефоне не установлено приложение ERRORoX Contacts."
+  mapfile -t DEVICES < <(adb devices | awk 'NR>1 && $2=="device" {print $1}')
+
+  # Удаляем из состояния отключённые устройства, чтобы повторное подключение
+  # снова запускало установку/синхронизацию.
+  for serial in "${!DEVICE_STATE[@]}"; do
+    present=false
+    for current in "${DEVICES[@]}"; do
+      [[ "$serial" == "$current" ]] && present=true && break
+    done
+    if [[ "$present" == false ]]; then
+      unset 'DEVICE_STATE[$serial]' 'LAST_TRY[$serial]'
+      echo "Устройство отключено: $serial"
     fi
-    last="$device"
-  elif [[ -z "$device" ]]; then
-    last=""
-  fi
-  sleep 2
+  done
+
+  for serial in "${DEVICES[@]}"; do
+    now=$(date +%s)
+    state="${DEVICE_STATE[$serial]:-new}"
+    last_try="${LAST_TRY[$serial]:-0}"
+    if [[ "$state" == "done" ]] || (( now - last_try < RETRY_SECONDS )); then
+      continue
+    fi
+    LAST_TRY[$serial]="$now"
+
+    if [[ "$state" == "new" ]]; then
+      echo "Новое устройство: $serial"
+      if ! adb -s "$serial" install -r "$APK"; then
+        echo "Не удалось установить приложение на $serial. Проверьте разблокировку телефона и подтверждение USB-отладки."
+        continue
+      fi
+      DEVICE_STATE[$serial]="installed"
+      state="installed"
+    fi
+
+    if [[ "$state" == "installed" ]]; then
+      adb -s "$serial" shell am start -n "$PACKAGE/.MainActivity" >/dev/null 2>&1 || true
+      echo "Приложение запущено на $serial. Если Android спросит разрешение на контакты — нажмите «Разрешить»."
+      DEVICE_STATE[$serial]="waiting_permission"
+    fi
+
+    tmp="$(mktemp --suffix=.vcf)"
+    if adb -s "$serial" shell am broadcast -n "$PACKAGE/.SyncReceiver" -a ru.errorox.contacts.SYNC >/dev/null 2>&1 \
+      && sleep 2 \
+      && adb -s "$serial" exec-out run-as "$PACKAGE" cat files/contacts.vcf > "$tmp" 2>/dev/null \
+      && [[ -s "$tmp" ]]; then
+      if response="$(curl --fail --silent --show-error -F "file=@$tmp;filename=contacts-$serial.vcf" "$API" 2>&1)"; then
+        echo "[$serial] Синхронизация завершена: $response"
+        DEVICE_STATE[$serial]="done"
+      else
+        echo "[$serial] PeopleDB недоступна или отклонила импорт: $response"
+      fi
+    else
+      echo "[$serial] Ожидаю разрешение на чтение контактов или готовность приложения. Повторю автоматически."
+    fi
+    rm -f "$tmp"
+  done
+  sleep "$POLL_SECONDS"
 done
