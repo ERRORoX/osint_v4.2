@@ -437,7 +437,7 @@ def _phone_metadata(phone):
     except Exception:
         return {}
 
-def _import_vcf(serial, raw):
+def _import_vcf(serial, raw, source_device=None):
     active_id = list_investigations().get("active_id")
     contacts = _parse_vcf(raw)
     imported = updated = metadata_contacts = 0
@@ -565,7 +565,19 @@ def _import_vcf(serial, raw):
             with get_db() as conn:
                 # Preserve ADB provenance only for direct device imports, not VCF uploads.
                 if "прямой ADB" in str(serial):
-                    adb_source_note = "Импорт контактов с Android-устройства " + str(serial)
+                    source_device = source_device or {}
+                    device_name = " ".join(
+                        str(source_device.get(key) or "").strip()
+                        for key in ("manufacturer", "model")
+                        if str(source_device.get(key) or "").strip()
+                    ) or "Android"
+                    adb_source_note = (
+                        "Импорт контактов с Android-устройства: "
+                        + device_name
+                        + " (ADB ID: "
+                        + str(source_device.get("serial") or str(serial).replace(" (прямой ADB)", "").strip())
+                        + ")"
+                    )
                     conn.execute(
                         """INSERT INTO person_sources
                            (person_id, investigation_id, source_type, source_url, source_note, confidence, observed_at)
@@ -1019,7 +1031,7 @@ def register_android_device_routes(app):
 
         # Keep database import isolated so its traceback is distinguishable from ADB failures.
         try:
-            imported = _import_vcf(device_id + " (прямой ADB)", raw)
+            imported = _import_vcf(device_id + " (прямой ADB)", raw, source_device=device)
             with _LOCK:
                 _LAST_SYNC[device_id] = time.strftime("%Y-%m-%d %H:%M:%S")
                 _LAST_ERROR.pop(device_id, None)
