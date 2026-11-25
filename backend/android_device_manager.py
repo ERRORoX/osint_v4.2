@@ -28,6 +28,7 @@ _WATCH_THREAD = None
 _LAST_SYNC = {}
 _LAST_ERROR = {}
 _IMPORTED = {}
+_DEVICE_SYNC_LOCK = threading.Lock()
 
 
 def _local_only():
@@ -212,7 +213,7 @@ def _import_vcf(serial, raw):
     return {"total": len(contacts), "imported": imported, "updated": updated, "skipped_without_phone": skipped}
 
 
-def _sync_one(serial):
+def _sync_one_unlocked(serial):
     adb = _adb()
     apk = _build_apk()
     _run([adb, "-s", serial, "install", "-r", str(apk)], timeout=90)
@@ -241,6 +242,11 @@ def _sync_one(serial):
         _LAST_ERROR.pop(serial, None)
         _IMPORTED[serial] = result["imported"] + result["updated"]
     return result
+
+
+def _sync_one(serial):
+    with _DEVICE_SYNC_LOCK:
+        return _sync_one_unlocked(serial)
 
 
 def _watch_loop():
