@@ -17,6 +17,7 @@ const TAB_ONLY_TOOL_IDS=["photo-search"];
 const HUB_CARDS=[
  {id:"domain-tools",href:"/domain/",title:"Анализ доменов",desc:"WHOIS, DNS, поддомены и открытая инфраструктура.",category:"recon",icon:"◎"},
  {id:"ip-rdap",href:"/p/ip-rdap/",title:"IP / RDAP",desc:"Пассивная информация о публичном IP: сеть, организация-владелец, страна и даты регистрации.",category:"recon",icon:"⌁"},
+ {id:"spiderfoot",href:"/p/spiderfoot/",title:"SpiderFoot",desc:"Автоматизированная OSINT-разведка по доменам, IP, email и другим публичным идентификаторам.",category:"recon",icon:"◉"},
  {id:"username-tools",href:"/username/",title:"Поиск username",desc:"Проверка публичных профилей по имени пользователя.",category:"recon",icon:"＠"},
  {id:"google-osint",href:"/p/google-osint/",title:"Email OSINT",desc:"Публичные сигналы и проверка доступных источников по email.",category:"identity",icon:"✉"},
  {id:"photo-search",href:"/photo/",title:"GeoHunter",desc:"Проверка метаданных EXIF, хешей и доступных сведений об изображении.",category:"media",icon:"▧"},
@@ -86,7 +87,7 @@ function renderNav(tools){
  const pageById=new Map(loadedNavigation.map(item=>[item.id,item.href]));
  const groups=[
   {label:"ОБЗОР",ids:[],cards:[]},
-  {label:"РАЗВЕДКА",ids:["domain-tools","ip-rdap"],cards:["domain-tools","ip-rdap"]},
+  {label:"РАЗВЕДКА",ids:["domain-tools","ip-rdap","spiderfoot"],cards:["domain-tools","ip-rdap","spiderfoot"]},
   {label:"ИДЕНТИФИКАТОРЫ",ids:["username-tools","google-osint"],cards:["username-tools","google-osint"]},
   {label:"МЕДИА",ids:["photo-search","grabcam"],cards:["photo-search","grabcam"]},
  ];

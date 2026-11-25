@@ -63,6 +63,7 @@ from module_registry import discover_modules, get_navigation_modules
 from module_runtime import get_runtime_module_issues
 from update_manager import check_update, install_update, UpdateError
 from tool_manager import inspect_tools, install_missing_tools
+from spiderfoot_manager import get_spiderfoot_status, start_spiderfoot, stop_spiderfoot
 
 # Background update job state for the local UI.
 _UPDATE_JOB_LOCK = threading.Lock()
@@ -4137,6 +4138,34 @@ def api_okru_test_connection():
             "profile_url": str(payload.get("url_profile") or ""),
         },
     })
+
+
+
+def _spiderfoot_local_request():
+    return request.remote_addr in {"127.0.0.1", "::1"}
+
+
+@app.route("/api/spiderfoot/status", methods=["GET"])
+def api_spiderfoot_status():
+    if not _spiderfoot_local_request():
+        return jsonify({"success": False, "error": "SpiderFoot управляется только с локального компьютера."}), 403
+    return jsonify(get_spiderfoot_status())
+
+
+@app.route("/api/spiderfoot/start", methods=["POST"])
+def api_spiderfoot_start():
+    if not _spiderfoot_local_request():
+        return jsonify({"success": False, "error": "Запуск SpiderFoot разрешён только с локального компьютера."}), 403
+    result = start_spiderfoot()
+    return jsonify(result), (200 if result.get("success") else 503)
+
+
+@app.route("/api/spiderfoot/stop", methods=["POST"])
+def api_spiderfoot_stop():
+    if not _spiderfoot_local_request():
+        return jsonify({"success": False, "error": "Остановка SpiderFoot разрешена только с локального компьютера."}), 403
+    result = stop_spiderfoot()
+    return jsonify(result), (200 if result.get("success") else 409)
 
 
 @app.route("/<path:path>")
