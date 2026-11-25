@@ -23,6 +23,7 @@ class SpiderFootGraphImportTests(unittest.TestCase):
         )
         self.assertEqual(len(graph["nodes"]), 3)
         self.assertEqual(len(graph["edges"]), 2)
+        self.assertIn("scan-1", graph["nodes"][0]["provenance"]["evidence"])
         self.assertTrue(all(edge["label"] == "Обнаружено при сканировании" for edge in graph["edges"]))
         self.assertTrue(all(edge["provenance"]["confidence"] == 0.3 for edge in graph["edges"]))
         self.assertIn("прямая связь с целью не утверждается", graph["edges"][0]["provenance"]["evidence"])
