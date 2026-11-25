@@ -664,13 +664,14 @@ const infoColumns=[
   }
   row.append(value);
   if(key!=="age"){
-   const editor=key==="notes"?el("textarea","pd-inline-editor pd-info-editor"):el("input","pd-inline-editor pd-info-editor");
-   editor.value=String(key==="notes"?cleanProfileNotes(p.notes||p.legacy_max||""):(key==="country"?(p.country||(extractedCountry&&extractedCountry[1].trim())||""):(p[key]??"")));
+   const editor=(key==="notes"||key==="phone")?el("textarea","pd-inline-editor pd-info-editor"):el("input","pd-inline-editor pd-info-editor");
+   editor.value=String(key==="notes"?cleanProfileNotes(p.notes||p.legacy_max||""):(key==="phone"?uniquePhones.join("\n"):(key==="country"?(p.country||(extractedCountry&&extractedCountry[1].trim())||""):(p[key]??""))));
    editor.setAttribute("aria-label",k);
    if(key==="birth_date")editor.type="date";
    else if(key==="phone")editor.type="tel";
    else if(key==="email")editor.type="email";
    if(key==="notes")editor.rows=3;
+   if(key==="phone"){editor.rows=Math.max(2,Math.min(6,uniquePhones.length+1));editor.placeholder="Каждый номер с новой строки";}
    infoEditors[key]=editor;
    value.classList.add("pd-info-edit-value");
    row.append(editor);
@@ -686,7 +687,12 @@ const infoColumns=[
  const deleteWrap=el("div","pd-profile-danger-zone");deleteWrap.append(deleteProfile);
  saveProfile.addEventListener("click",async()=>{
   const data={};Object.entries(infoEditors).forEach(([key,input])=>{data[key]=input.value.trim()});
-  if(data.phone!==undefined)data.phone=normalizePhoneInput(data.phone);if(data.phone!==undefined)data.operator=guessOperator(data.phone,data.country||p.country)||"Не определен";
+  if(data.phone!==undefined){
+   const phoneNumbers=[...new Set(data.phone.split(/[\\n,;]+/).map(value=>normalizePhoneInput(value.trim())).filter(Boolean))];
+   data.phone_numbers=phoneNumbers;
+   data.phone=phoneNumbers[0]||"";
+   data.operator=guessOperator(data.phone,data.country||p.country)||"Не определен";
+  }
   saveProfile.disabled=true;cancelProfile.disabled=true;
   try{await api("/api/people/"+p.id,{method:"PATCH",body:JSON.stringify(data)});await reloadProfile()}
   catch(e){saveProfile.disabled=false;cancelProfile.disabled=false;alert("Не удалось сохранить изменения: "+e.message)}
