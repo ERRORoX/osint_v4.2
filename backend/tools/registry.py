@@ -42,10 +42,6 @@ from .tool_anonsms import ToolAnonsms
 from .tool_instagram_bruter import ToolInstagramBruter
 from .tool_photo_ocr import ToolPhotoOCR
 from .tool_photo_qr import ToolPhotoQR
-from .tool_sherlock import ToolSherlock
-from .tool_maigret import ToolMaigret
-from .tool_social_analyzer import ToolSocialAnalyzer
-from .tool_blackbird import ToolBlackbird
 
 from module_runtime import load_integrated_tools
 
@@ -55,10 +51,6 @@ _LEGACY_TOOLS: list[ToolBase] = [
     ToolInstagramBruter(),
     ToolPhotoOCR(),
     ToolPhotoQR(),
-    ToolSherlock(),
-    ToolMaigret(),
-    ToolSocialAnalyzer(),
-    ToolBlackbird(),
 ]
 _INTEGRATED_TOOLS, _MODULE_RUNTIME_ISSUES = load_integrated_tools(_PROJECT_ROOT)
 _TOOL_BY_ID = {tool.tool_id: tool for tool in _LEGACY_TOOLS}
