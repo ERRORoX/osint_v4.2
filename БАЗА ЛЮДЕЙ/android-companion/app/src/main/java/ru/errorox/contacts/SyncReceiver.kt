@@ -50,21 +50,21 @@ class SyncReceiver : BroadcastReceiver() {
                 val phoneCursor = resolver.query(
                     ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                     arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
-                    "\${ContactsContract.CommonDataKinds.Phone.CONTACT_ID}=?", arrayOf(id), null
+                    "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID}=?", arrayOf(id), null
                 )
                 phoneCursor?.use { c -> while (c.moveToNext()) c.getString(0)?.let { phones.add(it) } }
                 val emails = mutableListOf<String>()
                 val emailCursor = resolver.query(
                     ContactsContract.CommonDataKinds.Email.CONTENT_URI,
                     arrayOf(ContactsContract.CommonDataKinds.Email.ADDRESS),
-                    "\${ContactsContract.CommonDataKinds.Email.CONTACT_ID}=?", arrayOf(id), null
+                    "${ContactsContract.CommonDataKinds.Email.CONTACT_ID}=?", arrayOf(id), null
                 )
                 emailCursor?.use { c -> while (c.moveToNext()) c.getString(0)?.let { emails.add(it) } }
 
                 val photoCursor = resolver.query(
                     ContactsContract.CommonDataKinds.Photo.CONTENT_URI,
                     arrayOf(ContactsContract.CommonDataKinds.Photo.PHOTO),
-                    "\${ContactsContract.CommonDataKinds.Photo.CONTACT_ID}=?", arrayOf(id), null
+                    "${ContactsContract.CommonDataKinds.Photo.CONTACT_ID}=?", arrayOf(id), null
                 )
                 var photoBase64 = ""
                 photoCursor?.use { c ->
@@ -90,9 +90,9 @@ class SyncReceiver : BroadcastReceiver() {
                 }
                 if (name.isBlank() && phones.isEmpty() && emails.isEmpty() && photoBase64.isEmpty()) continue
                 output.append("BEGIN:VCARD\r\nVERSION:3.0\r\n")
-                output.append("FN:\${escape(name)}\r\n")
-                phones.distinct().forEach { output.append("TEL;TYPE=CELL:\${escape(it)}\r\n") }
-                emails.distinct().forEach { output.append("EMAIL:\${escape(it)}\r\n") }
+                output.append("FN:${escape(name)}\r\n")
+                phones.distinct().forEach { output.append("TEL;TYPE=CELL:${escape(it)}\r\n") }
+                emails.distinct().forEach { output.append("EMAIL:${escape(it)}\r\n") }
                 if (photoBase64.isNotEmpty()) {
                     output.append("PHOTO;ENCODING=b;TYPE=JPEG:")
                     photoBase64.chunked(72).forEachIndexed { index, part ->
