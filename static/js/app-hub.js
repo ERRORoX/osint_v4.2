@@ -1131,7 +1131,7 @@ async function graphWire(){
   return result;
  };
  const setMode=()=>{
-  graphSelected=null;graphSelectedIds.clear();
+  graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
   const drawer=document.getElementById("graph-node-details");if(drawer){drawer.hidden=true;drawer.setAttribute("aria-hidden","true");}
   if(badge)badge.textContent=serverGraph.nodes.length?"СОХРАНЕНО":"ПУСТОЕ РАССЛЕДОВАНИЕ";
   if(status&&!serverGraph.nodes.length)status.textContent="Это расследование пока пустое. Запусти анализ — найденные сущности появятся здесь автоматически.";
@@ -1418,11 +1418,19 @@ async function graphWire(){
  document.getElementById("graph-export-json")?.addEventListener("click",()=>downloadGraph(new Blob([JSON.stringify(graphData,null,2)],{type:"application/json"}),"relationship-graph.json"));
  document.getElementById("graph-export-graphml")?.addEventListener("click",()=>{
   const xml=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
-  const nodes=graphData.nodes.map(node=>'<node id="'+xml(node.id)+'"><data key="label">'+xml(node.label)+'</data><data key="type">'+xml(node.type)+'</data><data key="details">'+xml(node.details||"")+'</data></node>').join("");
-  const edges=graphData.edges.map((edge,index)=>'<edge id="e'+index+'" source="'+xml(edge.source)+'" target="'+xml(edge.target)+'"><data key="label">'+xml(edge.label||"")+'</data></edge>').join("");
+  const nodes=graphData.nodes.map(node=>{
+   const p=node.provenance||{};
+   return '<node id="'+xml(node.id)+'"><data key="label">'+xml(node.label)+'</data><data key="type">'+xml(node.type)+'</data><data key="details">'+xml(node.details||"")+'</data><data key="node_source">'+xml(p.source||"")+'</data><data key="node_tool_id">'+xml(p.tool_id||"")+'</data><data key="node_confidence">'+xml(typeof p.confidence==="number"?p.confidence:"")+'</data><data key="node_evidence">'+xml(p.evidence||"")+'</data></node>';
+  }).join("");
+  const edges=graphData.edges.map((edge,index)=>{
+   const p=edge.provenance||{};
+   return '<edge id="e'+index+'" source="'+xml(edge.source)+'" target="'+xml(edge.target)+'"><data key="label">'+xml(edge.label||"")+'</data><data key="edge_source">'+xml(p.source||"")+'</data><data key="edge_tool_id">'+xml(p.tool_id||"")+'</data><data key="edge_confidence">'+xml(typeof p.confidence==="number"?p.confidence:"")+'</data><data key="edge_evidence">'+xml(p.evidence||"")+'</data></edge>';
+  }).join("");
   const graphml='<?xml version="1.0" encoding="UTF-8"?>'+
    '<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd">'+
    '<key id="label" for="all" attr.name="label" attr.type="string"/><key id="type" for="node" attr.name="type" attr.type="string"/><key id="details" for="node" attr.name="details" attr.type="string"/>'+
+   '<key id="node_source" for="node" attr.name="source" attr.type="string"/><key id="node_tool_id" for="node" attr.name="tool_id" attr.type="string"/><key id="node_confidence" for="node" attr.name="confidence" attr.type="double"/><key id="node_evidence" for="node" attr.name="evidence" attr.type="string"/>'+
+   '<key id="edge_source" for="edge" attr.name="source" attr.type="string"/><key id="edge_tool_id" for="edge" attr.name="tool_id" attr.type="string"/><key id="edge_confidence" for="edge" attr.name="confidence" attr.type="double"/><key id="edge_evidence" for="edge" attr.name="evidence" attr.type="string"/>'+
    '<graph id="OSINT-Panel" edgedefault="directed">'+nodes+edges+'</graph></graphml>';
   downloadGraph(new Blob([graphml],{type:"application/graphml+xml;charset=utf-8"}),"osint-graph-gephi.graphml");
   const status=document.getElementById("graph-summary");if(status)status.textContent="Граф экспортирован в GraphML для Gephi.";
