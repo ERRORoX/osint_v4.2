@@ -40,6 +40,15 @@ jobs:
       - name: Check home navigation JavaScript syntax
         run: node --input-type=module --check < static/js/app-hub.js
 
+      - name: Check graph conflict review JavaScript syntax
+        run: node --check static/js/graph-conflicts.js
+
+      - name: Compile graph conflict analysis backend
+        run: python -m py_compile backend/graph_conflicts.py backend/app.py
+
+      - name: Test graph conflict detection
+        run: python -m unittest discover -s backend/tests -p "test_graph_conflicts.py" -v
+
       - name: Check domain workspace JavaScript syntax
         run: node --check tools/domain-workspace/frontend/js/domain.js
 
