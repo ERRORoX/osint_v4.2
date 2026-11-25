@@ -1,76 +1,43 @@
 """Парсер VCF (vCard) файлов."""
 from __future__ import annotations
 
-import vobject
 from io import StringIO
+import vobject
 
 
 def parse_vcf(vcf_content: str) -> list[dict]:
-    """Парсит VCF файл и возвращает список контактов."""
+    """Читает все vCard-компоненты из одного VCF-файла."""
     contacts = []
-    vcf = vobject.readOne(StringIO(vcf_content))
-
-    if not vcf:
-        return contacts
-
-    # Если несколько контактов в одном файле
-    if hasattr(vcf, 'contents'):
-        for item in vcf.contents:
-            if isinstance(item, vobject.vCard):
-                contacts.append(_parse_vcard(item))
-    else:
-        contacts.append(_parse_vcard(vcf))
-
+    for component in vobject.readComponents(StringIO(vcf_content)):
+        if getattr(component, "name", "").upper() == "VCARD":
+            contacts.append(_parse_vcard(component))
     return contacts
 
 
-def _parse_vcard(vcard: vobject.vCard) -> dict:
-    """Парсит отдельный vCard."""
-    contact = {
-        "name": None,
-        "phone": None,
-        "email": None,
-        "notes": None,
-        "organization": None,
-        "title": None,
-        "birthday": None,
+def _values(component, key: str) -> list[str]:
+    value = getattr(component, key, None)
+    if value is None:
+        return []
+    items = value if isinstance(value, list) else [value]
+    return [str(item.value).strip() for item in items if getattr(item, "value", None)]
+
+
+def _parse_vcard(vcard) -> dict:
+    phones = _values(vcard, "tel")
+    emails = _values(vcard, "email")
+    names = _values(vcard, "fn")
+    notes = _values(vcard, "note")
+    orgs = _values(vcard, "org")
+    titles = _values(vcard, "title")
+    birthdays = _values(vcard, "bday")
+    return {
+        "name": names[0] if names else None,
+        "phone": phones[0] if phones else None,
+        "phones": phones,
+        "email": emails[0] if emails else None,
+        "emails": emails,
+        "notes": notes[0] if notes else None,
+        "organization": orgs[0] if orgs else None,
+        "title": titles[0] if titles else None,
+        "birthday": birthdays[0] if birthdays else None,
     }
-
-    # Имя
-    if hasattr(vcard, 'fn'):
-        contact["name"] = vcard.fn.value
-
-    # Телефон
-    if hasattr(vcard, 'tel'):
-        if isinstance(vcard.tel, list):
-            contact["phone"] = vcard.tel[0].value if vcard.tel else None
-        else:
-            contact["phone"] = vcard.tel.value if vcard.tel else None
-
-    # Email
-    if hasattr(vcard, 'email'):
-        if isinstance(vcard.email, list):
-            contact["email"] = vcard.email[0].value if vcard.email else None
-        else:
-            contact["email"] = vcard.email.value if vcard.email else None
-
-    # Заметки
-    if hasattr(vcard, 'note'):
-        contact["notes"] = vcard.note.value if vcard.note else None
-
-    # Организация
-    if hasattr(vcard, 'org'):
-        if isinstance(vcard.org, list):
-            contact["organization"] = vcard.org[0].value if vcard.org else None
-        else:
-            contact["organization"] = vcard.org.value if vcard.org else None
-
-    # Должность
-    if hasattr(vcard, 'title'):
-        contact["title"] = vcard.title.value if vcard.title else None
-
-    # День рождения
-    if hasattr(vcard, 'bday'):
-        contact["birthday"] = vcard.bday.value if vcard.bday else None
-
-    return contact
