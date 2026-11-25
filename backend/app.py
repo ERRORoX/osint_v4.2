@@ -67,6 +67,20 @@ from tool_manager import inspect_tools, install_missing_tools
 from spiderfoot_manager import (get_spiderfoot_catalog, create_spiderfoot_scan, list_spiderfoot_scans, get_spiderfoot_scan, stop_spiderfoot_scan, export_spiderfoot_scan)
 from android_device_manager import register_android_device_routes
 
+
+def _audit_person_change(conn, person_id, action, old_value=None, new_value=None):
+    """Записывает событие дочернего объекта в историю профиля."""
+    conn.execute(
+        """INSERT INTO person_audit_log
+           (action, entity_type, entity_id, old_value, new_value, created_at)
+           VALUES (?, 'person', ?, ?, ?, ?)""",
+        (str(action)[:80], int(person_id),
+         json.dumps(old_value if old_value is not None else {}, ensure_ascii=False, default=str),
+         json.dumps(new_value if new_value is not None else {}, ensure_ascii=False, default=str),
+         datetime.now(timezone.utc).isoformat(timespec="seconds")),
+    )
+
+
 # Background update job state for the local UI.
 _UPDATE_JOB_LOCK = threading.Lock()
 _UPDATE_JOB = None
@@ -1821,6 +1835,11 @@ def api_people_record_create(person_id):
              datetime.now(timezone.utc).isoformat(timespec="seconds")),
         )
         record_id = cur.lastrowid
+        _audit_person_change(conn, person_id, "record_added", {},
+                             {"record_id": record_id, "text": record_text,
+                              "record_date": str(payload.get("record_date") or "")[:20],
+                              "record_time": str(payload.get("record_time") or "")[:20],
+                              "category": str(payload.get("category") or "info")[:40]})
     return jsonify({"success": True, "record_id": record_id}), 201
 
 
@@ -1829,14 +1848,17 @@ def api_people_record_item(record_id):
     active_id = list_investigations().get("active_id")
     with get_db() as conn:
         row = conn.execute(
-            """SELECT r.id FROM person_records r JOIN people p ON p.id=r.person_id
+            """SELECT r.* FROM person_records r JOIN people p ON p.id=r.person_id
                WHERE r.id=? AND p.investigation_id=?""", (record_id, active_id)
         ).fetchone()
         if not row:
             return jsonify({"error": "Запись не найдена."}), 404
         if request.method == "DELETE":
+            old_record = dict(row)
             conn.execute("DELETE FROM person_records WHERE id=?", (record_id,))
+            _audit_person_change(conn, old_record["person_id"], "record_deleted", old_record, {})
             return jsonify({"success": True})
+        old_record = dict(row)
         payload = request.get_json(silent=True) or {}
         allowed = {"text": 10000, "record_date": 20, "record_time": 20,
                    "category": 40, "raw_text": 10000}
@@ -1851,6 +1873,9 @@ def api_people_record_item(record_id):
         if fields:
             conn.execute("UPDATE person_records SET " + ", ".join(fields) + " WHERE id=?",
                          (*values, record_id))
+            new_record = dict(conn.execute("SELECT * FROM person_records WHERE id=?", (record_id,)).fetchone())
+            if old_record != new_record:
+                _audit_person_change(conn, old_record["person_id"], "record_updated", old_record, new_record)
     return jsonify({"success": True})
 
 
@@ -2011,6 +2036,7 @@ def api_people_phone_add(person_id):
             (person_id, canonical, str(payload.get("label") or "")[:80],
              datetime.now(timezone.utc).isoformat(timespec="seconds"))
         )
+        _audit_person_change(conn, person_id, "phone_added", {}, {"phone": canonical, "label": str(payload.get("label") or "")[:80]})
     return jsonify({"success": True, "phone": canonical}), 201
 
 
@@ -2034,6 +2060,7 @@ def api_people_alias_add(person_id):
                (person_id, kind, value, normalized_value, confidence)
                VALUES (?, 'username', ?, ?, 'unverified')""", (person_id, alias, alias.casefold())
         )
+        _audit_person_change(conn, person_id, "alias_added", {}, {"alias": alias})
     return jsonify({"success": True}), 201
 
 
@@ -2054,6 +2081,7 @@ def api_people_alias_item(alias_id):
         old_alias = str(row["alias"] or "").strip()
         if request.method == "DELETE":
             conn.execute("DELETE FROM person_aliases WHERE id=?", (alias_id,))
+            _audit_person_change(conn, row["person_id"], "alias_deleted", {"alias": old_alias}, {})
             still_used = conn.execute(
                 """SELECT 1 FROM person_aliases
                    WHERE person_id=? AND lower(alias)=lower(?) LIMIT 1""",
@@ -2073,6 +2101,8 @@ def api_people_alias_item(alias_id):
         if not new_alias:
             return jsonify({"error": "Псевдоним не может быть пустым."}), 400
         conn.execute("UPDATE person_aliases SET alias=? WHERE id=?", (new_alias, alias_id))
+        if old_alias != new_alias:
+            _audit_person_change(conn, row["person_id"], "alias_updated", {"alias": old_alias}, {"alias": new_alias})
         if old_alias.casefold() != new_alias.casefold():
             still_used = conn.execute(
                 """SELECT 1 FROM person_aliases
@@ -2108,13 +2138,16 @@ def api_people_social_add(person_id):
                               (person_id, active_id)).fetchone()
         if not exists:
             return jsonify({"error": "Профиль не найден."}), 404
-        conn.execute(
+        social_id = conn.execute(
             """INSERT INTO person_social_profiles
                (person_id, platform, title, url, extra, raw, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (person_id, platform, title, url, str(payload.get("extra") or "")[:500],
              str(payload.get("raw") or "")[:2000], datetime.now(timezone.utc).isoformat(timespec="seconds")),
-        )
+        ).lastrowid
+        _audit_person_change(conn, person_id, "social_added", {},
+                             {"social_id": social_id, "platform": platform, "title": title,
+                              "url": url, "extra": str(payload.get("extra") or "")[:500]})
     return jsonify({"success": True}), 201
 
 
@@ -2226,13 +2259,17 @@ def api_people_relationship_item(relationship_id):
     if not active_id:
         return jsonify({"error": "Нет активного расследования."}), 400
     with get_db() as conn:
-        row = conn.execute("SELECT id FROM person_relationships WHERE id=? AND investigation_id=?",
+        row = conn.execute("SELECT * FROM person_relationships WHERE id=? AND investigation_id=?",
                            (relationship_id, active_id)).fetchone()
         if not row:
             return jsonify({"error": "Связь не найдена."}), 404
         if request.method == "DELETE":
+            old_relation = dict(row)
             conn.execute("DELETE FROM person_relationships WHERE id=?", (relationship_id,))
+            for audit_person_id in {old_relation["person_id"], old_relation["related_person_id"]}:
+                _audit_person_change(conn, audit_person_id, "relationship_deleted", old_relation, {})
             return jsonify({"success": True})
+        old_relation = dict(row)
         payload = request.get_json(silent=True) or {}
         relation = str(payload.get("relationship_type") or "Связь").strip()[:80]
         notes = str(payload.get("notes") or "").strip()[:2000]
@@ -2248,6 +2285,10 @@ def api_people_relationship_item(relationship_id):
             return jsonify({"error": "Ссылка должна начинаться с http:// или https://."}), 400
         conn.execute("UPDATE person_relationships SET relationship_type=?, notes=?, confidence=?, source_url=? WHERE id=?",
                      (relation, notes, confidence, source_url, relationship_id))
+        new_relation = dict(conn.execute("SELECT * FROM person_relationships WHERE id=?", (relationship_id,)).fetchone())
+        if old_relation != new_relation:
+            for audit_person_id in {old_relation["person_id"], old_relation["related_person_id"]}:
+                _audit_person_change(conn, audit_person_id, "relationship_updated", old_relation, new_relation)
     return jsonify({"success": True})
 
 
@@ -3535,7 +3576,7 @@ def api_people_social_item(social_id):
     active_id = list_investigations().get("active_id")
     with get_db() as conn:
         row = conn.execute(
-            """SELECT s.id, s.platform, s.title, s.url, s.extra, s.raw
+            """SELECT s.id, s.person_id, s.platform, s.title, s.url, s.extra, s.raw
                FROM person_social_profiles s
                JOIN people p ON p.id=s.person_id
                WHERE s.id=? AND p.investigation_id=?""",
@@ -3544,8 +3585,11 @@ def api_people_social_item(social_id):
         if not row:
             return jsonify({"error": "Социальный профиль не найден в текущем расследовании."}), 404
         if request.method == "DELETE":
+            old_social = dict(row)
             conn.execute("DELETE FROM person_social_profiles WHERE id=?", (social_id,))
+            _audit_person_change(conn, old_social["person_id"], "social_deleted", old_social, {})
             return jsonify({"success": True})
+        old_social = dict(row)
         payload = request.get_json(silent=True) or {}
         allowed = {"platform": 40, "title": 180, "url": 1500, "extra": 500, "raw": 2000}
         fields, values = [], []
@@ -3564,6 +3608,9 @@ def api_people_social_item(social_id):
                 "UPDATE person_social_profiles SET " + ", ".join(fields) + " WHERE id=?",
                 values,
             )
+            new_social = dict(conn.execute("SELECT * FROM person_social_profiles WHERE id=?", (social_id,)).fetchone())
+            if old_social != new_social:
+                _audit_person_change(conn, old_social["person_id"], "social_updated", old_social, new_social)
     return jsonify({"success": True})
 
 
