@@ -1868,11 +1868,16 @@ def api_people_collection():
 @app.route("/api/people/<int:person_id>", methods=["GET", "PATCH", "DELETE"])
 def api_people_item(person_id):
     active_id = list_investigations().get("active_id")
+    # Read access to the permanent People Database is independent of the
+    # currently selected investigation. Writes remain scoped to the owner case.
+    if request.method == "GET":
+        scope_all = request.args.get("scope", "").lower() == "all"
+        if not active_id and not scope_all:
+            return jsonify({"error": "Нет активного расследования."}), 400
+        person = get_person(person_id, None if scope_all else active_id)
+        return (jsonify(person), 200) if person else (jsonify({"error": "Профиль не найден."}), 404)
     if not active_id:
         return jsonify({"error": "Нет активного расследования."}), 400
-    if request.method == "GET":
-        person = get_person(person_id, active_id)
-        return (jsonify(person), 200) if person else (jsonify({"error": "Профиль не найден."}), 404)
     if request.method == "PATCH":
         try:
             person = update_person(person_id, request.get_json(silent=True) or {}, active_id)
