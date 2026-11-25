@@ -1530,3 +1530,104 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 @media(max-width:760px){
  .graph-workspace .graph-node-drawer{max-height: min(460px,65vh)!important;margin-top:10px;padding:12px!important}
 }
+
+/* Readable node inspector and relationship evidence below the graph. */
+.graph-workspace .graph-node-drawer{
+  gap:10px;
+  max-height:min(520px,60vh)!important;
+  padding:20px!important;
+  scroll-behavior:smooth;
+}
+.graph-workspace .graph-node-drawer .graph-detail-type{
+  font-size:10px;
+  line-height:1.4;
+  letter-spacing:.12em;
+}
+.graph-workspace .graph-node-drawer>strong{
+  padding-right:34px;
+  font-size:17px;
+  line-height:1.35;
+}
+.graph-workspace .graph-node-drawer>p{
+  font-size:13px;
+  line-height:1.65;
+}
+.graph-workspace .graph-node-drawer .graph-detail-id,
+.graph-workspace .graph-node-drawer>small{
+  font-size:11px;
+  line-height:1.5;
+}
+.graph-workspace .graph-node-drawer .graph-evidence,
+.graph-workspace .graph-node-drawer .graph-neighbor-list{
+  gap:9px;
+  padding:12px;
+  border:1px solid rgba(91,157,225,.2);
+  border-radius:9px;
+  background:rgba(12,31,51,.55);
+}
+.graph-workspace .graph-node-drawer .graph-evidence>small:first-child,
+.graph-workspace .graph-node-drawer .graph-neighbor-list>small:first-child{
+  font-size:10px;
+  line-height:1.5;
+  letter-spacing:.1em;
+}
+.graph-workspace .graph-node-drawer .graph-evidence p,
+.graph-workspace .graph-node-drawer .graph-edge-evidence-meta{
+  font-size:12px;
+  line-height:1.6;
+  overflow-wrap:anywhere;
+}
+.graph-workspace .graph-node-drawer .graph-evidence a,
+.graph-workspace .graph-node-drawer .graph-evidence-history-content a{
+  font-size:12px;
+}
+.graph-workspace .graph-node-drawer .graph-neighbor-list button,
+.graph-workspace .graph-node-drawer .graph-detail-actions button,
+.graph-workspace .graph-node-drawer .graph-edge-evidence-row button,
+.graph-workspace .graph-node-drawer .graph-create-link{
+  min-height:34px;
+  padding:7px 10px;
+  font-size:11px;
+  line-height:1.4;
+}
+.graph-workspace .graph-node-drawer .graph-edge-evidence-row{
+  padding:12px 0;
+}
+.graph-workspace .graph-node-drawer .graph-edge-evidence-row>small,
+.graph-workspace .graph-node-drawer .graph-edge-status{
+  font-size:11px;
+  line-height:1.5;
+}
+.graph-workspace .graph-node-drawer .graph-evidence-history{
+  padding:12px;
+}
+.graph-workspace .graph-node-drawer .graph-evidence-history-title{
+  font-size:10px;
+}
+.graph-workspace .graph-node-drawer .graph-evidence-history-content strong,
+.graph-workspace .graph-node-drawer .graph-evidence-history-content p{
+  font-size:11px;
+  line-height:1.55;
+}
+.graph-workspace .graph-node-drawer .graph-evidence-history-content small{
+  font-size:10px;
+  line-height:1.55;
+}
+.graph-workspace .graph-node-drawer button:focus-visible,
+.graph-workspace .graph-node-drawer a:focus-visible{
+  outline:2px solid #78c8ff;
+  outline-offset:3px;
+}
+@media(max-width:760px){
+  .graph-workspace .graph-node-drawer{
+    max-height:min(560px,68vh)!important;
+    padding:14px!important;
+  }
+  .graph-workspace .graph-node-drawer>strong{font-size:16px}
+  .graph-workspace .graph-node-drawer>p,
+  .graph-workspace .graph-node-drawer .graph-evidence p,
+  .graph-workspace .graph-node-drawer .graph-edge-evidence-meta{
+    font-size:12px;
+  }
+}
+
