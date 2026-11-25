@@ -501,8 +501,15 @@ def _save_imported_contact_photo(person_id, photo_b64, investigation_id):
             )
             media_id = int(cur.lastrowid)
         conn.execute(
-            "UPDATE people SET avatar=?, updated_at=datetime('now') WHERE id=?",
-            (str(media_id), person_id),
+            """UPDATE people SET avatar=?, updated_at=datetime('now')
+               WHERE id=? AND (
+                   COALESCE(TRIM(avatar), '')=''
+                   OR avatar IN (
+                       SELECT CAST(id AS TEXT) FROM person_media
+                       WHERE person_id=? AND source_key='android-contact-photo'
+                   )
+               )""",
+            (str(media_id), person_id, person_id),
         )
     return media_id
 
