@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import base64
 import logging
 import os
 import re
@@ -13,6 +14,7 @@ from pathlib import Path
 from flask import jsonify, request
 
 from db.database import get_db
+from db.attachment_store import save_attachment_bytes
 from db.people_store import create_person, update_person, delete_person
 from db.graph_store import list_investigations
 
@@ -404,7 +406,7 @@ def _parse_vcf(raw):
         item = {
             "phones": [], "emails": [], "name": "", "notes": "",
             "organization": "", "title": "", "addresses": [],
-            "birthday": "", "websites": [], "nickname": "",
+            "birthday": "", "websites": [], "nickname": "", "photo_b64": "",
         }
         for line in card.splitlines():
             if ":" not in line:
@@ -436,6 +438,8 @@ def _parse_vcf(raw):
                 item["nickname"] = value
             elif key == "NOTE" and value:
                 item["notes"] = (item["notes"] + "\n" + value).strip()
+            elif key == "PHOTO" and value and not item.get("photo_b64"):
+                item["photo_b64"] = re.sub(r"\s+", "", value)
         item["phones"] = _unique_contact_values(item["phones"], phone=True)
         item["emails"] = _unique_contact_values(item["emails"])
         item["addresses"] = _unique_contact_values(item["addresses"])
@@ -444,11 +448,63 @@ def _parse_vcf(raw):
         if (
             item["name"] or item["phones"] or item["emails"] or item["notes"]
             or item["organization"] or item["title"] or item["addresses"]
-            or item["birthday"] or item["websites"] or item["nickname"]
+            or item["birthday"] or item["websites"] or item["nickname"] or item["photo_b64"]
         ):
             parsed.append(item)
     return parsed
 
+
+
+def _save_imported_contact_photo(person_id, photo_b64, investigation_id):
+    """Persist an Android contact photo as a normal PeopleDB media attachment."""
+    encoded = re.sub(r"\s+", "", str(photo_b64 or ""))
+    if not encoded or len(encoded) > 12 * 1024 * 1024:
+        return None
+    try:
+        content = base64.b64decode(encoded, validate=True)
+    except Exception:
+        logger.warning("Invalid base64 contact photo for person %s", person_id)
+        return None
+    if not content or len(content) > 8 * 1024 * 1024:
+        return None
+    if content.startswith(b"\xff\xd8\xff"):
+        filename, media_type = "android-contact.jpg", "image/jpeg"
+    elif content.startswith(b"\x89PNG\r\n\x1a\n"):
+        filename, media_type = "android-contact.png", "image/png"
+    elif content.startswith((b"GIF87a", b"GIF89a")):
+        filename, media_type = "android-contact.gif", "image/gif"
+    else:
+        return None
+    attachment = save_attachment_bytes(
+        content, filename, investigation_id=investigation_id,
+        source_tool="android-contacts", allow_large=False,
+    )
+    with get_db() as conn:
+        existing = conn.execute(
+            "SELECT id FROM person_media WHERE person_id=? AND source_key='android-contact-photo' LIMIT 1",
+            (person_id,),
+        ).fetchone()
+        if existing:
+            media_id = int(existing["id"])
+            conn.execute(
+                """UPDATE person_media SET attachment_id=?, media_type=?, original_name=?,
+                   caption='Фото из контактов Android', created_at=datetime('now')
+                   WHERE id=?""",
+                (attachment["id"], media_type, filename, media_id),
+            )
+        else:
+            cur = conn.execute(
+                """INSERT INTO person_media
+                   (person_id, attachment_id, media_type, original_name, caption, created_at, source_key)
+                   VALUES (?, ?, ?, ?, 'Фото из контактов Android', datetime('now'), 'android-contact-photo')""",
+                (person_id, attachment["id"], media_type, filename),
+            )
+            media_id = int(cur.lastrowid)
+        conn.execute(
+            "UPDATE people SET avatar=?, updated_at=datetime('now') WHERE id=?",
+            (str(media_id), person_id),
+        )
+    return media_id
 
 def _phone_metadata(phone):
     """Return best-effort numbering metadata; carrier is explicitly an estimate."""
@@ -553,7 +609,7 @@ def _import_vcf(serial, raw, source_device=None):
             else:
                 name = normalized or normalized_email
             if len(name.strip()) < 2:
-                name = f"Без имени (контакт {contact_index})"
+                name = f"Контакт с фото {contact_index}" if item.get("photo_b64") else f"Без имени (контакт {contact_index})"
             name = name[:180]
 
             details = []
@@ -574,7 +630,7 @@ def _import_vcf(serial, raw, source_device=None):
 
             # A contact with no name, phone, email or other meaningful fields
             # is an empty address-book row and must never become a PeopleDB person.
-            if not any((raw_name, phones, emails, details)):
+            if not any((raw_name, phones, emails, details, item.get("photo_b64"))):
                 skipped.append({
                     "contact": f"Контакт {contact_index}",
                     "reason": "Пустой контакт: нет имени, телефона, email и дополнительных данных.",
@@ -723,6 +779,8 @@ def _import_vcf(serial, raw, source_device=None):
                                VALUES (?,'website',?,?,'unverified')""",
                             (person_id, value[:500], value.casefold()),
                         )
+                if item.get("photo_b64"):
+                    _save_imported_contact_photo(person_id, item["photo_b64"], active_id)
 
         except Exception as exc:
             skipped.append({
@@ -783,7 +841,8 @@ def _sync_one_unlocked(serial):
         time.sleep(2)
     if not raw.strip():
         raise RuntimeError("Контакты не экспортированы. Разблокируйте телефон и разрешите приложению доступ к контактам.")
-    result = _import_vcf(serial, raw)
+    device = next((item for item in _devices() if item.get("serial") == serial), {})
+    result = _import_vcf(serial + " (прямой ADB)", raw, source_device=device)
     with _LOCK:
         _LAST_SYNC[serial] = time.strftime("%Y-%m-%d %H:%M:%S")
         _LAST_ERROR.pop(serial, None)
@@ -921,245 +980,22 @@ def register_android_device_routes(app):
     def android_device_direct_import(serial):
         if not _local_only():
             return jsonify({"success": False, "error": "Доступно только локально."}), 403
-
-        # URL path parameters can contain encoded whitespace/newlines from ADB output.
         device_id = str(serial or "").strip()
         if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", device_id):
-            return jsonify({"success": False, "error": "Некорректный идентификатор устройства после очистки пробелов."}), 400
-
+            return jsonify({"success": False, "error": "Некорректный ADB ID устройства."}), 400
         try:
-            devices = {str(d["serial"]).strip(): d for d in _devices()}
+            devices = {str(item.get("serial") or "").strip(): item for item in _devices()}
             device = devices.get(device_id)
             if not device:
-                return jsonify({"success": False, "error": "Устройство не обнаружено ADB. Обновите список устройств и подключите телефон заново."}), 404
-            state = str(device.get("state", "")).strip()
-            if state == "unauthorized":
-                return jsonify({"success": False, "error": "Устройство не авторизовано: разблокируйте телефон и подтвердите RSA-ключ этого компьютера в запросе «Разрешить отладку по USB»."}), 409
-            if state != "device":
-                return jsonify({"success": False, "error": "Устройство недоступно для ADB. Текущее состояние: " + (state or "неизвестно") + "."}), 409
+                return jsonify({"success": False, "error": "Устройство не обнаружено ADB."}), 404
+            if str(device.get("state") or "").strip() != "device":
+                return jsonify({"success": False, "error": "Разблокируйте телефон и подтвердите USB-отладку."}), 409
+            with _DEVICE_SYNC_LOCK:
+                result = _sync_one_unlocked(device_id)
+            return jsonify({"success": True, "result": result, "method": "android-companion"})
         except Exception as exc:
-            logger.exception("ADB device discovery failed for %r", device_id)
-            return jsonify({"success": False, "error": "Не удалось получить список ADB-устройств: " + str(exc)}), 500
-
-        # Read all Contacts Provider data rows, not only phone rows.
-        queries = [
-            ("content://com.android.contacts/data",
-             "contact_id:mimetype:data1:data2:data3:data4:data5:data6"),
-            ("content://com.android.contacts/data/phones",
-             "display_name:data1:contact_id"),
-            ("content://contacts/phones/",
-             "display_name:number:_id"),
-        ]
-        adb_output = ""
-        adb_errors = []
-        try:
-            adb = _adb()
-            for uri, projection in queries:
-                command = [
-                    adb, "-s", device_id, "shell", "content", "query",
-                    "--uri", uri, "--projection", projection,
-                ]
-                try:
-                    result = subprocess.run(
-                        command, capture_output=True, text=True,
-                        timeout=45, check=False,
-                    )
-                except subprocess.TimeoutExpired as exc:
-                    detail = "Превышено время ожидания команды ADB (45 секунд)."
-                    if exc.stderr:
-                        detail += " STDERR: " + str(exc.stderr)
-                    adb_errors.append(uri + ": " + detail)
-                    logger.error("ADB query timeout for %s (%s): %s", device_id, uri, detail, exc_info=True)
-                    continue
-                except Exception as exc:
-                    adb_errors.append(uri + ": " + str(exc))
-                    logger.exception("ADB query execution failed for %s (%s)", device_id, uri)
-                    continue
-
-                if result.returncode != 0:
-                    detail = (result.stderr or result.stdout or "").strip()
-                    adb_errors.append(uri + ": " + (detail or "код завершения " + str(result.returncode)))
-                    logger.error(
-                        "ADB contacts query failed: device=%s uri=%s exit=%s stdout=%r stderr=%r",
-                        device_id, uri, result.returncode, result.stdout, result.stderr,
-                    )
-                    continue
-
-                adb_output = result.stdout or ""
-                if adb_output.strip():
-                    break
-                adb_errors.append(uri + ": Android вернул пустой список.")
-                logger.warning("ADB contacts query returned no rows: device=%s uri=%s", device_id, uri)
-
-        except Exception as exc:
-            logger.exception("ADB setup failed for %s", device_id)
-            return jsonify({"success": False, "error": "Не удалось запустить ADB: " + str(exc)}), 500
-
-        def parse_content_rows(output):
-            rows = []
-            for line in output.splitlines():
-                row_text = re.sub(r"^Row:\s*\d+\s*", "", line.strip())
-                if not row_text:
-                    continue
-                fields = {}
-                matches = list(re.finditer(r"(?:^|,\s*)([A-Za-z0-9_]+)=", row_text))
-                for pos, match in enumerate(matches):
-                    value_start = match.end()
-                    value_end = matches[pos + 1].start() if pos + 1 < len(matches) else len(row_text)
-                    fields[match.group(1)] = row_text[value_start:value_end].strip().strip('"')
-                rows.append(fields)
-            return rows
-
-        def vcard_escape(value):
-            return (str(value or "").replace("\\", "\\\\")
-                    .replace(";", "\\;").replace(",", "\\,")
-                    .replace("\r", " ").replace("\n", " "))
-
-        rows = parse_content_rows(adb_output)
-
-        # The display name belongs to the Contacts table, not every Android Data provider.
-        contact_names = {}
-        try:
-            names_result = subprocess.run(
-                [adb, "-s", device_id, "shell", "content", "query",
-                 "--uri", "content://com.android.contacts/contacts",
-                 "--projection", "_id:display_name"],
-                capture_output=True, text=True, timeout=30, check=False,
-            )
-            if names_result.returncode == 0:
-                for name_row in parse_content_rows(names_result.stdout or ""):
-                    contact_id = (name_row.get("_id") or "").strip()
-                    display_name = (name_row.get("display_name") or "").strip()
-                    if contact_id and display_name:
-                        contact_names[contact_id] = display_name
-            else:
-                logger.warning("Could not read Android contact display names for %s: %s",
-                               device_id, (names_result.stderr or names_result.stdout or "").strip())
-        except Exception:
-            logger.exception("Android contact display-name query failed for %s", device_id)
-
-        # Start with every contact from the Android Contacts table, including
-        # contacts that have a name but no phone, email, or other data rows.
-        grouped = {
-            contact_id: {
-                "name": display_name,
-                "phones": [],
-                "emails": [],
-                "lines": [],
-            }
-            for contact_id, display_name in contact_names.items()
-        }
-        for row_index, row in enumerate(rows, start=1):
-            contact_id = (row.get("contact_id") or row.get("_id") or "").strip()
-            key = contact_id or f"row-{row_index}"
-            card = grouped.setdefault(key, {
-                "name": (row.get("display_name") or contact_names.get(contact_id, "")).strip(),
-                "phones": [], "emails": [], "lines": [],
-            })
-            mimetype = (row.get("mimetype") or "").lower()
-            value = _clean_contact_text(row.get("data1") or row.get("number") or "")
-            if not value:
-                continue
-            if "phone" in mimetype or (not mimetype and ("data1" in row or "number" in row)):
-                if not any(re.sub(r"[^0-9]", "", old) == re.sub(r"[^0-9]", "", value) for old in card["phones"]):
-                    card["phones"].append(value)
-            elif "email" in mimetype:
-                if value.casefold() not in {old.casefold() for old in card["emails"]}:
-                    card["emails"].append(value)
-            elif "organization" in mimetype:
-                card["lines"].append("ORG:" + vcard_escape(value))
-                if row.get("data4"):
-                    card["lines"].append("TITLE:" + vcard_escape(row["data4"]))
-                organization_details = []
-                if row.get("data5"):
-                    organization_details.append("Отдел: " + row["data5"])
-                if row.get("data6"):
-                    organization_details.append("Описание должности: " + row["data6"])
-                if organization_details:
-                    card["lines"].append("NOTE:" + vcard_escape(" | ".join(organization_details)))
-            elif "postal-address" in mimetype:
-                card["lines"].append("ADR:;;" + vcard_escape(value) + ";;;;")
-            elif "event" in mimetype:
-                if row.get("data2") == "3":
-                    card["lines"].append("BDAY:" + vcard_escape(value))
-                else:
-                    card["lines"].append("NOTE:" + vcard_escape("Событие: " + value))
-            elif "note" in mimetype:
-                card["lines"].append("NOTE:" + vcard_escape(value))
-            elif "website" in mimetype:
-                card["lines"].append("URL:" + vcard_escape(value))
-            elif "nickname" in mimetype:
-                card["lines"].append("NICKNAME:" + vcard_escape(value))
-            elif "im" in mimetype:
-                protocol = _clean_contact_text(row.get("data5") or row.get("data2") or "")
-                im_value = value + (" (" + protocol + ")" if protocol else "")
-                line = "NOTE:" + vcard_escape("Мессенджер/IM: " + im_value)
-                if line.casefold() not in {old.casefold() for old in card["lines"]}:
-                    card["lines"].append(line)
-            elif "sip_address" in mimetype:
-                line = "NOTE:" + vcard_escape("SIP-адрес: " + value)
-                if line.casefold() not in {old.casefold() for old in card["lines"]}:
-                    card["lines"].append(line)
-            elif "identity" in mimetype:
-                line = "NOTE:" + vcard_escape("Идентификатор: " + value)
-                if line.casefold() not in {old.casefold() for old in card["lines"]}:
-                    card["lines"].append(line)
-            elif "relation" in mimetype:
-                line = "NOTE:" + vcard_escape("Связь: " + value)
-                if line.casefold() not in {old.casefold() for old in card["lines"]}:
-                    card["lines"].append(line)
-
-        cards = []
-        for card in grouped.values():
-            card["phones"] = _unique_contact_values(card["phones"], phone=True)
-            card["emails"] = _unique_contact_values(card["emails"])
-            card["lines"] = list(dict.fromkeys(
-                line for line in card["lines"]
-                if _clean_contact_text(line.split(":", 1)[-1]) and line.casefold() not in {"note:null", "nickname:null"}
-            ))
-            if not card["name"] and not card["phones"] and not card["emails"] and not card["lines"]:
-                continue
-            cards.extend(["BEGIN:VCARD", "VERSION:3.0",
-                          "FN:" + vcard_escape(card["name"] or (card["phones"][0] if card["phones"] else "Контакт без имени"))])
-            cards.extend("TEL:" + vcard_escape(value) for value in card["phones"])
-            cards.extend("EMAIL:" + vcard_escape(value) for value in card["emails"])
-            cards.extend(card["lines"])
-            cards.append("END:VCARD")
-        raw = "\r\n".join(cards)
-
-        if not raw:
-            details = " | ".join(adb_errors)
-            lower = details.lower()
-            if "securityexception" in lower or "permission denial" in lower or "read_contacts" in lower or "permission" in lower:
-                message = (
-                    "Android отклонил доступ к контактам (SecurityException / READ_CONTACTS). "
-                    "Обычный ADB shell не имеет разрешения на чтение контактов. "
-                    "Альтернативный URI также не предоставил доступ. "
-                    "Используйте экспорт контактов в VCF либо приложение-компаньон с явно выданным разрешением."
-                )
-                status = 403
-            elif rows:
-                message = "ADB получил строки от Android, но не нашёл телефонных номеров. Проверьте формат ответа Contacts Provider."
-                status = 422
-            else:
-                message = "Оба способа чтения не вернули контакты. Подробности: " + (details or "Android вернул пустой ответ.")
-                status = 502
-            logger.error("Direct contacts import failed for %s: %s", device_id, message)
-            with _LOCK:
-                _LAST_ERROR[device_id] = message[:500]
-            return jsonify({"success": False, "error": message, "adb_errors": adb_errors}), status
-
-        # Keep database import isolated so its traceback is distinguishable from ADB failures.
-        try:
-            imported = _import_vcf(device_id + " (прямой ADB)", raw, source_device=device)
-            with _LOCK:
-                _LAST_SYNC[device_id] = time.strftime("%Y-%m-%d %H:%M:%S")
-                _LAST_ERROR.pop(device_id, None)
-                _IMPORTED[device_id] = imported["imported"] + imported["updated"]
-            return jsonify({"success": True, "result": imported, "method": "adb"})
-        except Exception as exc:
-            logger.exception("Contacts database import failed for device %s: %s", device_id, exc)
-            message = "ADB прочитал контакты, но запись в базу завершилась ошибкой: " + str(exc)
+            logger.exception("Android contact/photo import failed for %s", device_id)
+            message = str(exc)
             with _LOCK:
                 _LAST_ERROR[device_id] = message[:500]
             return jsonify({"success": False, "error": message}), 500
