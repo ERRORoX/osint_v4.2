@@ -1,0 +1,26 @@
+{
+  "id": "b9e81566e210493891cac4e4e5d31a85",
+  "target": "+992907039266",
+  "profile": "passive",
+  "modules": [],
+  "max_threads": 3,
+  "timeout": 3600,
+  "status": "cancelled",
+  "created_at": "2026-11-25T15:22:14.180648+00:00",
+  "started_at": "2026-11-25T15:22:14.182368+00:00",
+  "finished_at": "2026-11-25T15:22:18.665939+00:00",
+  "pid": 1708497,
+  "return_code": -15,
+  "error": "Сканирование остановлено пользователем.",
+  "event_count": 0,
+  "summary": {
+    "events": 0,
+    "unique_types": 0,
+    "unique_modules": 0,
+    "by_type": {}
+  },
+  "stdout_path": "/home/error/Рабочий стол/сcamera/OSINT/data/spiderfoot_scans/b9e81566e210493891cac4e4e5d31a85.stdout.tmp",
+  "stderr_path": "/home/error/Рабочий стол/сcamera/OSINT/data/spiderfoot_scans/b9e81566e210493891cac4e4e5d31a85.stderr.log",
+  "cancel_requested": true,
+  "events": []
+}

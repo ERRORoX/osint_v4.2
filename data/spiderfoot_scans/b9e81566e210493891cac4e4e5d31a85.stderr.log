@@ -1,0 +1,6 @@
+/home/error/Рабочий стол/сcamera/OSINT/venv/lib/python3.14/site-packages/fitz/__init__.py:17: FutureWarning: The `fitz` API is deprecated and will be removed in future. Use `import pymupdf` instead.
+  warnings.warn(
+/home/error/Рабочий стол/сcamera/OSINT/venv/lib/python3.14/site-packages/fitz/__init__.py:17: FutureWarning: The `fitz` API is deprecated and will be removed in future. Use `import pymupdf` instead.
+  warnings.warn(
+/usr/lib/python3.14/multiprocessing/resource_tracker.py:475: UserWarning: resource_tracker: There appear to be 3 leaked semaphore objects to clean up at shutdown: {'/mp-fnykjzq_', '/mp-uktzflm9', '/mp-3sisz36m'}
+  warnings.warn(

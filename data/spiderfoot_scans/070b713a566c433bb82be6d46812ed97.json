@@ -1,0 +1,26 @@
+{
+  "id": "070b713a566c433bb82be6d46812ed97",
+  "target": "+992907039266",
+  "profile": "passive",
+  "modules": [],
+  "max_threads": 3,
+  "timeout": 3600,
+  "status": "failed",
+  "created_at": "2026-11-25T11:27:26.839424+00:00",
+  "started_at": "2026-11-25T11:27:26.840668+00:00",
+  "finished_at": "2026-11-25T11:27:44.553414+00:00",
+  "pid": null,
+  "return_code": -1,
+  "error": "Сканирование было прервано при перезапуске OSINT Panel. Сохранённые события оставлены в истории.",
+  "event_count": 0,
+  "summary": {
+    "events": 0,
+    "unique_types": 0,
+    "unique_modules": 0,
+    "by_type": {}
+  },
+  "stdout_path": "/home/error/Рабочий стол/сcamera/OSINT/data/spiderfoot_scans/070b713a566c433bb82be6d46812ed97.stdout.tmp",
+  "stderr_path": "/home/error/Рабочий стол/сcamera/OSINT/data/spiderfoot_scans/070b713a566c433bb82be6d46812ed97.stderr.log",
+  "cancel_requested": false,
+  "events": []
+}
