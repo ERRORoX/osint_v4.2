@@ -14,12 +14,21 @@ def api_social_add(person_id: int):
     platform = (body.get("platform") or "").strip()
     if not platform:
         return jsonify({"error": "Укажите платформу"}), 400
-    sid = add_social_profile(
-        person_id,
-        platform=platform,
-        title=body.get("title") or "",
-        url=body.get("url") or "",
-        extra=body.get("extra") or "",
-        raw=body.get("raw") or "",
-    )
+    title = str(body.get("title") or "").strip()
+    url = str(body.get("url") or "").strip()
+    extra = str(body.get("extra") or "").strip()
+    raw = str(body.get("raw") or "").strip()
+    if not any((url, extra, raw, title and title.casefold() != platform.casefold())):
+        return jsonify({"error": "Укажите ссылку, ID, имя пользователя или другое значение профиля"}), 400
+    try:
+        sid = add_social_profile(
+            person_id,
+            platform=platform,
+            title=title,
+            url=url,
+            extra=extra,
+            raw=raw,
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     return jsonify({"id": sid})
