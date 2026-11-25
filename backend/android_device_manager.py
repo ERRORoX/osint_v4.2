@@ -197,7 +197,7 @@ def _build_apk():
 
     gradle = _managed_gradle()
     version = _run([gradle, "--version"], 30)
-    match = re.search(r"Gradle\\s+(\\d+\\.\\d+)", version)
+    match = re.search(r"Gradle\s+(\d+\.\d+)", version)
     if not match or tuple(map(int, match.group(1).split("."))) < (8, 9):
         raise RuntimeError("Для сборки Android-компаньона требуется Gradle 8.9 или новее.")
 
