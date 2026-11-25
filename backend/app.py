@@ -1806,7 +1806,7 @@ def api_people_by_phone():
     active_id = None if scope_all else list_investigations().get("active_id")
     if not scope_all and not active_id:
         return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
-    digits = re.sub(r"\\D", "", str(request.args.get("phone") or ""))
+    digits = re.sub(r"\D", "", str(request.args.get("phone") or ""))
     if not 7 <= len(digits) <= 15:
         return jsonify({"error": "Введите номер длиной от 7 до 15 цифр."}), 400
 
