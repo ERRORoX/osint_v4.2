@@ -54,7 +54,7 @@
     if(!sessionHistory.length){const emptyNode=document.createElement("div");emptyNode.className="ph-empty";emptyNode.style.padding="12px";emptyNode.textContent="В этой сессии проверок пока нет.";host.append(emptyNode);return;}
     sessionHistory.slice().reverse().forEach(item=>{const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");row.className="ph-history-item";btn.type="button";btn.textContent=item.number;btn.addEventListener("click",()=>{input.value=item.input;render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;setStatus("Результат восстановлен из истории текущей сессии","success");});time.textContent=item.time;row.append(btn,time);host.append(row);});
   };
-  const sfState=$("phone-sf-state"),sfTime=$("phone-sf-time"),sfCount=$("phone-sf-count"),sfNote=$("phone-sf-note"),sfEvents=$("phone-sf-events"),sfStop=$("phone-sf-stop"),sfProgress=$("phone-sf-progress"),sfConsent=$("phone-sf-authorized");
+  const sfState=$("phone-sf-state"),sfTime=$("phone-sf-time"),sfCount=$("phone-sf-count"),sfNote=$("phone-sf-note"),sfEvents=$("phone-sf-events"),sfStop=$("phone-sf-stop"),sfProgress=$("phone-sf-progress");
   let sfScanId=null,sfPollTimer=null,sfClockTimer=null,sfStartedAt=0,sfEventTotal=0;
   const sfLabels={queued:"В очереди",running:"SpiderFoot сканирует номер",stopping:"Остановка сканирования…",completed:"Сканирование завершено",failed:"Ошибка сканирования",cancelled:"Сканирование остановлено"};
   const formatElapsed=seconds=>{const s=Math.max(0,Math.floor(seconds));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");};
@@ -85,7 +85,6 @@
     catch(error){sfStatus("Ошибка обновления: "+error.message,true);sfNote.textContent="Не удалось получить новые события. Попробуйте обновить страницу позже.";}
   };
   const startSpiderFoot=async metadata=>{
-    if(!sfConsent.checked){sfStatus("Не запущен: не подтверждено право на пассивную проверку.");sfNote.textContent="Технический анализ номера завершён. Чтобы запускать SpiderFoot, отметьте подтверждение разрешения и повторите полный анализ.";return;}
     if(sfPollTimer){clearInterval(sfPollTimer);sfPollTimer=null;}if(sfClockTimer){clearInterval(sfClockTimer);sfClockTimer=null;}
     sfScanId=null;sfStartedAt=Date.now();sfEventTotal=0;sfCount.textContent="Найдено событий: 0";sfTime.textContent="Время: 00:00";sfProgress.style.width="0%";renderSfEvents([]);sfStop.disabled=true;sfStatus("Подготовка SpiderFoot…");sfNote.textContent="Проверяется готовность движка и запускается пассивный профиль.";
     sfClockTimer=setInterval(()=>{sfTime.textContent="Время: "+formatElapsed((Date.now()-sfStartedAt)/1000);},1000);
