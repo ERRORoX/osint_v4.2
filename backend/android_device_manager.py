@@ -12,7 +12,7 @@ from flask import jsonify, request
 
 from db.database import get_db
 from db.people_store import create_person, update_person
-from module_registry import list_investigations
+from db.graph_store import list_investigations
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPANION = ROOT / "БАЗА ЛЮДЕЙ" / "android-companion"
