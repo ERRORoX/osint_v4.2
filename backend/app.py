@@ -1801,11 +1801,12 @@ def api_people_import_commit():
 
 @app.route("/api/people/by-phone", methods=["GET"])
 def api_people_by_phone():
-    """Find exact phone matches only inside the active People Database investigation."""
-    active_id = list_investigations().get("active_id")
-    if not active_id:
+    """Find exact phone matches across all investigations or only the active one."""
+    scope_all = request.args.get("scope", "").lower() == "all"
+    active_id = None if scope_all else list_investigations().get("active_id")
+    if not scope_all and not active_id:
         return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
-    digits = re.sub(r"\D", "", str(request.args.get("phone") or ""))
+    digits = re.sub(r"\\D", "", str(request.args.get("phone") or ""))
     if not 7 <= len(digits) <= 15:
         return jsonify({"error": "Введите номер длиной от 7 до 15 цифр."}), 400
 
@@ -1815,34 +1816,48 @@ def api_people_by_phone():
             expression = f"REPLACE({expression}, '{character}', '')"
         return expression
 
+    scope_sql = "" if scope_all else " AND p.investigation_id=?"
+    params = []
     sql = f"""
-        SELECT DISTINCT p.id, p.full_name, p.phone, p.phone AS matched_phone
-        FROM people p
-        WHERE p.investigation_id=? AND {compact("p.phone")}=?
+        SELECT DISTINCT p.id, p.full_name, p.phone, p.phone AS matched_phone,
+               p.investigation_id, inv.name AS investigation_name
+        FROM people p LEFT JOIN investigations inv ON inv.id=p.investigation_id
+        WHERE {compact("p.phone") }=?{scope_sql}
         UNION
-        SELECT DISTINCT p.id, p.full_name, p.phone, i.value AS matched_phone
+        SELECT DISTINCT p.id, p.full_name, p.phone, i.value AS matched_phone,
+               p.investigation_id, inv.name AS investigation_name
         FROM people p JOIN person_identifiers i ON i.person_id=p.id
-        WHERE p.investigation_id=? AND i.kind='phone'
-          AND REPLACE(COALESCE(i.normalized_value, ''), '+', '')=?
+        LEFT JOIN investigations inv ON inv.id=p.investigation_id
+        WHERE i.kind='phone'
+          AND REPLACE(COALESCE(i.normalized_value, ''), '+', '')=?{scope_sql}
         UNION
-        SELECT DISTINCT p.id, p.full_name, p.phone, ep.phone AS matched_phone
+        SELECT DISTINCT p.id, p.full_name, p.phone, ep.phone AS matched_phone,
+               p.investigation_id, inv.name AS investigation_name
         FROM people p JOIN person_extra_phones ep ON ep.person_id=p.id
-        WHERE p.investigation_id=? AND {compact("ep.phone")}=?
+        LEFT JOIN investigations inv ON inv.id=p.investigation_id
+        WHERE {compact("ep.phone") }=?{scope_sql}
         ORDER BY full_name COLLATE NOCASE, id
         LIMIT 100
     """
+    for _ in range(3):
+        params.append(digits)
+        if not scope_all:
+            params.append(active_id)
     with get_db() as conn:
-        rows = conn.execute(sql, (active_id, digits, active_id, digits, active_id, digits)).fetchall()
-    return jsonify({"items": [dict(row) for row in rows], "count": len(rows)})
+        rows = conn.execute(sql, params).fetchall()
+    return jsonify({"items": [dict(row) for row in rows], "count": len(rows),
+                    "scope": "all" if scope_all else "active"})
 
 
 @app.route("/api/people", methods=["GET", "POST"])
 def api_people_collection():
-    active_id = list_investigations().get("active_id")
-    if not active_id:
+    scope_all = request.method == "GET" and request.args.get("scope", "").lower() == "all"
+    active_id = None if scope_all else list_investigations().get("active_id")
+    if not active_id and not scope_all:
         return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
     if request.method == "GET":
-        return jsonify({"items": list_people(active_id, request.args.get("q", ""), request.args.get("limit", 200), request.args.get("sort", "updated"))})
+        return jsonify({"items": list_people(active_id, request.args.get("q", ""), request.args.get("limit", 200), request.args.get("sort", "updated")),
+                        "scope": "all" if scope_all else "active"})
     try:
         person_id = create_person(request.get_json(silent=True) or {}, active_id)
         return jsonify({"success": True, "person": get_person(person_id, active_id)}), 201
