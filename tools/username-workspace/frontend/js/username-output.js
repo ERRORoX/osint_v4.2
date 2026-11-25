@@ -117,6 +117,47 @@ function urlActionLabel(url) {
   return isRootDomainUrl(url) ? "Открыть сайт · профиль не найден" : "Открыть найденную страницу";
 }
 
+function avatarFallback(platform) {
+  const name = String(platform || "Профиль").trim();
+  let hash = 0;
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const hue = hash % 360;
+  const letter = escapeHtml(Array.from(name)[0] || "П");
+  return `<span class="u-avatar u-avatar--fallback" style="--avatar-hue:${hue}" aria-hidden="true">${letter}</span>`;
+}
+
+function formatMetadataValue(key, value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  if (/^image$/i.test(key) && /^https?:\/\//i.test(raw)) {
+    return `<a href="${escapeHtml(raw)}" target="_blank" rel="noopener noreferrer">Открыть аватар ↗</a>`;
+  }
+  if (/^(created_at|created|joined|registered|date)$/i.test(key) && /^\d{4}-\d{2}-\d{2}(?:[Tt ][\d:.+\-Zz]+)?$/.test(raw)) {
+    const date = new Date(raw);
+    if (!Number.isNaN(date.getTime())) {
+      return new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
+    }
+  }
+  return /^https?:\/\//i.test(raw) ? `<a href="${escapeHtml(raw)}" target="_blank" rel="noopener noreferrer">${escapeHtml(shortUrlLabel(raw))}</a>` : escapeHtml(raw);
+}
+
+function wireAvatarFallbacks(container) {
+  container.querySelectorAll("img.u-avatar").forEach((img) => {
+    const fallback = img.dataset.fallback || "П";
+    const replace = () => {
+      if (!img.isConnected) return;
+      const node = document.createElement("span");
+      node.className = "u-avatar u-avatar--fallback";
+      node.textContent = Array.from(fallback)[0] || "П";
+      node.setAttribute("aria-hidden", "true");
+      node.style.setProperty("--avatar-hue", String([...fallback].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % 360));
+      img.replaceWith(node);
+    };
+    img.addEventListener("error", replace, { once: true });
+    if (img.complete && img.naturalWidth === 0) replace();
+  });
+}
+
 function shortUrlLabel(url) {
   try {
     const u = new URL(url);
@@ -269,7 +310,7 @@ function renderFieldsTable(fields) {
     .slice(0, 10)
     .map(([k, v]) => {
       const vv = String(v);
-      const valHtml = /^https?:\/\//i.test(vv) ? `<a href="${escapeHtml(vv)}" target="_blank" rel="noopener">${escapeHtml(shortUrlLabel(vv))}</a>` : escapeHtml(vv);
+      const valHtml = formatMetadataValue(k, vv);
       return `<div class="u-field"><span class="u-key">${escapeHtml(k)}</span><span class="u-val">${valHtml}</span></div>`;
     })
     .join("");
@@ -307,7 +348,9 @@ function topDomains(entries, max = 6) {
     if (!d) continue;
     m.set(d, (m.get(d) || 0) + 1);
   }
-  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, max);
+  const ranked = [...m.entries()].sort((a, b) => b[1] - a[1]);
+  if ((entries || []).length < 10 || (ranked.length && ranked.every(([, count]) => count === 1))) return [];
+  return ranked.slice(0, max);
 }
 
 const COUNTER_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
@@ -376,7 +419,7 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
         .map((b) => {
           const title = b.platform || b.platformRaw || "Профиль";
           const sub = `${b.category} · ${b.host || b.rootDomain || ""}`.trim();
-          const avatar = b.image ? `<img class="u-avatar" src="${escapeHtml(b.image)}" alt="">` : `<div class="u-avatar u-avatar--empty"></div>`;
+          const avatar = b.image ? `<img class="u-avatar" src="${escapeHtml(b.image)}" data-fallback="${escapeHtml(title)}" alt="" loading="lazy">` : avatarFallback(title);
           const fieldsHtml = renderFieldsTable(b.fields);
           return `
             <div class="result-card found card-appear u-rich-card" data-verify-url="${escapeHtml(b.url)}">
@@ -389,11 +432,9 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
                   </div>
                 </div>
               </div>
-              <a href="${escapeHtml(b.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(b.url))}">${escapeHtml(shortUrlLabel(b.url))} ↗</a><span class="u-url-kind">${escapeHtml(urlActionLabel(b.url))}</span>
-              <div class="u-meta-row">
-                ${renderVerifyBadge()}
-              </div>
+              <div class="u-meta-row">${renderVerifyBadge()}</div>
               ${fieldsHtml}
+              <a href="${escapeHtml(b.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(b.url))}">${escapeHtml(shortUrlLabel(b.url))} ↗</a>
             </div>`;
         })
         .join("");
@@ -427,6 +468,7 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
         </div>`;
 
       wireCopy(container, cardId, raw);
+      wireAvatarFallbacks(container);
       return;
     }
   }
@@ -454,9 +496,7 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
         .map((r) => {
           const cls = "found";
           const dotCls = "found status-dot-green";
-          const urlLine = `<a href="${escapeHtml(r.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(r.url))}">${escapeHtml(
-            shortUrlLabel(r.url)
-          )} ↗</a><span class="u-url-kind">${escapeHtml(urlActionLabel(r.url))}</span>`;
+          const urlLine = `<a href="${escapeHtml(r.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(r.url))}">${escapeHtml(shortUrlLabel(r.url))} ↗</a>`;
           const verify = ` data-verify-url="${escapeHtml(r.url)}"`;
           return `
             <div class="result-card ${cls} card-appear"${verify}>
@@ -466,9 +506,9 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
                   <span class="result-platform">${escapeHtml(r.platform || r.platformRaw)}</span>
                 </div>
               </div>
-              ${urlLine}
               <div class="u-meta-row">${renderVerifyBadge()}</div>
               <div class="result-category">${escapeHtml(r.category)}${r.host ? ` · ${escapeHtml(r.host)}` : ""}</div>
+              ${urlLine}
             </div>`;
         })
         .join("");
@@ -560,9 +600,9 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
           <span class="result-platform">${escapeHtml(e.platform)}</span>
         </div>
       </div>
-      <a href="${escapeHtml(e.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(e.url))}">${escapeHtml(shortUrlLabel(e.url))} ↗</a><span class="u-url-kind">${escapeHtml(urlActionLabel(e.url))}</span>
       <div class="u-meta-row">${renderVerifyBadge()}</div>
       <div class="result-category">${escapeHtml(e.category)} · ${escapeHtml(e.host)}</div>
+      <a href="${escapeHtml(e.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(e.url))}">${escapeHtml(shortUrlLabel(e.url))} ↗</a>
     </div>`
     )
     .join("");
