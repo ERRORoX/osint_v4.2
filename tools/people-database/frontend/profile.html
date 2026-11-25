@@ -870,6 +870,7 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
    if(/^(profile|user|users|id|people|account|accounts|u|page)$/i.test(label))label="";
    const labelDigits=label.replace(/\D/g,""),sameAsId=!!(idMatch&&labelDigits&&labelDigits===idMatch[1]);
    if((telegram||lower.includes("whatsapp"))&&idMatch&&!handle&&sameAsId)label="";
+   if(telegram&&tgData.phone&&!tgData.username&&!tgData.telegram_id)label="";
    // Не создаём вторую строку-заглушку, если отдельного имени или @username нет.
    const row=el("div","pd-social-account-row"),main=el("div","pd-social-account-main");
    if(idMatch){const idLine=el("div","pd-social-account-id"),copy=el("button","pd-social-icon-btn pd-social-copy","⧉");copy.type="button";copy.title="Копировать ID";idLine.append(el("span","",telegram?"ID-"+idMatch[1]:"+"+idMatch[1]),copy);copy.title=telegram?"Копировать ID":"Копировать номер";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(idMatch[1]);showProfileToast(telegram?"ID скопирован":"Номер скопирован")}catch(e){showProfileToast("Не удалось скопировать значение")}});main.append(idLine)}
