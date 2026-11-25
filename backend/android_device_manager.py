@@ -571,12 +571,20 @@ def _import_vcf(serial, raw, source_device=None):
                         for key in ("manufacturer", "model")
                         if str(source_device.get(key) or "").strip()
                     ) or "Android"
+                    source_serial = str(source_device.get("serial") or str(serial).replace(" (прямой ADB)", "").strip())
                     adb_source_note = (
-                        "Импорт контактов с Android-устройства: "
+                        "ADB · Импорт контактов с Android-устройства: "
                         + device_name
                         + " (ADB ID: "
-                        + str(source_device.get("serial") or str(serial).replace(" (прямой ADB)", "").strip())
+                        + source_serial
                         + ")"
+                    )
+                    legacy_source_note = "Импорт контактов с Android-устройства " + source_serial
+                    conn.execute(
+                        """UPDATE person_sources
+                           SET source_note=?
+                           WHERE person_id=? AND source_type='adb' AND source_note=?""",
+                        (adb_source_note, person_id, legacy_source_note),
                     )
                     conn.execute(
                         """INSERT INTO person_sources
