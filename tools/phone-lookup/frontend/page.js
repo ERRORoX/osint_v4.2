@@ -68,9 +68,10 @@
   const renderSfScan=scan=>{
     const events=scan.events||[];sfEventTotal=scan.event_count??events.length;
     sfCount.textContent="Найдено событий: "+sfEventTotal;
-    sfProgress.style.width=scan.status==="completed"?"100%":Math.min(92,Math.round(sfEventTotal/Math.max(20,sfEventTotal+12)*100))+"%";
+    sfProgress.style.width=scan.status==="completed"?"100%":["queued","running","stopping"].includes(scan.status)?"35%":"0%";
     sfStatus((sfLabels[scan.status]||scan.status)+(scan.error?" · "+scan.error:""),scan.status==="failed");
     sfStop.disabled=!["queued","running","stopping"].includes(scan.status);
+    submit.disabled=!sfStop.disabled;
     renderSfEvents(events);
     if(!sfStop.disabled){sfNote.textContent="Сканирование выполняется. События обновляются автоматически; точный процент завершения SpiderFoot не предоставляет.";}
     else if(scan.status==="completed"){sfNote.textContent="Проверка завершена. Собрано "+sfEventTotal+" событий. Совпадения требуют ручной оценки и не доказывают принадлежность номера человеку.";sfProgress.style.width="100%";}
@@ -97,7 +98,7 @@
   sfStop?.addEventListener("click",async()=>{if(!sfScanId)return;sfStop.disabled=true;sfStatus("Отправка команды остановки…");try{await sfApi("/scans/"+encodeURIComponent(sfScanId)+"/stop",{method:"POST"});await pollSpiderFoot();}catch(error){sfStatus("Не удалось остановить: "+error.message,true);sfStop.disabled=false;}});
   form.addEventListener("submit",async event=>{
     event.preventDefault();const phone=input.value.trim();
-    if(!/^\\+[0-9().\\s-]{6,30}$/.test(phone)){setStatus("Введите номер в международном формате, начиная с +.","error");input.focus();return;}
+    if(!/^\+[0-9().\s-]{6,30}$/.test(phone)){setStatus("Введите номер в международном формате, начиная с +.","error");input.focus();return;}
     const current=++requestId;submit.disabled=true;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;lastReport=null;
     setStatus("Шаг 1/2 · анализ номера и технических метаданных…","loading");empty.style.display="block";result.classList.remove("is-visible");
     try{
@@ -114,7 +115,7 @@
       await startSpiderFoot(lastReport.metadata);
       if(current===requestId)setStatus("Технический анализ завершён · SpiderFoot запущен или ожидает подтверждения","success");
     }catch(error){if(current!==requestId)return;setStatus(error.message||"Ошибка проверки.","error");empty.style.display="block";empty.textContent=error.message||"Проверка не выполнена.";}
-    finally{if(current===requestId)submit.disabled=false;}
+    finally{if(current===requestId)submit.disabled=!!sfScanId&&!sfStop.disabled;}
   });
   copy?.addEventListener("click",async()=>{if(!lastReport)return;const m=lastReport.metadata;const text=lastReport.output||JSON.stringify(m,null,2);try{await navigator.clipboard.writeText(text);copy.textContent="Скопировано";setTimeout(()=>copy.textContent="Копировать",1400);}catch(_){setStatus("Копирование недоступно в этом браузере.","error");}});
   exportBtn?.addEventListener("click",()=>{if(!lastReport)return;const blob=new Blob([JSON.stringify({tool:"Phone Intelligence",created_at:new Date().toISOString(),...lastReport},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="phone-intelligence-"+(lastReport.metadata.e164||"report").replace(/[^+0-9a-z-]/gi,"")+".json";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);});
