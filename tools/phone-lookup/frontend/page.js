@@ -6,7 +6,7 @@
   if(!form||!input||!submit||!status)return;
   let requestId=0,lastReport=null,sessionHistory=[];
   const setStatus=(message,state="idle")=>{status.textContent=message;status.dataset.state=state;};
-  const normalizePhoneInput=raw=>String(raw||"").replace(/^\\s*\\+/,"").trim();
+  const normalizePhoneInput=raw=>String(raw||"").replace(/^\s*\+/,"").trim();
   const callingCodes=[
     ["992","Таджикистан"],["998","Узбекистан"],["996","Кыргызстан"],["995","Грузия"],["994","Азербайджан"],["993","Туркменистан"],
     ["7","Россия"],["1","США / Канада"],["44","Великобритания"],["49","Германия"],["33","Франция"],["39","Италия"],["34","Испания"],
@@ -15,16 +15,17 @@
     ["31","Нидерланды"],["32","Бельгия"],["41","Швейцария"],["43","Австрия"],["46","Швеция"],["47","Норвегия"],["45","Дания"],
     ["351","Португалия"],["30","Греция"],["972","Израиль"],["20","Египет"],["27","ЮАР"],["55","Бразилия"],["52","Мексика"]
   ];
-  const updateInputStatus=()=>{
+  const updatePhoneStatus=()=>{
     const raw=normalizePhoneInput(input.value);
     if(raw!==input.value)input.value=raw;
-    const digits=raw.replace(/\\D/g,"");
+    const digits=raw.replace(/\D/g,"");
     const match=callingCodes.slice().sort((a,b)=>b[0].length-a[0].length).find(([code])=>digits.startsWith(code));
     if(match){setStatus("Готово к анализу • Код страны: "+match[1]+" (+"+match[0]+")","success");return;}
     setStatus(digits?"Определите международный код страны…":"Ожидание номера...","idle");
   };
-  input.addEventListener("input",updateInputStatus);
-  input.addEventListener("paste",()=>requestAnimationFrame(updateInputStatus));
+  input.addEventListener("input",updatePhoneStatus);
+  input.addEventListener("paste",()=>requestAnimationFrame(updatePhoneStatus));
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",updatePhoneStatus,{once:true});else updatePhoneStatus();
   const value=(id,text)=>{const el=$(id);if(el)el.textContent=text==null||text===""?"—":String(text);};
   const flagFor=region=>{if(!region||region.length!==2||region==="001")return "🌐";return String.fromCodePoint(...region.toUpperCase().split("").map(c=>127397+c.charCodeAt(0)));};
   const showDetails=metadata=>{
@@ -71,7 +72,7 @@
   const renderHistory=()=>{
     const host=$("phone-history");host.replaceChildren();
     if(!sessionHistory.length){const emptyNode=document.createElement("div");emptyNode.className="ph-empty";emptyNode.style.padding="12px";emptyNode.textContent="В этой сессии проверок пока нет.";host.append(emptyNode);return;}
-    sessionHistory.slice().reverse().forEach(item=>{const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");row.className="ph-history-item";btn.type="button";btn.textContent=item.number;btn.addEventListener("click",()=>{input.value=normalizePhoneInput(item.input);updateInputStatus();render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;setStatus("Результат восстановлен из истории текущей сессии","success");});time.textContent=item.time;row.append(btn,time);host.append(row);});
+    sessionHistory.slice().reverse().forEach(item=>{const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");row.className="ph-history-item";btn.type="button";btn.textContent=item.number;btn.addEventListener("click",()=>{input.value=normalizePhoneInput(item.input);updatePhoneStatus();render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;setStatus("Результат восстановлен из истории текущей сессии","success");});time.textContent=item.time;row.append(btn,time);host.append(row);});
   };
   const sfState=$("phone-sf-state"),sfTime=$("phone-sf-time"),sfCount=$("phone-sf-count"),sfNote=$("phone-sf-note"),sfEvents=$("phone-sf-events"),sfStop=$("phone-sf-stop"),sfProgress=$("phone-sf-progress");
   const sfProfile=$("phone-sf-profile"),sfProfileHelp=$("phone-sf-profile-help");
@@ -123,7 +124,7 @@
   };
   sfStop?.addEventListener("click",async()=>{if(!sfScanId)return;sfStop.disabled=true;sfStatus("Отправка команды остановки…");try{await sfApi("/scans/"+encodeURIComponent(sfScanId)+"/stop",{method:"POST"});await pollSpiderFoot();}catch(error){sfStatus("Не удалось остановить: "+error.message,true);sfStop.disabled=false;}});
   form.addEventListener("submit",async event=>{
-    event.preventDefault();updateInputStatus();const phone="+"+normalizePhoneInput(input.value);
+    event.preventDefault();updatePhoneStatus();const phone="+"+normalizePhoneInput(input.value);
     if(!/^\+[0-9().\s-]{6,30}$/.test(phone)){setStatus("Введите номер в международном формате, начиная с +.","error");input.focus();return;}
     const current=++requestId;submit.disabled=true;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;lastReport=null;
     setStatus("Шаг 1/2 · анализ номера и технических метаданных…","loading");empty.style.display="block";result.classList.remove("is-visible");
@@ -145,8 +146,8 @@
   });
   copy?.addEventListener("click",async()=>{if(!lastReport)return;const m=lastReport.metadata;const text=lastReport.output||JSON.stringify(m,null,2);try{await navigator.clipboard.writeText(text);copy.textContent="Скопировано";setTimeout(()=>copy.textContent="Копировать",1400);}catch(_){setStatus("Копирование недоступно в этом браузере.","error");}});
   exportBtn?.addEventListener("click",()=>{if(!lastReport)return;const blob=new Blob([JSON.stringify({tool:"Phone Intelligence",created_at:new Date().toISOString(),...lastReport},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="phone-intelligence-"+(lastReport.metadata.e164||"report").replace(/[^+0-9a-z-]/gi,"")+".json";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);});
-  document.querySelectorAll("[data-example]").forEach(btn=>btn.addEventListener("click",()=>{input.value=normalizePhoneInput(btn.dataset.example);updateInputStatus();input.focus();}));
-  $("phone-clear")?.addEventListener("click",()=>{requestId++;input.value="";updateInputStatus();lastReport=null;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;submit.disabled=false;result.classList.remove("is-visible");empty.style.display="block";empty.textContent="После анализа здесь появятся доступные характеристики номера.";setStatus("Форма очищена");input.focus();});
+  document.querySelectorAll("[data-example]").forEach(btn=>btn.addEventListener("click",()=>{input.value=normalizePhoneInput(btn.dataset.example);updatePhoneStatus();input.focus();}));
+  $("phone-clear")?.addEventListener("click",()=>{requestId++;input.value="";updatePhoneStatus();lastReport=null;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;submit.disabled=false;result.classList.remove("is-visible");empty.style.display="block";empty.textContent="После анализа здесь появятся доступные характеристики номера.";setStatus("Форма очищена");input.focus();});
   $("phone-history-clear")?.addEventListener("click",()=>{sessionHistory=[];renderHistory();setStatus("История текущей сессии очищена");});
 
   const helpModal=$("phone-help-modal"),personModal=$("phone-person-modal");
