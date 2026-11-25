@@ -66,6 +66,7 @@ from update_manager import check_update, install_update, UpdateError
 from tool_manager import inspect_tools, install_missing_tools
 from spiderfoot_manager import (get_spiderfoot_catalog, create_spiderfoot_scan, list_spiderfoot_scans, get_spiderfoot_scan, stop_spiderfoot_scan, export_spiderfoot_scan)
 from spiderfoot_graph import build_spiderfoot_graph_payload
+from graph_conflicts import detect_finding_conflicts
 from android_device_manager import register_android_device_routes
 
 
@@ -1304,6 +1305,17 @@ def api_intelligence_findings():
         return jsonify({"finding": finding, "graph": graph_result}), 201
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
+
+
+@app.route("/api/graph/conflicts", methods=["GET"])
+def api_relationship_graph_conflicts():
+    """Return competing source assertions for review in the active investigation."""
+    active_id = list_investigations().get("active_id")
+    if not active_id:
+        return jsonify({"items": [], "count": 0, "error": "Нет активного расследования."}), 404
+    findings = list_findings(active_id, limit=500).get("items", [])
+    items = detect_finding_conflicts(findings)
+    return jsonify({"items": items, "count": len(items), "investigation_id": active_id})
 
 
 @app.route("/api/intelligence/findings/<finding_id>", methods=["DELETE"])
