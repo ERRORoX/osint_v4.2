@@ -441,7 +441,11 @@ def _parse_vcf(raw):
         item["addresses"] = _unique_contact_values(item["addresses"])
         item["websites"] = _unique_contact_values(item["websites"])
         item["notes"] = _clean_note_text(item["notes"])
-        if item["name"] or item["phones"] or item["emails"] or item["notes"]:
+        if (
+            item["name"] or item["phones"] or item["emails"] or item["notes"]
+            or item["organization"] or item["title"] or item["addresses"]
+            or item["birthday"] or item["websites"] or item["nickname"]
+        ):
             parsed.append(item)
     return parsed
 
