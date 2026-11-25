@@ -16,6 +16,9 @@
 # shodan-python: часто владелец root + вложенный .git — после chown и rm -rf tools/shodan-python/.git уберите эту строку и добавьте папку в git
 tools/shodan-python/
 
+# Локальные резервные копии обновлений (создаются на компьютере пользователя)
+.updates/
+
 # Окружение и секреты
 data/
 venv/
