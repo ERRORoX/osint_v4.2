@@ -1665,3 +1665,22 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 /* Graph cluster headings: readable labels above each grouped node set. */
 .graph-cluster-label-bg{fill:rgba(7,22,40,.94);stroke:rgba(91,169,235,.58);stroke-width:1.5;pointer-events:none}
 .graph-cluster-label{fill:#cfe7ff;font:700 12px Arial,sans-serif;letter-spacing:.02em;pointer-events:none}
+
+
+/* Cross-investigation entity comparison panel. */
+.graph-cross-investigation-panel{margin:14px 0 18px;padding:16px;border:1px solid rgba(93,157,213,.28);border-radius:14px;background:rgba(7,18,32,.78)}
+.graph-cross-investigation-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}
+.graph-cross-investigation-heading h3{margin:4px 0 5px;color:#e5f2ff;font-size:16px}
+.graph-cross-investigation-heading p{margin:0;color:#91a9c1;font-size:12px}
+.graph-cross-investigation-heading button,.graph-cross-investigation-open{border:1px solid rgba(91,169,235,.42);border-radius:8px;background:rgba(30,83,130,.22);color:#cfe7ff;padding:7px 10px;cursor:pointer}
+.graph-cross-investigation-heading button:disabled{opacity:.55;cursor:wait}
+.graph-cross-investigation-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.graph-cross-investigation-item{min-width:0;padding:12px;border:1px solid rgba(111,153,190,.2);border-radius:10px;background:rgba(13,31,50,.72)}
+.graph-cross-investigation-entity{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+.graph-cross-investigation-type{color:#8fbce4;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+.graph-cross-investigation-entity strong{color:#e7f2ff;font-size:13px;overflow-wrap:anywhere}
+.graph-cross-investigation-count{margin-left:auto;color:#8da6bf;font-size:11px}
+.graph-cross-investigation-cases{display:flex;flex-wrap:wrap;gap:6px}
+.graph-cross-investigation-open{font-size:11px;text-align:left;overflow-wrap:anywhere}
+.graph-cross-investigation-empty{grid-column:1/-1;margin:4px 0;color:#91a9c1;font-size:12px}
+@media(max-width:640px){.graph-cross-investigation-heading{flex-direction:column}.graph-cross-investigation-heading button{width:100%}}
