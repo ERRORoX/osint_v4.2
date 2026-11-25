@@ -700,6 +700,84 @@ def register_android_device_routes(app):
         except Exception as exc:
             return jsonify({"success": False, "error": str(exc), "devices": [], "watching": _WATCH_ENABLED}), 503
 
+    @app.post("/api/android/devices/<path:serial>/diagnostics")
+    def android_device_diagnostics(serial):
+        """Probe Android content providers without reading personal record contents."""
+        if not _local_only():
+            return jsonify({"success": False, "error": "Доступно только локально."}), 403
+        device_id = str(serial or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", device_id):
+            return jsonify({"success": False, "error": "Некорректный ADB ID устройства."}), 400
+        try:
+            devices = {str(d["serial"]).strip(): d for d in _devices()}
+            device = devices.get(device_id)
+            if not device:
+                return jsonify({"success": False, "error": "Устройство не обнаружено ADB."}), 404
+            if str(device.get("state", "")).strip() != "device":
+                return jsonify({"success": False, "error": "Устройство не авторизовано или недоступно. Подтвердите USB-отладку на телефоне."}), 409
+            adb = _adb()
+        except Exception as exc:
+            return jsonify({"success": False, "error": "Не удалось подготовить ADB: " + str(exc)}), 500
+
+        providers = [
+            ("contacts", "Контакты и дополнительные поля", "content://com.android.contacts/data", "_id:mimetype",
+             "Контакты, номера, email, адреса, организации, даты, заметки и другие поля карточек."),
+            ("calls", "Журнал звонков", "content://call_log/calls", "_id", 
+             "Журнал вызовов обычно закрыт разрешением READ_CALL_LOG."),
+            ("sms", "SMS", "content://sms", "_id",
+             "SMS обычно закрыты разрешением READ_SMS; проверка не читает текст сообщений."),
+            ("mms", "MMS", "content://mms", "_id",
+             "MMS обычно закрыты разрешением READ_SMS; проверка не читает содержимое."),
+            ("calendar", "Календарь", "content://com.android.calendar/events", "_id",
+             "События календаря могут быть закрыты разрешением календаря."),
+            ("photos", "Фотографии", "content://media/external/images/media", "_id",
+             "Проверяется только доступность медиатеки, изображения не читаются."),
+            ("videos", "Видео", "content://media/external/video/media", "_id",
+             "Проверяется только доступность медиатеки, видео не читаются."),
+            ("audio", "Аудио", "content://media/external/audio/media", "_id",
+             "Проверяется только доступность медиатеки, аудиофайлы не читаются."),
+            ("downloads", "Загрузки", "content://downloads/my_downloads", "_id",
+             "Доступ к загрузкам зависит от версии Android и владельца файлов."),
+        ]
+        results = []
+        for key, title, uri, projection, explanation in providers:
+            try:
+                probe = subprocess.run(
+                    [adb, "-s", device_id, "shell", "content", "query",
+                     "--uri", uri, "--projection", projection],
+                    capture_output=True, text=True, timeout=18, check=False,
+                )
+                output = (probe.stdout or "").strip()
+                error = (probe.stderr or probe.stdout or "").strip()
+                row_count = len(re.findall(r"(?m)^Row:\\s*\\d+", output))
+                if probe.returncode == 0 and row_count:
+                    status = "available"
+                    detail = f"Android вернул {row_count} строк(и). Проверены только идентификаторы/типы, личное содержимое не считывалось."
+                elif probe.returncode == 0:
+                    status = "empty"
+                    detail = "Запрос выполнен, но провайдер не вернул доступных записей."
+                elif re.search(r"securityexception|permission denial|not allowed|requires .*permission", error, re.I):
+                    status = "blocked"
+                    detail = "Android запретил доступ этому ADB-процессу. Требуется разрешение или штатный экспорт."
+                else:
+                    status = "error"
+                    detail = (error or f"Код завершения {probe.returncode}")[:500]
+            except subprocess.TimeoutExpired:
+                status, row_count, detail = "timeout", 0, "Проверка превысила 18 секунд."
+            except Exception as exc:
+                status, row_count, detail = "error", 0, str(exc)[:500]
+            results.append({
+                "id": key, "title": title, "status": status,
+                "count": row_count if status == "available" else 0,
+                "explanation": explanation, "detail": detail,
+            })
+        available = sum(1 for item in results if item["status"] == "available")
+        return jsonify({
+            "success": True, "device": device_id, "results": results,
+            "available": available, "total": len(results),
+            "privacy": "Проверка не извлекает содержимое SMS, звонков, фотографий, видео или календаря — только проверяет доступность провайдеров.",
+        })
+
     @app.post("/api/android/devices/<path:serial>/direct-import")
     def android_device_direct_import(serial):
         if not _local_only():
