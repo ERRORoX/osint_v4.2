@@ -1133,6 +1133,40 @@ async function graphWire(){
  let investigationItems=[],activeInvestigationId=null;
  let serverGraph={nodes:[],edges:[]};
  let serverUpdatedAt=null;
+ let graphReplayOriginal=null;
+ const graphReplayControlIds=["graph-investigation-select","graph-save-investigation","graph-investigation-new","graph-investigation-rename","graph-investigation-delete","graph-add-node","graph-link-nodes","graph-clear-button","graph-import-button"];
+ const setGraphReplayMode=active=>{
+  graphReplayControlIds.forEach(id=>{
+   const control=document.getElementById(id);
+   if(!control)return;
+   if(active){
+    if(!control.hasAttribute("data-replay-was-disabled"))control.setAttribute("data-replay-was-disabled",control.disabled?"1":"0");
+    control.disabled=true;
+   }else if(control.hasAttribute("data-replay-was-disabled")){
+    control.disabled=control.getAttribute("data-replay-was-disabled")==="1";
+    control.removeAttribute("data-replay-was-disabled");
+   }
+  });
+  const badge=document.getElementById("graph-data-mode");
+  if(badge)badge.textContent=active?"ИСТОРИЧЕСКИЙ СНИМОК":(serverUpdatedAt?"СОХРАНЕНО":"АКТУАЛЬНЫЙ ГРАФ");
+ };
+ document.addEventListener("graph:replay",event=>{
+  try{
+   const detail=event.detail||{};
+   if(!graphReplayOriginal)graphReplayOriginal=graphValidate(graphData);
+   graphData=graphValidate(detail.graph);
+   graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
+   setGraphReplayMode(true);graphRender();graphFit();
+   if(status)status.textContent="Просмотр снимка от "+(detail.snapshot?.captured_at||"неизвестной даты")+" · режим только для чтения.";
+  }catch(error){if(status)status.textContent="Не удалось показать снимок: "+(error.message||"ошибка");}
+ });
+ document.addEventListener("graph:replay-exit",()=>{
+  if(!graphReplayOriginal)return;
+  graphData=graphReplayOriginal;graphReplayOriginal=null;
+  graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
+  setGraphReplayMode(false);graphRender();
+  if(status)status.textContent="Возвращено текущее состояние графа. Изменения не вносились.";
+ });
  const requestGraph=async(method="GET",payload=null,path="/graph")=>{
   const response=await fetch(API+path,{method,headers:{"Content-Type":"application/json",Accept:"application/json"},body:payload?JSON.stringify(payload):undefined,cache:"no-store"});
   const data=await response.json().catch(()=>({}));
@@ -1337,6 +1371,7 @@ async function graphWire(){
   normalizeAndRender();
  };
  const persistCurrent=async()=>{
+  if(graphReplayOriginal)throw new Error("Нельзя сохранять исторический снимок. Сначала вернитесь к текущему графу.");
   const saved=await requestGraph("PUT",graphData);
   serverGraph=graphValidate(saved);serverUpdatedAt=saved.updated_at||null;
   if(badge)badge.textContent="СОХРАНЕНО";
