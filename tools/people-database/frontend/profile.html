@@ -858,11 +858,13 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
   }
   const list=el("div","pd-social-account-list"),accountRows=[];
   group.accounts.forEach((x,index)=>{
-   const raw=String(x.raw||x.text||x.raw_text||""),source=String(x.title||"")+" "+raw+" "+String(x.url||"");\n   let tgData={};if(telegram&&x.extra){try{const parsed=JSON.parse(x.extra);if(parsed&&typeof parsed==="object")tgData=parsed}catch(e){}}
-   const idMatch=x.autoPhone?null:(tgData.telegram_id?String(tgData.telegram_id):source.match(/(?:\bID\s*[-:#]?\s*)?\b(\d{7,})\b/i));
+   const raw=String(x.raw||x.text||x.raw_text||""),source=String(x.title||"")+" "+raw+" "+String(x.url||"");
+   let tgData={};if(telegram&&x.extra){try{const parsed=JSON.parse(x.extra);if(parsed&&typeof parsed==="object")tgData=parsed}catch(e){}}
+   const idMatch=x.autoPhone?null:(tgData.telegram_id?[String(tgData.telegram_id),String(tgData.telegram_id)]:source.match(/(?:\bID\s*[-:#]?\s*)?\b(\d{7,})\b/i));
    const handle=tgData.username?["@"+String(tgData.username),null]:source.match(/@([a-z0-9_]{3,})|(?:t\.me|telegram\.me)\/([a-z0-9_]{3,})/i);
    let label=String(x.display_name||x.name||"").trim();
-   if(telegram&&tgData.username)label="@"+String(tgData.username).replace(/^@/,"");\n   else if(telegram&&handle)label="@"+(handle[1]||handle[2]);
+   if(telegram&&tgData.username)label="@"+String(tgData.username).replace(/^@/,"");
+   else if(telegram&&handle)label="@"+(handle[1]||handle[2]);
    else if(!label)label=String(x.title||"").trim();
    // Не показываем технические сегменты URL вместо имени профиля.
    if(/^(profile|user|users|id|people|account|accounts|u|page)$/i.test(label))label="";
@@ -871,7 +873,9 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
    // Не создаём вторую строку-заглушку, если отдельного имени или @username нет.
    const row=el("div","pd-social-account-row"),main=el("div","pd-social-account-main");
    if(idMatch){const idLine=el("div","pd-social-account-id"),copy=el("button","pd-social-icon-btn pd-social-copy","⧉");copy.type="button";copy.title="Копировать ID";idLine.append(el("span","",telegram?"ID-"+idMatch[1]:"+"+idMatch[1]),copy);copy.title=telegram?"Копировать ID":"Копировать номер";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(idMatch[1]);showProfileToast(telegram?"ID скопирован":"Номер скопирован")}catch(e){showProfileToast("Не удалось скопировать значение")}});main.append(idLine)}
-   if(label)main.append(el("div","pd-social-account-title",label));\n   if(telegram&&tgData.telegram_id)main.append(el("div","pd-record-date","Telegram ID: "+tgData.telegram_id));\n   if(telegram&&tgData.phone)main.append(el("div","pd-record-date","Телефон: "+tgData.phone));row.append(main);
+   if(label)main.append(el("div","pd-social-account-title",label));
+   if(telegram&&tgData.telegram_id)main.append(el("div","pd-record-date","Telegram ID: "+tgData.telegram_id));
+   if(telegram&&tgData.phone)main.append(el("div","pd-record-date","Телефон: "+tgData.phone));row.append(main);
    let href=String(x.url||"").trim();if(!href&&telegram&&tgData.username)href="https://t.me/"+String(tgData.username).replace(/^@/,"");else if(!href&&telegram&&handle)href="https://t.me/"+(handle[1]||handle[2]);
    if(href){const open=el("a","pd-social-icon-btn pd-social-open","↗");open.href=href;open.target="_blank";open.rel="noopener noreferrer";open.title=x.autoPhone?(telegram?"Открыть Telegram по номеру":"Открыть WhatsApp по номеру"):"Открыть профиль";row.append(open)}
    if(x.autoPhone){const autoBadge=el("span","pd-social-auto-badge","Авто");autoBadge.title="Изменяется в Основной информации";row.append(autoBadge);}
