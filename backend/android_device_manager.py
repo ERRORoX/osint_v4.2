@@ -337,7 +337,7 @@ def _import_vcf(serial, raw):
     active_id = list_investigations().get("active_id")
     contacts = _parse_vcf(raw)
     imported = skipped = updated = 0
-    for item in contacts:
+    for contact_index, item in enumerate(contacts, start=1):
         phones = item["phones"]
         emails = item["emails"]
         if not phones:
@@ -345,6 +345,15 @@ def _import_vcf(serial, raw):
             continue
         phone = phones[0][:80]
         normalized = re.sub(r"[^0-9+]", "", phone)
+        # The people store requires full_name to contain at least two characters.
+        # Android may return an empty name or a one-character phone label.
+        candidate_name = re.sub(r"\\s+", " ", str(item.get("name") or "")).strip()
+        if len(candidate_name) < 2:
+            candidate_name = phone.strip()
+        if len(candidate_name) < 2 and emails:
+            candidate_name = str(emails[0]).strip()
+        if len(candidate_name) < 2:
+            candidate_name = f"Контакт без имени {contact_index}"
         with get_db() as conn:
             row = conn.execute(
                 """SELECT p.id, p.full_name, p.email FROM people p
@@ -361,7 +370,7 @@ def _import_vcf(serial, raw):
                 update_person(person_id, {"email": emails[0]}, active_id)
             updated += 1
         else:
-            name = (item["name"] or phone)[:180]
+            name = candidate_name[:180]
             person_id = create_person({
                 "full_name": name, "phone": phone,
                 "email": emails[0] if emails else "",
