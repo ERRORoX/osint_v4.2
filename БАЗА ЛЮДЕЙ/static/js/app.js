@@ -482,43 +482,55 @@ document.getElementById("findDuplicatesBtn").addEventListener("click", async () 
       return;
     }
 
-    list.innerHTML = duplicates.map(d => `
-      <div class="duplicate-item" data-type="${d.type}" data-value="${esc(d.value)}">
+    list.innerHTML = duplicates.map((d, index) => `
+      <div class="duplicate-item" data-group="${index}">
         <div class="duplicate-info">
-          <strong>${d.type === "phone" ? "Дубликат по телефону" : "Дубликат по имени"}:</strong> ${esc(d.value)}
-          <span>(${d.count} контактов)</span>
+          <strong>${d.type === "phone" ? "Совпадение телефона" : d.type === "email" ? "Совпадение email" : "Совпадающие имена — проверить вручную"}:</strong> ${esc(d.value)}
+          <span>(${d.count} профилей)</span>
         </div>
+        ${d.warning ? `<p class="duplicate-warning">${esc(d.warning)}</p>` : ""}
         <div class="duplicate-contacts">
           ${d.ids.map((id, i) => `
             <label class="duplicate-contact">
-              <input type="radio" name="keep-${d.type}-${d.value}" value="${id}" ${i === 0 ? 'checked' : ''}>
-              <span>ID: ${id} — ${esc(d.names[i])}</span>
+              <input type="radio" name="keep-duplicate-${index}" value="${id}" ${i === 0 ? "checked" : ""}>
+              <span>ID: ${id} — ${esc(d.names[i] || "Без имени")}</span>
             </label>
           `).join("")}
         </div>
-        <button class="btn btn-sm btn-primary merge-duplicates" data-type="${d.type}" data-value="${esc(d.value)}">Слить</button>
+        <button class="btn btn-sm btn-primary merge-duplicates" data-group="${index}">Объединить выбранные</button>
       </div>
     `).join("");
 
     card.classList.remove("hidden");
 
-    document.querySelectorAll(".merge-duplicates").forEach(btn => {
+    list.querySelectorAll(".merge-duplicates").forEach(btn => {
       btn.addEventListener("click", async () => {
-        const keepId = document.querySelector(`input[name="keep-${btn.dataset.type}-${btn.dataset.value}"]:checked`).value;
-        const allIds = d.ids;
-        const mergeIds = allIds.filter(id => id !== parseInt(keepId));
+        const group = duplicates[Number(btn.dataset.group)];
+        const selected = list.querySelector(`input[name="keep-duplicate-${btn.dataset.group}"]:checked`);
+        if (!selected) return;
+        const keepId = Number(selected.value);
+        const mergeIds = group.ids.map(Number).filter(id => id !== keepId);
+        if (!mergeIds.length) return;
 
-        if (!confirm(`Удалить ${mergeIds.length} дубликатов и оставить контакт #${keepId}?`)) return;
+        const warning = group.type === "name"
+          ? "\\nСовпадает только имя. Убедись, что это один и тот же человек."
+          : "\\nПеред объединением проверь данные профилей.";
+        if (!confirm(`Объединить ${mergeIds.length} профилей в профиль #${keepId}?${warning} Все связанные данные будут перенесены.`)) return;
 
+        btn.disabled = true;
         try {
-          await api("/api/duplicates/merge", {
+          const result = await api("/api/duplicates/merge", {
             method: "POST",
-            body: JSON.stringify({ keep_id: parseInt(keepId), merge_ids: mergeIds.map(Number) }),
+            body: JSON.stringify({ keep_id: keepId, merge_ids: mergeIds }),
           });
-          toast(`Слито ${mergeIds.length} контактов`);
-          document.getElementById("findDuplicatesBtn").click(); // Refresh
+          toast(`Объединено профилей: ${result.merged}`);
+          document.getElementById("findDuplicatesBtn").click();
+          await loadStats();
+          await loadPeople();
         } catch (e) {
           toast(e.message, "err");
+        } finally {
+          btn.disabled = false;
         }
       });
     });
