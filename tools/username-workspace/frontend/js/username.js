@@ -113,7 +113,58 @@ async function persistUsernameGraph(username, rows) {
   };
 }
 
+const RECENT_KEY = "osint.username.recent.v1";
+function setWorkflowStep(step) {
+  document.querySelectorAll("[data-workflow-step]").forEach((el) => {
+    const n = Number(el.dataset.workflowStep);
+    el.classList.toggle("is-active", n === step);
+    el.classList.toggle("is-complete", n < step);
+    el.setAttribute("aria-current", n === step ? "step" : "false");
+  });
+}
+function normalizeUsername(value) {
+  let q = String(value || "").trim();
+  if (/^https?:\\/\\//i.test(q)) {
+    try {
+      const url = new URL(q);
+      const parts = url.pathname.split("/").filter(Boolean);
+      q = parts.length ? parts[parts.length - 1] : url.hostname.split(".")[0];
+    } catch (_) {}
+  }
+  return q.replace(/^@+/, "").replace(/\\s+/g, "").trim();
+}
+function getRecentUsernames() {
+  try {
+    const value = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    return Array.isArray(value) ? value.filter((x) => typeof x === "string").slice(0,5) : [];
+  } catch (_) { return []; }
+}
+function saveRecentUsername(username) {
+  const list = [username, ...getRecentUsernames().filter((x) => x.toLowerCase() !== username.toLowerCase())].slice(0,5);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (_) {}
+  renderRecentUsernames();
+}
+function renderRecentUsernames() {
+  const wrap = document.getElementById("usernameRecent");
+  const items = document.getElementById("usernameRecentItems");
+  if (!wrap || !items) return;
+  const list = getRecentUsernames();
+  wrap.hidden = !list.length;
+  items.replaceChildren();
+  list.forEach((name) => {
+    const chip = document.createElement("button");
+    chip.type = "button"; chip.className = "username-recent__chip"; chip.textContent = name;
+    chip.title = "Повторить поиск " + name;
+    chip.addEventListener("click", () => {
+      const input = document.getElementById("searchInput");
+      if (input) { input.value = name; input.dispatchEvent(new Event("input", { bubbles:true })); }
+      document.getElementById("searchBtn")?.click();
+    });
+    items.append(chip);
+  });
+}
 async function runAll(username) {
+  setWorkflowStep(2);
   await rendererReady;
   const enabled = getEnabledTools();
   const enabledSet = new Set(enabled.map((t) => t.tab));
@@ -168,6 +219,7 @@ async function runAll(username) {
     })
   );
 
+  setWorkflowStep(3);
   const wallMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - wallT0;
   const wallSeconds = wallMs / 1000;
 
@@ -181,6 +233,7 @@ async function runAll(username) {
     selectedTotal: enabled.length,
     wallSeconds,
   });
+  setWorkflowStep(4);
   const graphStatus = document.getElementById("usernameGraphStatus");
   if (graphStatus) {
     if (!okTools) {
@@ -312,7 +365,7 @@ function wireSearch() {
 
   async function go() {
     if (searchInProgress) return;
-    const q = (input.value || "").trim().replace(/^@/, "");
+    const q = normalizeUsername(input.value);
     if (!q) {
       input.focus();
       alert("Введите username для поиска публичных профилей.");
@@ -324,6 +377,8 @@ function wireSearch() {
       return;
     }
     input.value = q;
+    setWorkflowStep(1);
+    saveRecentUsername(q);
 
     
     const empty = document.getElementById("emptyState");
@@ -351,6 +406,7 @@ function wireSearch() {
       if (status) { status.textContent = error?.message || "Ошибка выполнения поиска."; status.dataset.state = "error"; }
     } finally {
       searchInProgress = false;
+      setWorkflowStep(4);
       btn.disabled = false;
       btn.removeAttribute("aria-busy");
     }
@@ -358,6 +414,12 @@ function wireSearch() {
 
   btn.addEventListener("click", () => void go());
   window.__osintUsernameSearchBound = true;
+  input.addEventListener("input", () => {
+    const cleaned = normalizeUsername(input.value);
+    if (cleaned !== input.value) { const pos = input.selectionStart; input.value = cleaned; try { input.setSelectionRange(Math.max(0, (pos || cleaned.length) - 1), Math.max(0, (pos || cleaned.length) - 1)); } catch (_) {} }
+  });
+  input.addEventListener("paste", () => requestAnimationFrame(() => { input.value = normalizeUsername(input.value); }));
+  renderRecentUsernames();
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
