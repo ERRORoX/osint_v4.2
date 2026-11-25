@@ -341,7 +341,7 @@ def _clean_note_text(value):
         "SIP-адрес", "Идентификатор",
     )
     label_pattern = re.compile(
-        r"(?<![\\w])(" + "|".join(re.escape(label) for label in labels) + r")\\s*[:：]",
+        r"(?<![\w])( + "|".join(re.escape(label) for label in labels) + r")\s*[:：]",
         re.I,
     )
     fragments = []
@@ -364,15 +364,15 @@ def _clean_note_text(value):
             continue
 
         # Remove the generic Android wrapper so the actual field is stored once.
-        line = re.sub(r"^Заметки телефона\\s*[:：]\\s*", "", line, flags=re.I).strip()
+        line = re.sub(r"^Заметки телефона\s*[:：]\s*", "", line, flags=re.I).strip()
         if not line or re.fullmatch(r"(?:null|none|nil|n/?a)", line, re.I):
             continue
 
         # Deduplicate messenger entries by phone digits, regardless of spacing/format.
-        messenger = re.match(r"^Мессенджер/IM\\s*[:：]\\s*(.+)$", line, re.I)
+        messenger = re.match(r"^Мессенджер/IM\s*[:：]\s*(.+)$", line, re.I)
         if messenger:
             messenger_value = messenger.group(1).strip()
-            digits = re.sub(r"\\D", "", messenger_value)
+            digits = re.sub(r"\D", "", messenger_value)
             key = "messenger:" + (digits if digits else messenger_value.casefold())
         else:
             key = line.casefold()
