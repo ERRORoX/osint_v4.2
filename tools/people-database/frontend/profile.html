@@ -155,7 +155,7 @@ button,input,textarea,select{font:inherit}
 .pd-info-row{display:grid;grid-template-columns:minmax(112px,42%) minmax(0,1fr);gap:12px;align-items:start;padding:9px 0;border-bottom:1px solid #172d42;min-height:39px}
 .pd-info-row:last-child{border-bottom:0}
 .pd-info-label{color:#9bb6ce;font-size:11px}
-.pd-info-value{color:#e5eef8;font-size:12px;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}.pd-phone-list{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.pd-phone-item{padding:3px 7px;border:1px solid #294761;border-radius:6px;background:#0b2032;color:#e5eef8;font:inherit;text-align:left;cursor:pointer}.pd-phone-item:hover{border-color:#58a9e0;background:#102b42}.pd-phone-links{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 5px 2px}.pd-phone-links a{padding:2px 6px;border:1px solid #294761;border-radius:5px;color:#9bd8ff;text-decoration:none;font-size:10px}.pd-phone-links a:hover{border-color:#58a9e0;background:#102b42}
+.pd-info-value{color:#e5eef8;font-size:12px;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}.pd-phone-list{margin-left:0;padding-left:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}.pd-phone-item{padding:3px 7px;border:1px solid #294761;border-radius:6px;background:#0b2032;color:#e5eef8;font:inherit;text-align:left;cursor:pointer}.pd-phone-item:hover{border-color:#58a9e0;background:#102b42}.pd-phone-links{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 5px 2px}.pd-phone-links a{padding:2px 6px;border:1px solid #294761;border-radius:5px;color:#9bd8ff;text-decoration:none;font-size:10px}.pd-phone-links a:hover{border-color:#58a9e0;background:#102b42}
 .pd-info-created{display:flex;align-items:flex-start;gap:16px;padding:11px 2px 0;margin-top:9px;border-top:1px solid #1d3852}
 @media(max-width:680px){.pd-info-table{grid-template-columns:1fr}.pd-info-column{padding:0 2px}.pd-info-column+ .pd-info-column{border-left:0;border-top:1px solid #1d3852;padding-top:5px}.pd-info-row{grid-template-columns:minmax(105px,38%) minmax(0,1fr)}}
 
@@ -631,6 +631,7 @@ function render(p){
   });
   return result.join("\n");
  };
+const formatBirthDate=value=>{const match=String(value||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);return match?match[3]+"."+match[2]+"."+match[1]:String(value||"")};
 const infoColumns=[
   [["Дата рождения","birth_date",p.birth_date],["Возраст","age",(calculateAge(p.birth_date)??(Number.isFinite(Number(p.age))?Number(p.age):null))===null?"":(calculateAge(p.birth_date)??Number(p.age))+" лет"],["Телефон","phone",p.phone],["Email","email",p.email],["Оператор","operator",guessOperator(p.phone,p.country)||"Не определен"]],
   [["Регион","region",p.region],["Страна","country",p.country||(extractedCountry&&extractedCountry[1].trim())],["Город","city",p.city],["Адрес","address",p.address],["Банк","bank",p.bank],["Дополнительная информация","notes",cleanProfileNotes(p.notes||p.legacy_max)]]
@@ -660,7 +661,7 @@ const infoColumns=[
    });
   }else{
    if(k==="Страна"&&/^(россия|российская федерация)$/i.test(String(v||"")))value.append(document.createTextNode("🇷🇺 "));
-   value.append(document.createTextNode(String(v??"")));
+   value.append(document.createTextNode(k==="Дата рождения"?formatBirthDate(v):String(v??"")));
   }
   row.append(value);
   if(key!=="age"){
