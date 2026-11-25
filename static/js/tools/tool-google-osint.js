@@ -82,20 +82,6 @@ export function initPanel(container) {
   container.dataset.inited = "1";
   container.innerHTML = `
     <div class="tool-google-osint-page tool-view email-intel-page">
-      <section class="email-hero" aria-labelledby="email-page-title">
-        <div class="email-hero__identity">
-          <span class="email-hero__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
-          </span>
-          <div class="email-hero__copy">
-            <div class="email-eyebrow">IDENTITY INTELLIGENCE <span> / </span> MODULE 04</div>
-            <h1 id="email-page-title">Email Intelligence</h1>
-            <p>Комплексная проверка адреса: публичные сигналы регистрации, репутация и DNS-инфраструктура домена.</p>
-          </div>
-        </div>
-        <div class="email-hero__meta"><span class="email-live-dot"></span> ЛОКАЛЬНЫЙ МОДУЛЬ <span class="email-meta-divider"></span> OSINT PANEL</div>
-      </section>
-
       <section class="email-workspace">
         <div class="email-section-heading">
           <div><span class="email-step">01</span><div><h2>Параметры проверки</h2><p>Укажите адрес и выберите источники данных</p></div></div>
@@ -306,11 +292,17 @@ export function initPanel(container) {
     form.reset();
     validateEmail();
     terminalEl.textContent = "Ожидание запуска проверки…";
-    statusEl.textContent = "";
+    statusEl.textContent = "ОЖИДАНИЕ";
     statusEl.className = "tool-cli-status email-status";
     resultsEl.replaceChildren();
-    exportBtn.disabled = true;
+    domainResults.replaceChildren();
+    domainSection.hidden = true;
+    domainGraphBtn.disabled = true;
+    domainGraphBtn.textContent = "ДОБАВИТЬ В ГРАФ";
     lastReport = null;
+    lastDomainAnalysis = null;
+    lastEmailAnalysis = null;
+    exportBtn.disabled = true;
   });
 
   exportBtn.addEventListener("click", () => {
@@ -393,13 +385,11 @@ export function initPanel(container) {
         lastDomainAnalysis = dnsData;
         renderDomainAnalysis(dnsData);
         domainGraphBtn.disabled = false;
-        domainGraphBtn.textContent = "ДОБАВЛЯЕМ В ГРАФ…";
-        domainGraphBtn.click();
+        domainGraphBtn.textContent = "ДОБАВИТЬ В ГРАФ";
       } catch (dnsError) {
         domainResults.replaceChildren(make("p", "go-summary__hint is-error", (dnsError.message || "Не удалось получить DNS-записи.") + " Основные результаты Email Intelligence всё равно будут добавлены в граф."));
         domainGraphBtn.disabled = false;
         domainGraphBtn.textContent = "ДОБАВИТЬ РЕЗУЛЬТАТЫ В ГРАФ";
-        domainGraphBtn.click();
       }
       const cards = [
         { id: "holehe", title: "Holehe", output: results.holehe?.output || "Источник не запускался.", success: results.holehe?.success },
