@@ -144,7 +144,7 @@ class ToolPhoneLookup(ToolBase):
 
     @property
     def name(self) -> str:
-        return "Phone Number Intelligence"
+        return "Phone"
 
     @property
     def description(self) -> str:
