@@ -706,7 +706,7 @@ def _import_vcf(serial, raw, source_device=None):
                            )
                            OR (
                              ?<>'' AND EXISTS (
-                               SELECT 1 FROM extra_phones ep
+                               SELECT 1 FROM person_extra_phones ep
                                WHERE ep.person_id=p.id
                                  AND replace(replace(replace(replace(replace(ep.phone,' ',''),'-',''),'(',''),')',''),'+','')
                                      LIKE ?
