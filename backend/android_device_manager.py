@@ -498,14 +498,15 @@ def register_android_device_routes(app):
             def parse_content_rows(text):
                 rows = []
                 for line in text.splitlines():
-                    if not re.match(r"^Row:\s*\d+", line.strip()):
+                    row_text = re.sub(r"^Row:\s*\d+\s*", "", line.strip())
+                    if not row_text:
                         continue
                     fields = {}
-                    matches = list(re.finditer(r"(?:^|,\s*)([A-Za-z0-9_]+)=", line.strip()))
+                    matches = list(re.finditer(r"(?:^|,\s*)([A-Za-z0-9_]+)=", row_text))
                     for pos, match in enumerate(matches):
                         value_start = match.end()
-                        value_end = matches[pos + 1].start() if pos + 1 < len(matches) else len(line)
-                        fields[match.group(1)] = line[value_start:value_end].strip().strip('"')
+                        value_end = matches[pos + 1].start() if pos + 1 < len(matches) else len(row_text)
+                        fields[match.group(1)] = row_text[value_start:value_end].strip().strip('"')
                     rows.append(fields)
                 return rows
 
