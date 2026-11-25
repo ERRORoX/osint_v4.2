@@ -249,17 +249,36 @@ export function parseSherlockLines(text) {
     .filter((b) => b.platformRaw);
 }
 
+const FIELD_LABELS = { created_at:"Создан", created:"Создан", location:"Локация", follower_count:"Подписчики", followers:"Подписчики", fullname:"Имя", full_name:"Имя", name:"Имя", username:"Никнейм", bio:"Описание", uid:"ID", image:"Фото", website:"Сайт", following_count:"Подписки" };
+
+function formatMetadataValue(key, value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  if (key === "image" && /^https?:\\/\\//i.test(raw)) return `<a href="${escapeHtml(raw)}" target="_blank" rel="noopener noreferrer">Открыть фото ↗</a>`;
+  if (/^\\d{4}-\\d{2}-\\d{2}(?:T|$)/.test(raw)) {
+    const d = new Date(raw);
+    if (!Number.isNaN(d.getTime())) return new Intl.DateTimeFormat("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", timeZone:"UTC" }).format(d);
+  }
+  return escapeHtml(raw);
+}
+
+function fallbackAvatar(title) {
+  const label = String(title || "С").trim();
+  const letter = [...label][0]?.toLocaleUpperCase("ru-RU") || "С";
+  let hash = 0;
+  for (const ch of label) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+  return `<div class="u-avatar u-avatar--fallback" style="--avatar-hue:${Math.abs(hash)%360}" aria-label="${escapeHtml(label)}">${escapeHtml(letter)}</div>`;
+}
+
 function renderFieldsTable(fields) {
-  const entries = Object.entries(fields || {}).filter(([k, v]) => String(v || "").trim().length > 0);
+  const entries = Object.entries(fields || {}).filter(([k,v]) => String(v || "").trim().length > 0 && String(k).toLowerCase() !== "image");
   if (!entries.length) return "";
-  const safe = entries
-    .slice(0, 10)
-    .map(([k, v]) => {
-      const vv = String(v);
-      const valHtml = /^https?:\/\//i.test(vv) ? `<a href="${escapeHtml(vv)}" target="_blank" rel="noopener">${escapeHtml(shortUrlLabel(vv))}</a>` : escapeHtml(vv);
-      return `<div class="u-field"><span class="u-key">${escapeHtml(k)}</span><span class="u-val">${valHtml}</span></div>`;
-    })
-    .join("");
+  const safe = entries.slice(0,10).map(([k,v]) => {
+    const key = String(k).toLowerCase();
+    const label = FIELD_LABELS[key] || String(k).replace(/_/g," ");
+    const valHtml = formatMetadataValue(key,v);
+    return `<div class="u-field"><span class="u-key">${escapeHtml(label)}</span><span class="u-val">${valHtml}</span></div>`;
+  }).join("");
   return `<div class="u-fields">${safe}</div>`;
 }
 
@@ -363,7 +382,7 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
         .map((b) => {
           const title = b.platform || b.platformRaw || "Профиль";
           const sub = `${b.category} · ${b.host || b.rootDomain || ""}`.trim();
-          const avatar = b.image ? `<img class="u-avatar" src="${escapeHtml(b.image)}" alt="">` : `<div class="u-avatar u-avatar--empty"></div>`;
+          const avatar = b.image ? `<img class="u-avatar" src="${escapeHtml(b.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback-letter="${escapeHtml([...title][0]?.toLocaleUpperCase("ru-RU") || "С")}">` : fallbackAvatar(title);
           const fieldsHtml = renderFieldsTable(b.fields);
           return `
             <div class="result-card found card-appear u-rich-card" data-verify-url="${escapeHtml(b.url)}">
@@ -376,11 +395,12 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
                   </div>
                 </div>
               </div>
-              <a href="${escapeHtml(b.url)}" class="result-url" target="_blank" rel="noopener noreferrer">${escapeHtml(shortUrlLabel(b.url))} ↗</a>
-              <div class="u-meta-row">
-                ${renderVerifyBadge()}
+              <div class="u-card-main">
+                <a href="${escapeHtml(b.url)}" class="result-url" target="_blank" rel="noopener noreferrer">${escapeHtml(shortUrlLabel(b.url))} ↗</a>
+                <div class="u-meta-row">${renderVerifyBadge()}</div>
+                ${fieldsHtml}
               </div>
-              ${fieldsHtml}
+              <div class="u-card-footer"><a class="u-more-link" href="${escapeHtml(b.url)}" target="_blank" rel="noopener noreferrer">Подробнее ↗</a></div>
             </div>`;
         })
         .join("");
@@ -413,6 +433,13 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
           </details>
         </div>`;
 
+      container.querySelectorAll(".u-avatar[data-fallback-letter]").forEach((img) => img.addEventListener("error", () => {
+        const fallback = document.createElement("div");
+        fallback.className = "u-avatar u-avatar--fallback";
+        fallback.textContent = img.dataset.fallbackLetter || "С";
+        fallback.setAttribute("aria-label", "Аватар платформы");
+        img.replaceWith(fallback);
+      }, { once: true }));
       wireCopy(container, cardId, raw);
       return;
     }
