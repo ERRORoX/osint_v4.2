@@ -187,6 +187,24 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn('svg.addEventListener("pointerdown",event=>{', script)
         self.assertIn("graphReplayWriteBlocked()", script)
 
+    def test_graph_advanced_provenance_filters_and_group_layouts(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        script = (ROOT / "static" / "js" / "app-hub.js").read_text(encoding="utf-8")
+        styles = (ROOT / "static" / "css" / "hub-only.css").read_text(encoding="utf-8")
+        for control in (
+            "graph-filter-source", "graph-filter-tool", "graph-filter-confidence",
+            "graph-filter-from", "graph-filter-to", "graph-filter-reset",
+        ):
+            with self.subTest(control=control):
+                self.assertIn('id="' + control + '"', page)
+        self.assertIn("function graphMatchesAdvancedFilters(item)", script)
+        self.assertIn("graphVisibleEdges(){return graphData.edges.filter(graphMatchesAdvancedFilters);}", script)
+        for mode in ("group-type", "group-tool", "group-source", "group-component"):
+            with self.subTest(mode=mode):
+                self.assertIn('value="' + mode + '"', page)
+                self.assertIn('mode.startsWith("group-")', script)
+        self.assertIn(".graph-advanced-filters", styles)
+
     def test_homepage_uses_professional_dashboard_layer(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         dashboard_css = ROOT / "static" / "css" / "hub-only.css"
