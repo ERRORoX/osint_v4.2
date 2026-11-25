@@ -4,7 +4,7 @@
   "name": "Phone",
   "version": "2.8.0",
   "category": "identity",
-  "description": "Расширенный пассивный анализ номера, технические метаданные и поиск публичных упоминаний с происхождением результатов.",
+  "description": "Анализ международного номера по локальной базе libphonenumber, поиск точных совпадений в People Database и сохранение технического узла в графе.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
@@ -39,7 +39,7 @@
     "public-social-media-mentions-search",
     "public-business-listing-search",
     "public-web-mention-search",
-    "public-spam-reputation-search",
+    
     "manual-public-source-selection",
     "public-search-engine-catalog",
     "public-social-mention-search",
