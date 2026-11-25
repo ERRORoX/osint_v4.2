@@ -34,7 +34,6 @@ _PEOPLE_DATABASE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "people-dat
 _INTELLIGENCE_CENTER_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "intelligence-center", "frontend")
 _DOMAIN_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "domain-workspace", "frontend")
 _USERNAME_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "username-workspace", "frontend")
-_UNIFIED_SEARCH_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "unified-search", "frontend")
 _AI_AGENT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ai-agent", "frontend")
 _HISTORY_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "history", "frontend")
 _GOOGLE_OSINT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "google-osint", "frontend")
@@ -218,18 +217,6 @@ def username_workspace_module_page():
 def username_workspace_module_assets(filename):
     """Serve static assets owned by the Username Workspace module."""
     return send_from_directory(_USERNAME_WORKSPACE_FRONTEND_DIR, filename)
-
-
-@app.route("/modules/unified-search/", methods=["GET"])
-def unified_search_module_page():
-    """Serve the standalone Unified Search frontend."""
-    return send_from_directory(_UNIFIED_SEARCH_FRONTEND_DIR, "index.html")
-
-
-@app.route("/modules/unified-search/<path:filename>", methods=["GET"])
-def unified_search_module_assets(filename):
-    """Serve static assets owned by the Unified Search module."""
-    return send_from_directory(_UNIFIED_SEARCH_FRONTEND_DIR, filename)
 
 
 @app.route("/modules/ai-agent/", methods=["GET"])
@@ -2502,23 +2489,6 @@ def api_public_person_search():
         )
     except Exception:
         app.logger.exception("Could not persist public person search")
-    return jsonify(result), 200 if result.get("success") else 400
-
-
-@app.route("/api/osint/unified-search", methods=["POST"])
-def api_unified_osint_search():
-    """Route one query to the appropriate public-source intelligence modules."""
-    data = request.get_json(silent=True) or {}
-    query = str(data.get("query") or "").strip()
-    authorized = data.get("authorized") is True
-    try:
-        from unified_search import run_unified_search
-        result = run_unified_search(query, authorized=authorized)
-    except Exception as exc:
-        app.logger.exception("Unified OSINT search failed")
-        return jsonify({"success": False, "error": "Единый поиск завершился внутренней ошибкой."}), 500
-    if result.get("requires_authorization"):
-        return jsonify(result), 403
     return jsonify(result), 200 if result.get("success") else 400
 
 
