@@ -128,5 +128,25 @@ class PhoneLookupSearchTests(unittest.TestCase):
         self.assertIn("имя или ФИО", result["error"])
 
 
+class PhoneInputValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.tool = PHONE_MODULE.ToolPhoneLookup()
+
+    def test_phone_number_requires_international_plus_prefix(self):
+        result = self.tool.run({"phone": "992900000000"})
+        self.assertFalse(result["success"])
+        self.assertIn("международном формате", result["error"])
+
+    def test_phone_number_rejects_overlong_input_before_parsing(self):
+        result = self.tool.run({"phone": "+" + ("1" * 40)})
+        self.assertFalse(result["success"])
+        self.assertIn("Слишком длинный ввод", result["error"])
+
+    def test_phone_number_rejects_empty_input(self):
+        result = self.tool.run({"phone": ""})
+        self.assertFalse(result["success"])
+        self.assertIn("международном формате", result["error"])
+
+
 if __name__ == "__main__":
     unittest.main()
