@@ -60,8 +60,10 @@
     const start = scan.started_at ? new Date(scan.started_at).getTime() : 0;
     const end = scan.finished_at ? new Date(scan.finished_at).getTime() : Date.now();
     $("sf-elapsed").textContent = start ? Math.max(0, Math.round((end - start) / 1000)) + " с" : "—";
+    const running = ["running", "stopping"].includes(scan.status);
+    $("sf-progress").classList.toggle("is-running", running);
     $("sf-progress-bar").style.width = scan.status === "completed" ? "100%" :
-      (["running", "stopping"].includes(scan.status) ? "65%" : (scan.status === "queued" ? "8%" : "0%"));
+      (scan.status === "queued" ? "12%" : (running ? "30%" : "0%"));
     const labels = { queued: "В очереди", running: "Выполняется", stopping: "Останавливается", completed: "Завершено", failed: "Ошибка", cancelled: "Остановлено" };
     $("sf-scan-state").textContent = labels[scan.status] || scan.status || "—";
     $("sf-stop").disabled = !["queued", "running", "stopping"].includes(scan.status);

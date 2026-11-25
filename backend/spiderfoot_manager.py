@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import csv
 import io
-import ipaddress
 import json
 import os
 import re
@@ -239,6 +238,10 @@ def _worker(scan_id: str) -> None:
         job = _JOBS.get(scan_id)
         if not job:
             return
+        if job.get("cancel_requested"):
+            job.update({"status": "cancelled", "finished_at": _now(), "error": "Сканирование остановлено пользователем."})
+            _persist(job, [])
+            return
         job["status"] = "running"
         job["started_at"] = _now()
         job["pid"] = None
@@ -273,6 +276,9 @@ def _worker(scan_id: str) -> None:
                 _PROCESSES[scan_id] = process
                 job = _JOBS[scan_id]
                 job["pid"] = process.pid
+                cancel_requested = bool(job.get("cancel_requested"))
+            if cancel_requested:
+                _terminate_process(process)
             try:
                 return_code = process.wait(timeout=timeout)
             except subprocess.TimeoutExpired:

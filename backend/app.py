@@ -4185,6 +4185,9 @@ def api_spiderfoot_scans():
     except ValueError as exc:
         return jsonify({"success": False, "error": str(exc)}), 400
     except RuntimeError as exc:
+        catalog = get_spiderfoot_catalog()
+        if not catalog.get("success"):
+            return jsonify(catalog), 503
         return jsonify({"success": False, "error": str(exc)}), 503
 
 
