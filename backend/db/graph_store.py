@@ -743,6 +743,111 @@ def get_graph_changes(investigation_id=None):
         }
 
 
+
+def get_graph_timeline(investigation_id=None, limit=200):
+    """Build a bounded chronology from graph snapshots and recorded evidence history.
+
+    Removal from a saved graph is deliberately reported as a graph edit, never
+    as proof that a source stopped confirming an entity or relationship.
+    """
+    try:
+        limit = max(1, min(500, int(limit)))
+    except (TypeError, ValueError):
+        limit = 200
+    with get_db() as conn:
+        _ensure_table(conn)
+        target = investigation_id or _active_investigation_id(conn)
+        if not target:
+            return {"available": False, "reason": "Нет активного расследования.", "items": []}
+        exists = conn.execute("SELECT 1 FROM investigations WHERE id = ?", (target,)).fetchone()
+        if not exists:
+            raise ValueError("Расследование не найдено.")
+        rows = conn.execute(
+            """SELECT id, captured_at, graph_json FROM graph_snapshots
+               WHERE investigation_id = ? ORDER BY id ASC LIMIT 100""",
+            (target,),
+        ).fetchall()
+
+    events = []
+    previous_nodes = {}
+    previous_edges = {}
+    evidence_seen = set()
+
+    def add_event(kind, occurred_at, entity_type, label, details, source="", tool_id="", source_url="", confidence=None, snapshot_id=None):
+        events.append({
+            "kind": kind, "occurred_at": occurred_at, "entity_type": entity_type,
+            "label": label, "details": details, "source": source, "tool_id": tool_id,
+            "source_url": source_url, "confidence": confidence, "snapshot_id": snapshot_id,
+        })
+
+    for row in rows:
+        try:
+            graph = json.loads(row["graph_json"] or "{}")
+        except (TypeError, ValueError):
+            graph = {}
+        graph = graph if isinstance(graph, dict) else {}
+        nodes = {str(item.get("id")): item for item in graph.get("nodes", []) if isinstance(item, dict) and item.get("id")}
+        edges = {_graph_item_key(item, True): item for item in graph.get("edges", []) if isinstance(item, dict)}
+        captured_at = row["captured_at"]
+
+        for node_id, node in nodes.items():
+            label = str(node.get("label") or node_id)
+            if node_id not in previous_nodes:
+                add_event("node_added", captured_at, node.get("type", "entity"), label, "Объект появился в сохранённом графе.", snapshot_id=row["id"])
+            provenance = node.get("provenance") if isinstance(node.get("provenance"), dict) else {}
+            for entry in provenance.get("history", []) if isinstance(provenance.get("history"), list) else []:
+                if not isinstance(entry, dict):
+                    continue
+                signature = (("node", node_id), _graph_item_signature(entry))
+                if signature in evidence_seen:
+                    continue
+                evidence_seen.add(signature)
+                add_event("evidence", entry.get("observed_at") or captured_at, node.get("type", "entity"), label,
+                          entry.get("evidence") or "Зафиксировано наблюдение источника.",
+                          entry.get("source", ""), entry.get("tool_id", ""), entry.get("source_url", ""),
+                          entry.get("confidence"), row["id"])
+
+        for edge_key, edge in edges.items():
+            source_node = nodes.get(edge.get("source"), previous_nodes.get(edge.get("source"), {}))
+            target_node = nodes.get(edge.get("target"), previous_nodes.get(edge.get("target"), {}))
+            label = str(edge.get("label") or "Связь")
+            description = str(source_node.get("label") or edge.get("source")) + " → " + str(target_node.get("label") or edge.get("target")) + " · " + label
+            if edge_key not in previous_edges:
+                add_event("edge_added", captured_at, "relationship", description, "Связь появилась в сохранённом графе.", snapshot_id=row["id"])
+            provenance = edge.get("provenance") if isinstance(edge.get("provenance"), dict) else {}
+            for entry in provenance.get("history", []) if isinstance(provenance.get("history"), list) else []:
+                if not isinstance(entry, dict):
+                    continue
+                signature = (("edge", edge_key), _graph_item_signature(entry))
+                if signature in evidence_seen:
+                    continue
+                evidence_seen.add(signature)
+                add_event("evidence", entry.get("observed_at") or captured_at, "relationship", description,
+                          entry.get("evidence") or "Зафиксировано наблюдение связи.",
+                          entry.get("source", ""), entry.get("tool_id", ""), entry.get("source_url", ""),
+                          entry.get("confidence"), row["id"])
+
+        for node_id, node in previous_nodes.items():
+            if node_id not in nodes:
+                add_event("node_removed", captured_at, node.get("type", "entity"), str(node.get("label") or node_id),
+                          "Объект удалён из сохранённого графа; это не означает, что источники перестали его подтверждать.",
+                          snapshot_id=row["id"])
+        for edge_key, edge in previous_edges.items():
+            if edge_key not in edges:
+                add_event("edge_removed", captured_at, "relationship",
+                          str(edge.get("source")) + " → " + str(edge.get("target")) + " · " + str(edge.get("label") or "Связь"),
+                          "Связь удалена из сохранённого графа; это не означает опровержение связи источниками.",
+                          snapshot_id=row["id"])
+        previous_nodes, previous_edges = nodes, edges
+
+    events.sort(key=lambda item: (str(item.get("occurred_at") or ""), item.get("kind", ""), item.get("label", "")), reverse=True)
+    return {
+        "available": bool(rows), "investigation_id": target, "snapshot_count": len(rows),
+        "count": min(len(events), limit), "items": events[:limit],
+        "notice": "События удаления отражают изменения сохранённого графа, а не прекращение подтверждения со стороны источников.",
+    }
+
+
 def list_investigation_notes(investigation_id=None):
     """Return notes for the selected or active investigation."""
     with get_db() as conn:
