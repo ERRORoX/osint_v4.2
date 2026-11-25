@@ -209,6 +209,21 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn(".graph-cluster-label", styles)
         self.assertIn("cluster.ids.reduce", script)
 
+    def test_cross_investigation_comparison_controls_and_api(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        script = (ROOT / "static" / "js" / "app-hub.js").read_text(encoding="utf-8")
+        styles = (ROOT / "static" / "css" / "hub-only.css").read_text(encoding="utf-8")
+        backend = (ROOT / "backend" / "app.py").read_text(encoding="utf-8")
+        store = (ROOT / "backend" / "db" / "graph_store.py").read_text(encoding="utf-8")
+        self.assertIn('id="graph-cross-investigation-toggle"', page)
+        self.assertIn('id="graph-cross-investigation-panel"', page)
+        self.assertIn('id="graph-cross-investigation-refresh"', page)
+        self.assertIn('/graph/cross-investigation?limit=1000', script)
+        self.assertIn('graph-cross-investigation-open', script)
+        self.assertIn('/api/graph/cross-investigation', backend)
+        self.assertIn('get_cross_investigation_entities', store)
+        self.assertIn('.graph-cross-investigation-panel', styles)
+
     def test_homepage_uses_professional_dashboard_layer(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         dashboard_css = ROOT / "static" / "css" / "hub-only.css"
