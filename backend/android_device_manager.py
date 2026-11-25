@@ -304,6 +304,45 @@ def _unescape_vcard(value):
             .replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\"))
 
 
+def _clean_contact_text(value):
+    """Normalize contact metadata and remove empty Android placeholder values."""
+    value = str(value or "").strip()
+    if value.casefold() in {"null", "none", "nil", "n/a"}:
+        return ""
+    return re.sub(r"\\s+", " ", value).strip()
+
+
+def _unique_contact_values(values, phone=False):
+    """Keep the first useful occurrence; phone duplicates compare by digits."""
+    result, seen = [], set()
+    for raw in values or []:
+        value = _clean_contact_text(raw)
+        if not value:
+            continue
+        key = re.sub(r"[^0-9]", "", value) if phone else value.casefold()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        result.append(value)
+    return result
+
+
+def _clean_note_text(value):
+    """Remove repeated metadata lines and NULL placeholders without losing distinct notes."""
+    result, seen = [], set()
+    for raw_line in str(value or "").replace("\\r", "").split("\\n"):
+        line = re.sub(r"\\s+", " ", raw_line).strip(" ;,")
+        if not line or line.casefold() in {"null", "none", "nil", "n/a"}:
+            continue
+        if re.match(r"^(?:псевдоним|заметки телефона|заметка)\\s*[:：]\\s*(?:null|none|nil|n/?a)?$", line, re.I):
+            continue
+        key = line.casefold()
+        if key not in seen:
+            seen.add(key)
+            result.append(line)
+    return "\\n".join(result)
+
+
 def _parse_vcf(raw):
     """Parse standard VCF fields used by Android Contacts Provider."""
     cards = re.findall(r"BEGIN:VCARD[\s\S]*?END:VCARD", raw, flags=re.I)
@@ -320,7 +359,7 @@ def _parse_vcf(raw):
                 continue
             key, value = line.split(":", 1)
             key = key.split(";", 1)[0].upper()
-            value = _unescape_vcard(value.strip())
+            value = _clean_contact_text(_unescape_vcard(value.strip()))
             if key == "FN":
                 item["name"] = value
             elif key == "N" and not item["name"]:
@@ -345,10 +384,11 @@ def _parse_vcf(raw):
                 item["nickname"] = value
             elif key == "NOTE" and value:
                 item["notes"] = (item["notes"] + "\n" + value).strip()
-        item["phones"] = list(dict.fromkeys(item["phones"]))
-        item["emails"] = list(dict.fromkeys(item["emails"]))
-        item["addresses"] = list(dict.fromkeys(item["addresses"]))
-        item["websites"] = list(dict.fromkeys(item["websites"]))
+        item["phones"] = _unique_contact_values(item["phones"], phone=True)
+        item["emails"] = _unique_contact_values(item["emails"])
+        item["addresses"] = _unique_contact_values(item["addresses"])
+        item["websites"] = _unique_contact_values(item["websites"])
+        item["notes"] = _clean_note_text(item["notes"])
         if item["name"] or item["phones"] or item["emails"] or item["notes"]:
             parsed.append(item)
     return parsed
@@ -388,8 +428,8 @@ def _import_vcf(serial, raw):
 
     for contact_index, item in enumerate(contacts, start=1):
         try:
-            phones = list(dict.fromkeys(str(value).strip() for value in item.get("phones", []) if str(value).strip()))
-            emails = list(dict.fromkeys(str(value).strip() for value in item.get("emails", []) if str(value).strip()))
+            phones = _unique_contact_values(item.get("phones", []), phone=True)
+            emails = _unique_contact_values(item.get("emails", []))
             if not phones:
                 skipped.append({
                     "contact": item.get("name") or f"Контакт {contact_index}",
@@ -423,19 +463,19 @@ def _import_vcf(serial, raw):
                 details.append("Организация: " + item["organization"])
             if item.get("title"):
                 details.append("Должность: " + item["title"])
-            if item.get("nickname"):
-                details.append("Псевдоним: " + item["nickname"])
+            if _clean_contact_text(item.get("nickname")):
+                details.append("Псевдоним: " + _clean_contact_text(item["nickname"]))
             if item.get("addresses"):
                 details.append("Адреса: " + " | ".join(item["addresses"]))
             if item.get("birthday"):
                 details.append("День рождения: " + item["birthday"])
             if item.get("websites"):
                 details.append("Сайты: " + " | ".join(item["websites"]))
-            if item.get("notes"):
-                details.append("Заметки телефона: " + item["notes"])
+            if _clean_note_text(item.get("notes")):
+                details.append("Заметки телефона: " + _clean_note_text(item["notes"]))
 
             numbering = _phone_metadata(phone)
-            metadata_note = "\n".join(details).strip()
+            metadata_note = _clean_note_text("\n".join(details))
             if metadata_note:
                 metadata_contacts += 1
 
@@ -467,9 +507,10 @@ def _import_vcf(serial, raw):
                     changes["email"] = emails[0]
                 if len(str(row["full_name"] or "").strip()) < 2:
                     changes["full_name"] = name
-                existing_notes = str(row["notes"] or "").strip()
-                if metadata_note and metadata_note not in existing_notes:
-                    changes["notes"] = (existing_notes + "\n" + metadata_note).strip()
+                existing_notes = _clean_note_text(row["notes"])
+                merged_notes = _clean_note_text("\\n".join(part for part in (existing_notes, metadata_note) if part))
+                if merged_notes != str(row["notes"] or "").strip():
+                    changes["notes"] = merged_notes
                 if not row["operator"] and numbering.get("operator"):
                     changes["operator"] = numbering["operator"]
                 if not row["country"] and numbering.get("country"):
