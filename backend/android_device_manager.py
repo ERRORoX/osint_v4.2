@@ -298,15 +298,54 @@ def _build_apk():
     if not match or tuple(map(int, match.group(1).split("."))) < (8, 9):
         raise RuntimeError("Для сборки Android-компаньона требуется Gradle 8.9 или новее.")
 
-    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    # GUI-launched applications often do not inherit ANDROID_HOME from the shell.
+    # Resolve the SDK from environment variables and common Linux/Android Studio paths.
+    sdk_candidates = [
+        build_env.get("ANDROID_HOME"),
+        build_env.get("ANDROID_SDK_ROOT"),
+        str(Path.home() / "Android" / "Sdk"),
+        str(Path.home() / "Android" / "sdk"),
+        str(Path.home() / ".android" / "sdk"),
+        "/opt/android-sdk",
+        "/usr/lib/android-sdk",
+        "/usr/local/android-sdk",
+        "/usr/share/android-sdk",
+    ]
+    sdk = None
+    checked_sdk_paths = []
+    for candidate in sdk_candidates:
+        if not candidate:
+            continue
+        candidate_path = Path(candidate).expanduser()
+        try:
+            resolved = candidate_path.resolve()
+        except OSError:
+            continue
+        if str(resolved) in checked_sdk_paths:
+            continue
+        checked_sdk_paths.append(str(resolved))
+        if (resolved / "platforms" / "android-35" / "android.jar").is_file():
+            sdk = str(resolved)
+            break
+
     if not sdk:
-        default_sdk = Path.home() / "Android" / "Sdk"
-        if default_sdk.is_dir():
-            sdk = str(default_sdk)
-            os.environ["ANDROID_HOME"] = sdk
-            os.environ["ANDROID_SDK_ROOT"] = sdk
-    if not sdk:
-        raise RuntimeError("Не найден Android SDK. Требуется Android SDK Platform 35.")
+        checked = ", ".join(checked_sdk_paths) or "стандартные каталоги Linux"
+        raise RuntimeError(
+            "Android SDK не найден или в нём отсутствует Android SDK Platform 35. "
+            "Проверьте Android Studio → SDK Manager → Android 15 (API 35). "
+            "Проверенные пути: " + checked
+        )
+
+    build_env["ANDROID_HOME"] = sdk
+    build_env["ANDROID_SDK_ROOT"] = sdk
+    # Gradle reads local.properties even when the app was launched without a shell environment.
+    local_properties = COMPANION / "local.properties"
+    sdk_property = "sdk.dir=" + sdk.replace("\\\\", "\\\\\\\\").replace(":", "\\\\:")
+    current_properties = local_properties.read_text(encoding="utf-8") if local_properties.is_file() else ""
+    lines = [line for line in current_properties.splitlines() if not line.strip().startswith("sdk.dir=")]
+    lines.append(sdk_property)
+    local_properties.write_text("\\n".join(lines).strip() + "\\n", encoding="utf-8")
+
     _run([gradle, "assembleDebug"], timeout=600, cwd=COMPANION, env=build_env)
     if not APK.is_file():
         raise RuntimeError("Gradle завершил сборку, но debug APK не найден.")
