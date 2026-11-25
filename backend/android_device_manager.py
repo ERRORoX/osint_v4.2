@@ -762,7 +762,7 @@ def register_android_device_routes(app):
                 )
                 output = (probe.stdout or "").strip()
                 error = (probe.stderr or probe.stdout or "").strip()
-                row_count = len(re.findall(r"(?m)^Row:\\s*\\d+", output))
+                row_count = len(re.findall(r"(?m)^Row:\s*\d+", output))
                 if probe.returncode == 0 and row_count:
                     status = "available"
                     detail = f"Android вернул {row_count} строк(и). Проверены только идентификаторы/типы, личное содержимое не считывалось."
