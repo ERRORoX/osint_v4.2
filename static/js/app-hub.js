@@ -1310,6 +1310,60 @@ async function graphWire(){
   try{const result=await requestGraph("GET",null,"/investigations/notes"+(activeInvestigationId?"?investigation_id="+encodeURIComponent(activeInvestigationId):""));renderNotes(result.items||[]);}
   catch(error){if(notesStatus)notesStatus.textContent="Не удалось загрузить заметки: "+(error.message||"ошибка");}
  };
+
+ const crossPanel=document.getElementById("graph-cross-investigation-panel");
+ const crossToggle=document.getElementById("graph-cross-investigation-toggle");
+ const crossList=document.getElementById("graph-cross-investigation-list");
+ const crossSummary=document.getElementById("graph-cross-investigation-summary");
+ const crossRefresh=document.getElementById("graph-cross-investigation-refresh");
+ const graphTypeNames={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон"};
+ const loadCrossInvestigationMatches=async()=>{
+  if(!crossList)return;
+  if(crossSummary)crossSummary.textContent="Сравнение сохранённых расследований…";
+  if(crossRefresh)crossRefresh.disabled=true;
+  try{
+   const result=await requestGraph("GET",null,"/graph/cross-investigation?limit=1000");
+   crossList.replaceChildren();
+   const items=Array.isArray(result.items)?result.items:[];
+   if(crossSummary)crossSummary.textContent="Найдено общих сущностей: "+(result.count||0)+" · сравнено расследований: "+(result.investigations_compared||0);
+   if(!items.length){const empty=document.createElement("p");empty.className="graph-cross-investigation-empty";empty.textContent="Совпадений пока нет. Одна и та же сущность должна присутствовать минимум в двух расследованиях.";crossList.append(empty);return;}
+   items.forEach(item=>{
+    const article=document.createElement("article");article.className="graph-cross-investigation-item";
+    const heading=document.createElement("div");heading.className="graph-cross-investigation-entity";
+    const type=document.createElement("span");type.className="graph-cross-investigation-type";type.textContent=graphTypeNames[item.type]||item.type||"Сущность";
+    const label=document.createElement("strong");label.textContent=item.label||"Без названия";
+    const count=document.createElement("span");count.className="graph-cross-investigation-count";count.textContent=(item.investigations||[]).length+" расследования";
+    heading.append(type,label,count);article.append(heading);
+    const cases=document.createElement("div");cases.className="graph-cross-investigation-cases";
+    (item.investigations||[]).forEach(entry=>{
+     const open=document.createElement("button");open.type="button";open.className="graph-cross-investigation-open";
+     open.textContent="Открыть: "+(entry.name||"Расследование");
+     open.addEventListener("click",async()=>{
+      if(!entry.id)return;
+      try{
+       await requestGraph("POST",{},"/investigations/"+encodeURIComponent(entry.id)+"/activate");
+       await loadInvestigationList();
+       const loaded=await requestGraph("GET");serverGraph=graphValidate(loaded);serverUpdatedAt=loaded.updated_at||null;graphData=serverGraph;
+       setMode();await loadNotes();
+       if(status)status.textContent="Открыто расследование: "+(entry.name||"");
+      }catch(error){if(status)status.textContent="Не удалось открыть расследование: "+(error.message||"ошибка");}
+     });
+     cases.append(open);
+    });
+    article.append(cases);crossList.append(article);
+   });
+  }catch(error){
+   crossList.replaceChildren();const message=document.createElement("p");message.className="graph-cross-investigation-empty";message.textContent="Не удалось сравнить расследования: "+(error.message||"ошибка");crossList.append(message);
+   if(crossSummary)crossSummary.textContent="Ошибка загрузки пересечений.";
+  }finally{if(crossRefresh)crossRefresh.disabled=false;}
+ };
+ crossToggle?.addEventListener("click",async()=>{
+  const opening=crossPanel?.hidden!==false;
+  if(crossPanel)crossPanel.hidden=!opening;
+  crossToggle.setAttribute("aria-expanded",String(opening));
+  if(opening)await loadCrossInvestigationMatches();
+ });
+ crossRefresh?.addEventListener("click",loadCrossInvestigationMatches);
  let noteSaveTimer=null,noteSaveBusy=false,noteDraftVersion=0;
  const saveNote=async()=>{
   const content=String(notesInput?.value||"").trim(),version=noteDraftVersion,investigationId=activeInvestigationId;
