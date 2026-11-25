@@ -500,19 +500,20 @@ def _import_vcf(serial, raw):
                 }, active_id)
                 imported += 1
 
-            # Preserve the technical provenance of the ADB import on this profile.
-            adb_source_note = "Импорт контактов с Android-устройства " + str(serial)
             with get_db() as conn:
-                conn.execute(
-                    """INSERT INTO person_sources
-                       (person_id, investigation_id, source_type, source_url, source_note, confidence, observed_at)
-                       SELECT ?, ?, 'adb', '', ?, 'unverified', datetime('now')
-                       WHERE NOT EXISTS (
-                           SELECT 1 FROM person_sources
-                           WHERE person_id=? AND source_type='adb' AND source_note=?
-                       )""",
-                    (person_id, active_id, adb_source_note, person_id, adb_source_note),
-                )
+                # Preserve ADB provenance only for direct device imports, not VCF uploads.
+                if "прямой ADB" in str(serial):
+                    adb_source_note = "Импорт контактов с Android-устройства " + str(serial)
+                    conn.execute(
+                        """INSERT INTO person_sources
+                           (person_id, investigation_id, source_type, source_url, source_note, confidence, observed_at)
+                           SELECT ?, ?, 'adb', '', ?, 'unverified', datetime('now')
+                           WHERE NOT EXISTS (
+                               SELECT 1 FROM person_sources
+                               WHERE person_id=? AND source_type='adb' AND source_note=?
+                           )""",
+                        (person_id, active_id, adb_source_note, person_id, adb_source_note),
+                    )
                 for extra in phones:
                     value = re.sub(r"[^0-9+]", "", extra)
                     if value:
