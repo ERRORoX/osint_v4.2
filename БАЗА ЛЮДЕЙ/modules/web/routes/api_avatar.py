@@ -7,6 +7,7 @@ import config
 from modules.db.get_person import get_person
 from modules.db.get_connection import get_connection
 from modules.web.allowed_file import allowed_file
+from modules.web.image_utils import normalize_image_orientation
 
 def api_avatar_upload(person_id: int):
     if not get_person(person_id):
@@ -21,7 +22,8 @@ def api_avatar_upload(person_id: int):
     filename = f"{uuid.uuid4().hex}.{ext}"
     path = os.path.join(config.UPLOAD_DIR, "avatars", filename)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    file.save(path)
+    with open(path, "wb") as output:
+        output.write(normalize_image_orientation(file.read(), file.filename))
 
     with get_connection() as conn:
         # Удаляем старый аватар если есть
