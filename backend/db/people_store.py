@@ -173,7 +173,7 @@ def _normalize(kind, value):
     return re.sub(r"\s+", " ", value).casefold()
 
 
-def list_people(investigation_id=None, query="", limit=200):
+def list_people(investigation_id=None, query="", limit=200, sort="updated"):
     """Search people and related profile data with Unicode-aware matching.
 
     Related searchable values are fetched in one UNION query rather than
@@ -195,7 +195,22 @@ def list_people(investigation_id=None, query="", limit=200):
             FROM people p"""
         if where:
             sql += " WHERE " + " AND ".join(where)
-        sql += " ORDER BY p.updated_at DESC, p.id DESC"
+        sort = str(sort or "updated").strip().lower()
+        phone_expr = """COALESCE(
+            (SELECT MIN(NULLIF(i.normalized_value, ''))
+             FROM person_identifiers i
+             WHERE i.person_id=p.id AND i.kind='phone'),
+            NULLIF(replace(replace(p.phone, ' ', ''), '-', ''), '')
+        )"""
+        if sort in ("phone_asc", "phone_desc"):
+            direction = "ASC" if sort == "phone_asc" else "DESC"
+            sql += f" ORDER BY CASE WHEN {phone_expr} IS NULL THEN 1 ELSE 0 END, {phone_expr} {direction}, p.id DESC"
+        elif sort == "name_asc":
+            sql += " ORDER BY lower(p.full_name) ASC, p.id DESC"
+        elif sort == "name_desc":
+            sql += " ORDER BY lower(p.full_name) DESC, p.id DESC"
+        else:
+            sql += " ORDER BY p.updated_at DESC, p.id DESC"
         rows = [dict(row) for row in conn.execute(sql, params).fetchall()]
         if not query:
             return rows[:limit]
