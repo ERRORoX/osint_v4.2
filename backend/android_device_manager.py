@@ -482,13 +482,6 @@ def _import_vcf(serial, raw, source_device=None):
         try:
             phones = _unique_contact_values(item.get("phones", []), phone=True)
             emails = _unique_contact_values(item.get("emails", []))
-            if not phones and not emails:
-                skipped.append({
-                    "contact": item.get("name") or f"Контакт {contact_index}",
-                    "reason": "Нет телефона или email для надёжного поиска дубликата.",
-                })
-                continue
-
             phone = phones[0][:80] if phones else ""
             normalized = re.sub(r"[^0-9+]", "", phone)
             normalized_digits = re.sub(r"[^0-9]", "", normalized)
@@ -553,6 +546,22 @@ def _import_vcf(serial, raw, source_device=None):
                     (active_id, normalized, normalized, normalized_email, normalized_email,
                      normalized_digits, "%" + normalized_digits[-10:], normalized_email, normalized_email),
                 ).fetchone()
+
+                # Name-only contacts are valid records. Match them only when the
+                # exact name (and birthday, when supplied) identifies one unique person.
+                if not row and not phones and not emails and len(raw_name) >= 2:
+                    name_matches = conn.execute(
+                        """SELECT p.id, p.full_name, p.phone, p.email, p.notes,
+                                  p.operator, p.address, p.country, p.birth_date
+                           FROM people p
+                           WHERE p.investigation_id IS ?
+                             AND lower(trim(p.full_name))=lower(trim(?))
+                             AND (?='' OR p.birth_date=?)""",
+                        (active_id, name, str(item.get("birthday") or "")[:20],
+                         str(item.get("birthday") or "")[:20]),
+                    ).fetchall()
+                    if len(name_matches) == 1:
+                        row = name_matches[0]
 
             if row:
                 person_id = row["id"]
@@ -967,7 +976,17 @@ def register_android_device_routes(app):
         except Exception:
             logger.exception("Android contact display-name query failed for %s", device_id)
 
-        grouped = {}
+        # Start with every contact from the Android Contacts table, including
+        # contacts that have a name but no phone, email, or other data rows.
+        grouped = {
+            contact_id: {
+                "name": display_name,
+                "phones": [],
+                "emails": [],
+                "lines": [],
+            }
+            for contact_id, display_name in contact_names.items()
+        }
         for row_index, row in enumerate(rows, start=1):
             contact_id = (row.get("contact_id") or row.get("_id") or "").strip()
             key = contact_id or f"row-{row_index}"
@@ -1036,10 +1055,10 @@ def register_android_device_routes(app):
                 line for line in card["lines"]
                 if _clean_contact_text(line.split(":", 1)[-1]) and line.casefold() not in {"note:null", "nickname:null"}
             ))
-            if not card["phones"] and not card["emails"] and not card["lines"]:
+            if not card["name"] and not card["phones"] and not card["emails"] and not card["lines"]:
                 continue
             cards.extend(["BEGIN:VCARD", "VERSION:3.0",
-                          "FN:" + vcard_escape(card["name"] or (card["phones"][0] if card["phones"] else "Контакт"))])
+                          "FN:" + vcard_escape(card["name"] or (card["phones"][0] if card["phones"] else "Контакт без имени"))])
             cards.extend("TEL:" + vcard_escape(value) for value in card["phones"])
             cards.extend("EMAIL:" + vcard_escape(value) for value in card["emails"])
             cards.extend(card["lines"])
