@@ -46,6 +46,15 @@ jobs:
       - name: Check graph timeline JavaScript syntax
         run: node --check static/js/graph-timeline.js
 
+      - name: Check graph replay JavaScript syntax
+        run: node --check static/js/graph-timeline.js && node --check static/js/app-hub.js
+
+      - name: Compile graph replay backend
+        run: python -m py_compile backend/db/graph_store.py backend/app.py
+
+      - name: Test graph snapshot replay
+        run: python -m unittest discover -s backend/tests -p "test_graph_replay.py" -v
+
       - name: Compile graph timeline backend
         run: python -m py_compile backend/db/graph_store.py backend/app.py
 
