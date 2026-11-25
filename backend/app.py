@@ -65,6 +65,7 @@ from module_runtime import get_runtime_module_issues
 from update_manager import check_update, install_update, UpdateError
 from tool_manager import inspect_tools, install_missing_tools
 from spiderfoot_manager import (get_spiderfoot_catalog, create_spiderfoot_scan, list_spiderfoot_scans, get_spiderfoot_scan, stop_spiderfoot_scan, export_spiderfoot_scan)
+from android_device_manager import register_android_device_routes
 
 # Background update job state for the local UI.
 _UPDATE_JOB_LOCK = threading.Lock()
@@ -4270,6 +4271,7 @@ app.config["MAX_CONTENT_LENGTH"] = max(
     _geohunter_settings.max_content_length,
 )
 _register_geohunter_routes(_GeoHunterApiRegistrar(app))
+register_android_device_routes(app)
 
 if __name__ == "__main__":
     os.makedirs(os.path.join(os.path.dirname(__file__), "..", "static"), exist_ok=True)
