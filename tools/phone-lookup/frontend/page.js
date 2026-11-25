@@ -88,6 +88,12 @@
       if(!response.ok)throw new Error(data.error||"Не удалось выполнить поиск по базе людей.");
       if(expectedRequestId!==requestId||lookupId!==peopleLookupId)return {ok:false,stale:true};
       const matches=Array.isArray(data.items)?data.items:[];
+      let graphMatches=[];
+      try{
+        const casesResponse=await fetchWithTimeout("/api/investigations",{headers:{Accept:"application/json"},cache:"no-store"},12000);
+        const casesData=await casesResponse.json().catch(()=>({}));
+        if(casesResponse.ok&&casesData.active_id)graphMatches=matches.filter(person=>String(person.investigation_id)===String(casesData.active_id));
+      }catch(_error){}
       if(!matches.length){
         peopleMatchSection.message.textContent="Точных совпадений в текущей базе людей не найдено. Внешний поиск владельца номера не выполняется.";
         return {ok:true,count:0,matches:[]};
@@ -106,7 +112,7 @@
         link.append(detail);
         peopleMatchSection.list.append(link);
       });
-      return {ok:true,count:matches.length,matches};
+      return {ok:true,count:matches.length,matches,graphMatches};
     }catch(error){
       if(expectedRequestId!==requestId||lookupId!==peopleLookupId)return {ok:false,stale:true};
       peopleMatchSection.message.textContent="Поиск по локальной базе временно недоступен: "+error.message;
@@ -180,7 +186,7 @@
       let completionMessage="Технический анализ завершён";
       let completionState="success";
       if(peopleLookup&&!peopleLookup.ok&&!peopleLookup.stale){completionMessage+=" · поиск в базе людей недоступен";completionState="error";}
-      try{await persistGraph(lastReport.metadata,peopleLookup?.matches||[]);}catch(error){completionMessage+=" · граф не обновлён: "+error.message;completionState="error";}
+      try{await persistGraph(lastReport.metadata,peopleLookup?.graphMatches||[]);}catch(error){completionMessage+=" · граф не обновлён: "+error.message;completionState="error";}
       if(current===requestId)setStatus(completionMessage,completionState);
     }catch(error){if(current!==requestId)return;setStatus(error.message||"Ошибка проверки.","error");empty.style.display="block";empty.textContent=error.message||"Проверка не выполнена.";}
     finally{if(current===requestId)submit.disabled=false;}
