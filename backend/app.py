@@ -47,7 +47,7 @@ from flask_cors import CORS
 from datetime import datetime, timezone, timedelta
 
 from db import init_db, save_run, get_run_history, get_last_successful_run, delete_run, clear_runs
-from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes, get_graph_timeline, get_graph_replay)
+from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes, get_graph_timeline, get_graph_replay, get_cross_investigation_entities)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person
 from db.people_migration import migrate_legacy_people_db
@@ -1305,6 +1305,12 @@ def api_intelligence_findings():
         return jsonify({"finding": finding, "graph": graph_result}), 201
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
+
+
+@app.route("/api/graph/cross-investigation", methods=["GET"])
+def api_graph_cross_investigation():
+    """Read-only list of entities shared by multiple investigations."""
+    return jsonify(get_cross_investigation_entities(request.args.get("limit", 500)))
 
 
 @app.route("/api/graph/conflicts", methods=["GET"])
