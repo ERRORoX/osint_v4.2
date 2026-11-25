@@ -1772,7 +1772,7 @@ def api_people_collection():
     if not active_id:
         return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
     if request.method == "GET":
-        return jsonify({"items": list_people(active_id, request.args.get("q", ""), request.args.get("limit", 200))})
+        return jsonify({"items": list_people(active_id, request.args.get("q", ""), request.args.get("limit", 200), request.args.get("sort", "updated"))})
     try:
         person_id = create_person(request.get_json(silent=True) or {}, active_id)
         return jsonify({"success": True, "person": get_person(person_id, active_id)}), 201
