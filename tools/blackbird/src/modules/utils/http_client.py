@@ -5,7 +5,7 @@ import chardet
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "."))
 
-from log import logError
+from .log import logError
 
 requests.packages.urllib3.disable_warnings()
 
