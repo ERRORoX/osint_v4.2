@@ -25,8 +25,6 @@ SPIDERFOOT_ROOT = PROJECT_ROOT / "spiderfoot"
 ENTRYPOINT = SPIDERFOOT_ROOT / "sf.py"
 DATA_ROOT = PROJECT_ROOT / "data" / "spiderfoot"
 SCAN_ROOT = PROJECT_ROOT / "data" / "spiderfoot_scans"
-VENV_PYTHON = SPIDERFOOT_ROOT / ".venv" / "bin" / "python"
-_WINDOWS_VENV_PYTHON = SPIDERFOOT_ROOT / ".venv" / "Scripts" / "python.exe"
 _ALLOWED_PROFILES = {"passive", "footprint", "investigate", "all"}
 _ID_RE = re.compile(r"^[a-f0-9]{32}$")
 _LOCK = threading.RLock()
@@ -40,10 +38,7 @@ def _now() -> str:
 
 
 def _python() -> str:
-    if VENV_PYTHON.is_file():
-        return str(VENV_PYTHON)
-    if _WINDOWS_VENV_PYTHON.is_file():
-        return str(_WINDOWS_VENV_PYTHON)
+    """Use the same interpreter/environment as the main OSINT panel."""
     return sys.executable
 
 
@@ -81,14 +76,11 @@ def _run_cli(args: list[str], timeout: int = 90) -> subprocess.CompletedProcess:
 
 
 def _setup_error(detail: str = "") -> dict[str, Any]:
-    command = (
-        "python3 -m venv spiderfoot/.venv && "
-        "spiderfoot/.venv/bin/python -m pip install -r spiderfoot/requirements.txt"
-    )
+    command = "python -m pip install -r requirements.txt"
     return {
         "success": False,
         "setup_required": True,
-        "error": "Не установлены зависимости SpiderFoot. Установите их один раз в отдельное окружение.",
+        "error": "Не установлены зависимости SpiderFoot в основном окружении OSINT. Установите общий requirements.txt.",
         "detail": detail[-3000:],
         "setup_command": command,
     }
