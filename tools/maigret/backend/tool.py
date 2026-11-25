@@ -43,7 +43,7 @@ def _ensure_maigret(timeout_sec: int = 900) -> tuple[bool, str]:
         return False, str(exc)
 
 
-def _run_maigret(username: str, timeout_sec: int = 240) -> tuple[str, str, int]:
+def _run_maigret(username: str, timeout_sec: int = 360) -> tuple[str, str, int]:
     username = (username or "").strip()
     if not username or " " in username:
         return "", "Укажите одно имя пользователя без пробелов.", -1
@@ -58,7 +58,7 @@ def _run_maigret(username: str, timeout_sec: int = 240) -> tuple[str, str, int]:
             return "", "Не удалось автоматически установить Maigret:\n" + install_error, -1
         mg = shutil.which("maigret")
 
-    cmd = ([mg, username] if mg else [sys.executable, "-m", "maigret", username]) + ["--no-color", "--top-sites", "120", "--timeout", "6", "--retries", "0", "--no-progressbar"]
+    cmd = ([mg, username] if mg else [sys.executable, "-m", "maigret", username]) + ["--no-color", "--top-sites", "120", "--timeout", "15", "--retries", "1", "--no-progressbar"]
     try:
         proc = subprocess.run(
             cmd, cwd=_ROOT, capture_output=True, text=True,
@@ -96,7 +96,7 @@ class ToolMaigret(ToolBase):
         if " " in username:
             return {"success": False, "error": "Введите одно имя пользователя без пробелов."}
 
-        timeout = min(max(int(params.get("timeout", 240) or 240), 60), 360)
+        timeout = min(max(int(params.get("timeout", 360) or 360), 60), 480)
         out, err, code = _run_maigret(username, timeout_sec=timeout)
         combined = (out + "\n" + err).strip()
         return {
