@@ -14,6 +14,7 @@ from modules.web.routes import (
     api_audit,
     api_batch,
     api_duplicates,
+    api_incomplete_people,
     api_search_presets,
     api_people_list,
     api_people_get,
@@ -61,6 +62,7 @@ def register_routes(app: Flask) -> None:
     app.add_url_rule("/api/batch/tags", view_func=api_batch.api_batch_tags, methods=["POST"])
     app.add_url_rule("/api/batch/export", view_func=api_batch.api_batch_export, methods=["POST"])
     app.add_url_rule("/api/duplicates", view_func=api_duplicates.api_duplicates)
+    app.add_url_rule("/api/people/incomplete", view_func=api_incomplete_people.api_incomplete_people)
     app.add_url_rule("/api/duplicates/merge", view_func=api_duplicates.api_duplicates_merge, methods=["POST"])
     app.add_url_rule("/api/search-presets", view_func=api_search_presets.api_search_presets)
     app.add_url_rule("/api/search-presets", view_func=api_search_presets.api_search_preset_create, methods=["POST"])
