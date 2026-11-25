@@ -347,7 +347,7 @@ def _import_vcf(serial, raw):
         normalized = re.sub(r"[^0-9+]", "", phone)
         # The people store requires full_name to contain at least two characters.
         # Android may return an empty name or a one-character phone label.
-        candidate_name = re.sub(r"\\s+", " ", str(item.get("name") or "")).strip()
+        candidate_name = re.sub(r"\s+", " ", str(item.get("name") or "")).strip()
         if len(candidate_name) < 2:
             candidate_name = phone.strip()
         if len(candidate_name) < 2 and emails:
