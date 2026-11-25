@@ -80,7 +80,8 @@ $("devices").addEventListener("click",async event=>{
  try{
   const data=await api("/api/android/devices/"+encodeURIComponent(deviceId.trim())+"/direct-import",{method:"POST",body:"{}"});
   const r=data.result||{};
-  $("global-status").textContent="Готово. Новых профилей: "+(r.imported||0)+", обновлено: "+(r.updated||0)+", пропущено без телефона: "+(r.skipped_without_phone||0)+", всего записей: "+(r.total||0)+".";
+  const skipped=(r.skipped_contacts||[]).slice(0,5).map(x=>"\n• "+(x.contact||"Контакт")+": "+(x.reason||"пропущен")).join("");
+  $("global-status").textContent=(r.summary||("Готово. Добавлено: "+(r.imported||0)+", обновлено: "+(r.updated||0)+", пропущено: "+(r.skipped||0)))+"\nКонтактов с дополнительными полями: "+(r.metadata_contacts||0)+skipped;
  }catch(e){$("global-status").textContent="Прямой доступ не выполнен: "+e.message+" Если Android блокирует чтение, используйте импорт VCF ниже."}
  finally{busy=false;await refresh()}
 });
@@ -94,7 +95,8 @@ $("vcf-upload").addEventListener("click",async()=>{
  try{
   const data=await api("/api/android/import-vcf",{method:"POST",body:form});
   const r=data.result||{};
-  $("global-status").textContent="Импорт завершён. Новых профилей: "+(r.imported||0)+", обновлено: "+(r.updated||0)+", без телефона пропущено: "+(r.skipped_without_phone||0)+", всего записей: "+(r.total||0)+".";
+  const skipped=(r.skipped_contacts||[]).slice(0,5).map(x=>"\n• "+(x.contact||"Контакт")+": "+(x.reason||"пропущен")).join("");
+  $("global-status").textContent=(r.summary||("Импорт завершён. Добавлено: "+(r.imported||0)+", обновлено: "+(r.updated||0)+", пропущено: "+(r.skipped||0)))+"\nКонтактов с дополнительными полями: "+(r.metadata_contacts||0)+skipped;
   $("vcf-file").value="";
  }catch(e){$("global-status").textContent="Ошибка импорта VCF: "+e.message}
  finally{busy=false;$("vcf-upload").disabled=false;$("vcf-upload").textContent="Импортировать VCF в базу";await refresh()}
