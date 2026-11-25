@@ -8,14 +8,46 @@ import os
 from contextlib import contextmanager
 from typing import Any, Generator, Optional
 
-# Путь к БД рядом с проектом
+# Путь к БД рядом с проектом.
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DB_PATH = os.path.join(BASE_DIR, "data", "osint_panel.db")
+
+
+def _database_file_exists(path: str) -> bool:
+    """True only for an existing, non-empty SQLite file."""
+    try:
+        return os.path.isfile(path) and os.path.getsize(path) > 0
+    except OSError:
+        return False
+
+
+def _resolve_db_path() -> str:
+    """Choose the existing user database; never replace it with a new empty file.
+
+    OSINT_DB_PATH explicitly overrides automatic discovery. Otherwise the canonical
+    data/ database wins when populated. A populated legacy backend/ copy is used
+    when data/ is absent or contains only an empty file created by an earlier run.
+    """
+    override = os.environ.get("OSINT_DB_PATH", "").strip()
+    if override:
+        return os.path.abspath(os.path.expanduser(override))
+
+    data_path = os.path.join(BASE_DIR, "data", "osint_panel.db")
+    backend_path = os.path.join(BASE_DIR, "backend", "osint_panel.db")
+    data_exists = _database_file_exists(data_path)
+    backend_exists = _database_file_exists(backend_path)
+
+    if data_exists:
+        return data_path
+    if backend_exists:
+        return backend_path
+    return data_path
+
+
+DB_PATH = _resolve_db_path()
 
 
 def _ensure_data_dir():
-    data_dir = os.path.join(BASE_DIR, "data")
-    os.makedirs(data_dir, exist_ok=True)
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
 
 
 @contextmanager
