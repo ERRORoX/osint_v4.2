@@ -83,40 +83,40 @@ def _adb():
 
 
 def _devices():
+    """List every ADB transport state; only query Android properties for authorized devices."""
     adb = _adb()
     output = _run([adb, "devices", "-l"])
     items = []
     for line in output.splitlines()[1:]:
         parts = line.split()
-        if len(parts) < 2 or parts[1] != "device":
+        if len(parts) < 2 or parts[0].startswith("*"):
             continue
-        serial = parts[0]
+        serial, adb_state = parts[0], parts[1]
         props = {}
         for item in parts[2:]:
             if ":" in item:
                 key, value = item.split(":", 1)
                 props[key] = value
-        def device_property(name, fallback=""):
-            try:
-                return _run([adb, "-s", serial, "shell", "getprop", name], 8) or fallback
-            except Exception:
-                return fallback
-
-        model = device_property("ro.product.model", props.get("model", "Android"))
-        manufacturer = device_property("ro.product.manufacturer")
-        android = device_property("ro.build.version.release")
-        try:
-            installed = bool(_run([adb, "-s", serial, "shell", "pm", "path", PACKAGE], 8))
-        except Exception:
-            installed = False
+        model = props.get("model", "Android")
+        manufacturer = ""
+        android = ""
+        if adb_state == "device":
+            def device_property(name, fallback=""):
+                try:
+                    return _run([adb, "-s", serial, "shell", "getprop", name], 8) or fallback
+                except Exception:
+                    return fallback
+            model = device_property("ro.product.model", model)
+            manufacturer = device_property("ro.product.manufacturer")
+            android = device_property("ro.build.version.release")
         with _LOCK:
             last_sync = _LAST_SYNC.get(serial, "")
             last_error = _LAST_ERROR.get(serial, "")
             imported = _IMPORTED.get(serial, 0)
         items.append({
-            "serial": serial, "model": model or props.get("model", "Android"),
+            "serial": serial, "model": model or "Android",
             "manufacturer": manufacturer, "android": android,
-            "state": "connected", "app_installed": installed,
+            "state": adb_state, "app_installed": False,
             "last_sync": last_sync, "last_error": last_error,
             "imported": imported,
         })
@@ -455,16 +455,7 @@ def _watch_loop():
 
 def register_android_device_routes(app):
     global _WATCH_THREAD, _WATCH_ENABLED
-    try:
-        saved = json.loads(WATCH_CONFIG.read_text(encoding="utf-8"))
-        _WATCH_ENABLED = bool(saved.get("enabled"))
-    except (OSError, ValueError, TypeError):
-        _WATCH_ENABLED = False
-    if _WATCH_ENABLED and (_WATCH_THREAD is None or not _WATCH_THREAD.is_alive()):
-        _WATCH_THREAD = threading.Thread(target=_watch_loop, name="android-device-watcher", daemon=True)
-        _WATCH_THREAD.start()
-
-    @app.get("/api/android/devices")
+    # Companion-based automatic sync is intentionally disabled; no app is installed on phones.\n    _WATCH_ENABLED = False\n\n    @app.get("/api/android/devices")
     def android_devices_list():
         if not _local_only():
             return jsonify({"success": False, "error": "Доступно только локально."}), 403
@@ -473,36 +464,96 @@ def register_android_device_routes(app):
         except Exception as exc:
             return jsonify({"success": False, "error": str(exc), "devices": [], "watching": _WATCH_ENABLED}), 503
 
-    @app.post("/api/android/devices/<path:serial>/sync")
-    def android_device_sync(serial):
+    @app.post("/api/android/devices/<path:serial>/direct-import")
+    def android_device_direct_import(serial):
         if not _local_only():
             return jsonify({"success": False, "error": "Доступно только локально."}), 403
         if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", serial):
             return jsonify({"success": False, "error": "Некорректный идентификатор устройства."}), 400
         try:
-            if serial not in {d["serial"] for d in _devices()}:
-                return jsonify({"success": False, "error": "Устройство не подключено или не подтверждено на телефоне."}), 404
-            result = _sync_one(serial)
-            return jsonify({"success": True, "result": result})
+            devices = {d["serial"]: d for d in _devices()}
+            device = devices.get(serial)
+            if not device:
+                return jsonify({"success": False, "error": "Устройство не обнаружено ADB."}), 404
+            if device["state"] != "device":
+                return jsonify({"success": False, "error": "ADB-состояние устройства: " + device["state"] + ". Разблокируйте телефон и подтвердите отладку по USB."}), 409
+
+            adb = _adb()
+            command = [adb, "-s", serial, "shell", "content", "query",
+                       "--uri", "content://com.android.contacts/data/phones",
+                       "--projection", "display_name:data1:contact_id"]
+            result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False)
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout or "").strip()
+                if "SecurityException" in detail or "Permission Denial" in detail or "permission" in detail.lower():
+                    message = ("Android запретил ADB доступ к контактам (READ_CONTACTS). "
+                               "Без приложения с разрешением или ручного экспорта VCF прочитать их напрямую нельзя.")
+                else:
+                    message = "Не удалось запросить системную базу контактов Android: " + (detail[:900] or "неизвестная ошибка")
+                raise RuntimeError(message)
+
+            def parse_content_rows(text):
+                rows = []
+                for line in text.splitlines():
+                    if not re.match(r"^Row:\\s*\\d+", line.strip()):
+                        continue
+                    fields = {}
+                    matches = list(re.finditer(r"(?:^|,\\s*)([A-Za-z0-9_]+)=", line.strip()))
+                    for pos, match in enumerate(matches):
+                        value_start = match.end()
+                        value_end = matches[pos + 1].start() if pos + 1 < len(matches) else len(line)
+                        fields[match.group(1)] = line[value_start:value_end].strip().strip('"')
+                    rows.append(fields)
+                return rows
+
+            rows = parse_content_rows(result.stdout)
+            if not rows:
+                raise RuntimeError("ADB получил доступ к запросу, но Android не вернул контакты. Используйте импорт VCF.")
+            def vcard_escape(value):
+                return str(value or "").replace("\\\\", "\\\\\\\\").replace(";", "\\\\;").replace(",", "\\\\,").replace("\\r", " ").replace("\\n", " ")
+            cards = []
+            for row in rows:
+                name = row.get("display_name", "").strip()
+                phone = row.get("data1", "").strip()
+                if not phone:
+                    continue
+                cards.extend(["BEGIN:VCARD", "VERSION:3.0", "FN:" + vcard_escape(name or phone), "TEL:" + vcard_escape(phone), "END:VCARD"])
+            raw = "\\r\\n".join(cards)
+            if not raw:
+                raise RuntimeError("В доступных записях Android не оказалось телефонных номеров.")
+            imported = _import_vcf(serial + " (прямой ADB)", raw)
+            with _LOCK:
+                _LAST_SYNC[serial] = time.strftime("%Y-%m-%d %H:%M:%S")
+                _LAST_ERROR.pop(serial, None)
+                _IMPORTED[serial] = imported["imported"] + imported["updated"]
+            return jsonify({"success": True, "result": imported, "method": "adb"})
         except Exception as exc:
             with _LOCK:
                 _LAST_ERROR[serial] = str(exc)[:500]
             return jsonify({"success": False, "error": str(exc)}), 503
 
-    @app.post("/api/android/watch")
-    def android_watch_toggle():
-        global _WATCH_ENABLED, _WATCH_THREAD
+    @app.post("/api/android/import-vcf")
+    def android_import_vcf():
         if not _local_only():
             return jsonify({"success": False, "error": "Доступно только локально."}), 403
-        payload = request.get_json(silent=True) or {}
-        with _LOCK:
-            _WATCH_ENABLED = bool(payload.get("enabled"))
-            WATCH_CONFIG.parent.mkdir(parents=True, exist_ok=True)
-            temp_path = WATCH_CONFIG.with_suffix(".tmp")
-            temp_path.write_text(json.dumps({"enabled": _WATCH_ENABLED}), encoding="utf-8")
-            temp_path.replace(WATCH_CONFIG)
-            if _WATCH_THREAD is None or not _WATCH_THREAD.is_alive():
-                _WATCH_THREAD = threading.Thread(target=_watch_loop, name="android-device-watcher", daemon=True)
-                _WATCH_THREAD.start()
-            enabled = _WATCH_ENABLED
-        return jsonify({"success": True, "watching": enabled})
+        uploaded = request.files.get("file")
+        if not uploaded or not uploaded.filename:
+            return jsonify({"success": False, "error": "Выберите файл контактов .vcf."}), 400
+        if not uploaded.filename.lower().endswith((".vcf", ".vcard")):
+            return jsonify({"success": False, "error": "Поддерживаются только файлы .vcf и .vcard."}), 400
+        raw_bytes = uploaded.read(8 * 1024 * 1024 + 1)
+        if len(raw_bytes) > 8 * 1024 * 1024:
+            return jsonify({"success": False, "error": "Файл превышает лимит 8 МБ."}), 413
+        raw = raw_bytes.decode("utf-8-sig", errors="replace")
+        if "BEGIN:VCARD" not in raw.upper():
+            return jsonify({"success": False, "error": "В файле не найдены записи vCard (BEGIN:VCARD)."}), 400
+        try:
+            result = _import_vcf("VCF-файл: " + Path(uploaded.filename).name[:100], raw)
+            return jsonify({"success": True, "result": result, "method": "vcf"})
+        except Exception as exc:
+            return jsonify({"success": False, "error": str(exc)}), 503
+
+    @app.post("/api/android/devices/<path:serial>/sync")
+    def android_legacy_sync_disabled(serial):
+        return jsonify({"success": False, "error": "Установка Android-компаньона отключена. Используйте прямую попытку ADB или импорт VCF."}), 410
+
