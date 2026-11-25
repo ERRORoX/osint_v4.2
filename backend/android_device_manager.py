@@ -352,6 +352,13 @@ def _import_vcf(serial, raw):
 
             phone = phones[0][:80]
             normalized = re.sub(r"[^0-9+]", "", phone)
+            normalized_digits = re.sub(r"[^0-9]", "", normalized)
+            if not normalized_digits:
+                skipped.append({
+                    "contact": item.get("name") or f"Контакт {contact_index}",
+                    "reason": "Номер не содержит цифр; невозможно безопасно проверить дубликат.",
+                })
+                continue
             raw_name = re.sub(r"\s+", " ", str(item.get("name") or "")).strip()
 
             # Preserve a short display name as context, but always meet People DB validation.
