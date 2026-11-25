@@ -608,9 +608,32 @@ function render(p){
  const rawRecords=(p.records||[]).map(x=>String(x.text||x.raw_text||"")).join("\n");
  const extractedOperator=rawRecords.match(/оператор\\s*[:：]\\s*([^\\n,;]+)/i);
  const extractedCountry=rawRecords.match(/страна\\s*[:：]\\s*([^\\n,;]+)/i);
- const infoColumns=[
+ const cleanProfileNotes=value=>{
+  const source=String(value||"").replace(/\\n/g,"\n").replace(/\r/g,"\n").replace(/\n{2,}/g,"\n");
+  const labels=["Мессенджер/IM","Псевдоним","Заметки телефона","Организация","Должность","Адреса","День рождения","Сайты","Связь","SIP-адрес","Идентификатор"];
+  const pattern=new RegExp("(?<![\\\\w])("+labels.join("|")+")\\\\s*[:：]","gi");
+  const fragments=[];
+  source.split("\n").forEach(line=>{
+   const matches=[...line.matchAll(pattern)];
+   if(matches.length){
+    matches.forEach((match,index)=>fragments.push(line.slice(match.index,matches[index+1]?.index??line.length)));
+   }else fragments.push(line);
+  });
+  const result=[],seen=new Set();
+  fragments.forEach(fragment=>{
+   let line=fragment.replace(/\s+/g," ").trim().replace(/^Заметки телефона\s*[:：]\s*/i,"").trim();
+   if(!line||/^(null|none|nil|n\/a)$/i.test(line))return;
+   const messenger=line.match(/^Мессенджер\/IM\s*[:：]\s*(.+)$/i);
+   const digits=messenger?messenger[1].replace(/\D/g,""):"";
+   const key=messenger?"messenger:"+(digits||messenger[1].toLowerCase()):line.toLowerCase();
+   if(seen.has(key))return;
+   seen.add(key);result.push(line);
+  });
+  return result.join("\n");
+ };
+const infoColumns=[
   [["Дата рождения","birth_date",p.birth_date],["Возраст","age",(calculateAge(p.birth_date)??(Number.isFinite(Number(p.age))?Number(p.age):null))===null?"":(calculateAge(p.birth_date)??Number(p.age))+" лет"],["Телефон","phone",p.phone],["Email","email",p.email],["Оператор","operator",guessOperator(p.phone,p.country)||"Не определен"]],
-  [["Регион","region",p.region],["Страна","country",p.country||(extractedCountry&&extractedCountry[1].trim())],["Город","city",p.city],["Адрес","address",p.address],["Банк","bank",p.bank],["Дополнительная информация","notes",p.notes||p.legacy_max]]
+  [["Регион","region",p.region],["Страна","country",p.country||(extractedCountry&&extractedCountry[1].trim())],["Город","city",p.city],["Адрес","address",p.address],["Банк","bank",p.bank],["Дополнительная информация","notes",cleanProfileNotes(p.notes||p.legacy_max)]]
  ];
  const infoEditors={};
  const phoneValues=[p.phone,...(p.identifiers||[]).filter(x=>String(x.kind||"").toLowerCase()==="phone").map(x=>x.value),...(p.extra_phones||[]).map(x=>x.phone)]
@@ -650,7 +673,7 @@ function render(p){
   row.append(value);
   if(key!=="age"){
    const editor=key==="notes"?el("textarea","pd-inline-editor pd-info-editor"):el("input","pd-inline-editor pd-info-editor");
-   editor.value=String(key==="notes"?(p.notes||p.legacy_max||""):(key==="country"?(p.country||(extractedCountry&&extractedCountry[1].trim())||""):(p[key]??"")));
+   editor.value=String(key==="notes"?cleanProfileNotes(p.notes||p.legacy_max||""):(key==="country"?(p.country||(extractedCountry&&extractedCountry[1].trim())||""):(p[key]??"")));
    editor.setAttribute("aria-label",k);
    if(key==="birth_date")editor.type="date";
    else if(key==="phone")editor.type="tel";
