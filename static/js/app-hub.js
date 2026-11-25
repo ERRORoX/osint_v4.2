@@ -1156,7 +1156,7 @@ async function graphWire(){
    if(!graphReplayOriginal)graphReplayOriginal=graphValidate(graphData);
    graphData=graphValidate(detail.graph);
    graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
-   setGraphReplayMode(true);graphRender();graphFit();
+   setGraphReplayMode(true);graphRender();graphFitView();
    if(status)status.textContent="Просмотр снимка от "+(detail.snapshot?.captured_at||"неизвестной даты")+" · режим только для чтения.";
   }catch(error){if(status)status.textContent="Не удалось показать снимок: "+(error.message||"ошибка");}
  });
