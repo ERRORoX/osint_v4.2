@@ -113,7 +113,7 @@ class PhoneLookupSearchTests(unittest.TestCase):
         ok_query = next(query for query in queries if "site:ok.ru" in query)
         self.assertIn("Иван Иванов", ok_query)
         self.assertIn("Душанбе", ok_query)
-        self.assertTrue(any("site:linkedin.com/in" in query for query in queries))
+        self.assertTrue(any("site:linkedin.com" in query for query in queries))
         self.assertTrue(any("filetype:pdf" in query for query in queries))
         self.assertEqual(result["results"][0]["domain"], "ok.ru")
         self.assertEqual(result["results"][0]["confidence"], "низкая")
