@@ -496,7 +496,6 @@ def _import_vcf(serial, raw):
                         + [{"kind": "email", "value": value} for value in emails]
                         + [{"kind": "website", "value": value} for value in item.get("websites", [])]
                     ),
-                    "source_note": "Импорт контактов с Android-устройства " + str(serial),
                     "confidence": "unverified",
                 }, active_id)
                 imported += 1
