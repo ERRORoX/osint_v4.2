@@ -22,14 +22,17 @@ class PhoneLookupSearchTests(unittest.TestCase):
     def _response(self, payload):
         return io.BytesIO(json.dumps(payload).encode("utf-8"))
 
-    def test_reports_unconfigured_without_network(self):
+    def test_person_search_reports_unconfigured_without_network(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(PHONE_MODULE, "urlopen") as urlopen:
-            result = PHONE_MODULE._search_public_web("+12025550123")
+            result = PHONE_MODULE._search_public_person("Иван Иванов", "Душанбе")
+
         self.assertFalse(result["configured"])
         self.assertEqual(result["status"], "not_configured")
+        self.assertEqual(result["results"], [])
+        self.assertEqual(result["platform_results"], {"ok_ru": []})
         urlopen.assert_not_called()
 
-    def test_brave_search_runs_fifteen_public_categories_and_deduplicates(self):
+    def test_brave_person_search_queries_public_sources_and_deduplicates(self):
         payload = {
             "web": {
                 "results": [{
@@ -42,24 +45,34 @@ class PhoneLookupSearchTests(unittest.TestCase):
         with patch.dict(os.environ, {"BRAVE_SEARCH_API_KEY": "test-token"}, clear=True):
             with patch.object(PHONE_MODULE, "urlopen", side_effect=lambda *a, **k: self._response(payload)) as urlopen:
                 with patch.object(PHONE_MODULE.time, "sleep") as sleep:
-                    result = PHONE_MODULE._search_public_web("+12025550123")
-        self.assertEqual(sleep.call_count, 14)
+                    result = PHONE_MODULE._search_public_person("Иван Иванов", "Душанбе")
 
         self.assertEqual(result["provider"], "Brave Search")
         self.assertEqual(result["status"], "completed")
-        self.assertEqual(len(result["services"]), 15)
+        self.assertEqual(len(result["services"]), 17)
         self.assertEqual(len(result["results"]), 1)
         self.assertEqual(result["results"][0]["url"], "https://example.org/contact")
         self.assertEqual(result["results"][0]["domain"], "example.org")
         self.assertEqual(result["results"][0]["confidence"], "низкая")
         self.assertIn("retrieved_at", result["results"][0])
-        self.assertEqual(urlopen.call_count, 15)
+        self.assertEqual(urlopen.call_count, 17)
+        self.assertEqual(sleep.call_count, 16)
+
         first_request = urlopen.call_args_list[0].args[0]
         self.assertEqual(first_request.get_header("X-subscription-token"), "test-token")
         query = parse_qs(urlparse(first_request.full_url).query)["q"][0]
-        self.assertIn("+12025550123", query)
+        self.assertIn("Иван Иванов", query)
+        self.assertIn("Душанбе", query)
 
-    def test_legacy_google_cse_remains_supported(self):
+        queries = [
+            parse_qs(urlparse(call.args[0].full_url).query)["q"][0]
+            for call in urlopen.call_args_list
+        ]
+        self.assertTrue(any("site:ok.ru" in query for query in queries))
+        self.assertTrue(any("site:linkedin.com" in query for query in queries))
+        self.assertTrue(any("filetype:pdf" in query for query in queries))
+
+    def test_legacy_google_cse_remains_supported_for_person_search(self):
         payload = {
             "items": [{
                 "title": "Legacy result",
@@ -73,10 +86,11 @@ class PhoneLookupSearchTests(unittest.TestCase):
         }
         with patch.dict(os.environ, env, clear=True):
             with patch.object(PHONE_MODULE, "urlopen", side_effect=lambda *a, **k: self._response(payload)) as urlopen:
-                result = PHONE_MODULE._search_public_web("+12025550123")
+                result = PHONE_MODULE._search_public_person("Иван Иванов")
 
         self.assertEqual(result["provider"], "Google Custom Search")
         self.assertEqual(result["results"][0]["title"], "Legacy result")
+        self.assertEqual(urlopen.call_count, 17)
         first_request = urlopen.call_args_list[0].args[0]
         params = parse_qs(urlparse(first_request.full_url).query)
         self.assertEqual(params["key"], ["legacy-key"])
@@ -90,32 +104,28 @@ class PhoneLookupSearchTests(unittest.TestCase):
         }, clear=True):
             with patch.object(PHONE_MODULE, "urlopen", side_effect=OSError("offline")) as urlopen:
                 with patch.object(PHONE_MODULE.time, "sleep"):
-                    result = PHONE_MODULE._search_public_web("+12025550123")
+                    result = PHONE_MODULE._search_public_person("Иван Иванов")
+
         self.assertEqual(result["provider"], "Brave Search")
         self.assertEqual(result["status"], "provider_error")
-        self.assertEqual(urlopen.call_count, 15)
+        self.assertEqual(urlopen.call_count, 17)
+        self.assertTrue(all(item["status"] == "error" for item in result["services"]))
 
-
-
-    def test_public_person_search_targets_ok_ru_and_deduplicates(self):
+    def test_public_person_search_exposes_ok_ru_results(self):
         payload = {"web": {"results": [{
-            "title": "Public OK profile", "url": "https://ok.ru/profile/123",
+            "title": "Public OK profile",
+            "url": "https://ok.ru/profile/123",
             "description": "Publicly indexed profile",
         }]}}
         with patch.dict(os.environ, {"BRAVE_SEARCH_API_KEY": "test-token"}, clear=True):
-            with patch.object(PHONE_MODULE, "urlopen", side_effect=lambda *a, **k: self._response(payload)) as urlopen:
+            with patch.object(PHONE_MODULE, "urlopen", side_effect=lambda *a, **k: self._response(payload)):
                 with patch.object(PHONE_MODULE.time, "sleep"):
                     result = PHONE_MODULE._search_public_person("Иван Иванов", "Душанбе")
+
         self.assertEqual(result["status"], "completed")
         self.assertEqual(len(result["results"]), 1)
-        self.assertEqual(urlopen.call_count, 17)
-        queries = [parse_qs(urlparse(call.args[0].full_url).query)["q"][0] for call in urlopen.call_args_list]
-        ok_query = next(query for query in queries if "site:ok.ru" in query)
-        self.assertIn("Иван Иванов", ok_query)
-        self.assertIn("Душанбе", ok_query)
-        self.assertTrue(any("site:linkedin.com" in query for query in queries))
-        self.assertTrue(any("filetype:pdf" in query for query in queries))
-        self.assertEqual(result["results"][0]["domain"], "ok.ru")
+        self.assertEqual(len(result["platform_results"]["ok_ru"]), 1)
+        self.assertEqual(result["platform_results"]["ok_ru"][0]["domain"], "ok.ru")
         self.assertEqual(result["results"][0]["confidence"], "низкая")
 
     def test_person_search_validates_name(self):
