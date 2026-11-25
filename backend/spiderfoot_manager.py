@@ -5,6 +5,7 @@ inside a managed worker process; results are persisted under data/.
 """
 from __future__ import annotations
 
+import atexit
 import csv
 import io
 import json
@@ -629,5 +630,4 @@ def run_spiderfoot_sync(payload: dict[str, Any]) -> dict[str, Any]:
 # Repair orphaned jobs on every panel start. Normal shutdown is handled via atexit;
 # startup recovery also covers SIGKILL and crashes where atexit cannot run.
 _recover_interrupted_scans()
-import atexit
 atexit.register(shutdown_spiderfoot)
