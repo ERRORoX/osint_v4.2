@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d14">
+  <title>SpiderFoot — OSINT Panel</title>
+  <link rel="stylesheet" href="/css/unified-workstation.css?v=4.4.0">
+  <link rel="stylesheet" href="/css/geohunter-header.css?v=1.2.0">
+  <link rel="stylesheet" href="/modules/spiderfoot/page.css">
+</head>
+<body>
+<header class="osint-header app-header">
+  <div class="osint-header-inner scan-line">
+    <div class="osint-logo"><a href="/" aria-label="На главную">◎</a></div>
+    <div class="osint-title"><h1><a href="/"><span class="accent">OSINT</span><span class="dim">Panel</span></a></h1><p>Автоматизированная разведка · SpiderFoot 4.0</p></div>
+    <div class="app-header-right"><a class="osint-ws-action" href="/p/history/">История</a><a class="osint-ws-action" href="/">На главную</a></div>
+  </div>
+</header>
+<main class="sf-shell">
+  <section class="sf-heading">
+    <div><div class="sf-kicker">INTEGRATED OSINT ENGINE / 241+ MODULES</div><h1>SpiderFoot</h1><p>Запускайте сканирования, выбирайте модули и анализируйте результаты прямо в OSINT Panel. Отдельный веб-сервер SpiderFoot не используется.</p></div>
+    <div class="sf-engine-state" id="sf-engine-state"><span class="sf-dot"></span><span>Проверка движка…</span></div>
+  </section>
+
+  <section class="sf-grid">
+    <section class="sf-panel sf-form-panel">
+      <div class="sf-panel-title"><div><span class="sf-kicker">NEW SCAN</span><h2>Новое сканирование</h2></div><span class="sf-version">v4.0.0</span></div>
+      <form id="sf-form">
+        <label for="sf-target">Цель разведки</label>
+        <input id="sf-target" name="target" required maxlength="300" autocomplete="off" placeholder="example.com · 8.8.8.8 · user@example.com">
+        <p class="sf-help">Домен, IP, подсеть CIDR, ASN, email, телефон, username, имя человека или Bitcoin-адрес.</p>
+        <div class="sf-form-row">
+          <div><label for="sf-profile">Профиль сканирования</label><select id="sf-profile" name="profile"><option value="passive" selected>Passive — пассивная разведка</option><option value="footprint">Footprint — сбор внешнего следа</option><option value="investigate">Investigate — расширенное исследование</option><option value="all">All — все доступные модули</option></select></div>
+          <div><label for="sf-threads">Параллельные потоки</label><select id="sf-threads"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>8</option><option>10</option></select></div>
+        </div>
+        <div class="sf-advanced-head"><button type="button" class="sf-link-button" id="sf-toggle-modules" aria-expanded="false">＋ Выбрать конкретные модули</button><span id="sf-module-count">Каталог загружается…</span></div>
+        <div class="sf-module-picker" id="sf-module-picker" hidden>
+          <input id="sf-module-search" type="search" placeholder="Фильтр модулей…">
+          <select id="sf-modules" multiple size="9" aria-label="Модули SpiderFoot"></select>
+          <p class="sf-help">Если выбраны модули, профиль выше не применяется. Для возврата к профилю снимите выделение со всех модулей.</p>
+        </div>
+        <div class="sf-consent"><input type="checkbox" id="sf-authorized" required><label for="sf-authorized">Я имею право проводить проверку этой цели и понимаю, что некоторые модули могут обращаться к внешним сервисам.</label></div>
+        <div class="sf-actions"><button class="sf-primary" id="sf-start" type="submit">Запустить сканирование</button><button class="sf-danger" id="sf-stop" type="button" disabled>Остановить</button></div>
+        <div class="sf-setup" id="sf-setup" hidden><strong>Требуется однократная установка зависимостей</strong><p id="sf-setup-detail">Создайте изолированное окружение и установите зависимости SpiderFoot.</p><code>python3 -m venv spiderfoot/.venv<br>spiderfoot/.venv/bin/python -m pip install -r spiderfoot/requirements.txt</code><p>После установки перезапустите OSINT Panel. Отдельно запускать SpiderFoot не нужно.</p></div>
+        <div class="sf-message" id="sf-message" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+    <aside class="sf-panel sf-info-panel">
+      <div class="sf-kicker">ENGINE CAPABILITIES</div><h2>Возможности движка</h2>
+      <div class="sf-stat-grid">
+        <div class="sf-stat"><strong id="sf-module-total">—</strong><span>Модулей</span></div>
+        <div class="sf-stat"><strong id="sf-type-total">—</strong><span>Типов событий</span></div>
+      </div>
+      <ul class="sf-capabilities"><li>Автоматическое связывание найденных сущностей</li><li>Сбор доменов, IP, DNS, email и публичных профилей</li><li>Корреляция событий и источников</li><li>Локальная история сканирований</li><li>Экспорт JSON и CSV</li></ul>
+      <p class="sf-disclaimer">По умолчанию выбран Passive. Профили Footprint, Investigate и All могут выполнять более широкий набор сетевых запросов. Используйте их только в пределах разрешённой проверки.</p>
+    </aside>
+  </section>
+
+  <section class="sf-panel sf-results-panel">
+    <div class="sf-results-head"><div><div class="sf-kicker">SCAN WORKSPACE</div><h2>Результаты сканирования</h2></div><div class="sf-result-actions"><span class="sf-state-pill" id="sf-scan-state">Нет активного сканирования</span><button type="button" class="sf-secondary" id="sf-export-json" disabled>JSON ↓</button><button type="button" class="sf-secondary" id="sf-export-csv" disabled>CSV ↓</button></div></div>
+    <div class="sf-progress"><div id="sf-progress-bar"></div></div>
+    <div class="sf-summary" id="sf-summary"><div><strong id="sf-events-count">0</strong><span>Событий</span></div><div><strong id="sf-types-count">0</strong><span>Типов данных</span></div><div><strong id="sf-modules-count">0</strong><span>Модулей-источников</span></div><div><strong id="sf-elapsed">—</strong><span>Время</span></div></div>
+    <div class="sf-toolbar"><input id="sf-result-search" type="search" placeholder="Поиск по типу, данным, источнику или модулю…"><span id="sf-result-range">Нет результатов</span></div>
+    <div class="sf-table-wrap"><table><thead><tr><th>Тип события</th><th>Найденные данные</th><th>Источник</th><th>Модуль</th></tr></thead><tbody id="sf-events"><tr><td colspan="4" class="sf-empty">Запусти сканирование, чтобы увидеть результаты.</td></tr></tbody></table></div>
+    <div class="sf-pagination"><button class="sf-secondary" id="sf-prev" disabled>← Назад</button><span id="sf-page-label">Страница 1</span><button class="sf-secondary" id="sf-next" disabled>Далее →</button></div>
+  </section>
+
+  <section class="sf-panel sf-history-panel">
+    <div class="sf-results-head"><div><div class="sf-kicker">LOCAL ARCHIVE</div><h2>История сканирований</h2></div><button type="button" class="sf-secondary" id="sf-refresh-history">↻ Обновить</button></div>
+    <div id="sf-history" class="sf-history-list"><div class="sf-empty">Загрузка истории…</div></div>
+  </section>
+</main>
+<footer class="sf-footer"><span>OSINT Panel · SpiderFoot 4.0</span><span>Локальное хранение результатов</span></footer>
+<script defer src="/modules/spiderfoot/page.js"></script>
+</body>
+</html>

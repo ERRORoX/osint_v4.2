@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "spiderfoot",
+  "name": "SpiderFoot",
+  "version": "4.0.0",
+  "category": "domain",
+  "description": "Полноценный движок OSINT-разведки SpiderFoot, встроенный в интерфейс OSINT Panel.",
+  "status": "integrated",
+  "enabled": true,
+  "show_in_navigation": true,
+  "entrypoints": {
+    "frontend": "tools/spiderfoot/frontend/index.html",
+    "page_url": "/modules/spiderfoot/",
+    "backend_adapter": "tools/spiderfoot/backend/tool.py",
+    "tool_class": "ToolSpiderFoot"
+  },
+  "dependencies": {
+    "python": ["SpiderFoot requirements (isolated environment)"],
+    "system": [],
+    "optional": ["API keys for selected third-party data providers"]
+  },
+  "capabilities": [
+    "domain-osint",
+    "ip-osint",
+    "email-osint",
+    "phone-osint",
+    "username-osint",
+    "person-osint",
+    "module-selection",
+    "scan-history",
+    "json-export",
+    "csv-export"
+  ],
+  "legacy_paths": [
+    "spiderfoot/"
+  ],
+  "notes": [
+    "Сканирования выполняются из OSINT Panel через CLI SpiderFoot; отдельный SpiderFoot web server не запускается.",
+    "Первый запуск требует однократной установки зависимостей в spiderfoot/.venv.",
+    "Профиль passive выбран по умолчанию; запускайте сканирование только для целей, которые вы вправе проверять."
+  ]
+}

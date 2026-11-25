@@ -37,6 +37,7 @@ _USERNAME_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "usernam
 _AI_AGENT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ai-agent", "frontend")
 _HISTORY_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "history", "frontend")
 _GOOGLE_OSINT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "google-osint", "frontend")
+_SPIDERFOOT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "spiderfoot", "frontend")
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
@@ -63,7 +64,7 @@ from module_registry import discover_modules, get_navigation_modules
 from module_runtime import get_runtime_module_issues
 from update_manager import check_update, install_update, UpdateError
 from tool_manager import inspect_tools, install_missing_tools
-from spiderfoot_manager import get_spiderfoot_status, start_spiderfoot, stop_spiderfoot
+from spiderfoot_manager import (get_spiderfoot_catalog, create_spiderfoot_scan, list_spiderfoot_scans, get_spiderfoot_scan, stop_spiderfoot_scan, export_spiderfoot_scan)
 
 # Background update job state for the local UI.
 _UPDATE_JOB_LOCK = threading.Lock()
@@ -4145,27 +4146,88 @@ def _spiderfoot_local_request():
     return request.remote_addr in {"127.0.0.1", "::1"}
 
 
-@app.route("/api/spiderfoot/status", methods=["GET"])
-def api_spiderfoot_status():
-    if not _spiderfoot_local_request():
-        return jsonify({"success": False, "error": "SpiderFoot управляется только с локального компьютера."}), 403
-    return jsonify(get_spiderfoot_status())
+@app.route("/modules/spiderfoot/", methods=["GET"])
+def spiderfoot_module_page():
+    response = send_from_directory(_SPIDERFOOT_FRONTEND_DIR, "index.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
 
 
-@app.route("/api/spiderfoot/start", methods=["POST"])
-def api_spiderfoot_start():
+@app.route("/modules/spiderfoot/<path:filename>", methods=["GET"])
+def spiderfoot_module_assets(filename):
+    response = send_from_directory(_SPIDERFOOT_FRONTEND_DIR, filename)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+@app.route("/p/spiderfoot/", methods=["GET"])
+def spiderfoot_legacy_page():
+    return redirect("/modules/spiderfoot/", code=302)
+
+
+@app.route("/api/spiderfoot/catalog", methods=["GET"])
+def api_spiderfoot_catalog():
     if not _spiderfoot_local_request():
-        return jsonify({"success": False, "error": "Запуск SpiderFoot разрешён только с локального компьютера."}), 403
-    result = start_spiderfoot()
+        return jsonify({"success": False, "error": "SpiderFoot доступен только с локального компьютера."}), 403
+    result = get_spiderfoot_catalog(force=request.args.get("refresh") == "1")
     return jsonify(result), (200 if result.get("success") else 503)
 
 
-@app.route("/api/spiderfoot/stop", methods=["POST"])
-def api_spiderfoot_stop():
+@app.route("/api/spiderfoot/scans", methods=["GET", "POST"])
+def api_spiderfoot_scans():
     if not _spiderfoot_local_request():
-        return jsonify({"success": False, "error": "Остановка SpiderFoot разрешена только с локального компьютера."}), 403
-    result = stop_spiderfoot()
-    return jsonify(result), (200 if result.get("success") else 409)
+        return jsonify({"success": False, "error": "SpiderFoot доступен только с локального компьютера."}), 403
+    if request.method == "GET":
+        return jsonify({"success": True, "scans": list_spiderfoot_scans(request.args.get("limit", 50))})
+    try:
+        scan = create_spiderfoot_scan(request.get_json(silent=True) or {})
+        return jsonify({"success": True, "scan": scan}), 202
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except RuntimeError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 503
+
+
+@app.route("/api/spiderfoot/scans/<scan_id>", methods=["GET"])
+def api_spiderfoot_scan_detail(scan_id):
+    if not _spiderfoot_local_request():
+        return jsonify({"success": False, "error": "SpiderFoot доступен только с локального компьютера."}), 403
+    try:
+        scan = get_spiderfoot_scan(
+            scan_id,
+            offset=request.args.get("offset", 0),
+            limit=request.args.get("limit", 250),
+        )
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    if not scan:
+        return jsonify({"success": False, "error": "Сканирование не найдено."}), 404
+    return jsonify({"success": True, "scan": scan})
+
+
+@app.route("/api/spiderfoot/scans/<scan_id>/stop", methods=["POST"])
+def api_spiderfoot_scan_stop(scan_id):
+    if not _spiderfoot_local_request():
+        return jsonify({"success": False, "error": "SpiderFoot доступен только с локального компьютера."}), 403
+    try:
+        return jsonify(stop_spiderfoot_scan(scan_id))
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 404
+
+
+@app.route("/api/spiderfoot/scans/<scan_id>/export", methods=["GET"])
+def api_spiderfoot_scan_export(scan_id):
+    if not _spiderfoot_local_request():
+        return jsonify({"success": False, "error": "SpiderFoot доступен только с локального компьютера."}), 403
+    try:
+        content, mimetype, filename = export_spiderfoot_scan(scan_id, request.args.get("format", "json").lower())
+        return Response(
+            content,
+            mimetype=mimetype,
+            headers={"Content-Disposition": 'attachment; filename="' + filename + '"'},
+        )
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
 
 
 @app.route("/<path:path>")
