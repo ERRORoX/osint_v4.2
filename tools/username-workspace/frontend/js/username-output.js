@@ -434,7 +434,7 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
               </div>
               <div class="u-meta-row">${renderVerifyBadge()}</div>
               ${fieldsHtml}
-              <a href="${escapeHtml(b.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(b.url))}">${escapeHtml(shortUrlLabel(b.url))} ↗</a>
+              <a href="${escapeHtml(b.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(b.url))}">Подробнее ↗</a>
             </div>`;
         })
         .join("");
@@ -496,13 +496,13 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
         .map((r) => {
           const cls = "found";
           const dotCls = "found status-dot-green";
-          const urlLine = `<a href="${escapeHtml(r.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(r.url))}">${escapeHtml(shortUrlLabel(r.url))} ↗</a>`;
+          const urlLine = `<a href="${escapeHtml(r.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(r.url))}">Подробнее ↗</a>`;
           const verify = ` data-verify-url="${escapeHtml(r.url)}"`;
           return `
             <div class="result-card ${cls} card-appear"${verify}>
               <div class="result-card-top">
                 <div class="result-card-left">
-                  <div class="result-dot ${dotCls}"></div>
+                  ${avatarFallback(r.platform || r.platformRaw)}
                   <span class="result-platform">${escapeHtml(r.platform || r.platformRaw)}</span>
                 </div>
               </div>
@@ -596,13 +596,13 @@ export function renderUsernameTabPane(container, { tabId, output, success }) {
     <div class="result-card found card-appear" data-verify-url="${escapeHtml(e.url)}">
       <div class="result-card-top">
         <div class="result-card-left">
-          <div class="result-dot found status-dot-green"></div>
+          ${avatarFallback(e.platform)}
           <span class="result-platform">${escapeHtml(e.platform)}</span>
         </div>
       </div>
       <div class="u-meta-row">${renderVerifyBadge()}</div>
       <div class="result-category">${escapeHtml(e.category)} · ${escapeHtml(e.host)}</div>
-      <a href="${escapeHtml(e.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(e.url))}">${escapeHtml(shortUrlLabel(e.url))} ↗</a>
+      <a href="${escapeHtml(e.url)}" class="result-url" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(urlActionLabel(e.url))}">Подробнее ↗</a>
     </div>`
     )
     .join("");
