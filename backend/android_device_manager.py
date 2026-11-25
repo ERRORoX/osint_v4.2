@@ -634,7 +634,7 @@ def register_android_device_routes(app):
         # Read all Contacts Provider data rows, not only phone rows.
         queries = [
             ("content://com.android.contacts/data",
-             "contact_id:display_name:mimetype:data1:data2:data3:data4:data5:data6"),
+             "contact_id:mimetype:data1:data2:data3:data4:data5:data6"),
             ("content://com.android.contacts/data/phones",
              "display_name:data1:contact_id"),
             ("content://contacts/phones/",
@@ -706,12 +706,34 @@ def register_android_device_routes(app):
                     .replace("\r", " ").replace("\n", " "))
 
         rows = parse_content_rows(adb_output)
+
+        # The display name belongs to the Contacts table, not every Android Data provider.
+        contact_names = {}
+        try:
+            names_result = subprocess.run(
+                [adb, "-s", device_id, "shell", "content", "query",
+                 "--uri", "content://com.android.contacts/contacts",
+                 "--projection", "_id:display_name"],
+                capture_output=True, text=True, timeout=30, check=False,
+            )
+            if names_result.returncode == 0:
+                for name_row in parse_content_rows(names_result.stdout or ""):
+                    contact_id = (name_row.get("_id") or "").strip()
+                    display_name = (name_row.get("display_name") or "").strip()
+                    if contact_id and display_name:
+                        contact_names[contact_id] = display_name
+            else:
+                logger.warning("Could not read Android contact display names for %s: %s",
+                               device_id, (names_result.stderr or names_result.stdout or "").strip())
+        except Exception:
+            logger.exception("Android contact display-name query failed for %s", device_id)
+
         grouped = {}
         for row_index, row in enumerate(rows, start=1):
             contact_id = (row.get("contact_id") or row.get("_id") or "").strip()
             key = contact_id or f"row-{row_index}"
             card = grouped.setdefault(key, {
-                "name": (row.get("display_name") or "").strip(),
+                "name": (row.get("display_name") or contact_names.get(contact_id, "")).strip(),
                 "phones": [], "emails": [], "lines": [],
             })
             mimetype = (row.get("mimetype") or "").lower()
