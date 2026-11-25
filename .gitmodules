@@ -1,0 +1,3 @@
+[submodule "tools/shodan-python"]
+	path = tools/shodan-python
+	url = https://github.com/achillean/shodan-python.git
