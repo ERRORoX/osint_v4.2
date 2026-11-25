@@ -73,6 +73,69 @@ def _system_packages(manifest, tool_id):
     return [PACKAGE_NAMES.get(name, {}).get(package_manager_key, name) for name in requested]
 
 
+
+def _inspect_project_requirements():
+    """Check active PEP 508 requirements from the root requirements.txt."""
+    requirements_file = ROOT / "requirements.txt"
+    missing = []
+    errors = []
+    try:
+        from packaging.requirements import Requirement
+        from packaging.utils import canonicalize_name
+    except Exception as exc:
+        return {
+            "id": "osint-panel-core",
+            "name": "Основное окружение OSINT Panel",
+            "status": "missing",
+            "missing_packages": [],
+            "missing_binaries": [],
+            "missing_system_packages": [],
+            "package_manager": None,
+            "message": "Не удалось проверить requirements.txt: " + str(exc)[:240],
+        }
+
+    if not requirements_file.is_file():
+        return {
+            "id": "osint-panel-core",
+            "name": "Основное окружение OSINT Panel",
+            "status": "missing",
+            "missing_packages": [],
+            "missing_binaries": [],
+            "missing_system_packages": [],
+            "package_manager": None,
+            "message": "В корне проекта отсутствует requirements.txt.",
+        }
+
+    for raw_line in requirements_file.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or line.startswith(("-e ", "--", "-r ")):
+            continue
+        try:
+            requirement = Requirement(line)
+            if requirement.marker and not requirement.marker.evaluate():
+                continue
+            installed_version = importlib.metadata.version(canonicalize_name(requirement.name))
+            if requirement.specifier and not requirement.specifier.contains(installed_version, prereleases=True):
+                missing.append(line)
+        except importlib.metadata.PackageNotFoundError:
+            missing.append(line)
+        except Exception as exc:
+            errors.append(f"{line}: {str(exc)[:120]}")
+
+    row = {
+        "id": "osint-panel-core",
+        "name": "Основное окружение OSINT Panel",
+        "status": "missing" if missing or errors else "ready",
+        "missing_packages": missing,
+        "missing_binaries": [],
+        "missing_system_packages": [],
+        "package_manager": None,
+    }
+    if errors:
+        row["message"] = "Не удалось проверить часть требований: " + "; ".join(errors[:5])
+    return row
+
+
 def inspect_tools():
     installed = _installed()
     rows = []
@@ -108,6 +171,7 @@ def inspect_tools():
             "missing_system_packages": package_names if missing_bins else [],
             "package_manager": manager,
         })
+    rows.insert(0, _inspect_project_requirements())
     return rows
 
 
