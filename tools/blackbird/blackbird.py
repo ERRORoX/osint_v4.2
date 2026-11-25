@@ -9,13 +9,13 @@ import time
 from rich.live import Live
 from rich.text import Text
 
-_BASE = os.path.dirname(__file__)
-# Blackbird использует смешанные импорты:
-# - modules.* (лежит в src/)
-# - utils.* (лежит в src/modules/)
-# Добавляем обе директории, чтобы запуск работал стабильно.
-sys.path.append(os.path.join(_BASE, "src"))
-sys.path.append(os.path.join(_BASE, "src", "modules"))
+_BASE = os.path.dirname(os.path.abspath(__file__))
+_SRC_DIR = os.path.join(_BASE, "src")
+# Put the bundled source package first: an unrelated installed package named
+# "modules" must never shadow Blackbird's own modules.
+if _SRC_DIR in sys.path:
+    sys.path.remove(_SRC_DIR)
+sys.path.insert(0, _SRC_DIR)
 
 import config
 from modules.whatsmyname.list_operations import checkUpdates
