@@ -200,6 +200,68 @@ def list_investigations():
         }
 
 
+def get_cross_investigation_entities(limit=500):
+    """Find normalized entities present in at least two saved investigations.
+
+    This is a read-only comparison: it never merges or rewrites investigation graphs.
+    """
+    try:
+        limit = max(1, min(1000, int(limit)))
+    except (TypeError, ValueError):
+        limit = 500
+
+    with get_db() as conn:
+        _ensure_table(conn)
+        rows = conn.execute("""
+            SELECT i.id AS investigation_id, i.name AS investigation_name,
+                   g.graph_json
+            FROM investigations i
+            JOIN investigation_graphs g ON g.investigation_id = i.id
+            ORDER BY i.name COLLATE NOCASE, i.id
+        """).fetchall()
+
+    matches = {}
+    for row in rows:
+        try:
+            graph = json.loads(row["graph_json"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(graph, dict) or not isinstance(graph.get("nodes"), list):
+            continue
+        seen_in_case = set()
+        for node in graph["nodes"]:
+            if not isinstance(node, dict):
+                continue
+            kind = str(node.get("type") or "").strip().lower()
+            label = str(node.get("label") or "").strip()
+            if kind not in _ALLOWED_TYPES or not label:
+                continue
+            identity = _node_identity(node)
+            if identity in seen_in_case:
+                continue
+            seen_in_case.add(identity)
+            item = matches.setdefault(identity, {
+                "type": kind,
+                "label": label[:180],
+                "investigations": [],
+            })
+            item["investigations"].append({
+                "id": row["investigation_id"],
+                "name": row["investigation_name"],
+            })
+
+    shared = [item for item in matches.values() if len(item["investigations"]) >= 2]
+    shared.sort(
+        key=lambda item: (-len(item["investigations"]), item["type"], item["label"].casefold())
+    )
+    return {
+        "items": shared[:limit],
+        "count": len(shared),
+        "investigations_compared": len(rows),
+        "limit": limit,
+    }
+
+
 def create_investigation(name):
     import uuid
     clean_name = str(name or "").strip()
