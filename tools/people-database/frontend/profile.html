@@ -155,7 +155,7 @@ button,input,textarea,select{font:inherit}
 .pd-info-row{display:grid;grid-template-columns:minmax(112px,42%) minmax(0,1fr);gap:12px;align-items:start;padding:9px 0;border-bottom:1px solid #172d42;min-height:39px}
 .pd-info-row:last-child{border-bottom:0}
 .pd-info-label{color:#9bb6ce;font-size:11px}
-.pd-info-value{color:#e5eef8;font-size:12px;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}
+.pd-info-value{color:#e5eef8;font-size:12px;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}.pd-phone-list{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.pd-phone-item{padding:3px 7px;border:1px solid #294761;border-radius:6px;background:#0b2032;color:#e5eef8;font:inherit;text-align:left;cursor:pointer}.pd-phone-item:hover{border-color:#58a9e0;background:#102b42}
 .pd-info-created{display:flex;align-items:flex-start;gap:16px;padding:11px 2px 0;margin-top:9px;border-top:1px solid #1d3852}
 @media(max-width:680px){.pd-info-table{grid-template-columns:1fr}.pd-info-column{padding:0 2px}.pd-info-column+ .pd-info-column{border-left:0;border-top:1px solid #1d3852;padding-top:5px}.pd-info-row{grid-template-columns:minmax(105px,38%) minmax(0,1fr)}}
 
@@ -613,10 +613,14 @@ function render(p){
   [["Регион","region",p.region],["Страна","country",p.country||(extractedCountry&&extractedCountry[1].trim())],["Город","city",p.city],["Адрес","address",p.address],["Банк","bank",p.bank],["Дополнительная информация","notes",p.notes||p.legacy_max]]
  ];
  const infoEditors={};
+ const phoneValues=[p.phone,...(p.identifiers||[]).filter(x=>String(x.kind||"").toLowerCase()==="phone").map(x=>x.value),...(p.extra_phones||[]).map(x=>x.phone)]
+  .map(x=>String(x||"").trim()).filter(Boolean);
+ const uniquePhones=[...new Map(phoneValues.map(x=>[x.replace(/[^0-9]/g,"")||x.toLowerCase(),x])).values()];
  let infoCount=0;
  infoColumns.forEach(entries=>{const col=el("div","pd-info-column");entries.forEach(([k,key,v])=>{
   infoCount++;
-  const isEmpty=v===null||v===undefined||v==="";
+  const isPhoneField=k==="Телефон";
+  const isEmpty=isPhoneField?!uniquePhones.length:(v===null||v===undefined||v==="");
   const row=el("div","pd-info-row"+(isEmpty?" pd-info-empty":""));
   const infoIcons={"Дата рождения":"calendar","Возраст":"cake","Телефон":"phone","Email":"mail","Оператор":"radio","Регион":"pin","Страна":"flag","Город":"building","Адрес":"home","Банк":"landmark","Дополнительная информация":"info"};
   const label=el("span","pd-info-label");
@@ -624,8 +628,17 @@ function render(p){
   else label.append(makeInfoIcon(infoIcons[k]||"info"),document.createTextNode(k));
   row.append(label);
   const value=el("strong","pd-info-value");
-  if(k==="Страна"&&/^(россия|российская федерация)$/i.test(String(v||"")))value.append(document.createTextNode("🇷🇺 "));
-  value.append(document.createTextNode(String(v??"")));
+  if(isPhoneField&&uniquePhones.length){
+   value.classList.add("pd-phone-list");
+   uniquePhones.forEach(phone=>{
+    const item=el("button","pd-phone-item",phone);item.type="button";item.title="Нажмите, чтобы скопировать номер";
+    item.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(phone);showProfileToast("Номер скопирован ✓")}catch{showProfileToast("Не удалось скопировать номер")}});
+    value.append(item);
+   });
+  }else{
+   if(k==="Страна"&&/^(россия|российская федерация)$/i.test(String(v||"")))value.append(document.createTextNode("🇷🇺 "));
+   value.append(document.createTextNode(String(v??"")));
+  }
   row.append(value);
   if(key!=="age"){
    const editor=key==="notes"?el("textarea","pd-inline-editor pd-info-editor"):el("input","pd-inline-editor pd-info-editor");
