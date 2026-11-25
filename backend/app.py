@@ -2055,25 +2055,22 @@ def api_people_phone_add(person_id):
             return jsonify({"error": "Профиль не найден."}), 404
 
         already_saved = re.sub(r"\D", "", str(person["phone"] or "")) == normalized
-        existing_identifier = None
         for row in conn.execute(
-            "SELECT id, value, normalized_value FROM person_identifiers WHERE person_id=? AND lower(kind)='phone'",
+            "SELECT value, normalized_value FROM person_identifiers WHERE person_id=? AND lower(kind)='phone'",
             (person_id,)
         ).fetchall():
             if re.sub(r"\D", "", str(row["normalized_value"] or row["value"] or "")) == normalized:
-                existing_identifier = row
                 already_saved = True
                 break
 
-        existing_extra = False
-        for row in conn.execute(
-            "SELECT phone FROM person_extra_phones WHERE person_id=?",
-            (person_id,)
-        ).fetchall():
-            if re.sub(r"\D", "", str(row["phone"] or "")) == normalized:
-                existing_extra = True
-                already_saved = True
-                break
+        if not already_saved:
+            for row in conn.execute(
+                "SELECT phone FROM person_extra_phones WHERE person_id=?",
+                (person_id,)
+            ).fetchall():
+                if re.sub(r"\D", "", str(row["phone"] or "")) == normalized:
+                    already_saved = True
+                    break
 
         if not already_saved:
             conn.execute(
