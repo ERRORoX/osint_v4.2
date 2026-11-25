@@ -1,0 +1,254 @@
+/**
+ * Карточка: Управление (Control).
+ */
+
+/* это ширина карточки управления */    
+#panel-grabcam .gc-widget-control {
+  display: flex; /* это flex-контейнер */
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  background: var(--gc-surface); /* это цвет фона карточки управления */
+  border: 1px solid var(--gc-border); /* это цвет границы карточки управления */
+  border-radius: var(--gc-radius); /* это радиус границы карточки управления */
+  padding: 1rem 1.15rem; /* это отступы внутри карточки управления */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-title {
+  margin: 0 0 var(--gc-space-xs); /* это отступы сверху и снизу заголовка */
+  font-family: var(--font-display); /* это шрифт заголовка */
+  font-size: 0.9rem; /* это размер шрифта заголовка */
+  font-weight: 600; /* это жирность шрифта заголовка */         
+  letter-spacing: 0.04em; /* это межстрочный интервал заголовка */  
+  color: var(--gc-text); /* это цвет текста заголовка */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-desc {
+  margin: 0 0 var(--gc-space-sm); /* это отступы сверху и снизу описания */
+  font-size: 0.75rem; /* это размер шрифта описания */
+  color: var(--gc-muted); /* это цвет текста описания */
+  line-height: 1.4; /* это высота строки описания */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-inner {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  align-items: start;
+  gap: 18px;
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggles {
+  display: grid; /* это grid-контейнер */
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 1.5rem; /* это отступы между элементами */
+  flex: 0 1 auto; /* это flex-контейнер */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle {
+  display: flex; /* это flex-контейнер */       
+  align-items: center; /* это выравнивание элементов по центру */
+  gap: 0.5rem; /* это отступы между элементами */
+  font-size: 0.875rem; /* это размер шрифта */
+  color: var(--gc-text); /* это цвет текста */
+  cursor: pointer; /* это курсор */
+  position: relative; /* это относительное позиционирование */
+  padding-left: 2.6rem; /* это отступ слева */
+  min-height: 1.5rem; /* это минимальная высота */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle--extra {
+  grid-column: 1; /* это колонка 1 */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle-icon {
+  position: absolute; /* это абсолютное позиционирование */     
+  left: 0; /* это отступ слева */
+  font-size: 0.9rem; /* это размер шрифта */
+  color: var(--gc-muted); /* это цвет текста */
+  width: 1.25rem; /* это ширина */
+  text-align: center; /* это выравнивание текста по центру */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle input {
+  position: absolute; /* это абсолютное позиционирование */
+  opacity: 0; /* это прозрачность */
+  width: 2.2rem;
+  height: 1.2rem; /* это высота */
+  margin: 0;
+  left: 0; /* это отступ слева */ 
+  top: 50%; /* это верхний отступ */
+  transform: translateY(-50%); /* это трансформация */
+  cursor: pointer; /* это курсор */
+  z-index: 1; /* это z-index */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle-slider {
+  position: absolute; /* это абсолютное позиционирование */
+  left: 0;
+  top: 50%; /* это верхний отступ */  
+  transform: translateY(-50%); /* это трансформация */
+  width: 2.2rem; /* это ширина */
+  height: 1.2rem; /* это высота */
+  background: var(--gc-surface-2);
+  border: 1px solid var(--gc-border); /* это цвет границы */
+  border-radius: 999px;
+  transition: background 0.2s, border-color 0.2s; /* это переход */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle:has(.gc-control-toggle-icon) {
+  padding-left: 3.85rem; /* это отступ слева */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle:has(.gc-control-toggle-icon) input {
+  left: 1.5rem; /* это отступ слева */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle:has(.gc-control-toggle-icon) .gc-control-toggle-slider {
+  left: 1.5rem; /* это отступ слева */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle-slider::after {
+  content: "";
+  position: absolute; /* это абсолютное позиционирование */
+  width: 1rem;
+  height: 1rem;
+  left: 2px; /* это отступ слева */
+  top: 50%; /* это верхний отступ */
+  transform: translateY(-50%); /* это трансформация */
+  background: var(--gc-muted); /* это цвет фона */
+  border-radius: 50%; /* это радиус границы */
+  transition: left 0.2s, background 0.2s; /* это переход */ 
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle input:checked + .gc-control-toggle-slider {
+  background: var(--gc-accent); /* это цвет фона */
+  border-color: var(--gc-accent); /* это цвет границы */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle input:checked + .gc-control-toggle-slider::after {
+  left: 1.05rem; /* это отступ слева */
+  background: #ffffff; /* это цвет фона */
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle-label {
+  flex: 1;
+}
+
+#panel-grabcam .gc-widget-control .gc-control-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  width: 100%;
+}
+
+#panel-grabcam .gc-widget-control .gc-control-form-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--gc-text);
+  margin: 0;
+}
+
+#panel-grabcam .gc-widget-control .gc-control-select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  background: rgba(10, 16, 26, 0.62);
+  border: 1px solid rgba(0, 162, 255, 0.30);
+  border-radius: 12px;
+  color: var(--gc-text);
+}
+
+#panel-grabcam .gc-widget-control .gc-control-select:focus {
+  outline: none;
+  border-color: var(--gc-accent);
+}
+
+#panel-grabcam .gc-widget-control .gc-control-btn-start {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  background: rgba(0, 162, 255, 0.14);
+  color: rgba(0, 190, 255, 0.95);
+  border: 1px solid rgba(0, 162, 255, 0.30);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+
+#panel-grabcam .gc-widget-control .gc-control-btn-start:hover:not(:disabled) {
+  background: rgba(0, 162, 255, 0.18);
+  transform: translateY(-1px);
+}
+
+#panel-grabcam .gc-widget-control .gc-control-btn-stop {
+  width: 100%;
+  padding: 16px 14px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  background: var(--gc-danger);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  transition: filter 0.2s, transform 0.2s;
+  margin-top: 0.6rem;
+}
+
+#panel-grabcam .gc-widget-control .gc-control-btn-stop:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 980px) {
+  #panel-grabcam .gc-widget-control .gc-control-inner {
+    grid-template-columns: 1fr;
+  }
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle-icon.gc-icon-check::before {
+  content: "✓";
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--gc-accent);
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle-icon.gc-icon-rec {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gc-danger);
+  margin-right: 2px;
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle-icon.gc-icon-cloud {
+  color: var(--gc-accent);
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle-icon.gc-icon-eye::before {
+  content: "👁";
+  font-size: 0.7rem;
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle-icon.gc-icon-form {
+  color: var(--gc-accent);
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle-icon.gc-icon-mic {
+  color: var(--gc-accent);
+}
+
+#panel-grabcam .gc-widget-control .gc-control-toggle-icon.gc-icon-gear {
+  color: var(--gc-accent);
+}
+
+#panel-grabcam .gc-widget-control .gc-control-hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+  color: var(--gc-muted);
+}

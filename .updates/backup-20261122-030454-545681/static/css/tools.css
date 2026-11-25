@@ -1,0 +1,386 @@
+/* Общие стили инструментов: формы, кнопки, карточки (все панели под #main-content). */
+
+.tool-panel > h2:first-child,
+.tool-panel .tool-cli-header h2 {
+  margin: 0 0 var(--space-sm);
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: var(--text-bright);
+  letter-spacing: 0.03em;
+}
+
+.tool-panel .description,
+.tool-panel .tool-cli-desc {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  margin-bottom: var(--space-lg);
+}
+
+#main-content .tool-panel .form-group {
+  margin-bottom: var(--space-md);
+}
+
+#main-content .tool-panel .form-group label {
+  display: block;
+  margin-bottom: var(--space-xs);
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+#main-content .tool-panel .form-group input,
+#main-content .tool-panel .form-group textarea,
+#main-content .tool-panel .form-group select {
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1rem;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+#main-content .tool-panel .form-group input:focus,
+#main-content .tool-panel .form-group textarea:focus,
+#main-content .tool-panel .form-group select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+#main-content .tool-panel .form-group input.error,
+#main-content .tool-panel .form-group textarea.error {
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px rgba(255, 68, 102, 0.2);
+}
+
+#main-content .tool-panel .form-group textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+#main-content .tool-panel .form-group select {
+  cursor: pointer;
+}
+
+#main-content .tool-panel .tool-form-actions {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  margin-top: var(--space-md);
+}
+
+#main-content .tool-panel .form-error {
+  font-size: 0.85rem;
+  color: var(--error);
+  margin-top: var(--space-xs);
+}
+
+#main-content .tool-panel .btn {
+  padding: var(--space-sm) var(--space-lg);
+  border: none;
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--transition), box-shadow var(--transition), transform 0.1s;
+  font-family: var(--font-sans);
+}
+
+#main-content .tool-panel .btn:active {
+  transform: scale(0.98);
+}
+
+#main-content .tool-panel .btn-primary {
+  background: var(--accent);
+  color: #060608;
+}
+
+#main-content .tool-panel .btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  box-shadow: var(--accent-glow);
+}
+
+#main-content .tool-panel .btn-secondary {
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+#main-content .tool-panel .btn-secondary:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: var(--glow);
+}
+
+#main-content .tool-panel .btn-danger {
+  background: var(--error);
+  color: #fff;
+}
+
+#main-content .tool-panel .btn-danger:hover:not(:disabled) {
+  filter: brightness(1.15);
+  box-shadow: 0 0 16px rgba(255, 68, 102, 0.3);
+}
+
+#main-content .tool-panel .btn:disabled,
+#main-content .tool-panel .btn.is-loading {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+#main-content .tool-panel .btn.is-loading {
+  position: relative;
+}
+
+#main-content .tool-panel .result-box {
+  margin-top: var(--space-lg);
+  padding: var(--space-md);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  box-shadow: var(--shadow-card);
+}
+
+#main-content .tool-panel .result-box.success {
+  border-color: var(--success);
+  box-shadow: var(--shadow-card), 0 0 20px rgba(0, 255, 136, 0.08);
+}
+
+#main-content .tool-panel .result-box.error {
+  border-color: var(--error);
+  color: var(--error);
+  box-shadow: var(--shadow-card), 0 0 20px rgba(255, 68, 102, 0.08);
+}
+
+#main-content .tool-panel .result-box:empty {
+  display: none;
+}
+
+#main-content .tool-panel .result-box--placeholder {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+#main-content .tool-panel form.loading {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+#main-content .tool-panel .tool-form {
+  padding: var(--space-md) 0;
+}
+
+#main-content .tool-panel .run-status {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  min-height: 1.5em;
+}
+
+#main-content .tool-panel .run-status--busy {
+  color: var(--accent);
+}
+
+#main-content .tool-panel .form-error {
+  margin-top: var(--space-sm);
+}
+
+#main-content .tool-panel .form-error:empty {
+  display: none !important;
+}
+
+/* Стили для /username/ см. в static/username/css/username.css (единый файл). */
+
+#main-content .tool-panel .tool-view-section {
+  margin-bottom: var(--space-xl);
+}
+
+#main-content .tool-panel .tool-view-section__title {
+  margin: 0 0 var(--space-md);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--accent);
+  font-family: var(--font-display);
+  letter-spacing: 0.1em;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+#main-content .tool-panel .tool-view-section__title::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--accent);
+}
+
+/* Блок «живого» терминала */
+#main-content .tool-panel .tool-terminal {
+  background: #050508;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+  max-height: 400px;
+  overflow-y: auto;
+  color: var(--accent);
+}
+
+#main-content .tool-panel .tool-terminal:empty::before {
+  content: "Ожидание вывода…";
+  color: var(--text-muted);
+}
+
+#main-content .tool-panel .tool-terminal.success {
+  border-color: var(--success);
+}
+
+#main-content .tool-panel .tool-terminal.error {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+/* Обзор результатов — карточки */
+#main-content .tool-panel .tool-results-overview {
+  display: grid;
+  gap: var(--space-md);
+}
+
+#main-content .tool-panel .tool-results-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+}
+
+#main-content .tool-panel .tool-results-card__title {
+  margin: 0 0 var(--space-sm);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-bright);
+  letter-spacing: 0.04em;
+}
+
+#main-content .tool-panel .tool-results-card__content {
+  font-size: 0.88rem;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+#main-content .tool-panel .tool-results-card__content pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+
+/* === Shared 4.0 component refinement === */
+#main-content .tool-panel {
+  color: var(--text);
+}
+#main-content .tool-panel > h2:first-child,
+#main-content .tool-panel .tool-cli-header h2 {
+  font-size: clamp(1.25rem, 2vw, 1.55rem);
+  line-height: 1.3;
+  letter-spacing: .025em;
+}
+#main-content .tool-panel .description,
+#main-content .tool-panel .tool-cli-desc {
+  max-width: 78ch;
+}
+#main-content .tool-panel .form-group {
+  min-width: 0;
+}
+#main-content .tool-panel .form-group input,
+#main-content .tool-panel .form-group textarea,
+#main-content .tool-panel .form-group select {
+  min-height: 42px;
+  border-color: rgba(120, 150, 140, .2);
+  border-radius: 9px;
+}
+#main-content .tool-panel .form-group input:hover,
+#main-content .tool-panel .form-group textarea:hover,
+#main-content .tool-panel .form-group select:hover {
+  border-color: rgba(0, 255, 136, .35);
+}
+#main-content .tool-panel .form-group input:focus-visible,
+#main-content .tool-panel .form-group textarea:focus-visible,
+#main-content .tool-panel .form-group select:focus-visible,
+#main-content .tool-panel button:focus-visible,
+#main-content .tool-panel a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#main-content .tool-panel .btn {
+  min-height: 40px;
+  border-radius: 9px;
+  letter-spacing: .015em;
+}
+#main-content .tool-panel .btn-primary {
+  box-shadow: 0 4px 16px rgba(0, 255, 136, .09);
+}
+#main-content .tool-panel .result-box,
+#main-content .tool-panel .tool-results-card {
+  border-color: rgba(120, 150, 140, .18);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(14, 16, 19, .96), rgba(9, 10, 13, .96));
+}
+#main-content .tool-panel .tool-results-card__title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#main-content .tool-panel .tool-terminal {
+  border-color: rgba(0, 255, 136, .16);
+  border-radius: 12px;
+}
+#main-content .tool-panel table {
+  width: 100%;
+  border-collapse: collapse;
+}
+#main-content .tool-panel th,
+#main-content .tool-panel td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+#main-content .tool-panel th {
+  color: var(--text-muted);
+  font-size: .76rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+#main-content .tool-panel td {
+  color: var(--text);
+  font-size: .84rem;
+}
+@media (max-width: 640px) {
+  #main-content .tool-panel .tool-form-actions {
+    align-items: stretch;
+  }
+  #main-content .tool-panel .tool-form-actions .btn {
+    flex: 1 1 140px;
+  }
+  #main-content .tool-panel th,
+  #main-content .tool-panel td {
+    padding: 8px;
+  }
+}

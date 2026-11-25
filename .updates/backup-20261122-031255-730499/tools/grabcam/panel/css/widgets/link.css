@@ -1,0 +1,45 @@
+/** Панель получения ссылки — размер и положение как у сводки сессии, ближе к сводке */
+#panel-grabcam .gc-widget-link {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  margin-top: 0;
+  padding-top: 18px;
+}
+#panel-grabcam .gc-widget-link .gc-link-row-wrap { display: flex; align-items: center; gap: 10px; margin-bottom: 0; }
+#panel-grabcam .gc-widget-link .gc-link-box {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  padding: 12px 14px;
+  min-height: 48px;
+  background: rgba(10, 16, 26, 0.62);
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.08);
+  color: var(--gc-text);
+  display: flex;
+  align-items: center;
+}
+#panel-grabcam .gc-widget-link .gc-link-box.gc-link-placeholder { color: var(--gc-muted); }
+#panel-grabcam .gc-widget-link .gc-link-box.gc-link-success { color: var(--gc-text); }
+#panel-grabcam .gc-widget-link .gc-link-box.gc-link-error { color: var(--gc-danger); }
+#panel-grabcam .gc-widget-link .gc-link-box .gc-link-url { flex: 1; min-width: 0; word-break: break-all; color: inherit; text-decoration: none; }
+#panel-grabcam .gc-widget-link .gc-link-btn-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: rgba(0, 162, 255, 0.12);
+  color: rgba(0, 190, 255, 0.95);
+  border: 1px solid rgba(0, 162, 255, 0.30);
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  border-radius: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+  min-height: 44px;
+}
+#panel-grabcam .gc-widget-link .gc-link-btn-copy:hover { background: rgba(0, 162, 255, 0.18); }
+#panel-grabcam .gc-widget-link .gc-copy-icon { display: inline-block; width: 12px; height: 12px; border: 1.5px solid currentColor; border-radius: 1px; box-shadow: 2px 2px 0 0 currentColor; opacity: 0.9; }
+#panel-grabcam .gc-widget-link .gc-link-status { font-size: 0.8rem; color: var(--gc-muted); min-height: 1.1em; margin: 10px 0 0; }
+#panel-grabcam .gc-widget-link .gc-link-export { display: none; }
