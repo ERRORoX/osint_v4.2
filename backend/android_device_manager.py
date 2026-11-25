@@ -595,20 +595,16 @@ def _import_vcf(serial, raw, source_device=None):
                         for key in ("manufacturer", "model")
                         if str(source_device.get(key) or "").strip()
                     ) or "Android"
-                    source_serial = str(source_device.get("serial") or str(serial).replace(" (прямой ADB)", "").strip())
                     adb_source_note = (
-                        "ADB · Импорт контактов с Android-устройства: "
-                        + device_name
-                        + " (ADB ID: "
-                        + source_serial
-                        + ")"
+                        "Импорт контактов с Android-устройства: " + device_name
                     )
-                    legacy_source_note = "Импорт контактов с Android-устройства " + source_serial
+                    # Replace every old ADB label for this device/person, including
+                    # legacy labels that exposed the opaque ADB serial in the title.
                     conn.execute(
                         """UPDATE person_sources
                            SET source_note=?
-                           WHERE person_id=? AND source_type='adb' AND source_note=?""",
-                        (adb_source_note, person_id, legacy_source_note),
+                           WHERE person_id=? AND source_type='adb'""",
+                        (adb_source_note, person_id),
                     )
                     conn.execute(
                         """INSERT INTO person_sources
