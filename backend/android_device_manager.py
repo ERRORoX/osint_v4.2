@@ -336,71 +336,123 @@ def _parse_vcf(raw):
 def _import_vcf(serial, raw):
     active_id = list_investigations().get("active_id")
     contacts = _parse_vcf(raw)
-    imported = skipped = updated = 0
+    imported = updated = 0
+    skipped = []
+
     for contact_index, item in enumerate(contacts, start=1):
-        phones = item["phones"]
-        emails = item["emails"]
-        if not phones:
-            skipped += 1
-            continue
-        phone = phones[0][:80]
-        normalized = re.sub(r"[^0-9+]", "", phone)
-        # The people store requires full_name to contain at least two characters.
-        # Android may return an empty name or a one-character phone label.
-        candidate_name = re.sub(r"\s+", " ", str(item.get("name") or "")).strip()
-        if len(candidate_name) < 2:
-            candidate_name = phone.strip()
-        if len(candidate_name) < 2 and emails:
-            candidate_name = str(emails[0]).strip()
-        if len(candidate_name) < 2:
-            candidate_name = f"Контакт без имени {contact_index}"
-        with get_db() as conn:
-            row = conn.execute(
-                """SELECT p.id, p.full_name, p.email FROM people p
-                   LEFT JOIN person_identifiers i ON i.person_id=p.id
-                   WHERE p.investigation_id IS ? AND
-                   (replace(replace(replace(p.phone,' ',''),'-',''),'(', '') LIKE ?
-                    OR (i.kind='phone' AND i.normalized_value=?))
-                   ORDER BY p.id LIMIT 1""",
-                (active_id, "%" + normalized[-10:], normalized),
-            ).fetchone()
-        if row:
-            person_id = row["id"]
-            if emails and not row["email"]:
-                update_person(person_id, {"email": emails[0]}, active_id)
-            updated += 1
-        else:
-            name = candidate_name[:180]
-            person_id = create_person({
-                "full_name": name, "phone": phone,
-                "email": emails[0] if emails else "",
-                "notes": item["notes"],
-                "identifiers": ([{"kind": "phone", "value": p} for p in phones]
-                                + [{"kind": "email", "value": e} for e in emails]),
-                "source_note": "Импорт контактов с Android-устройства " + serial,
-                "confidence": "unverified",
-            }, active_id)
-            imported += 1
-        with get_db() as conn:
-            for extra in phones[1:]:
-                value = re.sub(r"[^0-9+]", "", extra)
-                if value:
+        try:
+            phones = list(dict.fromkeys(str(value).strip() for value in item.get("phones", []) if str(value).strip()))
+            emails = list(dict.fromkeys(str(value).strip() for value in item.get("emails", []) if str(value).strip()))
+            if not phones:
+                skipped.append({
+                    "contact": item.get("name") or f"Контакт {contact_index}",
+                    "reason": "Нет номера телефона для поиска дубликата и создания карточки.",
+                })
+                continue
+
+            phone = phones[0][:80]
+            normalized = re.sub(r"[^0-9+]", "", phone)
+            raw_name = re.sub(r"\s+", " ", str(item.get("name") or "")).strip()
+
+            # Preserve a short display name as context, but always meet People DB validation.
+            if len(raw_name) >= 2:
+                name = raw_name
+            elif raw_name:
+                name = f"Контакт «{raw_name}» ({phone})"
+            else:
+                # Prefer the normalized phone as a useful, stable fallback name.
+                name = normalized or phone
+            if len(name.strip()) < 2:
+                name = f"Без имени (контакт {contact_index})"
+            name = name[:180]
+
+            # Auto-Merge: search by normalized phone in identifiers first, then legacy phone field.
+            with get_db() as conn:
+                row = conn.execute(
+                    """SELECT p.id, p.full_name, p.phone, p.email
+                       FROM people p
+                       LEFT JOIN person_identifiers i ON i.person_id=p.id
+                       WHERE p.investigation_id IS ?
+                         AND (
+                           (i.kind='phone' AND i.normalized_value=?)
+                           OR (
+                             p.phone IS NOT NULL AND p.phone<>''
+                             AND replace(replace(replace(replace(replace(p.phone,' ',''),'-',''),'(',''),')',''),'+','')
+                                 LIKE ?
+                           )
+                         )
+                       ORDER BY p.id LIMIT 1""",
+                    (active_id, normalized, "%" + re.sub(r"[^0-9]", "", normalized)[-10:]),
+                ).fetchone()
+
+            if row:
+                person_id = row["id"]
+                changes = {}
+                if not row["phone"] and phone:
+                    changes["phone"] = phone
+                if not row["email"] and emails:
+                    changes["email"] = emails[0]
+                # Do not overwrite a meaningful existing name; replace only an empty/placeholder name.
+                existing_name = str(row["full_name"] or "").strip()
+                if len(existing_name) < 2:
+                    changes["full_name"] = name
+                if changes:
+                    update_person(person_id, changes, active_id)
+                updated += 1
+            else:
+                person_id = create_person({
+                    "full_name": name,
+                    "phone": phone,
+                    "email": emails[0] if emails else "",
+                    "notes": item.get("notes", ""),
+                    "identifiers": (
+                        [{"kind": "phone", "value": value} for value in phones]
+                        + [{"kind": "email", "value": value} for value in emails]
+                    ),
+                    "source_note": "Импорт контактов с Android-устройства " + str(serial),
+                    "confidence": "unverified",
+                }, active_id)
+                imported += 1
+
+            # Attach all additional numbers and email addresses to the matched/created person.
+            with get_db() as conn:
+                for extra in phones:
+                    value = re.sub(r"[^0-9+]", "", extra)
+                    if value:
+                        conn.execute(
+                            """INSERT OR IGNORE INTO person_identifiers
+                               (person_id,kind,value,normalized_value,confidence)
+                               VALUES (?,'phone',?,?,'unverified')""",
+                            (person_id, extra[:500], value),
+                        )
+                for email in emails:
+                    value = email.casefold()
                     conn.execute(
                         """INSERT OR IGNORE INTO person_identifiers
                            (person_id,kind,value,normalized_value,confidence)
-                           VALUES (?,'phone',?,?,'unverified')""",
-                        (person_id, extra[:500], value),
+                           VALUES (?,'email',?,?,'unverified')""",
+                        (person_id, email[:500], value),
                     )
-            for email in emails:
-                value = email.casefold()
-                conn.execute(
-                    """INSERT OR IGNORE INTO person_identifiers
-                       (person_id,kind,value,normalized_value,confidence)
-                       VALUES (?,'email',?,?,'unverified')""",
-                    (person_id, email[:500], value),
-                )
-    return {"total": len(contacts), "imported": imported, "updated": updated, "skipped_without_phone": skipped}
 
+        except Exception as exc:
+            skipped.append({
+                "contact": item.get("name") or (item.get("phones") or [f"Контакт {contact_index}"])[0],
+                "reason": str(exc)[:500],
+            })
+            logger.exception(
+                "Android contact import skipped: device=%s contact_index=%s name=%r phones=%r",
+                serial, contact_index, item.get("name"), item.get("phones"),
+            )
+            continue
+
+    return {
+        "total": len(contacts),
+        "imported": imported,
+        "updated": updated,
+        "skipped": len(skipped),
+        "skipped_contacts": skipped[:100],
+        "summary": f"Добавлено: {imported}, обновлено: {updated}, пропущено: {len(skipped)}",
+    }
 
 def _sync_one_unlocked(serial):
     adb = _adb()
