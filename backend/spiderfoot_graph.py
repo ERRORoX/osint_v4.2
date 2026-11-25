@@ -133,7 +133,11 @@ def build_spiderfoot_graph_payload(target, events, scan_id="", observed_at=""):
         }
         value_to_id[(root_kind, root_value.casefold())] = root_id
 
-    pending_edges = []
+    event_records = []
+    value_to_id_by_value = {}
+    if root_class:
+        value_to_id_by_value[root_class[1].casefold()] = root_id
+
     for event in events[:10000]:
         parsed = _classify_event(event)
         if not parsed:
@@ -164,22 +168,30 @@ def build_spiderfoot_graph_payload(target, events, scan_id="", observed_at=""):
                 "provenance": provenance,
             }
         value_to_id[(kind, value.casefold())] = node_id
+        value_to_id_by_value.setdefault(value.casefold(), node_id)
+        event_records.append({
+            "node_id": node_id, "relation": relation, "event_type": event_type,
+            "module": module, "source": source, "source_data": source_data,
+        })
 
-        parent = _classify_target(source) if source else None
-        parent_id = value_to_id.get((parent[0], parent[1].casefold())) if parent else None
-        if not parent_id and root_class:
+    pending_edges = []
+    for record in event_records:
+        source = record["source"]
+        parent_id = value_to_id_by_value.get(source.casefold()) if source else None
+        has_source_parent = bool(parent_id and parent_id != record["node_id"])
+        if not has_source_parent and root_class:
             parent_id = value_to_id.get((root_class[0], root_class[1].casefold()))
-        if parent_id and parent_id != node_id:
+        if parent_id and parent_id != record["node_id"]:
             pending_edges.append({
-                "source": parent_id, "target": node_id,
-                "label": relation if source and parent else "Обнаружено при сканировании",
+                "source": parent_id, "target": record["node_id"],
+                "label": record["relation"] if has_source_parent else "Обнаружено при сканировании",
                 "provenance": {
-                    "source": module, "tool_id": "spiderfoot",
+                    "source": record["module"], "tool_id": "spiderfoot",
                     "observed_at": observed,
-                    "confidence": 0.55 if source and parent else 0.3,
-                    "evidence": ("SpiderFoot указал исходный объект: " + source + ". " if source and parent else
+                    "confidence": 0.55 if has_source_parent else 0.3,
+                    "evidence": ("SpiderFoot указал исходный объект: " + source + ". " if has_source_parent else
                                  "Объект найден в рамках сканирования; прямая связь с целью не утверждается. ")
-                                + ("Тип события: " + event_type + "; " + source_data)[:850],
+                                + ("Тип события: " + record["event_type"] + "; " + record["source_data"])[:850],
                 },
             })
 
