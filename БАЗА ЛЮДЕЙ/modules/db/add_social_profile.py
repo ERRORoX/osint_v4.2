@@ -11,10 +11,10 @@ def _social_identity(title: str, url: str, raw: str, platform: str) -> str:
     source = " ".join((title or "", raw or "", url or "")).strip()
     if not source:
         return ""
-    numeric = re.search(r"(?:\\bID\\s*[-:#№]?\\s*)?(\\d{7,})\\b", source, re.IGNORECASE)
+    numeric = re.search(r"(?:\bID\s*[-:#№]?\s*)?(\d{7,})\b", source, re.IGNORECASE)
     if numeric:
         return "id:" + numeric.group(1)
-    handle = re.search(r"@([a-z0-9_]{3,})|(?:t\\.me|telegram\\.me)/([a-z0-9_]{3,})", source, re.IGNORECASE)
+    handle = re.search(r"@([a-z0-9_]{3,})|(?:t\.me|telegram\.me)/([a-z0-9_]{3,})", source, re.IGNORECASE)
     if handle:
         return "user:" + (handle.group(1) or handle.group(2)).casefold()
     if url:
