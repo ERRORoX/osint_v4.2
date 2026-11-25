@@ -7,6 +7,7 @@ import config
 from modules.db.get_person import get_person
 from modules.db.add_media import add_media
 from modules.web.allowed_file import allowed_file
+from modules.web.image_utils import normalize_image_orientation
 
 def api_media_upload(person_id: int):
     if not get_person(person_id):
@@ -24,7 +25,10 @@ def api_media_upload(person_id: int):
     filename = f"{uuid.uuid4().hex}.{ext}"
     subdir = config.MEDIA_SUBDIR[media_type]
     path = os.path.join(config.UPLOAD_DIR, subdir, filename)
-    file.save(path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    content = normalize_image_orientation(file.read(), file.filename) if media_type == "photo" else file.read()
+    with open(path, "wb") as output:
+        output.write(content)
     caption = request.form.get("caption", "")
     media_id = add_media(person_id, media_type, filename, file.filename, caption)
     return jsonify({"ok": True, "id": media_id, "filename": filename})
