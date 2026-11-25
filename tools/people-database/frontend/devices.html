@@ -76,7 +76,7 @@ $("devices").addEventListener("click",async event=>{
  busy=true;button.disabled=true;button.textContent="Проверяю доступ Android…";
  $("global-status").textContent="Пробую прочитать контакты через системный Content Provider. Приложение на телефон не устанавливается.";
  try{
-  const data=await api("/api/android/devices/"+encodeURIComponent(button.dataset.direct)+"/direct-import",{method:"POST",body:"{}"});
+  const data=await api("/api/android/devices/"+encodeURIComponent(deviceId.trim())+"/direct-import",{method:"POST",body:"{}"});
   const r=data.result||{};
   $("global-status").textContent="Готово. Новых профилей: "+(r.imported||0)+", обновлено: "+(r.updated||0)+", пропущено без телефона: "+(r.skipped_without_phone||0)+", всего записей: "+(r.total||0)+".";
  }catch(e){$("global-status").textContent="Прямой доступ не выполнен: "+e.message+" Если Android блокирует чтение, используйте импорт VCF ниже."}
