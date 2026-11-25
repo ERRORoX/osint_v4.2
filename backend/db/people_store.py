@@ -187,12 +187,13 @@ def list_people(investigation_id=None, query="", limit=200, sort="updated"):
         if investigation_id:
             where.append("p.investigation_id = ?")
             params.append(investigation_id)
-        sql = """SELECT p.*,
+        sql = """SELECT p.*, inv.name AS investigation_name,
             (SELECT COUNT(*) FROM person_identifiers i WHERE i.person_id=p.id) AS identifier_count,
             (SELECT COUNT(*) FROM person_relationships r WHERE r.person_id=p.id OR r.related_person_id=p.id) AS relationship_count,
             (SELECT COUNT(*) FROM person_records rec WHERE rec.person_id=p.id) AS record_count,
             (SELECT COUNT(*) FROM person_media med WHERE med.person_id=p.id) AS media_count
-            FROM people p"""
+            FROM people p
+            LEFT JOIN investigations inv ON inv.id = p.investigation_id"""
         if where:
             sql += " WHERE " + " AND ".join(where)
         sort = str(sort or "updated").strip().lower()
