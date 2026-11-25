@@ -1660,3 +1660,8 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
  .graph-advanced-filters label{min-width:0}
  .graph-advanced-filters button{grid-column:1/-1}
 }
+
+
+/* Graph cluster headings: readable labels above each grouped node set. */
+.graph-cluster-label-bg{fill:rgba(7,22,40,.94);stroke:rgba(91,169,235,.58);stroke-width:1.5;pointer-events:none}
+.graph-cluster-label{fill:#cfe7ff;font:700 12px Arial,sans-serif;letter-spacing:.02em;pointer-events:none}
