@@ -594,8 +594,33 @@ function graphValidate(value){
 function graphSvg(tag,attrs,parent){const el=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.entries(attrs||{}).forEach(([key,value])=>el.setAttribute(key,String(value)));if(parent)parent.appendChild(el);return el;}
 function graphPointerPosition(svg,event){const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;const matrix=svg.getScreenCTM();if(!matrix)return{x:event.clientX,y:event.clientY};const local=point.matrixTransform(matrix.inverse());return{x:local.x,y:local.y};}
 function graphApplyTransform(){const viewport=document.getElementById("graph-viewport");if(viewport)viewport.setAttribute("transform","translate("+graphPan.x+" "+graphPan.y+") scale("+graphScale+")");const reset=document.getElementById("graph-zoom-reset");if(reset)reset.textContent=Math.round(graphScale*100)+"%";}
-function graphVisibleNodes(){const enabled=new Set([...document.querySelectorAll("[data-graph-filter][aria-pressed=true]")].map(input=>input.dataset.graphFilter));return graphData.nodes.filter(node=>enabled.has(node.type));}
-function graphVisibleEdges(){return graphData.edges;}
+function graphAdvancedFilterValue(id){return String(document.getElementById(id)?.value||"").trim().toLocaleLowerCase("ru");}
+function graphMatchesAdvancedFilters(item){
+ const provenance=item?.provenance&&typeof item.provenance==="object"?item.provenance:{};
+ const source=graphAdvancedFilterValue("graph-filter-source"),tool=graphAdvancedFilterValue("graph-filter-tool");
+ if(source&&!String(provenance.source||"").toLocaleLowerCase("ru").includes(source))return false;
+ if(tool&&!String(provenance.tool_id||"").toLocaleLowerCase("ru").includes(tool))return false;
+ const confidenceControl=document.getElementById("graph-filter-confidence");
+ const minimum=confidenceControl?Number(confidenceControl.value)||0:0;
+ if(minimum>0){
+  const confidence=Number(provenance.confidence);
+  if(!Number.isFinite(confidence)||confidence*100<minimum)return false;
+ }
+ const from=document.getElementById("graph-filter-from")?.value||"";
+ const to=document.getElementById("graph-filter-to")?.value||"";
+ if(from||to){
+  const timestamp=Date.parse(provenance.observed_at||"");
+  if(!Number.isFinite(timestamp))return false;
+  if(from&&timestamp<Date.parse(from+"T00:00:00"))return false;
+  if(to&&timestamp>Date.parse(to+"T23:59:59.999"))return false;
+ }
+ return true;
+}
+function graphVisibleNodes(){
+ const enabled=new Set([...document.querySelectorAll("[data-graph-filter][aria-pressed=true]")].map(input=>input.dataset.graphFilter));
+ return graphData.nodes.filter(node=>enabled.has(node.type)&&graphMatchesAdvancedFilters(node));
+}
+function graphVisibleEdges(){return graphData.edges.filter(graphMatchesAdvancedFilters);}
 const GRAPH_TRANSFORMS={
  domain:[
   {id:"domain-search",label:"Полный анализ домена",params:value=>({domain:value})},
@@ -1306,6 +1331,34 @@ async function graphWire(){
    graphPan={x:0,y:0};graphScale=1;graphRender();graphFitView();
   };
   const sorted=nodes.slice().sort((a,b)=>a.type.localeCompare(b.type)||a.label.localeCompare(b.label,"ru"));
+  if(mode.startsWith("group-")){
+   const grouping=mode.slice(6),buckets=new Map();
+   if(grouping==="component"){
+    const adjacency=new Map(nodes.map(node=>[node.id,new Set()]));
+    edges.forEach(edge=>{if(adjacency.has(edge.source)&&adjacency.has(edge.target)){adjacency.get(edge.source).add(edge.target);adjacency.get(edge.target).add(edge.source);}});
+    const visited=new Set();let component=0;
+    nodes.forEach(node=>{if(visited.has(node.id))return;const key="Компонент "+(++component),queue=[node.id];visited.add(node.id);while(queue.length){const id=queue.shift();if(!buckets.has(key))buckets.set(key,[]);const item=byId.get(id);if(item)buckets.get(key).push(item);(adjacency.get(id)||[]).forEach(nextId=>{if(!visited.has(nextId)){visited.add(nextId);queue.push(nextId);}});}});
+   }else{
+    nodes.forEach(node=>{
+     const provenance=node.provenance&&typeof node.provenance==="object"?node.provenance:{};
+     const raw=grouping==="type"?GRAPH_TYPE_LABELS[node.type]:grouping==="tool"?provenance.tool_id:provenance.source;
+     const key=String(raw||"Не указано").trim().slice(0,80)||"Не указано";
+     if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(node);
+    });
+   }
+   const groups=[...buckets.entries()].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],"ru"));
+   const columns=Math.max(1,Math.ceil(Math.sqrt(groups.length)));
+   groups.forEach(([key,items],groupIndex)=>{
+    const centerX=240+(groupIndex%columns)*520,centerY=220+Math.floor(groupIndex/columns)*440;
+    const radius=Math.max(70,Math.min(230,items.length*22));
+    items.slice().sort((a,b)=>a.label.localeCompare(b.label,"ru")).forEach((node,index)=>{
+     const angle=2*Math.PI*index/Math.max(1,items.length)-Math.PI/2;
+     node.x=centerX+(items.length===1?0:Math.cos(angle)*radius);
+     node.y=centerY+(items.length===1?0:Math.sin(angle)*radius);
+    });
+   });
+   normalizeAndRender();return;
+  }
   if(mode==="grid"){
    const columns=Math.ceil(Math.sqrt(count));
    sorted.forEach((node,index)=>{node.x=180+(index%columns)*270;node.y=180+Math.floor(index/columns)*205;});
@@ -1445,6 +1498,16 @@ async function graphWire(){
  window.addEventListener("pageshow",refreshServerGraph);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshServerGraph();});
  document.querySelectorAll("[data-graph-filter]").forEach(control=>control.addEventListener("click",()=>{const active=control.getAttribute("aria-pressed")==="true";control.setAttribute("aria-pressed",String(!active));graphRender();}));
+ ["graph-filter-source","graph-filter-tool","graph-filter-confidence","graph-filter-from","graph-filter-to"].forEach(id=>{
+  const control=document.getElementById(id);if(!control)return;
+  control.addEventListener("input",()=>graphRender());
+  control.addEventListener("change",()=>graphRender());
+ });
+ document.getElementById("graph-filter-reset")?.addEventListener("click",()=>{
+  ["graph-filter-source","graph-filter-tool","graph-filter-from","graph-filter-to"].forEach(id=>{const control=document.getElementById(id);if(control)control.value="";});
+  const confidence=document.getElementById("graph-filter-confidence");if(confidence)confidence.value="0";
+  graphRender();if(status)status.textContent="Дополнительные фильтры сброшены.";
+ });
  document.getElementById("graph-auto-layout")?.addEventListener("click",async()=>{
   if(!graphData.nodes.length){if(status)status.textContent="В графе пока нет узлов для расположения.";return;}
   autoLayout();
