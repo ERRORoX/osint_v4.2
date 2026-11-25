@@ -69,6 +69,7 @@
     $("sf-stop").disabled = !["queued", "running", "stopping"].includes(scan.status);
     $("sf-start").disabled = ["queued", "running", "stopping"].includes(scan.status);
     $("sf-export-json").disabled = !["completed", "failed", "cancelled"].includes(scan.status);
+    $("sf-import-graph").disabled = scan.status !== "completed";
     $("sf-export-csv").disabled = !["completed", "failed", "cancelled"].includes(scan.status);
     state.active = ["queued", "running", "stopping"].includes(scan.status);
   }
@@ -219,7 +220,29 @@
     if (!state.scanId) return;
     window.location.href = "/api/spiderfoot/scans/" + encodeURIComponent(state.scanId) + "/export?format=" + format;
   }
-  $("sf-export-json").addEventListener("click", () => download("json"));
+  $("sf-import-graph").addEventListener("click", async () => {
+    if (!state.scanId || $("sf-import-graph").disabled) return;
+    const button = $("sf-import-graph");
+    button.disabled = true;
+    message("Подготовка сущностей и связей для графа…");
+    try {
+      const data = await api("/scans/" + encodeURIComponent(state.scanId) + "/graph-import", {
+        method: "POST", body: "{}"
+      });
+      if (data.imported) {
+        message("Импорт завершён: добавлено " + data.nodes_added + " новых узлов и " +
+          data.edges_added + " связей; объединено с существующими: " +
+          data.nodes_merged + " узлов, " + data.edges_merged + " связей. Откройте главную страницу — карта связей обновится автоматически.", "success");
+      } else {
+        message(data.message || "Поддерживаемых сущностей не найдено.", "");
+      }
+    } catch (error) {
+      message(error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+    $("sf-export-json").addEventListener("click", () => download("json"));
   $("sf-export-csv").addEventListener("click", () => download("csv"));
   $("sf-refresh-history").addEventListener("click", loadHistory);
 
