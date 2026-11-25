@@ -55,6 +55,14 @@
     sessionHistory.slice().reverse().forEach(item=>{const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");row.className="ph-history-item";btn.type="button";btn.textContent=item.number;btn.addEventListener("click",()=>{input.value=item.input;render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;setStatus("Результат восстановлен из истории текущей сессии","success");});time.textContent=item.time;row.append(btn,time);host.append(row);});
   };
   const sfState=$("phone-sf-state"),sfTime=$("phone-sf-time"),sfCount=$("phone-sf-count"),sfNote=$("phone-sf-note"),sfEvents=$("phone-sf-events"),sfStop=$("phone-sf-stop"),sfProgress=$("phone-sf-progress");
+  const sfProfile=$("phone-sf-profile"),sfProfileHelp=$("phone-sf-profile-help");
+  const sfProfileDescriptions={
+    passive:"Passive: использует внешние источники и не выполняет активное сканирование самой цели. Рекомендуемый стартовый режим для номера.",
+    footprint:"Footprint: изучает цифровой след и связанные ресурсы. Многие модули ориентированы на домены и IP, поэтому для номера результаты ограничены.",
+    investigate:"Investigate: добавляет проверки репутации и угроз. Применимость к телефонным номерам зависит от поддержки конкретными модулями.",
+    all:"All: запускает все доступные модули. Это дольше и может включать активные проверки; больше результатов для номера не гарантирует."
+  };
+  sfProfile?.addEventListener("change",()=>{if(sfProfileHelp)sfProfileHelp.textContent=sfProfileDescriptions[sfProfile.value]||sfProfileDescriptions.passive;});
   let sfScanId=null,sfPollTimer=null,sfClockTimer=null,sfStartedAt=0,sfEventTotal=0;
   const sfLabels={queued:"В очереди",running:"SpiderFoot сканирует номер",stopping:"Остановка сканирования…",completed:"Сканирование завершено",failed:"Ошибка сканирования",cancelled:"Сканирование остановлено"};
   const formatElapsed=seconds=>{const s=Math.max(0,Math.floor(seconds));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");};
@@ -89,7 +97,7 @@
     sfScanId=null;sfStartedAt=Date.now();sfEventTotal=0;sfCount.textContent="Найдено событий: 0";sfTime.textContent="Время: 00:00";sfProgress.style.width="0%";renderSfEvents([]);sfStop.disabled=true;sfStatus("Подготовка SpiderFoot…");sfNote.textContent="Проверяется готовность движка и запускается пассивный профиль.";
     sfClockTimer=setInterval(()=>{sfTime.textContent="Время: "+formatElapsed((Date.now()-sfStartedAt)/1000);},1000);
     try{
-      const data=await sfApi("/scans",{method:"POST",body:JSON.stringify({target:metadata.e164||metadata.international,profile:"passive",timeout:3600,max_threads:3})});
+      const data=await sfApi("/scans",{method:"POST",body:JSON.stringify({target:metadata.e164||metadata.international,profile:sfProfile?.value||"passive",timeout:3600,max_threads:3})});
       sfScanId=data.scan.id;renderSfScan(data.scan);await pollSpiderFoot();
       if(!sfStop.disabled)sfPollTimer=setInterval(pollSpiderFoot,2500);
     }catch(error){sfStatus("Не удалось запустить SpiderFoot: "+error.message,true);sfNote.textContent="Локальный анализ номера выполнен. Проверьте установку SpiderFoot и его зависимости.";sfStop.disabled=true;if(sfClockTimer){clearInterval(sfClockTimer);sfClockTimer=null;}}
