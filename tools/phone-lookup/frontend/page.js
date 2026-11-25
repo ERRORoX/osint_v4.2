@@ -54,11 +54,52 @@
     if(!sessionHistory.length){const emptyNode=document.createElement("div");emptyNode.className="ph-empty";emptyNode.style.padding="12px";emptyNode.textContent="В этой сессии проверок пока нет.";host.append(emptyNode);return;}
     sessionHistory.slice().reverse().forEach(item=>{const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");row.className="ph-history-item";btn.type="button";btn.textContent=item.number;btn.addEventListener("click",()=>{input.value=item.input;render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;setStatus("Результат восстановлен из истории текущей сессии","success");});time.textContent=item.time;row.append(btn,time);host.append(row);});
   };
+  const sfState=$("phone-sf-state"),sfTime=$("phone-sf-time"),sfCount=$("phone-sf-count"),sfNote=$("phone-sf-note"),sfEvents=$("phone-sf-events"),sfStop=$("phone-sf-stop"),sfProgress=$("phone-sf-progress"),sfConsent=$("phone-sf-authorized");
+  let sfScanId=null,sfPollTimer=null,sfClockTimer=null,sfStartedAt=0,sfEventTotal=0;
+  const sfLabels={queued:"В очереди",running:"SpiderFoot сканирует номер",stopping:"Остановка сканирования…",completed:"Сканирование завершено",failed:"Ошибка сканирования",cancelled:"Сканирование остановлено"};
+  const formatElapsed=seconds=>{const s=Math.max(0,Math.floor(seconds));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");};
+  const sfStatus=(message,error=false)=>{sfState.textContent=message;sfState.style.color=error?"#ff9aa8":"#a9bfd3";};
+  const sfApi=async(path,options={})=>{const response=await fetch("/api/spiderfoot"+path,{cache:"no-store",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{})},...options});const data=await response.json().catch(()=>({}));if(!response.ok||data.success===false)throw new Error(data.error||("HTTP "+response.status));return data;};
+  const renderSfEvents=events=>{
+    sfEvents.replaceChildren();
+    if(!events.length){const row=document.createElement("tr"),cell=document.createElement("td");cell.colSpan=3;cell.textContent="События пока не получены. SpiderFoot продолжает проверку.";row.append(cell);sfEvents.append(row);return;}
+    events.forEach(item=>{const row=document.createElement("tr");[item.type,typeof item.data==="string"?item.data:JSON.stringify(item.data??""),[item.source,item.module].filter(Boolean).join(" · ")||"—"].forEach(value=>{const cell=document.createElement("td");cell.textContent=String(value??"—");row.append(cell);});sfEvents.append(row);});
+  };
+  const renderSfScan=scan=>{
+    const events=scan.events||[];sfEventTotal=scan.event_count??events.length;
+    sfCount.textContent="Найдено событий: "+sfEventTotal;
+    sfProgress.style.width=scan.status==="completed"?"100%":Math.min(92,Math.round(sfEventTotal/Math.max(20,sfEventTotal+12)*100))+"%";
+    sfStatus((sfLabels[scan.status]||scan.status)+(scan.error?" · "+scan.error:""),scan.status==="failed");
+    sfStop.disabled=!["queued","running","stopping"].includes(scan.status);
+    renderSfEvents(events);
+    if(!sfStop.disabled){sfNote.textContent="Сканирование выполняется. События обновляются автоматически; точный процент завершения SpiderFoot не предоставляет.";}
+    else if(scan.status==="completed"){sfNote.textContent="Проверка завершена. Собрано "+sfEventTotal+" событий. Совпадения требуют ручной оценки и не доказывают принадлежность номера человеку.";sfProgress.style.width="100%";}
+    else if(scan.status==="failed"){sfNote.textContent="SpiderFoot не смог завершить проверку. Технический анализ номера сохранён отдельно.";}
+    else if(scan.status==="cancelled"){sfNote.textContent="Сканирование остановлено. Уже полученные события сохранены на экране.";}
+    if(sfStop.disabled){if(sfPollTimer){clearInterval(sfPollTimer);sfPollTimer=null;}if(sfClockTimer){clearInterval(sfClockTimer);sfClockTimer=null;}}
+  };
+  const pollSpiderFoot=async()=>{
+    if(!sfScanId)return;
+    try{const data=await sfApi("/scans/"+encodeURIComponent(sfScanId)+"?offset=0&limit=250");renderSfScan(data.scan);}
+    catch(error){sfStatus("Ошибка обновления: "+error.message,true);sfNote.textContent="Не удалось получить новые события. Попробуйте обновить страницу позже.";}
+  };
+  const startSpiderFoot=async metadata=>{
+    if(!sfConsent.checked){sfStatus("Не запущен: не подтверждено право на пассивную проверку.");sfNote.textContent="Технический анализ номера завершён. Чтобы запускать SpiderFoot, отметьте подтверждение разрешения и повторите полный анализ.";return;}
+    if(sfPollTimer){clearInterval(sfPollTimer);sfPollTimer=null;}if(sfClockTimer){clearInterval(sfClockTimer);sfClockTimer=null;}
+    sfScanId=null;sfStartedAt=Date.now();sfEventTotal=0;sfCount.textContent="Найдено событий: 0";sfTime.textContent="Время: 00:00";sfProgress.style.width="0%";renderSfEvents([]);sfStop.disabled=true;sfStatus("Подготовка SpiderFoot…");sfNote.textContent="Проверяется готовность движка и запускается пассивный профиль.";
+    sfClockTimer=setInterval(()=>{sfTime.textContent="Время: "+formatElapsed((Date.now()-sfStartedAt)/1000);},1000);
+    try{
+      const data=await sfApi("/scans",{method:"POST",body:JSON.stringify({target:metadata.e164||metadata.international,profile:"passive",timeout:3600,max_threads:3})});
+      sfScanId=data.scan.id;renderSfScan(data.scan);await pollSpiderFoot();
+      if(!sfStop.disabled)sfPollTimer=setInterval(pollSpiderFoot,2500);
+    }catch(error){sfStatus("Не удалось запустить SpiderFoot: "+error.message,true);sfNote.textContent="Локальный анализ номера выполнен. Проверьте установку SpiderFoot и его зависимости.";sfStop.disabled=true;if(sfClockTimer){clearInterval(sfClockTimer);sfClockTimer=null;}}
+  };
+  sfStop?.addEventListener("click",async()=>{if(!sfScanId)return;sfStop.disabled=true;sfStatus("Отправка команды остановки…");try{await sfApi("/scans/"+encodeURIComponent(sfScanId)+"/stop",{method:"POST"});await pollSpiderFoot();}catch(error){sfStatus("Не удалось остановить: "+error.message,true);sfStop.disabled=false;}});
   form.addEventListener("submit",async event=>{
     event.preventDefault();const phone=input.value.trim();
-    if(!/^\+[0-9().\s-]{6,30}$/.test(phone)){setStatus("Введите номер в международном формате, начиная с +.","error");input.focus();return;}
+    if(!/^\\+[0-9().\\s-]{6,30}$/.test(phone)){setStatus("Введите номер в международном формате, начиная с +.","error");input.focus();return;}
     const current=++requestId;submit.disabled=true;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;lastReport=null;
-    setStatus("Проверка локальной базы нумерации…","loading");empty.style.display="block";result.classList.remove("is-visible");
+    setStatus("Шаг 1/2 · анализ номера и технических метаданных…","loading");empty.style.display="block";result.classList.remove("is-visible");
     try{
       const response=await fetch("/api/tools/phone-lookup/run",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({phone})});
       const data=await response.json().catch(()=>({}));
@@ -68,9 +109,10 @@
       render(lastReport);copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;
       sessionHistory=sessionHistory.filter(item=>item.number!==lastReport.metadata.e164);
       sessionHistory.push({number:lastReport.metadata.e164||phone,input:phone,report:lastReport,time:new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})});
-      renderHistory();setStatus("Анализ завершён · в Intelligence Center сохранено: "+(data.saved_to_intelligence||0),"success");
-      try{await persistGraph(lastReport.metadata);if(current===requestId)setStatus("Анализ завершён · граф обновлён · в Intelligence Center: "+(data.saved_to_intelligence||0),"success");}
-      catch(error){if(current===requestId)setStatus("Анализ завершён, но сохранение в граф не удалось: "+error.message,"error");}
+      renderHistory();setStatus("Шаг 1/2 завершён · технические сведения получены · запуск SpiderFoot…","loading");
+      try{await persistGraph(lastReport.metadata);}catch(error){setStatus("Технический анализ завершён; не удалось обновить граф: "+error.message,"error");}
+      await startSpiderFoot(lastReport.metadata);
+      if(current===requestId)setStatus("Технический анализ завершён · SpiderFoot запущен или ожидает подтверждения","success");
     }catch(error){if(current!==requestId)return;setStatus(error.message||"Ошибка проверки.","error");empty.style.display="block";empty.textContent=error.message||"Проверка не выполнена.";}
     finally{if(current===requestId)submit.disabled=false;}
   });
