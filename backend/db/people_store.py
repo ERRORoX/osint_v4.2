@@ -68,9 +68,7 @@ def init_people_schema() -> None:
         # to every imported contact; they are not evidence about the person.
         conn.execute(
             """DELETE FROM person_sources
-               WHERE source_type='manual'
-                 AND source_note LIKE 'Импорт контактов с Android-устройства %'
-                 AND COALESCE(source_url, '')=''"""
+               WHERE source_note LIKE 'Импорт контактов с Android-устройства %'"""
         )
         # Legacy PeopleDB fields and normalized child collections.
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(people)")}
