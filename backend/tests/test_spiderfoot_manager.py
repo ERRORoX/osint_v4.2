@@ -1,5 +1,7 @@
 """Unit tests for the embedded SpiderFoot scan manager."""
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -41,6 +43,30 @@ class SpiderFootManagerTests(unittest.TestCase):
         self.assertEqual(summary["unique_types"], 2)
         self.assertEqual(summary["unique_modules"], 2)
         self.assertEqual(summary["by_type"]["IP_ADDRESS"], 2)
+
+    def test_startup_recovery_marks_interrupted_scan_failed_and_preserves_events(self):
+        with tempfile.TemporaryDirectory() as directory:
+            scan_root = Path(directory)
+            scan_id = "a" * 32
+            scan_path = scan_root / (scan_id + ".json")
+            stdout_path = scan_root / (scan_id + ".stdout.tmp")
+            event = {"type": "PHONE_NUMBER", "data": "+10000000000", "module": "sfp_example"}
+            stdout_path.write_text(json.dumps([event]), encoding="utf-8")
+            scan_path.write_text(json.dumps({
+                "id": scan_id,
+                "status": "running",
+                "stdout_path": str(stdout_path),
+                "pid": 12345,
+                "events": [],
+            }), encoding="utf-8")
+            with patch.object(manager, "SCAN_ROOT", scan_root), patch.object(manager, "_managed_process_ids", return_value=[]):
+                manager._recover_interrupted_scans()
+            saved = json.loads(scan_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["status"], "failed")
+            self.assertIsNone(saved["pid"])
+            self.assertEqual(saved["event_count"], 1)
+            self.assertEqual(saved["events"][0]["data"], "+10000000000")
+            self.assertFalse(stdout_path.exists())
 
     def test_job_file_rejects_path_traversal(self):
         with self.assertRaises(ValueError):
