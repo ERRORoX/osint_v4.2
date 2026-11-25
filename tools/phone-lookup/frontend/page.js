@@ -52,6 +52,73 @@
     $("ph-flag").textContent=flagFor(m.region);value("ph-valid",m.valid?"✓ Номер соответствует плану нумерации":"⚠ Не подтверждён");
     showDetails(m);
   };
+  const peopleMatchSection=(()=>{
+    const section=document.createElement("section");
+    section.id="ph-people-matches";
+    section.setAttribute("aria-live","polite");
+    section.style.cssText="margin-top:18px;padding:16px;border:1px solid var(--ph-line);border-radius:12px;background:rgba(255,255,255,.02)";
+    const heading=document.createElement("h3");
+    heading.textContent="Совпадения в базе людей";
+    heading.style.cssText="margin:0 0 8px;font-size:15px";
+    const message=document.createElement("p");
+    message.id="ph-people-match-status";
+    message.style.cssText="margin:0;color:var(--ph-muted,#9aafc4);font-size:13px";
+    const list=document.createElement("div");
+    list.id="ph-people-match-list";
+    list.style.cssText="display:grid;gap:8px;margin-top:10px";
+    section.append(heading,message,list);
+    const raw=$("ph-raw");
+    if(raw&&raw.parentNode)raw.parentNode.insertBefore(section,raw);
+    return {section,message,list};
+  })();
+  const normalizePhoneDigits=value=>String(value||"").replace(/\\D/g,"");
+  const lookupSavedPeopleByPhone=async phone=>{
+    const digits=normalizePhoneDigits(phone);
+    peopleMatchSection.list.replaceChildren();
+    if(digits.length<7){peopleMatchSection.message.textContent="Недостаточно цифр для поиска в базе людей.";return;}
+    peopleMatchSection.message.textContent="Ищем точные совпадения среди сохранённых профилей…";
+    try{
+      const response=await fetch("/api/people?q="+encodeURIComponent(digits.slice(-7))+"&limit=100",{headers:{Accept:"application/json"},cache:"no-store"});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"Не удалось выполнить поиск по базе людей.");
+      const candidates=Array.isArray(data.items)?data.items:[];
+      const details=await Promise.all(candidates.map(async candidate=>{
+        const item=await fetch("/api/people/"+encodeURIComponent(candidate.id),{headers:{Accept:"application/json"},cache:"no-store"});
+        if(!item.ok)return null;
+        return item.json();
+      }));
+      const matches=details.filter(person=>{
+        if(!person||!person.id)return false;
+        const values=[
+          person.phone,
+          ...(Array.isArray(person.phone_numbers)?person.phone_numbers.map(item=>typeof item==="string"?item:item?.phone):[]),
+          ...(Array.isArray(person.extra_phones)?person.extra_phones.map(item=>item?.phone):[]),
+          ...(Array.isArray(person.identifiers)?person.identifiers.filter(item=>item?.kind==="phone").map(item=>item.value):[])
+        ];
+        return values.some(value=>normalizePhoneDigits(value)===digits);
+      });
+      if(!matches.length){
+        peopleMatchSection.message.textContent="Точных совпадений в текущей базе людей не найдено. Внешний поиск владельца номера не выполняется.";
+        return;
+      }
+      peopleMatchSection.message.textContent="Найдено точных совпадений: "+matches.length+". Откройте нужную карточку для просмотра данных.";
+      matches.forEach(person=>{
+        const link=document.createElement("a");
+        link.href="/modules/people-database/profile/?id="+encodeURIComponent(person.id);
+        link.textContent=person.full_name||("Профиль #"+person.id);
+        link.target="_blank";
+        link.rel="noopener noreferrer";
+        link.style.cssText="display:block;padding:10px 12px;border:1px solid var(--ph-line);border-radius:9px;color:var(--ph-accent,#62b9f4);text-decoration:none;font-weight:600";
+        const detail=document.createElement("small");
+        detail.textContent="Профиль #"+person.id+" · "+(person.phone||"номер указан в дополнительных данных");
+        detail.style.cssText="display:block;margin-top:3px;color:var(--ph-muted,#9aafc4);font-weight:400";
+        link.append(detail);
+        peopleMatchSection.list.append(link);
+      });
+    }catch(error){
+      peopleMatchSection.message.textContent="Поиск по локальной базе временно недоступен: "+error.message;
+    }
+  };
   const persistGraph=async metadata=>{
     const phone=metadata.e164||metadata.international||"";
     const idHash=Array.from(phone.toLowerCase()).reduce((hash,char)=>Math.imul(hash^char.charCodeAt(0),16777619)>>>0,2166136261);
@@ -72,7 +139,7 @@
   const renderHistory=()=>{
     const host=$("phone-history");host.replaceChildren();
     if(!sessionHistory.length){const emptyNode=document.createElement("div");emptyNode.className="ph-empty";emptyNode.style.padding="12px";emptyNode.textContent="В этой сессии проверок пока нет.";host.append(emptyNode);return;}
-    sessionHistory.slice().reverse().forEach(item=>{const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");row.className="ph-history-item";btn.type="button";btn.textContent=item.number;btn.addEventListener("click",()=>{input.value=normalizePhoneInput(item.input);updatePhoneStatus();render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;setStatus("Результат восстановлен из истории текущей сессии","success");});time.textContent=item.time;row.append(btn,time);host.append(row);});
+    sessionHistory.slice().reverse().forEach(item=>{const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");row.className="ph-history-item";btn.type="button";btn.textContent=item.number;btn.addEventListener("click",()=>{input.value=normalizePhoneInput(item.input);updatePhoneStatus();render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;lookupSavedPeopleByPhone(item.report.metadata?.e164||item.input);setStatus("Результат восстановлен из истории текущей сессии","success");});time.textContent=item.time;row.append(btn,time);host.append(row);});
   };
   const sfState=$("phone-sf-state"),sfTime=$("phone-sf-time"),sfCount=$("phone-sf-count"),sfNote=$("phone-sf-note"),sfEvents=$("phone-sf-events"),sfStop=$("phone-sf-stop"),sfProgress=$("phone-sf-progress");
   const sfProfile=$("phone-sf-profile"),sfProfileHelp=$("phone-sf-profile-help");
@@ -135,6 +202,7 @@
       if(current!==requestId)return;
       lastReport={metadata:data.metadata||{},output:data.output||"",input:phone};
       render(lastReport);copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;
+      await lookupSavedPeopleByPhone(lastReport.metadata.e164||phone);
       sessionHistory=sessionHistory.filter(item=>item.number!==lastReport.metadata.e164);
       sessionHistory.push({number:lastReport.metadata.e164||phone,input:phone,report:lastReport,time:new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})});
       renderHistory();setStatus("Шаг 1/2 завершён · технические сведения получены · запуск SpiderFoot…","loading");
