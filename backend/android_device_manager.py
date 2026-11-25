@@ -690,36 +690,45 @@ def _import_vcf(serial, raw, source_device=None):
                 metadata_contacts += 1
 
             with get_db() as conn:
-                row = conn.execute(
-                    """SELECT p.id, p.full_name, p.phone, p.email, p.notes,
-                              p.operator, p.address, p.country, p.birth_date
-                       FROM people p
-                       LEFT JOIN person_identifiers i ON i.person_id=p.id
-                       WHERE p.investigation_id IS ?
-                         AND (
-                           (i.kind='phone' AND ?<>'' AND i.normalized_value=?)
-                           OR (i.kind='email' AND ?<>'' AND i.normalized_value=?)
-                           OR (
-                             ?<>'' AND p.phone IS NOT NULL AND p.phone<>''
-                             AND replace(replace(replace(replace(replace(p.phone,' ',''),'-',''),'(',''),')',''),'+','')
-                                 LIKE ?
-                           )
-                           OR (
-                             ?<>'' AND EXISTS (
-                               SELECT 1 FROM person_extra_phones ep
-                               WHERE ep.person_id=p.id
-                                 AND replace(replace(replace(replace(replace(ep.phone,' ',''),'-',''),'(',''),')',''),'+','')
+                row = None
+                # Check every imported phone, not only the first one. This also
+                # catches an existing number stored as a secondary phone.
+                for candidate_phone in (phones or [""]):
+                    candidate_normalized = re.sub(r"[^0-9+]", "", candidate_phone)
+                    candidate_digits = re.sub(r"[^0-9]", "", candidate_normalized)
+                    row = conn.execute(
+                        """SELECT p.id, p.full_name, p.phone, p.email, p.notes,
+                                  p.operator, p.address, p.country, p.birth_date
+                           FROM people p
+                           LEFT JOIN person_identifiers i ON i.person_id=p.id
+                           WHERE p.investigation_id IS ?
+                             AND (
+                               (i.kind='phone' AND ?<>'' AND i.normalized_value=?)
+                               OR (i.kind='email' AND ?<>'' AND i.normalized_value=?)
+                               OR (
+                                 ?<>'' AND p.phone IS NOT NULL AND p.phone<>''
+                                 AND replace(replace(replace(replace(replace(p.phone,' ',''),'-',''),'(',''),')',''),'+','')
                                      LIKE ?
+                               )
+                               OR (
+                                 ?<>'' AND EXISTS (
+                                   SELECT 1 FROM person_extra_phones ep
+                                   WHERE ep.person_id=p.id
+                                     AND replace(replace(replace(replace(replace(ep.phone,' ',''),'-',''),'(',''),')',''),'+','')
+                                         LIKE ?
+                                 )
+                               )
+                               OR (?<>'' AND lower(p.email)=?)
                              )
-                           )
-                           OR (?<>'' AND lower(p.email)=?)
-                         )
-                       ORDER BY p.id LIMIT 1""",
-                    (active_id, normalized, normalized, normalized_email, normalized_email,
-                     normalized_digits, "%" + normalized_digits[-9:],
-                     normalized_digits, "%" + normalized_digits[-9:],
-                     normalized_email, normalized_email),
-                ).fetchone()
+                           ORDER BY p.id LIMIT 1""",
+                        (active_id, candidate_normalized, candidate_normalized,
+                         normalized_email, normalized_email,
+                         candidate_digits, "%" + candidate_digits[-9:],
+                         candidate_digits, "%" + candidate_digits[-9:],
+                         normalized_email, normalized_email),
+                    ).fetchone()
+                    if row:
+                        break
 
                 # Name-only contacts are valid records. Match them only when the
                 # exact name (and birthday, when supplied) identifies one unique person.
