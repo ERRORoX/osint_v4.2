@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "phone-lookup",
-  "name": "Phone Number Intelligence",
+  "name": "Phone",
   "version": "2.8.0",
   "category": "identity",
   "description": "Расширенный пассивный анализ номера, технические метаданные и поиск публичных упоминаний с происхождением результатов.",
