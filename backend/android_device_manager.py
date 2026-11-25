@@ -1,6 +1,7 @@
 """Local Android device management for the OSINT Panel People Database."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -19,6 +20,7 @@ COMPANION = ROOT / "БАЗА ЛЮДЕЙ" / "android-companion"
 APK = COMPANION / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
 PACKAGE = "ru.errorox.contacts"
 ACTION = "ru.errorox.contacts.SYNC"
+WATCH_CONFIG = ROOT / "data" / "android_device_settings.json"
 
 _LOCK = threading.RLock()
 _WATCH_ENABLED = False
@@ -271,7 +273,15 @@ def _watch_loop():
 
 
 def register_android_device_routes(app):
-    global _WATCH_THREAD
+    global _WATCH_THREAD, _WATCH_ENABLED
+    try:
+        saved = json.loads(WATCH_CONFIG.read_text(encoding="utf-8"))
+        _WATCH_ENABLED = bool(saved.get("enabled"))
+    except (OSError, ValueError, TypeError):
+        _WATCH_ENABLED = False
+    if _WATCH_ENABLED and (_WATCH_THREAD is None or not _WATCH_THREAD.is_alive()):
+        _WATCH_THREAD = threading.Thread(target=_watch_loop, name="android-device-watcher", daemon=True)
+        _WATCH_THREAD.start()
 
     @app.get("/api/android/devices")
     def android_devices_list():
@@ -306,6 +316,10 @@ def register_android_device_routes(app):
         payload = request.get_json(silent=True) or {}
         with _LOCK:
             _WATCH_ENABLED = bool(payload.get("enabled"))
+            WATCH_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+            temp_path = WATCH_CONFIG.with_suffix(".tmp")
+            temp_path.write_text(json.dumps({"enabled": _WATCH_ENABLED}), encoding="utf-8")
+            temp_path.replace(WATCH_CONFIG)
             if _WATCH_THREAD is None or not _WATCH_THREAD.is_alive():
                 _WATCH_THREAD = threading.Thread(target=_watch_loop, name="android-device-watcher", daemon=True)
                 _WATCH_THREAD.start()
