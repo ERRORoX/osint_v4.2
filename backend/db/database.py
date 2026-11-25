@@ -20,12 +20,34 @@ def _database_file_exists(path: str) -> bool:
         return False
 
 
+def _database_people_count(path: str) -> int | None:
+    """Read the profile count without modifying the candidate database."""
+    if not _database_file_exists(path):
+        return None
+    try:
+        uri = "file:" + path.replace("\\", "/") + "?mode=ro"
+        import sqlite3
+        with sqlite3.connect(uri, uri=True, timeout=1) as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='people'"
+            ).fetchone()
+            if not row or not row[0]:
+                return 0
+            return int(conn.execute("SELECT COUNT(*) FROM people").fetchone()[0])
+    except (OSError, ValueError, ImportError):
+        return None
+    except Exception:
+        # A corrupt, locked, or incompatible candidate must not be modified here.
+        return None
+
+
 def _resolve_db_path() -> str:
     """Choose the existing user database; never replace it with a new empty file.
 
-    OSINT_DB_PATH explicitly overrides automatic discovery. Otherwise the canonical
-    data/ database wins when populated. A populated legacy backend/ copy is used
-    when data/ is absent or contains only an empty file created by an earlier run.
+    OSINT_DB_PATH explicitly overrides discovery. If data/ contains only an empty
+    People table while backend/ contains saved profiles, use the latter. If both
+    contain profiles, keep the canonical data/ database to avoid guessing which
+    newer records the user intends to keep.
     """
     override = os.environ.get("OSINT_DB_PATH", "").strip()
     if override:
@@ -36,6 +58,12 @@ def _resolve_db_path() -> str:
     data_exists = _database_file_exists(data_path)
     backend_exists = _database_file_exists(backend_path)
 
+    if data_exists and backend_exists:
+        data_people = _database_people_count(data_path)
+        backend_people = _database_people_count(backend_path)
+        if data_people == 0 and backend_people is not None and backend_people > 0:
+            return backend_path
+        return data_path
     if data_exists:
         return data_path
     if backend_exists:
