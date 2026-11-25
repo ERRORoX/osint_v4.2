@@ -15,7 +15,7 @@ class CentralRegistryTests(unittest.TestCase):
         expected = {
             "anonsms", "instagram-bruter", "grabcam", "photo-search", "google-osint",
             "theharvester", "domain-search", "sherlock", "maigret", "subfinder",
-            "dnsx", "social-analyzer", "blackbird", "shodan", "ip-rdap", "spiderfoot", "phone-lookup",
+            "dnsx", "social-analyzer", "blackbird", "shodan", "ip-rdap", "phone-lookup",
             "photo-ocr", "photo-qr", "spiderfoot",
         }
         actual = {tool.tool_id for tool in TOOLS}
@@ -26,7 +26,7 @@ class CentralRegistryTests(unittest.TestCase):
         integrated = {
             "grabcam", "photo-search", "google-osint", "theharvester", "domain-search",
             "sherlock", "maigret", "subfinder", "dnsx", "social-analyzer",
-            "blackbird", "shodan", "ip-rdap",
+            "blackbird", "shodan", "ip-rdap", "spiderfoot",
         }
         tools = {tool.tool_id: tool for tool in TOOLS}
         for tool_id in integrated:
