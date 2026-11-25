@@ -96,13 +96,19 @@ def _devices():
             if ":" in item:
                 key, value = item.split(":", 1)
                 props[key] = value
+        def device_property(name, fallback=""):
+            try:
+                return _run([adb, "-s", serial, "shell", "getprop", name], 8) or fallback
+            except Exception:
+                return fallback
+
+        model = device_property("ro.product.model", props.get("model", "Android"))
+        manufacturer = device_property("ro.product.manufacturer")
+        android = device_property("ro.build.version.release")
         try:
-            model = _run([adb, "-s", serial, "shell", "getprop", "ro.product.model"], 8)
-            manufacturer = _run([adb, "-s", serial, "shell", "getprop", "ro.product.manufacturer"], 8)
-            android = _run([adb, "-s", serial, "shell", "getprop", "ro.build.version.release"], 8)
             installed = bool(_run([adb, "-s", serial, "shell", "pm", "path", PACKAGE], 8))
         except Exception:
-            model, manufacturer, android, installed = props.get("model", "Android"), "", "", False
+            installed = False
         with _LOCK:
             last_sync = _LAST_SYNC.get(serial, "")
             last_error = _LAST_ERROR.get(serial, "")
