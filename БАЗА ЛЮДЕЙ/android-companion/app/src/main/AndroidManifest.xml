@@ -4,7 +4,7 @@
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
-        <receiver android:name=".SyncReceiver" android:exported="true">
+        <receiver android:name=".SyncReceiver" android:exported="true" android:permission="android.permission.DUMP">
             <intent-filter><action android:name="ru.errorox.contacts.SYNC"/></intent-filter>
         </receiver>
     </application>
