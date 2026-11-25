@@ -1429,8 +1429,8 @@ async function graphWire(){
   const graphml='<?xml version="1.0" encoding="UTF-8"?>'+
    '<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd">'+
    '<key id="label" for="all" attr.name="label" attr.type="string"/><key id="type" for="node" attr.name="type" attr.type="string"/><key id="details" for="node" attr.name="details" attr.type="string"/>'+
-   '<key id="node_source" for="node" attr.name="source" attr.type="string"/><key id="node_tool_id" for="node" attr.name="tool_id" attr.type="string"/><key id="node_confidence" for="node" attr.name="confidence" attr.type="double"/><key id="node_evidence" for="node" attr.name="evidence" attr.type="string"/>'+
-   '<key id="edge_source" for="edge" attr.name="source" attr.type="string"/><key id="edge_tool_id" for="edge" attr.name="tool_id" attr.type="string"/><key id="edge_confidence" for="edge" attr.name="confidence" attr.type="double"/><key id="edge_evidence" for="edge" attr.name="evidence" attr.type="string"/>'+
+   '<key id="node_source" for="node" attr.name="source" attr.type="string"/><key id="node_tool_id" for="node" attr.name="tool_id" attr.type="string"/><key id="node_confidence" for="node" attr.name="confidence" attr.type="string"/><key id="node_evidence" for="node" attr.name="evidence" attr.type="string"/>'+
+   '<key id="edge_source" for="edge" attr.name="source" attr.type="string"/><key id="edge_tool_id" for="edge" attr.name="tool_id" attr.type="string"/><key id="edge_confidence" for="edge" attr.name="confidence" attr.type="string"/><key id="edge_evidence" for="edge" attr.name="evidence" attr.type="string"/>'+
    '<graph id="OSINT-Panel" edgedefault="directed">'+nodes+edges+'</graph></graphml>';
   downloadGraph(new Blob([graphml],{type:"application/graphml+xml;charset=utf-8"}),"osint-graph-gephi.graphml");
   const status=document.getElementById("graph-summary");if(status)status.textContent="Граф экспортирован в GraphML для Gephi.";
@@ -1505,7 +1505,7 @@ async function graphWire(){
   try{
    const saved=await requestGraph("PUT",next);
    serverGraph=graphValidate(saved);serverUpdatedAt=saved.updated_at||null;graphData=serverGraph;
-   graphSelected=null;graphSelectedIds.clear();
+   graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
    const panel=document.getElementById("graph-node-details");
    if(panel)panel.innerHTML='<span class="graph-detail-type">ОБЪЕКТ НЕ ВЫБРАН</span><strong>Выберите узел на карте</strong><p>Здесь появятся тип сущности, описание и связанные объекты.</p>';
    graphRender();if(status)status.textContent="Объект и его связи удалены из расследования.";
