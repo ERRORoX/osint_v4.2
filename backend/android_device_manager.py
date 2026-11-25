@@ -328,20 +328,37 @@ def _unique_contact_values(values, phone=False):
 
 
 def _clean_note_text(value):
-    """Remove repeated metadata lines and NULL placeholders without losing distinct notes."""
+    """Remove repeated metadata fields and NULL placeholders, including inline repeats."""
+    source = str(value or "").replace("\\r", "")
+    label_pattern = re.compile(
+        r"(Мессенджер/IM|Псевдоним|Заметки телефона|Организация|Должность|Адреса|"
+        r"День рождения|Сайты|Связь)\\s*[:：]",
+        re.I,
+    )
+    expanded = []
+    for raw_line in source.split("\\n"):
+        matches = list(label_pattern.finditer(raw_line))
+        if len(matches) > 1:
+            for index, match in enumerate(matches):
+                finish = matches[index + 1].start() if index + 1 < len(matches) else len(raw_line)
+                expanded.append(raw_line[match.start():finish].strip(" ;,"))
+        else:
+            expanded.append(raw_line)
+
     result, seen = [], set()
-    for raw_line in str(value or "").replace("\\r", "").split("\\n"):
+    for raw_line in expanded:
         line = re.sub(r"\\s+", " ", raw_line).strip(" ;,")
-        if not line or line.casefold() in {"null", "none", "nil", "n/a"}:
+        if not line:
             continue
-        if re.match(r"^(?:псевдоним|заметки телефона|заметка)\\s*[:：]\\s*(?:null|none|nil|n/?a)?$", line, re.I):
+        if line.casefold() in {"null", "none", "nil", "n/a"}:
+            continue
+        if re.match(r"^(?:псевдоним|заметки телефона|заметка|мессенджер/im|организация|должность|адреса|день рождения|сайты|связь)\\s*[:：]\\s*(?:null|none|nil|n/?a)?$", line, re.I):
             continue
         key = line.casefold()
         if key not in seen:
             seen.add(key)
             result.append(line)
     return "\\n".join(result)
-
 
 def _parse_vcf(raw):
     """Parse standard VCF fields used by Android Contacts Provider."""
