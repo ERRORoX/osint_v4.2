@@ -90,7 +90,7 @@
       const matches=Array.isArray(data.items)?data.items:[];
       if(!matches.length){
         peopleMatchSection.message.textContent="Точных совпадений в текущей базе людей не найдено. Внешний поиск владельца номера не выполняется.";
-        return {ok:true,count:0};
+        return {ok:true,count:0,matches:[]};
       }
       peopleMatchSection.message.textContent="Найдено точных совпадений: "+matches.length+". Откройте нужную карточку для просмотра данных.";
       matches.forEach(person=>{
@@ -106,14 +106,14 @@
         link.append(detail);
         peopleMatchSection.list.append(link);
       });
-      return {ok:true,count:matches.length};
+      return {ok:true,count:matches.length,matches};
     }catch(error){
       if(expectedRequestId!==requestId||lookupId!==peopleLookupId)return {ok:false,stale:true};
       peopleMatchSection.message.textContent="Поиск по локальной базе временно недоступен: "+error.message;
       return {ok:false,error:error.message};
     }
   };
-  const persistGraph=async metadata=>{
+  const persistGraph=async (metadata,peopleMatches=[])=>{
     const phone=metadata.e164||metadata.international||"";
     const idHash=Array.from(phone.toLowerCase()).reduce((hash,char)=>Math.imul(hash^char.charCodeAt(0),16777619)>>>0,2166136261);
     const details=[
@@ -126,7 +126,30 @@
       "Часовые пояса: "+((metadata.time_zones||[]).join(", ")||"—"),
       "Владелец и местоположение абонента не определяются."
     ].join("\n");
-    const response=await fetchWithTimeout("/api/graph/merge",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({nodes:[{id:"phone:"+idHash.toString(16),type:"phone",label:String(phone).slice(0,180),details}],edges:[]})},12000);
+    const phoneNodeId="phone:"+idHash.toString(16);
+    const observedAt=new Date().toISOString();
+    const nodes=[{id:phoneNodeId,type:"phone",label:String(phone).slice(0,180),details,provenance:{source:"Phone / libphonenumber",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Технические метаданные номера; не подтверждают личность абонента."}}];
+    const edges=[];
+    (Array.isArray(peopleMatches)?peopleMatches:[]).forEach(person=>{
+      const personId=Number(person?.id);
+      if(!Number.isSafeInteger(personId)||personId<=0)return;
+      const personNodeId="person:db:"+personId;
+      const fullName=String(person.full_name||("Профиль #"+personId)).trim().slice(0,180);
+      nodes.push({
+        id:personNodeId,
+        type:"person",
+        label:fullName,
+        details:["Источник: локальная база людей","ID профиля: "+personId,"Совпадение: номер телефона найден в сохранённых телефонах профиля","Открыть профиль: /modules/people-database/profile/?id="+personId].join("\n"),
+        provenance:{source:"Phone / локальная база людей",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Точное совпадение нормализованного номера с номером, сохранённым в профиле."}
+      });
+      edges.push({
+        source:phoneNodeId,
+        target:personNodeId,
+        label:"номер сохранён в профиле",
+        provenance:{source:"Phone / локальная база людей",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Точное совпадение номера с записью в базе людей; связь отражает данные базы, а не независимое подтверждение владельца."}
+      });
+    });
+    const response=await fetchWithTimeout("/api/graph/merge",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({nodes,edges})},12000);
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.error||"Не удалось сохранить телефонный узел.");
   };
@@ -157,7 +180,7 @@
       let completionMessage="Технический анализ завершён";
       let completionState="success";
       if(peopleLookup&&!peopleLookup.ok&&!peopleLookup.stale){completionMessage+=" · поиск в базе людей недоступен";completionState="error";}
-      try{await persistGraph(lastReport.metadata);}catch(error){completionMessage+=" · граф не обновлён: "+error.message;completionState="error";}
+      try{await persistGraph(lastReport.metadata,peopleLookup?.matches||[]);}catch(error){completionMessage+=" · граф не обновлён: "+error.message;completionState="error";}
       if(current===requestId)setStatus(completionMessage,completionState);
     }catch(error){if(current!==requestId)return;setStatus(error.message||"Ошибка проверки.","error");empty.style.display="block";empty.textContent=error.message||"Проверка не выполнена.";}
     finally{if(current===requestId)submit.disabled=false;}
