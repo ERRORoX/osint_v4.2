@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060608">
   <title>Username Search — OSINT Panel</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect fill='%23060608' width='32' height='32' rx='4'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='%2300ff88' font-family='monospace'>O</text></svg>">
-  <link rel="stylesheet" href="/modules/username-workspace/css/username.css?v=4.2.11">
+  <link rel="stylesheet" href="/modules/username-workspace/css/username.css?v=4.2.12-workflow">
   <link rel="stylesheet" href="/css/unified-workstation.css?v=4.5.0">
   <link rel="stylesheet" href="/css/panel-42-dashboard.css?v=4.2.20">
   <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
@@ -61,6 +61,10 @@
             </svg>
             <input class="search-input" type="text" placeholder="Введите username, например isroil_2026..." id="searchInput">
           </div>
+        <div class="username-recent" id="usernameRecent" aria-label="Недавние запросы" hidden>
+          <span class="username-recent__label">Недавние:</span>
+          <div class="username-recent__items" id="usernameRecentItems"></div>
+        </div>
           <button type="button" class="search-btn" id="searchBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="m16.24 7.76a6 6 0 0 1 0 8.49"/><path d="m7.76 16.24a6 6 0 0 1 0-8.49"/><circle cx="12" cy="12" r="2"/>
@@ -71,14 +75,14 @@
 
         <section class="username-overview" aria-label="Этапы поиска">
         <div class="username-overview__title"><span>USERNAME SEARCH</span><span>OSINT / PROFILE DISCOVERY</span></div>
-        <div class="username-overview__steps">
-          <div><b>01</b><span>Проверка username</span></div><i></i>
-          <div><b>02</b><span>Поиск по платформам</span></div><i></i>
-          <div><b>03</b><span>Сбор публичных профилей</span></div><i></i>
-          <div><b>04</b><span>Сводка результатов</span></div>
+        <div class="username-overview__steps" id="usernameWorkflowSteps">
+          <div data-workflow-step="1"><b>01</b><span>Проверка username</span></div><i></i>
+          <div data-workflow-step="2"><b>02</b><span>Поиск по платформам</span></div><i></i>
+          <div data-workflow-step="3"><b>03</b><span>Сбор публичных профилей</span></div><i></i>
+          <div data-workflow-step="4"><b>04</b><span>Сводка результатов</span></div>
         </div>
       </section>
-      <div class="username-tool-toggles" aria-label="Включение модулей" style="display:none">
+      <div class="username-tool-toggles" aria-label="Включение модулей">
           <div class="username-tool-toggles__head">
             <span class="username-tool-toggles__label">Модули</span>
             <div class="username-tool-toggles__bulk">
