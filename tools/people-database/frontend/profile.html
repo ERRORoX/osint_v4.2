@@ -688,7 +688,7 @@ const infoColumns=[
  saveProfile.addEventListener("click",async()=>{
   const data={};Object.entries(infoEditors).forEach(([key,input])=>{data[key]=input.value.trim()});
   if(data.phone!==undefined){
-   const phoneNumbers=[...new Set(data.phone.split(/[\\n,;]+/).map(value=>normalizePhoneInput(value.trim())).filter(Boolean))];
+   const phoneNumbers=[...new Set(data.phone.split(/[\n,;]+/).map(value=>normalizePhoneInput(value.trim())).filter(Boolean))];
    data.phone_numbers=phoneNumbers;
    data.phone=phoneNumbers[0]||"";
    data.operator=guessOperator(data.phone,data.country||p.country)||"Не определен";
