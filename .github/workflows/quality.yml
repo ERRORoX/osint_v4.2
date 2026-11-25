@@ -43,6 +43,15 @@ jobs:
       - name: Check graph conflict review JavaScript syntax
         run: node --check static/js/graph-conflicts.js
 
+      - name: Check graph timeline JavaScript syntax
+        run: node --check static/js/graph-timeline.js
+
+      - name: Compile graph timeline backend
+        run: python -m py_compile backend/db/graph_store.py backend/app.py
+
+      - name: Test graph timeline
+        run: python -m unittest discover -s backend/tests -p "test_graph_timeline.py" -v
+
       - name: Compile graph conflict analysis backend
         run: python -m py_compile backend/graph_conflicts.py backend/app.py
 
