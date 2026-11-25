@@ -177,13 +177,39 @@
   $("phone-history-clear")?.addEventListener("click",()=>{sessionHistory=[];renderHistory();setStatus("История текущей сессии очищена");});
 
   const helpModal=$("phone-help-modal"),personModal=$("phone-person-modal");
-  $("phone-help")?.addEventListener("click",()=>{if(helpModal)helpModal.hidden=false;});
-  helpModal?.querySelectorAll("[data-help-close]").forEach(button=>button.addEventListener("click",()=>helpModal.hidden=true));
-  $("phone-add-person")?.addEventListener("click",()=>{if(!lastReport)return;const m=lastReport.metadata||{};$("ph-person-number").textContent=m.e164||m.international||lastReport.input;$("ph-person-name").value="";$("ph-person-query").value="";$("ph-person-matches").textContent="Введите запрос для поиска профиля.";$("ph-person-status").textContent="";personModal.hidden=false;});
-  personModal?.querySelectorAll("[data-person-close]").forEach(button=>button.addEventListener("click",()=>personModal.hidden=true));
+  const openModal=(modal,focusTarget)=>{
+    if(!modal)return;
+    modal.hidden=false;
+    const target=focusTarget||modal.querySelector("button,input,[href],[tabindex]:not([tabindex='-1'])");
+    target?.focus();
+  };
+  const closeModal=(modal,returnTarget)=>{
+    if(!modal)return;
+    modal.hidden=true;
+    returnTarget?.focus();
+  };
+  const trapModalFocus=(modal,event)=>{
+    const focusable=Array.from(modal.querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex='-1'])")).filter(el=>el.getClientRects().length);
+    if(!focusable.length){event.preventDefault();return;}
+    const first=focusable[0],last=focusable[focusable.length-1];
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  };
+  const helpTrigger=$("phone-help"),personTrigger=$("phone-add-person");
+  helpTrigger?.addEventListener("click",()=>openModal(helpModal));
+  helpModal?.querySelectorAll("[data-help-close]").forEach(button=>button.addEventListener("click",()=>closeModal(helpModal,helpTrigger)));
+  personTrigger?.addEventListener("click",()=>{if(!lastReport)return;const m=lastReport.metadata||{};$("ph-person-number").textContent=m.e164||m.international||lastReport.input;$("ph-person-name").value="";$("ph-person-query").value="";$("ph-person-matches").textContent="Введите запрос для поиска профиля.";$("ph-person-status").textContent="";openModal(personModal,$("ph-person-name"));});
+  personModal?.querySelectorAll("[data-person-close]").forEach(button=>button.addEventListener("click",()=>closeModal(personModal,personTrigger)));
   $("ph-person-create")?.addEventListener("click",async()=>{const m=lastReport?.metadata||{},name=$("ph-person-name").value.trim(),phone=m.e164||m.international||lastReport?.input;if(name.length<2){$("ph-person-status").textContent="Введите ФИО или имя не короче двух символов.";return;}const button=$("ph-person-create");button.disabled=true;$("ph-person-status").textContent="Создаём профиль…";try{const payload={full_name:name,phone,country:m.country_name||m.region_name||m.region||"",operator:m.carrier||"",identifiers:[{kind:"phone",value:phone,confidence:"unverified"}],notes:"Номер добавлен из Phone. Технические сведения не подтверждают владельца номера."};const response=await fetchWithTimeout("/api/people",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)},15000);const data=await response.json().catch(()=>({}));if(!response.ok||!data.success)throw new Error(data.error||"Не удалось создать профиль.");$("ph-person-status").textContent="Профиль создан. Номер сохранён в базе людей.";}catch(error){$("ph-person-status").textContent=error.message;}finally{button.disabled=false;}});
   let peopleSearchTimer=0,peopleSearchRequest=0;
   $("ph-person-query")?.addEventListener("input",event=>{clearTimeout(peopleSearchTimer);const searchRequest=++peopleSearchRequest,query=event.target.value.trim(),host=$("ph-person-matches");if(query.length<2){host.textContent="Введите не менее двух символов.";return;}peopleSearchTimer=setTimeout(async()=>{host.textContent="Поиск профилей…";try{const response=await fetchWithTimeout("/api/people?q="+encodeURIComponent(query)+"&limit=12",{headers:{Accept:"application/json"}},12000);const data=await response.json();if(!response.ok)throw new Error(data.error||"Поиск недоступен.");if(searchRequest!==peopleSearchRequest||query!==$("ph-person-query").value.trim())return;host.replaceChildren();(data.items||[]).forEach(person=>{const button=document.createElement("button"),small=document.createElement("small");button.type="button";button.textContent=person.full_name||("Профиль #"+person.id);small.textContent="ID #"+person.id;button.append(small);button.addEventListener("click",async()=>{host.querySelectorAll("button").forEach(b=>b.disabled=true);$("ph-person-status").textContent="Прикрепляем номер…";try{const phone=lastReport?.metadata?.e164||lastReport?.metadata?.international||lastReport?.input;const saved=await fetchWithTimeout("/api/people/"+person.id+"/phones",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({phone,label:"Phone"})},15000);const result=await saved.json().catch(()=>({}));if(!saved.ok||!result.success)throw new Error(result.error||"Не удалось прикрепить номер.");$("ph-person-status").textContent=result.already_exists?"Этот номер уже сохранён в профиле. Дубликат не добавлен.":"Номер прикреплён к профилю "+(person.full_name||("#"+person.id))+".";}catch(error){$("ph-person-status").textContent=error.message;}finally{host.querySelectorAll("button").forEach(b=>b.disabled=false);}});host.append(button);});if(!host.children.length)host.textContent="Профили не найдены.";}catch(error){if(searchRequest===peopleSearchRequest)host.textContent=error.message;}},250);});
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"){if(helpModal)helpModal.hidden=true;if(personModal)personModal.hidden=true;}});
+  document.addEventListener("keydown",event=>{
+    const activeModal=personModal&&!personModal.hidden?personModal:helpModal&&!helpModal.hidden?helpModal:null;
+    if(!activeModal)return;
+    if(event.key==="Escape"){
+      event.preventDefault();
+      closeModal(activeModal,activeModal===personModal?personTrigger:helpTrigger);
+    }else if(event.key==="Tab")trapModalFocus(activeModal,event);
+  });
 
 })();
