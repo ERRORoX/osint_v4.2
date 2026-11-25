@@ -44,7 +44,7 @@ def add_social_profile(
     raw: str = "",
 ) -> int:
     platform = (platform or "").strip()
-    title, url, extra, raw = (value or "").strip() for value in (title, url, extra, raw)
+    title, url, extra, raw = tuple((value or "").strip() for value in (title, url, extra, raw))
     identity = _social_identity(title, url, raw or extra, platform)
     if not identity:
         raise ValueError("Пустой профиль не сохранён: добавьте ссылку, ID или имя пользователя.")
