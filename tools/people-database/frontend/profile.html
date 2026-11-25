@@ -674,7 +674,7 @@ const infoColumns=[
   row.append(value);
   if(key!=="age"){
    const editor=(key==="notes"||key==="phone")?el("textarea","pd-inline-editor pd-info-editor"):el("input","pd-inline-editor pd-info-editor");
-   editor.value=String(key==="notes"?cleanProfileNotes(p.notes||p.legacy_max||""):(key==="phone"?uniquePhones.join("\n"):(key==="country"?(p.country||(extractedCountry&&extractedCountry[1].trim())||""):(p[key]??""))));
+   editor.value=String(key==="notes"?cleanProfileNotes(p.notes||p.legacy_max||""):(key==="phone"?uniquePhones.join("\n"):(key==="country"?(p.country||(extractedCountry&&extractedCountry[1].trim())||""):(key==="operator"?(p.operator||(extractedOperator&&extractedOperator[1].trim())||guessOperator(p.phone,p.country)||""):(p[key]??"")))));
    editor.setAttribute("aria-label",k);
    if(key==="birth_date")editor.type="date";
    else if(key==="email")editor.type="email";
