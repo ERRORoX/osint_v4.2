@@ -779,8 +779,8 @@ def _import_vcf(serial, raw, source_device=None):
                                VALUES (?,'website',?,?,'unverified')""",
                             (person_id, value[:500], value.casefold()),
                         )
-                if item.get("photo_b64"):
-                    _save_imported_contact_photo(person_id, item["photo_b64"], active_id)
+            if item.get("photo_b64"):
+                _save_imported_contact_photo(person_id, item["photo_b64"], active_id)
 
         except Exception as exc:
             skipped.append({
