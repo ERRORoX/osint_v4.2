@@ -32,9 +32,9 @@ def _local_only():
     return request.remote_addr in {"127.0.0.1", "::1"}
 
 
-def _run(args, timeout=20):
+def _run(args, timeout=20, cwd=ROOT):
     result = subprocess.run(
-        args, cwd=str(ROOT), capture_output=True, text=True,
+        args, cwd=str(cwd), capture_output=True, text=True,
         timeout=timeout, check=False,
     )
     if result.returncode:
@@ -46,7 +46,7 @@ def _run(args, timeout=20):
 def _adb():
     from shutil import which
     if not which("adb"):
-        raise RuntimeError("ADB не найден. Установите Android Platform Tools через раздел «Компоненты» или системный менеджер пакетов.")
+        raise RuntimeError("ADB не найден. Для работы USB-устройств необходим Android Platform Tools (adb).")
     return "adb"
 
 
@@ -93,7 +93,7 @@ def _build_apk():
     from shutil import which
     gradle = which("gradle")
     if not gradle:
-        raise RuntimeError("Не найден Gradle 8.9+. Откройте «Настройки → Компоненты» и установите Android Build Tools.")
+        raise RuntimeError("Не найден Gradle 8.9+. Необходимо установить Gradle 8.9 или новее.")
     try:
         version = _run([gradle, "--version"], 15)
     except Exception as exc:
@@ -103,8 +103,14 @@ def _build_apk():
         raise RuntimeError("Для сборки Android-компаньона требуется Gradle 8.9 или новее.")
     sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
     if not sdk:
-        raise RuntimeError("Не задан Android SDK. Откройте «Настройки → Компоненты» и укажите Android SDK Platform 35.")
-    _run([gradle, "assembleDebug"], timeout=300)
+        default_sdk = Path.home() / "Android" / "Sdk"
+        if default_sdk.is_dir():
+            sdk = str(default_sdk)
+            os.environ["ANDROID_HOME"] = sdk
+            os.environ["ANDROID_SDK_ROOT"] = sdk
+    if not sdk:
+        raise RuntimeError("Не найден Android SDK. Требуется Android SDK Platform 35.")
+    _run([gradle, "assembleDebug"], timeout=300, cwd=COMPANION)
     if not APK.is_file():
         raise RuntimeError("Gradle завершил сборку, но debug APK не найден.")
     return APK
