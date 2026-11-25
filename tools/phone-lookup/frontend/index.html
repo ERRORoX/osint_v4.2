@@ -28,6 +28,11 @@
 .ph-person-content{padding:18px 20px}.ph-person-content>label{display:grid;gap:7px;margin:12px 0;color:#a9bfd3;font-size:.78rem}.ph-person-content input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #2d4861;border-radius:9px;background:#08131f;color:#e5f1fb}.ph-person-content>.ph-btn{min-height:40px}.ph-person-number{padding:9px 11px;border-radius:8px;background:#091522;color:#9ed7ff;font:700 .9rem ui-monospace,monospace}.ph-person-divider{margin:17px 0 8px;color:#718ba3;font-size:.72rem;text-align:center}.ph-person-matches{display:grid;gap:7px}.ph-person-matches button{padding:10px;border:1px solid #29445c;border-radius:8px;background:#102238;color:#d8eafa;text-align:left;cursor:pointer}.ph-person-matches small{display:block;margin-top:3px;color:#8ea6bc}.ph-person-content #ph-person-status{min-height:18px;color:#8ce0b2;font-size:.78rem}
 .ph-messenger-icon{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-right:6px;font-size:1rem}.ph-direct-item{position:relative;display:block;padding:0;background:transparent;border:0}.ph-direct-item a{display:flex;justify-content:center;align-items:center;min-height:42px;padding:9px;border:1px solid #29445c;border-radius:8px;background:#102238;color:#a9d7f7;text-align:center}.ph-direct-item small{display:none}.ph-direct-item a:hover{border-color:#62c2ff}.ph-direct-item a[data-tooltip]:hover:after,.ph-direct-item a[data-tooltip]:focus-visible:after{content:attr(data-tooltip);position:absolute;z-index:5;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);width:max-content;max-width:220px;padding:7px 9px;border:1px solid #31516b;border-radius:7px;background:#07111d;color:#dceaf7;font-size:.68rem;font-weight:500;white-space:normal;box-shadow:0 8px 24px #0008}
 .ph-source-presets{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px}.ph-source-presets button{padding:7px 10px;border:1px solid #31536e;border-radius:8px;background:#10263a;color:#b9def8;font-size:.72rem;cursor:pointer}
+
+.ph-sf-consent{margin-top:12px;padding:11px 13px;border:1px solid #29405a;border-radius:9px;background:#0b1724;color:#a9bfd3;font-size:.72rem;line-height:1.55}
+.ph-sf-consent label{display:flex;gap:9px;align-items:flex-start;cursor:pointer}.ph-sf-consent input{margin-top:3px;accent-color:#55d8e7}.ph-sf-consent p{margin:6px 0 0 25px;color:#7f94a9}
+.ph-sf-panel{margin:18px 0}.ph-sf-meta{display:flex;gap:16px;flex-wrap:wrap;color:#a9bfd3;font-size:.72rem;margin:12px 0}.ph-sf-track{height:5px;background:#17283a;border-radius:8px;overflow:hidden}.ph-sf-track span{display:block;width:0;height:100%;background:linear-gradient(90deg,#39b9d3,#55d8e7);transition:width .25s}.ph-sf-note{font-size:.72rem;line-height:1.6;color:#8299b0;margin:10px 0}.ph-sf-results{max-height:360px;overflow:auto;border:1px solid #20354c;border-radius:8px}.ph-sf-results table{width:100%;border-collapse:collapse;font-size:.7rem}.ph-sf-results th,.ph-sf-results td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid #1c2e42;overflow-wrap:anywhere}.ph-sf-results th{position:sticky;top:0;background:#101f30;color:#9fc9f4}.ph-sf-results code{color:#9fc9f4}
+@media(max-width:600px){.ph-sf-meta{gap:8px}.ph-sf-results{max-height:300px}}
 </style>  <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
 <link rel="stylesheet" href="/css/geohunter-header.css?v=1.2.0">
 <style>
@@ -62,10 +67,19 @@
 <p class="ph-lead">Анализ международного номера по локальным справочным базам: страна, регион нумерации, тип линии, формат, часовые пояса и сведения об исходном операторском диапазоне.</p>
 <form class="ph-search" id="phone-form">
 <label class="ph-input-wrap"><span class="ph-prefix">+</span><input id="phone-input" name="phone" type="tel" inputmode="tel" autocomplete="tel" autocapitalize="off" spellcheck="false" placeholder="код страны и номер" required aria-label="Номер телефона в международном формате"></label>
-<button class="ph-btn" id="phone-submit" type="submit">Анализировать номер ↗</button>
+<button class="ph-btn" id="phone-submit" type="submit">Начать полный анализ ↗</button>
 </form>
 <div class="ph-quick"><button class="ph-chip" type="button" data-example="+992">Таджикистан +992</button><button class="ph-chip" type="button" data-example="+7">Россия +7</button><button class="ph-chip" type="button" data-example="+1">США / Канада +1</button><button class="ph-chip" type="button" id="phone-clear">Очистить</button></div>
 <div class="ph-status" id="phone-status" role="status" aria-live="polite" data-state="idle">Ожидание номера · укажите международный код страны</div>
+<div class="ph-sf-consent"><label><input id="phone-sf-authorized" type="checkbox"> Разрешаю пассивную проверку этого номера через SpiderFoot и подтверждаю право на такую проверку</label><p>После запуска обе проверки выполняются автоматически. SpiderFoot может не найти публичных данных по номеру.</p></div>
+</section>
+
+<section class="ph-card ph-sf-panel" id="phone-spiderfoot" aria-live="polite">
+  <div class="ph-card-head"><div><div class="ph-eyebrow">SPIDERFOOT / PASSIVE SCAN</div><strong>ХОД РАСШИРЕННОЙ ПРОВЕРКИ</strong></div><button class="ph-btn secondary" id="phone-sf-stop" type="button" disabled>Остановить сканирование</button></div>
+  <div class="ph-sf-meta"><span id="phone-sf-state">Ожидает запуска</span><span id="phone-sf-time">Время: 00:00</span><span id="phone-sf-count">Найдено событий: 0</span></div>
+  <div class="ph-sf-track"><span id="phone-sf-progress"></span></div>
+  <p class="ph-sf-note" id="phone-sf-note">SpiderFoot запускается автоматически вместе с анализом номера. Прогресс отображается по фактическим событиям; точный процент и ETA движок не предоставляет.</p>
+  <div class="ph-sf-results"><table><thead><tr><th>Тип</th><th>Найденные данные</th><th>Источник / модуль</th></tr></thead><tbody id="phone-sf-events"><tr><td colspan="3">Пока нет событий.</td></tr></tbody></table></div>
 </section>
 
 <div class="ph-grid">
@@ -92,5 +106,5 @@
 <div class="ph-person-modal" id="phone-person-modal" hidden><div class="ph-help-backdrop" data-person-close></div><section class="ph-person-dialog" role="dialog" aria-modal="true" aria-labelledby="ph-person-title"><header><div><span class="ph-eyebrow">PEOPLE DATABASE</span><h2 id="ph-person-title">Добавить номер в базу людей</h2></div><button type="button" data-person-close aria-label="Закрыть">×</button></header><div class="ph-person-content"><p id="ph-person-number" class="ph-person-number"></p><label>ФИО для нового профиля<input id="ph-person-name" type="text" maxlength="180" placeholder="Введите имя человека"></label><button class="ph-btn" id="ph-person-create" type="button">Создать профиль с номером</button><div class="ph-person-divider">или прикрепить к существующему</div><label>Найти профиль<input id="ph-person-query" type="search" placeholder="Введите ФИО или часть имени"></label><div id="ph-person-matches" class="ph-person-matches">Введите запрос для поиска профиля.</div><p id="ph-person-status" role="status" aria-live="polite"></p></div></section></div><footer class="app-footer"><span><a href="/" style="color:inherit;text-decoration:none">OSINT Panel</a></span><span class="footer-hint">Phone & Public People Intelligence · 2.7.0</span></footer>
 <script src="/modules/phone-lookup/page.js?v=2.7.1" defer></script><script defer src="/js/workspace.js?v=4.3.2"></script>
   <script defer src="/js/shared-profile.js?v=1.0.0"></script>
-<script defer src="/modules/spiderfoot/embed.js?v=1.0.1"></script>
+
 </body></html>
