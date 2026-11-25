@@ -483,7 +483,7 @@ def add_person_relationship(person_id, data, investigation_id=None):
             (investigation_id, int(person_id), related_id, relation, _clean(data.get("notes"), 2000),
              _safe_url(data.get("source_url")), confidence),
         )
-        if cur.lastrowid:
+        if cur.rowcount > 0:
             now = datetime.now(timezone.utc).isoformat(timespec="seconds")
             payload = {"relationship_id": cur.lastrowid, "related_person_id": related_id,
                        "relationship_type": relation, "notes": _clean(data.get("notes"), 2000)}
