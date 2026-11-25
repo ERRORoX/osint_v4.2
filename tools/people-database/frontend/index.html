@@ -82,48 +82,35 @@ button,input,textarea,select{font:inherit}
    <div id="pd-import-results" class="pd-section"></div><div class="pd-status" id="pd-import-status" role="status"></div>
   </div>
  </details>
+ <details class="pd-fold" id="pd-create-fold" style="margin-top:8px">
+  <summary><span>＋ Создать профиль<small>Добавить человека вручную в текущее расследование</small></span></summary>
+  <div class="pd-fold-body">
+   <form id="pd-form" class="pd-form">
+    <div class="pd-field full"><label for="pd-name">ФИО / имя *</label><input id="pd-name" maxlength="180" required placeholder="Фамилия Имя Отчество"></div>
+    <div class="pd-field"><label for="pd-birth">Дата рождения</label><input id="pd-birth" maxlength="20" placeholder="ГГГГ-ММ-ДД"></div><div class="pd-field"><label for="pd-city">Город</label><input id="pd-city" maxlength="120" placeholder="Город"></div>
+    <div class="pd-field"><label for="pd-country">Страна</label><input id="pd-country" maxlength="120" placeholder="Страна"></div><div class="pd-field"><label for="pd-phone">Телефон</label><input id="pd-phone" maxlength="80" placeholder="+992…"></div>
+    <div class="pd-field"><label for="pd-email">Email</label><input id="pd-email" maxlength="180" placeholder="name@example.com"></div><div class="pd-field"><label for="pd-username">Username</label><input id="pd-username" maxlength="120" placeholder="@username"></div>
+    <div class="pd-field full"><label for="pd-notes">Заметки</label><textarea id="pd-notes" maxlength="5000" placeholder="Контекст и проверенные сведения…"></textarea></div>
+    <div class="pd-field full"><label for="pd-source">URL источника</label><input id="pd-source" maxlength="1500" type="url" placeholder="https://…"></div>
+    <div class="pd-field full"><label for="pd-source-note">Что подтверждает источник</label><textarea id="pd-source-note" maxlength="3000" placeholder="Какие именно сведения содержит источник"></textarea></div>
+    <div class="pd-field"><label for="pd-confidence">Достоверность</label><select id="pd-confidence"><option value="unverified">Не проверено</option><option value="probable">Вероятно</option><option value="confirmed">Подтверждено</option></select></div>
+    <div class="pd-field" style="align-self:end"><button class="pd-btn primary" type="submit">Сохранить профиль</button></div>
+   </form><div class="pd-status" id="pd-form-status" role="status"></div>
+  </div>
+ </details>
 </section>
 <div class="pd-layout">
  <section class="pd-panel">
-  <div class="pd-panel-head"><div><h2>Каталог профилей</h2><div class="pd-panel-sub">Нажмите на карточку, чтобы открыть полное досье</div></div><button class="pd-btn" id="pd-refresh" type="button">↻ Обновить</button></div>
+  <div class="pd-panel-head"><div><h2>Каталог профилей</h2><div class="pd-panel-sub">Нажмите на карточку, чтобы открыть полное досье</div></div><div style="display:flex;gap:7px;align-items:center"><button class="pd-btn" id="pd-refresh" type="button">↻ Обновить</button><details class="pd-tools-menu"><summary>Инструменты ▾</summary><div class="pd-tools-popover"><button class="pd-btn" id="pd-duplicates" type="button">Поиск дубликатов</button><button class="pd-btn" id="pd-suggestions" type="button">Кандидаты связей</button><button class="pd-btn" id="pd-analytics" type="button">Статистика</button><button class="pd-btn" id="pd-export-json" type="button">Экспорт JSON</button><button class="pd-btn" id="pd-export-csv" type="button">Экспорт CSV</button></div></details></div></div>
   <div class="pd-toolbar"><input class="pd-search" id="pd-query" placeholder="Поиск: ФИО, телефон, email, город, username…"><span class="pd-muted" id="pd-list-hint">Карточки активного расследования</span></div>
-  <div class="pd-toolbar">
-   <button class="pd-btn" id="pd-select-visible" type="button">Выбрать все</button><button class="pd-btn" id="pd-clear-selection" type="button">Снять выбор</button><button class="pd-btn" id="pd-bulk-tag" type="button">Добавить тег выбранным</button>
-  </div>
-  <div class="pd-toolbar">
-   <button class="pd-btn" id="pd-duplicates" type="button">Поиск дубликатов</button><button class="pd-btn" id="pd-suggestions" type="button">Кандидаты связей</button><button class="pd-btn" id="pd-analytics" type="button">Статистика</button>
-  </div>
-  <div class="pd-toolbar">
-   <select id="pd-presets" class="pd-search" style="max-width:210px"><option value="">Сохранённые поиски</option></select><button class="pd-btn" id="pd-load-preset" type="button">Открыть</button><button class="pd-btn" id="pd-save-preset" type="button">Сохранить поиск</button><span style="flex:1"></span><button class="pd-btn" id="pd-export-json" type="button">Экспорт JSON</button><button class="pd-btn" id="pd-export-csv" type="button">Экспорт CSV</button>
-  </div>
+  <div class="pd-toolbar" style="margin-bottom:9px"><select id="pd-presets" class="pd-search" style="max-width:210px"><option value="">Сохранённые поиски</option></select><button class="pd-btn" id="pd-load-preset" type="button">Открыть</button><button class="pd-btn" id="pd-save-preset" type="button">Сохранить поиск</button></div>
+  <div class="pd-toolbar pd-bulk-actions" id="pd-bulk-actions" hidden><button class="pd-btn" id="pd-select-visible" type="button">Выбрать все</button><button class="pd-btn" id="pd-clear-selection" type="button">Снять выбор</button><button class="pd-btn" id="pd-bulk-tag" type="button">Добавить тег выбранным</button><span class="pd-muted" id="pd-selected-count"></span></div>
   <div id="pd-tools-results"></div>
   <div class="pd-list" id="pd-list"><div class="pd-empty">Загружаю профили…</div></div>
   <div class="pd-status" id="pd-status" role="status"></div>
  </section>
  <section class="pd-detail-pane" aria-label="Досье выбранного человека"><div id="pd-detail"><div class="pd-panel"><div class="pd-empty">Выберите человека в списке слева, чтобы открыть полное досье.</div></div></div></section>
 </div>
-<section class="pd-management">
-  <section class="pd-fold" id="pd-create-fold"><details>
-   <summary><span>Создать профиль<small>Добавить человека вручную в текущее расследование</small></span></summary>
-   <div class="pd-fold-body">
-    <form id="pd-form" class="pd-form">
-     <div class="pd-field full"><label for="pd-name">ФИО / имя *</label><input id="pd-name" maxlength="180" required placeholder="Фамилия Имя Отчество"></div>
-     <div class="pd-field"><label for="pd-birth">Дата рождения</label><input id="pd-birth" maxlength="20" placeholder="ГГГГ-ММ-ДД"></div><div class="pd-field"><label for="pd-city">Город</label><input id="pd-city" maxlength="120" placeholder="Город"></div>
-     <div class="pd-field"><label for="pd-country">Страна</label><input id="pd-country" maxlength="120" placeholder="Страна"></div><div class="pd-field"><label for="pd-phone">Телефон</label><input id="pd-phone" maxlength="80" placeholder="+992…"></div>
-     <div class="pd-field"><label for="pd-email">Email</label><input id="pd-email" maxlength="180" placeholder="name@example.com"></div><div class="pd-field"><label for="pd-username">Username</label><input id="pd-username" maxlength="120" placeholder="@username"></div>
-     <div class="pd-field full"><label for="pd-notes">Заметки</label><textarea id="pd-notes" maxlength="5000" placeholder="Контекст и проверенные сведения…"></textarea></div>
-     <div class="pd-field full"><label for="pd-source">URL источника</label><input id="pd-source" maxlength="1500" type="url" placeholder="https://…"></div>
-     <div class="pd-field full"><label for="pd-source-note">Что подтверждает источник</label><textarea id="pd-source-note" maxlength="3000" placeholder="Какие именно сведения содержит источник"></textarea></div>
-     <div class="pd-field"><label for="pd-confidence">Достоверность</label><select id="pd-confidence"><option value="unverified">Не проверено</option><option value="probable">Вероятно</option><option value="confirmed">Подтверждено</option></select></div>
-     <div class="pd-field" style="align-self:end"><button class="pd-btn primary" type="submit">Сохранить профиль</button></div>
-    </form><div class="pd-status" id="pd-form-status" role="status"></div>
-   </div>
-  </details></section>
-  <section class="pd-fold"><details>
-   <summary><span>Перенос старой базы<small>Импорт записей из БАЗА ЛЮДЕЙ/data/people.db</small></span></summary>
-   <div class="pd-fold-body"><p class="pd-muted">Однократный перенос в центральную базу. Исходная база и файлы не удаляются.</p><div class="pd-migration-action"><button class="pd-btn primary" id="pd-migrate" type="button">Перенести старую базу сюда</button><span class="pd-muted" id="pd-migration-help">Проверка состояния…</span></div></div>
-  </details></section>
- </section>
 <p class="pd-note">Важно: сохраняйте только сведения, обработка которых имеет законное основание. Для каждого факта фиксируйте источник и уровень достоверности. Запись в базе сама по себе не подтверждает личность или принадлежность контакта. Экспорт и резервные копии могут содержать персональные данные — защищайте их от постороннего доступа.</p>
 </main>
 <script>
