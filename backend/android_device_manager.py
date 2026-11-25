@@ -525,7 +525,7 @@ def _import_vcf(serial, raw):
                 if len(str(row["full_name"] or "").strip()) < 2:
                     changes["full_name"] = name
                 existing_notes = _clean_note_text(row["notes"])
-                merged_notes = _clean_note_text("\\n".join(part for part in (existing_notes, metadata_note) if part))
+                merged_notes = _clean_note_text("\n".join(part for part in (existing_notes, metadata_note) if part))
                 if merged_notes != str(row["notes"] or "").strip():
                     changes["notes"] = merged_notes
                 if not row["operator"] and numbering.get("operator"):
