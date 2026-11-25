@@ -854,6 +854,63 @@ def get_graph_timeline(investigation_id=None, limit=200):
     }
 
 
+
+def get_graph_replay(investigation_id=None, snapshot_id=None):
+    """List saved graph states or return one exact state for read-only replay."""
+    with get_db() as conn:
+        _ensure_table(conn)
+        target = investigation_id or _active_investigation_id(conn)
+        if not target:
+            return {"available": False, "reason": "Нет активного расследования.", "snapshots": []}
+        exists = conn.execute("SELECT 1 FROM investigations WHERE id = ?", (target,)).fetchone()
+        if not exists:
+            raise ValueError("Расследование не найдено.")
+        if snapshot_id is not None:
+            try:
+                requested_id = int(snapshot_id)
+            except (TypeError, ValueError):
+                raise ValueError("Некорректный идентификатор снимка.")
+            row = conn.execute(
+                """SELECT id, captured_at, graph_json FROM graph_snapshots
+                   WHERE investigation_id = ? AND id = ?""",
+                (target, requested_id),
+            ).fetchone()
+            if not row:
+                raise ValueError("Снимок не найден в выбранном расследовании.")
+            try:
+                graph = json.loads(row["graph_json"] or "{}")
+            except (TypeError, ValueError):
+                raise ValueError("Сохранённый снимок повреждён.")
+            if not isinstance(graph, dict) or not isinstance(graph.get("nodes"), list) or not isinstance(graph.get("edges"), list):
+                raise ValueError("Формат сохранённого снимка некорректен.")
+            return {
+                "available": True, "investigation_id": target,
+                "snapshot": {"id": row["id"], "captured_at": row["captured_at"], "graph": graph},
+            }
+        rows = conn.execute(
+            """SELECT id, captured_at, graph_json FROM graph_snapshots
+               WHERE investigation_id = ? ORDER BY id ASC LIMIT 100""",
+            (target,),
+        ).fetchall()
+        snapshots = []
+        for row in rows:
+            try:
+                graph = json.loads(row["graph_json"] or "{}")
+            except (TypeError, ValueError):
+                graph = {}
+            graph = graph if isinstance(graph, dict) else {}
+            snapshots.append({
+                "id": row["id"], "captured_at": row["captured_at"],
+                "node_count": len(graph.get("nodes", [])) if isinstance(graph.get("nodes"), list) else 0,
+                "edge_count": len(graph.get("edges", [])) if isinstance(graph.get("edges"), list) else 0,
+            })
+        return {
+            "available": bool(snapshots), "investigation_id": target,
+            "count": len(snapshots), "snapshots": snapshots,
+            "notice": "Просмотр снимка не изменяет текущее состояние расследования.",
+        }
+
+
 def list_investigation_notes(investigation_id=None):
     """Return notes for the selected or active investigation."""
     with get_db() as conn:
