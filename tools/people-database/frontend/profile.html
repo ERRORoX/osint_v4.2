@@ -741,7 +741,7 @@ const auditSection=section("История изменений",p.audit_log||[],e
  const stamp=String(entry.created_at||"").replace("T"," ").replace("Z","");
  const date=el("div","pd-record-date",stamp||"Дата неизвестна");
  card.append(heading,date);
- const labels={full_name:"ФИО",name:"ФИО",birth_date:"Дата рождения",age:"Возраст",phone:"Телефон",email:"Электронная почта",operator:"Оператор",country:"Страна",region:"Регион",city:"Город",address:"Адрес",bank:"Банк",legacy_max:"Дополнительный идентификатор",notes:"Заметки",is_favorite:"Избранное",avatar:"Фото профиля",gender:"Пол",website:"Сайт",telegram:"Telegram",whatsapp:"WhatsApp",source:"Источник",confidence:"Уровень достоверности",created_at:"Дата создания",updated_at:null};
+ const labels={full_name:"ФИО",name:"ФИО",birth_date:"Дата рождения",age:"Возраст",phone:"Телефон",email:"Электронная почта",operator:"Оператор",country:"Страна",region:"Регион",city:"Город",address:"Адрес",bank:"Банк",legacy_max:"Дополнительный идентификатор",max:"Дополнительный идентификатор",notes:"Заметки",is_favorite:"Избранное",avatar:"Фото профиля",gender:"Пол",website:"Сайт",telegram:"Telegram",whatsapp:"WhatsApp",source:"Источник",confidence:"Уровень достоверности",created_at:"Дата создания",updated_at:null};
  let before={},after={};try{before=JSON.parse(entry.old_value||"{}")}catch(_){}try{after=JSON.parse(entry.new_value||"{}")}catch(_){}
  const keys=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(key=>key!=="updated_at"&&labels[key]!==null);
  keys.forEach(key=>{
