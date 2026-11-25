@@ -14,7 +14,7 @@
 import io
 import mimetypes
 
-import PyPDF2
+import fitz
 
 import docx
 
@@ -104,11 +104,15 @@ class sfp_filemeta(SpiderFootPlugin):
                 # Based on the file extension, handle it
                 if fileExt.lower() == "pdf":
                     try:
-                        raw = io.BytesIO(ret['content'])
-                        # data = metapdf.MetaPdfReader().read_metadata(raw)
-                        pdf = PyPDF2.PdfFileReader(raw, strict=False)
-                        data = pdf.getDocumentInfo()
+                        pdf = fitz.open(stream=ret['content'], filetype="pdf")
+                        pdf_meta = pdf.metadata or {}
+                        data = {
+                            "/Producer": pdf_meta.get("producer"),
+                            "/Creator": pdf_meta.get("creator"),
+                        }
+                        data = {key: value for key, value in data.items() if value}
                         meta = str(data)
+                        pdf.close()
                         self.debug("Obtained meta data from " + eventData)
                     except Exception as e:
                         self.error(f"Unable to parse meta data from: {eventData} ({e})")
@@ -176,7 +180,7 @@ class sfp_filemeta(SpiderFootPlugin):
                         return
 
                     for v in val:
-                        if v and not isinstance(v, PyPDF2.generic.NullObject):
+                        if v:
                             self.debug("VAL: " + str(val))
                             # Strip non-ASCII
                             v = ''.join([i if ord(i) < 128 else ' ' for i in v])
