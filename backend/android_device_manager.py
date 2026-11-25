@@ -704,11 +704,21 @@ def _import_vcf(serial, raw, source_device=None):
                              AND replace(replace(replace(replace(replace(p.phone,' ',''),'-',''),'(',''),')',''),'+','')
                                  LIKE ?
                            )
+                           OR (
+                             ?<>'' AND EXISTS (
+                               SELECT 1 FROM extra_phones ep
+                               WHERE ep.person_id=p.id
+                                 AND replace(replace(replace(replace(replace(ep.phone,' ',''),'-',''),'(',''),')',''),'+','')
+                                     LIKE ?
+                             )
+                           )
                            OR (?<>'' AND lower(p.email)=?)
                          )
                        ORDER BY p.id LIMIT 1""",
                     (active_id, normalized, normalized, normalized_email, normalized_email,
-                     normalized_digits, "%" + normalized_digits[-10:], normalized_email, normalized_email),
+                     normalized_digits, "%" + normalized_digits[-9:],
+                     normalized_digits, "%" + normalized_digits[-9:],
+                     normalized_email, normalized_email),
                 ).fetchone()
 
                 # Name-only contacts are valid records. Match them only when the
