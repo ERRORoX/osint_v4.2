@@ -471,5 +471,52 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 self.assertEqual(loaded["edges"], [])
 
 
+    def test_cross_investigation_entities_are_read_only_and_type_aware(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                first = graph_store.list_investigations()["active_id"]
+                graph_store.rename_investigation(first, "Первое дело")
+                graph_store.merge_graph_data({
+                    "nodes": [
+                        {"id": "domain:first", "type": "domain", "label": "Example.org"},
+                        {"id": "ip:first", "type": "ip", "label": "203.0.113.10"},
+                        {"id": "domain:duplicate", "type": "domain", "label": "example.org"},
+                    ],
+                    "edges": [],
+                }, first)
+                second = graph_store.create_investigation("Второе дело")["id"]
+                graph_store.merge_graph_data({
+                    "nodes": [
+                        {"id": "domain:second", "type": "domain", "label": "example.org."},
+                        {"id": "ip:second", "type": "ip", "label": "203.0.113.10"},
+                    ],
+                    "edges": [],
+                }, second)
+                third = graph_store.create_investigation("Третье дело")["id"]
+                graph_store.merge_graph_data({
+                    "nodes": [
+                        {"id": "email:third", "type": "email", "label": "example.org"},
+                    ],
+                    "edges": [],
+                }, third)
+
+                before_first = graph_store.get_graph_data(first)
+                before_second = graph_store.get_graph_data(second)
+                result = graph_store.get_cross_investigation_entities()
+                after_first = graph_store.get_graph_data(first)
+                after_second = graph_store.get_graph_data(second)
+
+                self.assertEqual(result["investigations_compared"], 3)
+                self.assertEqual(result["count"], 2)
+                shared = {(item["type"], item["label"]): item for item in result["items"]}
+                self.assertIn(("domain", "Example.org"), shared)
+                self.assertIn(("ip", "203.0.113.10"), shared)
+                self.assertEqual(len(shared[("domain", "Example.org")]["investigations"]), 2)
+                self.assertEqual(len(shared[("ip", "203.0.113.10")]["investigations"]), 2)
+                self.assertEqual(before_first["nodes"], after_first["nodes"])
+                self.assertEqual(before_second["nodes"], after_second["nodes"])
+
+
 if __name__ == "__main__":
     unittest.main()
