@@ -2037,6 +2037,63 @@ def api_people_alias_add(person_id):
     return jsonify({"success": True}), 201
 
 
+@app.route("/api/people/aliases/<int:alias_id>", methods=["PATCH", "DELETE"])
+def api_people_alias_item(alias_id):
+    """Изменяет или удаляет псевдоним только в активном расследовании."""
+    active_id = list_investigations().get("active_id")
+    with get_db() as conn:
+        row = conn.execute(
+            """SELECT a.id, a.person_id, a.alias
+               FROM person_aliases a
+               JOIN people p ON p.id=a.person_id
+               WHERE a.id=? AND p.investigation_id=?""",
+            (alias_id, active_id),
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "Псевдоним не найден в текущем расследовании."}), 404
+        old_alias = str(row["alias"] or "").strip()
+        if request.method == "DELETE":
+            conn.execute("DELETE FROM person_aliases WHERE id=?", (alias_id,))
+            still_used = conn.execute(
+                """SELECT 1 FROM person_aliases
+                   WHERE person_id=? AND lower(alias)=lower(?) LIMIT 1""",
+                (row["person_id"], old_alias),
+            ).fetchone()
+            if not still_used:
+                conn.execute(
+                    """DELETE FROM person_identifiers
+                       WHERE person_id=? AND lower(kind)='username' AND lower(value)=lower(?)""",
+                    (row["person_id"], old_alias),
+                )
+            return jsonify({"success": True})
+        payload = request.get_json(silent=True) or {}
+        if "alias" not in payload:
+            return jsonify({"error": "Укажите новый псевдоним."}), 400
+        new_alias = str(payload.get("alias") or "").strip()[:180]
+        if not new_alias:
+            return jsonify({"error": "Псевдоним не может быть пустым."}), 400
+        conn.execute("UPDATE person_aliases SET alias=? WHERE id=?", (new_alias, alias_id))
+        if old_alias.casefold() != new_alias.casefold():
+            still_used = conn.execute(
+                """SELECT 1 FROM person_aliases
+                   WHERE person_id=? AND lower(alias)=lower(?) LIMIT 1""",
+                (row["person_id"], old_alias),
+            ).fetchone()
+            if not still_used:
+                conn.execute(
+                    """DELETE FROM person_identifiers
+                       WHERE person_id=? AND lower(kind)='username' AND lower(value)=lower(?)""",
+                    (row["person_id"], old_alias),
+                )
+            conn.execute(
+                """INSERT OR IGNORE INTO person_identifiers
+                   (person_id, kind, value, normalized_value, confidence)
+                   VALUES (?, 'username', ?, ?, 'unverified')""",
+                (row["person_id"], new_alias, new_alias.casefold()),
+            )
+    return jsonify({"success": True})
+
+
 @app.route("/api/people/<int:person_id>/social", methods=["POST"])
 def api_people_social_add(person_id):
     active_id = list_investigations().get("active_id")
@@ -3470,6 +3527,44 @@ def _okru_profile_from_url(profile_url):
     clean["uid"] = str(clean.get("uid") or uid)
     clean["url_profile"] = str(clean.get("url_profile") or normalized_url)
     return clean
+
+
+@app.route("/api/people/social/<int:social_id>", methods=["PATCH", "DELETE"])
+def api_people_social_item(social_id):
+    """Обновляет или удаляет ручной социальный профиль в активном расследовании."""
+    active_id = list_investigations().get("active_id")
+    with get_db() as conn:
+        row = conn.execute(
+            """SELECT s.id, s.platform, s.title, s.url, s.extra, s.raw
+               FROM person_social_profiles s
+               JOIN people p ON p.id=s.person_id
+               WHERE s.id=? AND p.investigation_id=?""",
+            (social_id, active_id),
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "Социальный профиль не найден в текущем расследовании."}), 404
+        if request.method == "DELETE":
+            conn.execute("DELETE FROM person_social_profiles WHERE id=?", (social_id,))
+            return jsonify({"success": True})
+        payload = request.get_json(silent=True) or {}
+        allowed = {"platform": 40, "title": 180, "url": 1500, "extra": 500, "raw": 2000}
+        fields, values = [], []
+        current = dict(row)
+        for key, limit in allowed.items():
+            if key in payload:
+                value = str(payload.get(key) or "").strip()[:limit]
+                fields.append(f"{key}=?")
+                values.append(value)
+                current[key] = value
+        if not current.get("platform") or not (current.get("url") or current.get("title")):
+            return jsonify({"error": "Укажите платформу и ссылку или имя профиля."}), 400
+        if fields:
+            values.append(social_id)
+            conn.execute(
+                "UPDATE person_social_profiles SET " + ", ".join(fields) + " WHERE id=?",
+                values,
+            )
+    return jsonify({"success": True})
 
 
 @app.route("/api/people/social/<int:social_id>", methods=["DELETE"])
