@@ -10,6 +10,11 @@ def normalize_phone(phone: str) -> str:
     if not digits:
         return ""
 
+    # Девятизначные мобильные номера Таджикистана храним в E.164 без плюса.
+    tajik_prefixes = ("90", "91", "92", "93", "98", "50", "55", "70", "77", "88", "00", "11", "20", "40", "41")
+    if len(digits) == 9 and digits.startswith(tajik_prefixes):
+        return "992" + digits
+
     # РФ / СНГ стандарты
     if len(digits) == 11 and digits.startswith("8"):
         return "7" + digits[1:]
