@@ -598,12 +598,13 @@ function render(p){
  const infoHead=el("div","pd-panel-head");infoHead.append(el("h2","","Основная информация"));
  const editToolbar=el("div","pd-edit-toolbar");
  const editProfile=el("button","pd-action-btn","Режим редактирования");
+ const editFullName=el("button","pd-action-btn","Изменить ФИО и профиль");editFullName.type="button";editFullName.addEventListener("click",()=>editPerson(p));
  const saveProfile=el("button","pd-action-btn primary pd-edit-only","Сохранить изменения");
  const cancelProfile=el("button","pd-action-btn pd-edit-only","Отмена");
  [editProfile,saveProfile,cancelProfile].forEach(b=>b.type="button");
  editProfile.addEventListener("click",()=>{root.classList.add("pd-editing");editProfile.hidden=true;});
  cancelProfile.addEventListener("click",()=>reloadProfile());
- editToolbar.append(editProfile,saveProfile,cancelProfile);infoHead.append(editToolbar);info.append(infoHead);
+ editToolbar.append(editProfile,editFullName,saveProfile,cancelProfile);infoHead.append(editToolbar);info.append(infoHead);
  const grid=el("div","pd-info-table");
  const rawRecords=(p.records||[]).map(x=>String(x.text||x.raw_text||"")).join("\n");
  const extractedOperator=rawRecords.match(/оператор\\s*[:：]\\s*([^\\n,;]+)/i);
@@ -637,9 +638,16 @@ const infoColumns=[
   [["Регион","region",p.region],["Страна","country",p.country||(extractedCountry&&extractedCountry[1].trim())],["Город","city",p.city],["Адрес","address",p.address],["Банк","bank",p.bank],["Дополнительная информация","notes",cleanProfileNotes(p.notes||p.legacy_max)]]
  ];
  const infoEditors={};
- const phoneValues=[p.phone,...(p.identifiers||[]).filter(x=>String(x.kind||"").toLowerCase()==="phone").map(x=>x.value),...(p.extra_phones||[]).map(x=>x.phone)]
-  .map(x=>String(x||"").trim()).filter(Boolean);
- const uniquePhones=[...new Map(phoneValues.map(x=>[x.replace(/[^0-9]/g,"")||x.toLowerCase(),x])).values()];
+ const canonicalPhone=value=>{
+  const normalized=normalizePhoneInput(String(value||"").trim());
+  const digits=normalized.replace(/\\D/g,"");
+  const isTajik=detectPhoneCountry(normalized,p.country)==="TJ";
+  const canonical=(digits.length===9&&isTajik)?"992"+digits:digits;
+  return canonical.length>=7&&canonical.length<=15?canonical:"";
+ };
+ const phoneValues=[p.phone,...(p.identifiers||[]).filter(x=>/^(phone|mobile|телефон)$/i.test(String(x.kind||"").trim())).map(x=>x.normalized_value||x.value),...(p.extra_phones||[]).map(x=>x.phone)]
+  .map(x=>normalizePhoneInput(String(x||"").trim())).filter(Boolean);
+ const uniquePhones=[...new Map(phoneValues.map(x=>[canonicalPhone(x)||x.replace(/\\D/g,"")||x.toLowerCase(),x])).values()];
  let infoCount=0;
  infoColumns.forEach(entries=>{const col=el("div","pd-info-column");entries.forEach(([k,key,v])=>{
   infoCount++;
@@ -772,15 +780,7 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
  };
  renderMedia();media.append(mg);const galleryState={setLoading:()=>{},setProgress:()=>{},refreshItems:()=>{}};const hiddenUpload=el("input","");hiddenUpload.type="file";hiddenUpload.id="pd-profile-upload";hiddenUpload.accept="image/*";hiddenUpload.multiple=true;hiddenUpload.hidden=true;hiddenUpload.addEventListener("change",async()=>{const chosen=[...hiddenUpload.files];if(!chosen.length)return;let uploaded=0,duplicates=0,failed=[];galleryState.setLoading(true,chosen.length);let processed=0;galleryState.setProgress(0,chosen.length);try{for(const file of chosen){const form=new FormData();form.append("file",file);form.append("caption",file.name);try{const response=await fetch("/api/people/"+encodeURIComponent(p.id)+"/media",{method:"POST",body:form});const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка загрузки");if(result.duplicate)duplicates++;else uploaded++;processed++;galleryState.setProgress(processed,chosen.length,file.name);}catch(e){failed.push(file.name+": "+e.message);break;}}if(uploaded||duplicates){const fresh=await api("/api/people/"+encodeURIComponent(p.id));const raw=(fresh.media||[]).slice().sort((a,b)=>Number(b.id||0)-Number(a.id||0)),seen=new Set(),freshFiles=raw.filter(x=>{const key=String(x.sha256||x.attachment_id||x.id||"");if(!key)return true;if(seen.has(key))return false;seen.add(key);return true}),freshPhotos=freshFiles.filter(x=>image(x)&&url(x));files.splice(0,files.length,...freshFiles);photos.splice(0,photos.length,...freshPhotos);renderMedia();mh.querySelector(".pd-count-badge").textContent=String(files.length);mediaGalleryBtn.textContent="Открыть галерею ("+photos.length+")";galleryState.refreshItems(photos.slice());}if(failed.length)showProfileToast("Ошибка загрузки: "+failed[0]);else if(uploaded)showProfileToast("Добавлено фотографий: "+uploaded);else if(duplicates)showProfileToast("Все выбранные фото уже есть в профиле");}catch(e){showProfileToast("Не удалось обновить фотографии: "+e.message)}finally{hiddenUpload.value="";galleryState.setLoading(false,0)}});media.append(hiddenUpload);
  const mediaGalleryBtn=el("button","pd-action-btn pd-media-gallery-button","Открыть галерею ("+photos.length+")");mediaGalleryBtn.type="button";mediaGalleryBtn.addEventListener("click",()=>openGallery(photos,()=>hiddenUpload.click(),p.avatar,state=>{galleryState.setLoading=state.setLoading;galleryState.setProgress=state.setProgress;galleryState.refreshItems=state.refreshItems}));media.append(mediaGalleryBtn);right.append(media);
- // AUTO_PHONE_LINK строятся только из текущих телефонных полей профиля.
- const canonicalPhone=value=>{
-  const raw=String(value||"").trim();
-  if(!raw)return "";
-  const normalized=normalizePhoneInput(raw),digits=normalized.replace(/\D/g,"");
-  const isTajik=detectPhoneCountry(normalized,p.country)==="TJ";
-  const canonical=(digits.length===9&&isTajik)?"992"+digits:digits;
-  return canonical.length>=7&&canonical.length<=15?canonical:"";
- };
+ // AUTO_PHONE_LINK строятся той же функцией canonicalPhone, что используется для дедупликации.
  const socialPhoneValues=[p.phone,...(p.identifiers||[]).filter(x=>/^(phone|mobile|телефон)$/i.test(String(x.kind||"").trim())).map(x=>x.normalized_value||x.value),...(p.extra_phones||[]).map(x=>x.phone)];
  const phones=[...new Set(socialPhoneValues.map(canonicalPhone).filter(Boolean))];
  const virtualPhoneSocial=phones.flatMap(digits=>[
@@ -877,7 +877,7 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
    if(href){const open=el("a","pd-social-icon-btn pd-social-open","↗");open.href=href;open.target="_blank";open.rel="noopener noreferrer";open.title=x.autoPhone?(telegram?"Открыть Telegram по номеру":"Открыть WhatsApp по номеру"):"Открыть профиль";row.append(open)}
    if(x.autoPhone){const autoBadge=el("span","pd-social-auto-badge","Авто");autoBadge.title="Изменяется в Основной информации";row.append(autoBadge);}
    if(x.id&&!x.autoPhone){const actions=el("div","pd-social-account-actions"),edit=el("button","pd-record-icon","✎"),del=el("button","pd-record-icon danger","⌫");edit.type=del.type="button";edit.title="Редактировать";del.title="Удалить";
-    edit.addEventListener("click",()=>{const editor=el("textarea","pd-inline-editor"),save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена");editor.value=raw;editor.rows=2;save.type=cancel.type="button";row.replaceWith(editor);const controls=el("div","pd-social-edit-controls");controls.append(save,cancel);list.insertBefore(controls,editor.nextSibling);save.addEventListener("click",async()=>{if(!editor.value.trim())return alert("Введите данные профиля.");save.disabled=true;try{await api("/api/people/records/"+x.id,{method:"PATCH",body:JSON.stringify({text:editor.value.trim(),raw_text:editor.value.trim()})});await reloadProfile()}catch(e){save.disabled=false;alert(e.message)}});cancel.addEventListener("click",()=>{editor.replaceWith(row);controls.remove()})});
+    edit.addEventListener("click",()=>{const editor=el("textarea","pd-inline-editor"),save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена");editor.value=raw;editor.rows=2;save.type=cancel.type="button";row.replaceWith(editor);const controls=el("div","pd-social-edit-controls");controls.append(save,cancel);list.insertBefore(controls,editor.nextSibling);save.addEventListener("click",async()=>{if(!editor.value.trim())return alert("Введите данные профиля.");save.disabled=true;try{const value=editor.value.trim();if(x.record){await api("/api/people/records/"+x.id,{method:"PATCH",body:JSON.stringify({text:value,raw_text:value})})}else{await api("/api/people/social/"+x.id,{method:"PATCH",body:JSON.stringify({title:value,raw:value})})}await reloadProfile()}catch(e){save.disabled=false;alert(e.message)}});cancel.addEventListener("click",()=>{editor.replaceWith(row);controls.remove()})});
     del.addEventListener("click",async()=>{if(!await confirmDelete("Удалить аккаунт?","Профиль будет удалён из карточки человека."))return;try{const endpoint=x.record?("/api/people/records/"+x.id):("/api/people/social/"+x.id);await api(endpoint,{method:"DELETE"});await reloadProfile()}catch(e){alert("Не удалось удалить профиль: "+e.message)}});actions.append(edit,del);row.append(actions)}
    if(index>=2)row.hidden=true;
    list.append(row);accountRows.push(row);
@@ -962,9 +962,9 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
  }
  right.append(historySection);
 
- const aliasEntries=[...nameRecords.flatMap(x=>String(x.text||x.raw_text||"").split(/[\n,;•]+/).map(alias=>({...x,_aliasEntry:true,alias:alias.replace(/^\s*(?:возможные имена|псевдонимы|варианты имен)\s*[:：-]?\s*/i,"").trim()}))),...ocidRecords.map(x=>({...x,_aliasEntry:true,alias:(String(x.text||x.raw_text||"").match(/\d{5,}/)||[])[0]||String(x.text||x.raw_text||"").replace(/\bOCID\b\s*[:：#-]?/i,"").trim()})),...(p.aliases||[]).map(x=>({...x,_aliasEntry:true,alias:x.alias||x.value||x.name||""}))];
+ const aliasEntries=[...nameRecords.flatMap(x=>String(x.text||x.raw_text||"").split(/[\n,;•]+/).map(alias=>({...x,_aliasEntry:true,alias:alias.replace(/^\s*(?:возможные имена|псевдонимы|варианты имен)\s*[:：-]?\s*/i,"").trim()}))),...ocidRecords.map(x=>({...x,_aliasEntry:true,alias:(String(x.text||x.raw_text||"").match(/\d{5,}/)||[])[0]||String(x.text||x.raw_text||"").replace(/\bOCID\b\s*[:：#-]?/i,"").trim()})),...(p.aliases||[]).map(x=>({...x,_aliasEntry:true,_storedAlias:true,alias:x.alias||x.value||x.name||""}))];
 const aliasSeen=new Set();const uniqueAliases=aliasEntries.filter(x=>{const value=String(x.alias||"").trim(),key=value.toLocaleLowerCase("ru");if(!value||aliasSeen.has(key))return false;aliasSeen.add(key);return true});
-const aliasesSection=section("Псевдонимы и возможные имена",uniqueAliases,x=>{const d=el("div","pd-alias-pill");d.textContent=x.alias||"—";return d});const aliasesHead=aliasesSection.querySelector("h2"),addAlias=el("button","pd-action-btn","＋ Добавить");addAlias.type="button";aliasesHead.append(addAlias);addAlias.addEventListener("click",()=>{if(aliasesSection.querySelector(".pd-alias-compose"))return;const form=el("div","pd-record-compose pd-alias-compose"),input=el("input","pd-inline-editor");input.type="text";input.placeholder="Введите псевдоним или возможное имя";const save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена");save.type=cancel.type="button";form.append(input,save,cancel);aliasesSection.append(form);save.addEventListener("click",async()=>{const value=input.value.trim();if(!value)return alert("Введите псевдоним или имя.");save.disabled=true;try{await api("/api/people/"+encodeURIComponent(p.id)+"/records",{method:"POST",body:JSON.stringify({text:"Псевдонимы: "+value,raw_text:"Псевдонимы: "+value,category:"names"})});await reloadProfile()}catch(e){save.disabled=false;alert(e.message)}});cancel.addEventListener("click",()=>form.remove());input.focus()});const relationAliasGrid=el("div","pd-relationship-alias-grid");relationAliasGrid.append(relationsSection,aliasesSection);
+const aliasesSection=section("Псевдонимы и возможные имена",uniqueAliases,x=>{const wrap=el("div","pd-alias-row"),d=el("div","pd-alias-pill");d.textContent=x.alias||"—";wrap.append(d);if(x._storedAlias){const actions=el("div","pd-record-actions"),edit=el("button","pd-record-icon","✎"),del=el("button","pd-record-icon danger","⌫");edit.type=del.type="button";edit.title="Изменить псевдоним";del.title="Удалить псевдоним";edit.addEventListener("click",async()=>{const value=window.prompt("Изменить псевдоним",x.alias||"");if(value===null)return;if(!value.trim())return alert("Псевдоним не может быть пустым.");try{await api("/api/people/aliases/"+x.id,{method:"PATCH",body:JSON.stringify({alias:value.trim()})});await reloadProfile()}catch(e){alert("Не удалось изменить псевдоним: "+e.message)}});del.addEventListener("click",async()=>{if(!await confirmDelete("Удалить псевдоним?","Псевдоним будет удалён из этого профиля."))return;try{await api("/api/people/aliases/"+x.id,{method:"DELETE"});await reloadProfile()}catch(e){alert("Не удалось удалить псевдоним: "+e.message)}});actions.append(edit,del);wrap.append(actions)}return wrap});const aliasesHead=aliasesSection.querySelector("h2"),addAlias=el("button","pd-action-btn","＋ Добавить");addAlias.type="button";aliasesHead.append(addAlias);addAlias.addEventListener("click",()=>{if(aliasesSection.querySelector(".pd-alias-compose"))return;const form=el("div","pd-record-compose pd-alias-compose"),input=el("input","pd-inline-editor");input.type="text";input.placeholder="Введите псевдоним или возможное имя";const save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена");save.type=cancel.type="button";form.append(input,save,cancel);aliasesSection.append(form);save.addEventListener("click",async()=>{const value=input.value.trim();if(!value)return alert("Введите псевдоним или имя.");save.disabled=true;try{await api("/api/people/"+encodeURIComponent(p.id)+"/aliases",{method:"POST",body:JSON.stringify({alias:value,source:"manual"})});await reloadProfile()}catch(e){save.disabled=false;alert(e.message)}});cancel.addEventListener("click",()=>form.remove());input.focus()});const relationAliasGrid=el("div","pd-relationship-alias-grid");relationAliasGrid.append(relationsSection,aliasesSection);
  left.insertBefore(relationAliasGrid,recordsSection.nextSibling);
  left.insertBefore(auditSection,relationAliasGrid.nextSibling);
 
