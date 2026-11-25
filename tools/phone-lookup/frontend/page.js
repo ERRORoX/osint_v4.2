@@ -113,7 +113,7 @@
       renderHistory();setStatus("Шаг 1/2 завершён · технические сведения получены · запуск SpiderFoot…","loading");
       try{await persistGraph(lastReport.metadata);}catch(error){setStatus("Технический анализ завершён; не удалось обновить граф: "+error.message,"error");}
       await startSpiderFoot(lastReport.metadata);
-      if(current===requestId)setStatus("Технический анализ завершён · SpiderFoot запущен или ожидает подтверждения","success");
+      if(current===requestId)setStatus("Технический анализ завершён · подробный статус SpiderFoot показан ниже","success");
     }catch(error){if(current!==requestId)return;setStatus(error.message||"Ошибка проверки.","error");empty.style.display="block";empty.textContent=error.message||"Проверка не выполнена.";}
     finally{if(current===requestId)submit.disabled=!!sfScanId&&!sfStop.disabled;}
   });
