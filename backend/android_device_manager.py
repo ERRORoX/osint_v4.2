@@ -868,6 +868,125 @@ def _import_vcf(serial, raw, source_device=None):
     }
 
 
+
+def _adb_export_contacts_vcf(serial):
+    """Read Android Contacts Provider through the authorized ADB shell; install nothing."""
+    adb = _adb()
+    projection = (
+        "_id:contact_id:mimetype:data1:data2:data3:data4:data5:data6:"
+        "data7:data8:data9:data10:data11:data12:data13:data14"
+    )
+    try:
+        result = subprocess.run(
+            [adb, "-s", serial, "shell", "content", "query",
+             "--uri", "content://com.android.contacts/data",
+             "--projection", projection],
+            capture_output=True, text=True, timeout=90, check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Android не ответил на запрос контактов через ADB за 90 секунд.") from exc
+
+    output = (result.stdout or "").strip()
+    error = (result.stderr or "").strip()
+    if result.returncode != 0 or re.search(
+        r"SecurityException|Permission Denial|Permission denial|not allowed",
+        output + "\n" + error, re.I,
+    ):
+        detail = (error or output or f"Код завершения {result.returncode}")[:900]
+        raise RuntimeError(
+            "Android запретил ADB-доступ к системной адресной книге. "
+            "Это ограничение Android: ADB не может выдать себе READ_CONTACTS. "
+            "Без установки приложения или root-доступа используй штатный экспорт "
+            "контактов в .vcf на телефоне и загрузи файл в OSINT Panel. "
+            "Ответ Android: " + detail
+        )
+
+    # Parse one Cursor row per line; preserve commas inside field values.
+    grouped = {}
+    row_pattern = re.compile(r"(?m)^Row:\s*\d+\s+(.*)$")
+    field_pattern = re.compile(r",\s*([A-Za-z_][A-Za-z0-9_]*)=")
+    for match in row_pattern.finditer(output):
+        row_text = match.group(1)
+        fields = {}
+        starts = list(field_pattern.finditer(row_text))
+        first = re.match(r"([A-Za-z_][A-Za-z0-9_]*)=", row_text)
+        if first:
+            starts.insert(0, first)
+        for index, field_match in enumerate(starts):
+            key = field_match.group(1)
+            value_start = field_match.end()
+            value_end = starts[index + 1].start() - 1 if index + 1 < len(starts) else len(row_text)
+            fields[key] = row_text[value_start:value_end].strip()
+        contact_id = fields.get("contact_id", "")
+        mimetype = fields.get("mimetype", "")
+        if not contact_id or not mimetype:
+            continue
+        item = grouped.setdefault(contact_id, {
+            "name": "", "phones": [], "emails": [], "organization": "",
+            "title": "", "addresses": [], "birthday": "", "websites": [],
+            "nickname": "", "notes": [],
+        })
+        value = _clean_contact_text(fields.get("data1", ""))
+        if not value:
+            continue
+        if mimetype.endswith("/name"):
+            item["name"] = value
+        elif mimetype.endswith("/phone_v2"):
+            item["phones"].append(value)
+        elif mimetype.endswith("/email_v2"):
+            item["emails"].append(value)
+        elif mimetype.endswith("/organization"):
+            item["organization"] = value
+            item["title"] = _clean_contact_text(fields.get("data4", "")) or item["title"]
+        elif mimetype.endswith("/postal-address_v2"):
+            item["addresses"].append(value)
+        elif mimetype.endswith("/website"):
+            item["websites"].append(value)
+        elif mimetype.endswith("/nickname"):
+            item["nickname"] = value
+        elif mimetype.endswith("/note"):
+            item["notes"].append(value)
+        elif mimetype.endswith("/contact_event") and fields.get("data2") == "3":
+            item["birthday"] = value
+
+    def vcf_escape(value):
+        return (str(value or "").replace("\\", "\\\\").replace("\r", "")
+                .replace("\n", "\\n").replace(",", "\\,").replace(";", "\\;"))
+
+    cards = []
+    for item in grouped.values():
+        lines = ["BEGIN:VCARD", "VERSION:3.0"]
+        if item["name"]:
+            lines.append("FN:" + vcf_escape(item["name"]))
+            lines.append("N:" + vcf_escape(item["name"]) + ";;;;")
+        for phone in _unique_contact_values(item["phones"], phone=True):
+            lines.append("TEL:" + vcf_escape(phone))
+        for email in _unique_contact_values(item["emails"]):
+            lines.append("EMAIL:" + vcf_escape(email))
+        if item["organization"]:
+            lines.append("ORG:" + vcf_escape(item["organization"]))
+        if item["title"]:
+            lines.append("TITLE:" + vcf_escape(item["title"]))
+        for address in _unique_contact_values(item["addresses"]):
+            lines.append("ADR:;;" + vcf_escape(address) + ";;;;")
+        if item["birthday"]:
+            lines.append("BDAY:" + vcf_escape(item["birthday"]))
+        for website in _unique_contact_values(item["websites"]):
+            lines.append("URL:" + vcf_escape(website))
+        if item["nickname"]:
+            lines.append("NICKNAME:" + vcf_escape(item["nickname"]))
+        notes = _clean_note_text("\n".join(item["notes"]))
+        if notes:
+            lines.append("NOTE:" + vcf_escape(notes))
+        lines.append("END:VCARD")
+        cards.append("\r\n".join(lines))
+    if not cards and output and not re.search(r"No result found|0 rows?", output, re.I):
+        raise RuntimeError(
+            "ADB выполнил запрос, но формат ответа Android не распознан. "
+            "Контакты не импортированы; можно использовать штатный экспорт VCF."
+        )
+    return "\r\n".join(cards)
+
 def _sync_one_unlocked(serial):
     adb = _adb()
     apk = _build_apk()
@@ -1055,8 +1174,13 @@ def register_android_device_routes(app):
             if str(device.get("state") or "").strip() != "device":
                 return jsonify({"success": False, "error": "Разблокируйте телефон и подтвердите USB-отладку."}), 409
             with _DEVICE_SYNC_LOCK:
-                result = _sync_one_unlocked(device_id)
-            return jsonify({"success": True, "result": result, "method": "android-companion"})
+                raw = _adb_export_contacts_vcf(device_id)
+                result = _import_vcf(device_id + " (прямой ADB)", raw, source_device=device)
+                with _LOCK:
+                    _LAST_SYNC[device_id] = time.strftime("%Y-%m-%d %H:%M:%S")
+                    _LAST_ERROR.pop(device_id, None)
+                    _IMPORTED[device_id] = result["imported"] + result["updated"]
+            return jsonify({"success": True, "result": result, "method": "adb-content-provider"})
         except Exception as exc:
             logger.exception("Android contact/photo import failed for %s", device_id)
             message = str(exc)
