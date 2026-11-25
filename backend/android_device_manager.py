@@ -328,36 +328,60 @@ def _unique_contact_values(values, phone=False):
 
 
 def _clean_note_text(value):
-    """Remove repeated metadata fields and NULL placeholders, including inline repeats."""
-    source = str(value or "").replace("\r", "")
+    """Normalize and deduplicate repeated Android note fragments and metadata labels."""
+    source = str(value or "").replace("\r", "\n")
+    # Some VCF/ADB paths leave escaped line breaks as literal backslash sequences.
+    source = re.sub(r"\\[nN]", "\n", source)
+    source = re.sub(r"\\[rR]", "\n", source)
+    source = re.sub(r"\n{2,}", "\n", source)
+
+    labels = (
+        "Мессенджер/IM", "Псевдоним", "Заметки телефона", "Организация",
+        "Должность", "Адреса", "День рождения", "Сайты", "Связь",
+        "SIP-адрес", "Идентификатор",
+    )
     label_pattern = re.compile(
-        r"(Мессенджер/IM|Псевдоним|Заметки телефона|Организация|Должность|Адреса|"
-        r"День рождения|Сайты|Связь)\s*[:：]",
+        r"(?<![\\w])(" + "|".join(re.escape(label) for label in labels) + r")\\s*[:：]",
         re.I,
     )
-    expanded = []
+    fragments = []
+    # Split repeated metadata labels even if Android concatenated them on one line.
     for raw_line in source.split("\n"):
         matches = list(label_pattern.finditer(raw_line))
-        if len(matches) > 1:
+        if matches:
             for index, match in enumerate(matches):
                 finish = matches[index + 1].start() if index + 1 < len(matches) else len(raw_line)
-                expanded.append(raw_line[match.start():finish].strip(" ;,"))
+                fragment = raw_line[match.start():finish].strip(" ;,\t")
+                if fragment:
+                    fragments.append(fragment)
         else:
-            expanded.append(raw_line)
+            fragments.append(raw_line)
 
     result, seen = [], set()
-    for raw_line in expanded:
-        line = re.sub(r"\s+", " ", raw_line).strip(" ;,")
-        if not line:
+    for fragment in fragments:
+        line = re.sub(r"\s+", " ", fragment).strip(" ;,\t")
+        if not line or line.casefold() in {"null", "none", "nil", "n/a"}:
             continue
-        if line.casefold() in {"null", "none", "nil", "n/a"}:
+
+        # Remove the generic Android wrapper so the actual field is stored once.
+        line = re.sub(r"^Заметки телефона\\s*[:：]\\s*", "", line, flags=re.I).strip()
+        if not line or re.fullmatch(r"(?:null|none|nil|n/?a)", line, re.I):
             continue
-        if re.match(r"^(?:псевдоним|заметки телефона|заметка|мессенджер/im|организация|должность|адреса|день рождения|сайты|связь)\s*[:：]\s*(?:null|none|nil|n/?a)?$", line, re.I):
+
+        # Deduplicate messenger entries by phone digits, regardless of spacing/format.
+        messenger = re.match(r"^Мессенджер/IM\\s*[:：]\\s*(.+)$", line, re.I)
+        if messenger:
+            messenger_value = messenger.group(1).strip()
+            digits = re.sub(r"\\D", "", messenger_value)
+            key = "messenger:" + (digits if digits else messenger_value.casefold())
+        else:
+            key = line.casefold()
+
+        if key in seen:
             continue
-        key = line.casefold()
-        if key not in seen:
-            seen.add(key)
-            result.append(line)
+        seen.add(key)
+        result.append(line)
+
     return "\n".join(result)
 
 def _parse_vcf(raw):
