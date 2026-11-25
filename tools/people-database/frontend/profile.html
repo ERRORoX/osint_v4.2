@@ -107,7 +107,8 @@ button,input,textarea,select{font:inherit}
 .pd-social-account-actions{display:flex;gap:3px;opacity:.25;transition:opacity .15s}
 .pd-social-account-row:hover .pd-social-account-actions,.pd-social-account-actions:focus-within{opacity:1}
 .pd-social-edit-controls{display:flex;gap:6px;margin:5px 0}
-\n.pd-social-auto-badge{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;border:1px solid #285577;border-radius:20px;background:#0b2940;color:#8fd7ff;font-size:10px;font-weight:700;white-space:nowrap;cursor:help}\n</style><style>
+.pd-social-auto-badge{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;border:1px solid #285577;border-radius:20px;background:#0b2940;color:#8fd7ff;font-size:10px;font-weight:700;white-space:nowrap;cursor:help}
+</style><style>
 
 /* Profile page redesign */
 .pd-profile-page{display:block!important}
@@ -745,11 +746,12 @@ const visibleSources=(p.sources||[]).filter(x=>x&&typeof x==="object");const sou
 if(visibleSources.length)right.append(sourcesSection);
 const auditSection=section("История изменений",p.audit_log||[],entry=>{
  const card=el("div","pd-source pd-history-entry");
- const heading=el("strong","","Изменение профиля");
+ const actionLabels={profile_updated:"Изменение основной информации",record_added:"Добавлена запись",record_updated:"Изменена запись",record_deleted:"Удалена запись",social_added:"Добавлен социальный профиль",social_updated:"Изменён социальный профиль",social_deleted:"Удалён социальный профиль",alias_added:"Добавлен псевдоним",alias_updated:"Изменён псевдоним",alias_deleted:"Удалён псевдоним",relationship_added:"Добавлена связь",relationship_updated:"Изменена связь",relationship_deleted:"Удалена связь",phone_added:"Добавлен номер телефона"};
+ const heading=el("strong","",actionLabels[entry.action]||"Изменение профиля");
  const stamp=String(entry.created_at||"").replace("T"," ").replace("Z","");
  const date=el("div","pd-record-date",stamp||"Дата неизвестна");
  card.append(heading,date);
- const labels={full_name:"ФИО",name:"ФИО",birth_date:"Дата рождения",age:"Возраст",phone:"Телефон",email:"Электронная почта",operator:"Оператор",country:"Страна",region:"Регион",city:"Город",address:"Адрес",bank:"Банк",legacy_max:"Дополнительный идентификатор",max:"Дополнительный идентификатор",notes:"Заметки",is_favorite:"Избранное",avatar:"Фото профиля",gender:"Пол",website:"Сайт",telegram:"Telegram",whatsapp:"WhatsApp",source:"Источник",confidence:"Уровень достоверности",created_at:"Дата создания",updated_at:null};
+ const labels={full_name:"ФИО",name:"ФИО",birth_date:"Дата рождения",age:"Возраст",phone:"Телефон",email:"Электронная почта",operator:"Оператор",country:"Страна",region:"Регион",city:"Город",address:"Адрес",bank:"Банк",legacy_max:"Дополнительный идентификатор",max:"Дополнительный идентификатор",notes:"Заметки",is_favorite:"Избранное",avatar:"Фото профиля",gender:"Пол",website:"Сайт",telegram:"Telegram",whatsapp:"WhatsApp",source:"Источник",confidence:"Уровень достоверности",created_at:"Дата создания",updated_at:null,text:"Текст записи",raw_text:"Исходный текст",record_date:"Дата записи",record_time:"Время записи",category:"Категория",platform:"Платформа",title:"Название профиля",url:"Ссылка",extra:"Данные Telegram",alias:"Псевдоним",relationship_type:"Тип связи"};
  let before={},after={};try{before=JSON.parse(entry.old_value||"{}")}catch(_){}try{after=JSON.parse(entry.new_value||"{}")}catch(_){}
  const keys=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(key=>key!=="updated_at"&&labels[key]!==null);
  keys.forEach(key=>{
@@ -782,10 +784,7 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
  // AUTO_PHONE_LINK строятся той же функцией canonicalPhone, что используется для дедупликации.
  const socialPhoneValues=[p.phone,...(p.identifiers||[]).filter(x=>/^(phone|mobile|телефон)$/i.test(String(x.kind||"").trim())).map(x=>x.normalized_value||x.value),...(p.extra_phones||[]).map(x=>x.phone)];
  const phones=[...new Set(socialPhoneValues.map(canonicalPhone).filter(Boolean))];
- const virtualPhoneSocial=phones.flatMap(digits=>[
-  {platform:"WhatsApp",title:"+"+digits,url:"https://wa.me/"+digits,raw:"AUTO_PHONE_LINK|"+digits,autoPhone:true,virtual:true},
-  {platform:"Telegram",title:"+"+digits,url:"https://t.me/+"+digits,raw:"AUTO_PHONE_LINK|"+digits,autoPhone:true,virtual:true}
- ]);
+ const virtualPhoneSocial=phones.map(digits=>({platform:"WhatsApp",title:"+"+digits,url:"https://wa.me/"+digits,raw:"AUTO_PHONE_LINK|"+digits,autoPhone:true,virtual:true}));
  // Старые сохранённые AUTO_PHONE_LINK не являются ручными профилями и никогда
  // не используются как источник: это устраняет устаревшие номера после удаления.
  const allSocial=[
@@ -798,8 +797,11 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
   const title=String(x.title||"").trim(),raw=String(x.raw||x.text||x.raw_text||"").trim(),url=String(x.url||"").trim();
   const source=[title,raw,url].filter(Boolean).join(" ");
   if(!platform||!source||/^(null|none|nil|n\/a|undefined)$/i.test(source))return "";
-  const numeric=source.match(/(?:\bID\s*[-:#№]?\s*)?(\d{7,})\b/i);
-  if(numeric)return "id:"+numeric[1];
+  const isTelegram=/telegram|телеграм/i.test(platform);
+  let telegramData={};if(isTelegram&&x.extra){try{telegramData=JSON.parse(x.extra)||{}}catch(e){}}
+  const numeric=isTelegram?(telegramData.telegram_id?String(telegramData.telegram_id):((source.match(/\bID\s*[-:#№]?\s*(\d{5,20})\b/i)||[])[1]||"")):((source.match(/(?:\bID\s*[-:#№]?\s*)?(\d{7,})\b/i)||[])[1]||"");
+  if(numeric)return "id:"+numeric;
+  if(isTelegram&&telegramData.phone){const phoneDigits=String(telegramData.phone).replace(/\D/g,"");if(phoneDigits)return "phone:"+phoneDigits;}
   const handle=source.match(/@([a-z0-9_]{3,})|(?:t\.me|telegram\.me)\/([a-z0-9_]{3,})/i);
   if(handle)return "user:"+(handle[1]||handle[2]).toLowerCase();
   if(url){
@@ -860,7 +862,7 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
   group.accounts.forEach((x,index)=>{
    const raw=String(x.raw||x.text||x.raw_text||""),source=String(x.title||"")+" "+raw+" "+String(x.url||"");
    let tgData={};if(telegram&&x.extra){try{const parsed=JSON.parse(x.extra);if(parsed&&typeof parsed==="object")tgData=parsed}catch(e){}}
-   const idMatch=x.autoPhone?null:(tgData.telegram_id?[String(tgData.telegram_id),String(tgData.telegram_id)]:source.match(/(?:\bID\s*[-:#]?\s*)?\b(\d{7,})\b/i));
+   const idMatch=x.autoPhone?null:(tgData.telegram_id?[String(tgData.telegram_id),String(tgData.telegram_id)]:(telegram?(source.match(/\bID\s*[-:#]?\s*(\d{5,20})\b/i)||null):source.match(/(?:\bID\s*[-:#]?\s*)?\b(\d{7,})\b/i)));
    const handle=tgData.username?["@"+String(tgData.username),null]:source.match(/@([a-z0-9_]{3,})|(?:t\.me|telegram\.me)\/([a-z0-9_]{3,})/i);
    let label=String(x.display_name||x.name||"").trim();
    if(telegram&&tgData.username)label="@"+String(tgData.username).replace(/^@/,"");
@@ -881,7 +883,37 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
    if(href){const open=el("a","pd-social-icon-btn pd-social-open","↗");open.href=href;open.target="_blank";open.rel="noopener noreferrer";open.title=x.autoPhone?(telegram?"Открыть Telegram по номеру":"Открыть WhatsApp по номеру"):"Открыть профиль";row.append(open)}
    if(x.autoPhone){const autoBadge=el("span","pd-social-auto-badge","Авто");autoBadge.title="Изменяется в Основной информации";row.append(autoBadge);}
    if(x.id&&!x.autoPhone){const actions=el("div","pd-social-account-actions"),edit=el("button","pd-record-icon","✎"),del=el("button","pd-record-icon danger","⌫");edit.type=del.type="button";edit.title="Редактировать";del.title="Удалить";
-    edit.addEventListener("click",()=>{const editor=el("textarea","pd-inline-editor"),save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена");editor.value=raw;editor.rows=2;save.type=cancel.type="button";row.replaceWith(editor);const controls=el("div","pd-social-edit-controls");controls.append(save,cancel);list.insertBefore(controls,editor.nextSibling);save.addEventListener("click",async()=>{if(!editor.value.trim())return alert("Введите данные профиля.");save.disabled=true;try{const value=editor.value.trim();if(x.record){await api("/api/people/records/"+x.id,{method:"PATCH",body:JSON.stringify({text:value,raw_text:value})})}else{const nextUrl=/^https?:\/\//i.test(value)?value:(/^(?:www\.)?[a-z0-9.-]+\.[a-z]{2,}(?:\/.*)?$/i.test(value)?"https://"+value:String(x.url||""));await api("/api/people/social/"+x.id,{method:"PATCH",body:JSON.stringify({title:value,raw:value,url:nextUrl})})}await reloadProfile()}catch(e){save.disabled=false;alert(e.message)}});cancel.addEventListener("click",()=>{editor.replaceWith(row);controls.remove()})});
+     edit.addEventListener("click",()=>{
+      const save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена"),controls=el("div","pd-social-edit-controls");
+      save.type=cancel.type="button";let editor,telegramInputs=null;
+      if(telegram&&!x.record){
+       let data={};try{data=x.extra?JSON.parse(x.extra):{}}catch(e){}
+       telegramInputs={id:el("input","pd-inline-editor"),username:el("input","pd-inline-editor"),phone:el("input","pd-inline-editor")};
+       telegramInputs.id.placeholder="Telegram ID";telegramInputs.username.placeholder="Username";telegramInputs.phone.placeholder="Телефон";
+       telegramInputs.id.value=String(data.telegram_id||"");telegramInputs.username.value=String(data.username||"");telegramInputs.phone.value=String(data.phone||"");
+       telegramInputs.id.inputMode="numeric";telegramInputs.phone.inputMode="tel";
+       editor=el("div","pd-social-compose-telegram");editor.append(telegramInputs.id,telegramInputs.username,telegramInputs.phone);
+      }else{editor=el("textarea","pd-inline-editor");editor.value=raw;editor.rows=2}
+      row.replaceWith(editor);controls.append(save,cancel);list.insertBefore(controls,editor.nextSibling);
+      save.addEventListener("click",async()=>{
+       save.disabled=true;
+       try{
+        if(x.record){const value=editor.value.trim();if(!value)throw new Error("Введите данные записи.");await api("/api/people/records/"+x.id,{method:"PATCH",body:JSON.stringify({text:value,raw_text:value})})}
+        else if(telegramInputs){
+         const telegram_id=telegramInputs.id.value.trim().replace(/\D/g,""),username=telegramInputs.username.value.trim().replace(/^@/,""),phone=telegramInputs.phone.value.trim(),phoneDigits=phone.replace(/\D/g,"");
+         if(!telegram_id&&!username&&!phoneDigits)throw new Error("Укажите Telegram ID, username или номер телефона.");
+         if(telegram_id&&!/^\d{5,20}$/.test(telegram_id))throw new Error("Telegram ID должен содержать от 5 до 20 цифр.");
+         if(username&&!/^[a-zA-Z0-9_]{5,32}$/.test(username))throw new Error("Username Telegram: 5–32 символа, латинские буквы, цифры и подчёркивание.");
+         if(phoneDigits&&(phoneDigits.length<7||phoneDigits.length>15))throw new Error("Проверьте номер телефона.");
+         const extra=JSON.stringify({telegram_id,username,phone}),title=username?"@"+username:(telegram_id?"ID-"+telegram_id:phone),url=username?"https://t.me/"+username:"";
+         const rawValue="Telegram ID: "+telegram_id+"; username: "+(username?"@"+username:"")+"; phone: "+phone;
+         await api("/api/people/social/"+x.id,{method:"PATCH",body:JSON.stringify({title,url,extra,raw:rawValue})});
+        }else{const value=editor.value.trim();if(!value)throw new Error("Введите данные профиля.");const nextUrl=/^https?:\/\//i.test(value)?value:(/^(?:www\.)?[a-z0-9.-]+\.[a-z]{2,}(?:\/.*)?$/i.test(value)?"https://"+value:String(x.url||""));await api("/api/people/social/"+x.id,{method:"PATCH",body:JSON.stringify({title:value,raw:value,url:nextUrl})})}
+        await reloadProfile();
+       }catch(e){save.disabled=false;alert(e.message)}
+      });
+      cancel.addEventListener("click",()=>{editor.replaceWith(row);controls.remove()});
+     });
     del.addEventListener("click",async()=>{if(!await confirmDelete("Удалить аккаунт?","Профиль будет удалён из карточки человека."))return;try{const endpoint=x.record?("/api/people/records/"+x.id):("/api/people/social/"+x.id);await api(endpoint,{method:"DELETE"});await reloadProfile()}catch(e){alert("Не удалось удалить профиль: "+e.message)}});actions.append(edit,del);row.append(actions)}
    if(index>=2)row.hidden=true;
    list.append(row);accountRows.push(row);
