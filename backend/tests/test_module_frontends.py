@@ -167,6 +167,26 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn('.dashboard-shell{display:block!important', styles)
         self.assertIn('@media(max-width:680px)', styles)
 
+    def test_homepage_stylesheet_references_exist(self):
+        import re
+
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        stylesheets = re.findall(r'<link[^>]+rel=["\\']stylesheet["\\'][^>]+href=["\\']([^"\\']+)', page)
+        for href in stylesheets:
+            with self.subTest(stylesheet=href):
+                asset_path = href.split("?", 1)[0].lstrip("/")
+                self.assertTrue((ROOT / "static" / asset_path).is_file(), href)
+
+    def test_graph_snapshot_replay_blocks_all_graph_mutations(self):
+        script = (ROOT / "static" / "js" / "app-hub.js").read_text(encoding="utf-8")
+        self.assertIn("let graphReplayReadOnly=false", script)
+        self.assertIn("graphReplayReadOnly=Boolean(active)", script)
+        self.assertIn('if(graphReplayReadOnly&&normalizedMethod!=="GET"&&isInvestigationWrite)', script)
+        self.assertIn('document.addEventListener("click",event=>{', script)
+        self.assertIn('[data-graph-chain],[data-transform],[data-action]', script)
+        self.assertIn('svg.addEventListener("pointerdown",event=>{', script)
+        self.assertIn("graphReplayWriteBlocked()", script)
+
     def test_homepage_uses_professional_dashboard_layer(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         dashboard_css = ROOT / "static" / "css" / "hub-only.css"
