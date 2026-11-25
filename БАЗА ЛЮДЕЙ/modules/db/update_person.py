@@ -13,8 +13,20 @@ ALLOWED = {
 
 
 def update_person(person_id: int, **fields) -> None:
+    phone_numbers = fields.pop("phone_numbers", None)
+    normalized_phones = None
+    if phone_numbers is not None:
+        if isinstance(phone_numbers, str):
+            phone_numbers = phone_numbers.replace(",", "\\n").replace(";", "\\n").splitlines()
+        normalized_phones = []
+        for value in phone_numbers or []:
+            normalized = normalize_phone(str(value or "").strip())
+            if normalized and normalized not in normalized_phones:
+                normalized_phones.append(normalized)
+        fields["phone"] = normalized_phones[0] if normalized_phones else ""
+
     updates = {k: v for k, v in fields.items() if k in ALLOWED and v is not None}
-    if not updates:
+    if not updates and normalized_phones is None:
         return
     if "phone" in updates:
         updates["phone"] = normalize_phone(updates["phone"])
@@ -32,7 +44,29 @@ def update_person(person_id: int, **fields) -> None:
     sets = ", ".join(f"{k} = ?" for k in updates)
     vals = list(updates.values()) + [person_id]
     with get_connection() as conn:
-        conn.execute(
-            f"UPDATE people SET {sets}, updated_at = datetime('now','localtime') WHERE id = ?",
-            vals,
-        )
+        if updates:
+            conn.execute(
+                f"UPDATE people SET {sets}, updated_at = datetime('now','localtime') WHERE id = ?",
+                vals,
+            )
+        if normalized_phones is not None:
+            primary = normalized_phones[0] if normalized_phones else ""
+            extras = normalized_phones[1:]
+            if extras:
+                placeholders = ",".join("?" for _ in extras)
+                conn.execute(
+                    f"DELETE FROM extra_phones WHERE person_id = ? AND phone NOT IN ({placeholders})",
+                    [person_id, *extras],
+                )
+            else:
+                conn.execute("DELETE FROM extra_phones WHERE person_id = ?", (person_id,))
+            if primary:
+                conn.execute(
+                    "DELETE FROM extra_phones WHERE person_id = ? AND phone = ?",
+                    (person_id, primary),
+                )
+            for extra in extras:
+                conn.execute(
+                    "INSERT OR IGNORE INTO extra_phones (person_id, phone, label) VALUES (?, ?, ?)",
+                    (person_id, extra, "Основная информация"),
+                )
