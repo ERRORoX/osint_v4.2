@@ -128,7 +128,7 @@ def build_spiderfoot_graph_payload(target, events, scan_id="", observed_at=""):
             "provenance": {
                 "source": "SpiderFoot", "tool_id": "spiderfoot",
                 "observed_at": observed, "confidence": 0.25,
-                "evidence": "Цель сканирования; сама по себе не подтверждает связь с найденными объектами.",
+                "evidence": "Цель сканирования " + scan_ref + "; сама по себе не подтверждает связь с найденными объектами.",
             },
         }
         value_to_id[(root_kind, root_value.casefold())] = root_id
@@ -147,7 +147,7 @@ def build_spiderfoot_graph_payload(target, events, scan_id="", observed_at=""):
         module = _text(event.get("module"), 120) or "SpiderFoot"
         source = _text(event.get("source"), 180)
         source_data = _text(event.get("source_data"), 500)
-        evidence_parts = ["Тип события: " + event_type, "Модуль: " + module]
+        evidence_parts = ["Тип события: " + event_type, "Модуль: " + module, "Сканирование: " + scan_ref]
         if source:
             evidence_parts.append("Источник события: " + source)
         if source_data:
@@ -164,7 +164,7 @@ def build_spiderfoot_graph_payload(target, events, scan_id="", observed_at=""):
         else:
             nodes_by_id[node_id] = {
                 "id": node_id, "type": kind, "label": value,
-                "details": "SpiderFoot: " + event_type + ("\nМодуль: " + module),
+                "details": "SpiderFoot: " + event_type + ("\nМодуль: " + module) + ("\nСканирование: " + scan_ref),
                 "provenance": provenance,
             }
         value_to_id[(kind, value.casefold())] = node_id
