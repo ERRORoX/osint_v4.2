@@ -254,8 +254,8 @@ const FIELD_LABELS = { created_at:"Создан", created:"Создан", locati
 function formatMetadataValue(key, value) {
   const raw = String(value ?? "").trim();
   if (!raw) return "";
-  if (key === "image" && /^https?:\\/\\//i.test(raw)) return `<a href="${escapeHtml(raw)}" target="_blank" rel="noopener noreferrer">Открыть фото ↗</a>`;
-  if (/^\\d{4}-\\d{2}-\\d{2}(?:T|$)/.test(raw)) {
+  if (key === "image" && /^https?:\/\//i.test(raw)) return \`<a href="\${escapeHtml(raw)}" target="_blank" rel="noopener noreferrer">Открыть фото ↗</a>\`;
+  if (/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(raw)) {
     const d = new Date(raw);
     if (!Number.isNaN(d.getTime())) return new Intl.DateTimeFormat("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", timeZone:"UTC" }).format(d);
   }
@@ -267,7 +267,7 @@ function fallbackAvatar(title) {
   const letter = [...label][0]?.toLocaleUpperCase("ru-RU") || "С";
   let hash = 0;
   for (const ch of label) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
-  return `<div class="u-avatar u-avatar--fallback" style="--avatar-hue:${Math.abs(hash)%360}" aria-label="${escapeHtml(label)}">${escapeHtml(letter)}</div>`;
+  return \`<div class="u-avatar u-avatar--fallback" style="--avatar-hue:\${Math.abs(hash)%360}" aria-label="\${escapeHtml(label)}">\${escapeHtml(letter)}</div>\`;
 }
 
 function renderFieldsTable(fields) {
@@ -277,9 +277,9 @@ function renderFieldsTable(fields) {
     const key = String(k).toLowerCase();
     const label = FIELD_LABELS[key] || String(k).replace(/_/g," ");
     const valHtml = formatMetadataValue(key,v);
-    return `<div class="u-field"><span class="u-key">${escapeHtml(label)}</span><span class="u-val">${valHtml}</span></div>`;
+    return \`<div class="u-field"><span class="u-key">\${escapeHtml(label)}</span><span class="u-val">\${valHtml}</span></div>\`;
   }).join("");
-  return `<div class="u-fields">${safe}</div>`;
+  return \`<div class="u-fields">\${safe}</div>\`;
 }
 
 function renderVerifyBadge() {
