@@ -123,6 +123,54 @@ def _devices():
     return items
 
 
+def _managed_gradle():
+    """Use an isolated, checksum-verified Gradle distribution instead of system Gradle."""
+    import hashlib
+    import urllib.request
+    import zipfile
+
+    version = "8.9"
+    cache_root = Path.home() / ".cache" / "errorox" / "gradle"
+    install_dir = cache_root / f"gradle-{version}"
+    executable = install_dir / "bin" / "gradle"
+    if executable.is_file():
+        return str(executable)
+
+    cache_root.mkdir(parents=True, exist_ok=True)
+    archive = cache_root / f"gradle-{version}-bin.zip"
+    base_url = f"https://services.gradle.org/distributions/gradle-{version}-bin.zip"
+    try:
+        if not archive.is_file():
+            request = urllib.request.Request(base_url, headers={"User-Agent": "ERRORoX-OSINT"})
+            with urllib.request.urlopen(request, timeout=60) as response, archive.open("wb") as target:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    target.write(chunk)
+
+        request = urllib.request.Request(base_url + ".sha256", headers={"User-Agent": "ERRORoX-OSINT"})
+        with urllib.request.urlopen(request, timeout=20) as response:
+            expected = response.read(256).decode("ascii", errors="ignore").strip().split()[0].lower()
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        if not re.fullmatch(r"[0-9a-f]{64}", expected) or digest != expected:
+            archive.unlink(missing_ok=True)
+            raise RuntimeError("Контрольная сумма Gradle не совпала с официальной.")
+
+        with zipfile.ZipFile(archive) as bundle:
+            bundle.extractall(cache_root)
+        if not executable.is_file():
+            raise RuntimeError("В архиве не найден исполняемый файл Gradle.")
+        executable.chmod(executable.stat().st_mode | 0o111)
+        return str(executable)
+    except Exception as exc:
+        raise RuntimeError(
+            "Не удалось подготовить отдельный Gradle 8.9. Системный /usr/bin/gradle "
+            "не используется, чтобы обойти ошибку отсутствующего jspecify.jar. "
+            f"Проверьте интернет-доступ к services.gradle.org: {exc}"
+        ) from exc
+
+
 def _build_apk():
     if APK.is_file():
         source_files = (
@@ -133,29 +181,26 @@ def _build_apk():
         )
         if source_files and APK.stat().st_mtime >= max(p.stat().st_mtime for p in source_files):
             return APK
+
     from shutil import which
-    gradle = which("gradle")
-    if not gradle:
-        raise RuntimeError("Не найден Gradle 8.9+. Необходимо установить Gradle 8.9 или новее.")
+    java = which("java")
+    if not java:
+        raise RuntimeError("Не найдена Java. Для Android Gradle Plugin 8.7.3 требуется JDK 17 или новее.")
     try:
-        version = _run([gradle, "--version"], 20)
+        java_result = subprocess.run([java, "-version"], capture_output=True, text=True, timeout=10)
+        java_text = (java_result.stderr or java_result.stdout or "").strip()
+        version_match = re.search(r'version "(\\d+)', java_text)
+        if java_result.returncode or not version_match or int(version_match.group(1)) < 17:
+            raise RuntimeError("Требуется JDK 17+. Обнаружено: " + (java_text or "версия не определена"))
     except Exception as exc:
-        from shutil import which as find_executable
-        java = find_executable("java")
-        java_info = "Java: не найдена в PATH."
-        if java:
-            try:
-                java_info = "Java (" + java + "):\\n" + _run([java, "-version"], 10)
-            except Exception as java_exc:
-                java_info = "Java (" + java + ") также завершилась с ошибкой: " + str(java_exc)
-        raise RuntimeError(
-            "Не удалось запустить проверку Gradle.\\n"
-            f"Путь Gradle: {gradle}\\n{java_info}\\n"
-            f"Подробности Gradle: {exc}"
-        ) from exc
-    match = re.search(r"Gradle\s+(\d+\.\d+)", version)
+        raise RuntimeError("Проверка Java не пройдена: " + str(exc)) from exc
+
+    gradle = _managed_gradle()
+    version = _run([gradle, "--version"], 30)
+    match = re.search(r"Gradle\\s+(\\d+\\.\\d+)", version)
     if not match or tuple(map(int, match.group(1).split("."))) < (8, 9):
         raise RuntimeError("Для сборки Android-компаньона требуется Gradle 8.9 или новее.")
+
     sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
     if not sdk:
         default_sdk = Path.home() / "Android" / "Sdk"
@@ -165,11 +210,10 @@ def _build_apk():
             os.environ["ANDROID_SDK_ROOT"] = sdk
     if not sdk:
         raise RuntimeError("Не найден Android SDK. Требуется Android SDK Platform 35.")
-    _run([gradle, "assembleDebug"], timeout=300, cwd=COMPANION)
+    _run([gradle, "assembleDebug"], timeout=600, cwd=COMPANION)
     if not APK.is_file():
         raise RuntimeError("Gradle завершил сборку, но debug APK не найден.")
     return APK
-
 
 def _unescape_vcard(value):
     return (value.replace("\\n", " ").replace("\\N", " ")
