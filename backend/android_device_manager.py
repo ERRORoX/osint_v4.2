@@ -114,13 +114,24 @@ def _devices():
             model = device_property("ro.product.model", model)
             manufacturer = device_property("ro.product.manufacturer")
             android = device_property("ro.build.version.release")
+
+        # Convert known Xiaomi/Redmi hardware identifiers into readable
+        # commercial names. Keep unknown model strings untouched.
+        model_code = str(model or "").strip().upper()
+        known_models = {
+            "24116RACCG": "Redmi Note 14 Pro 4G",
+        }
+        display_name = known_models.get(model_code) or " ".join(
+            part for part in (manufacturer, model) if str(part or "").strip()
+        ) or "Android"
         with _LOCK:
             last_sync = _LAST_SYNC.get(serial, "")
             last_error = _LAST_ERROR.get(serial, "")
             imported = _IMPORTED.get(serial, 0)
         items.append({
             "serial": serial, "model": model or "Android",
-            "manufacturer": manufacturer, "android": android,
+            "manufacturer": manufacturer, "display_name": display_name,
+            "android": android,
             "state": adb_state, "app_installed": False,
             "last_sync": last_sync, "last_error": last_error,
             "imported": imported,
@@ -590,7 +601,7 @@ def _import_vcf(serial, raw, source_device=None):
                 # Preserve ADB provenance only for direct device imports, not VCF uploads.
                 if "прямой ADB" in str(serial):
                     source_device = source_device or {}
-                    device_name = " ".join(
+                    device_name = str(source_device.get("display_name") or "").strip() or " ".join(
                         str(source_device.get(key) or "").strip()
                         for key in ("manufacturer", "model")
                         if str(source_device.get(key) or "").strip()
