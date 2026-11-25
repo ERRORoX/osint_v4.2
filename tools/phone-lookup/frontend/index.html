@@ -31,7 +31,7 @@
 
 .ph-sf-consent{margin-top:12px;padding:11px 13px;border:1px solid #29405a;border-radius:9px;background:#0b1724;color:#a9bfd3;font-size:.72rem;line-height:1.55}
 .ph-sf-consent label{display:flex;gap:9px;align-items:flex-start;cursor:pointer}.ph-sf-consent input{margin-top:3px;accent-color:#55d8e7}.ph-sf-consent p{margin:6px 0 0 25px;color:#7f94a9}
-.ph-sf-panel{margin:18px 0}.ph-sf-meta{display:flex;gap:16px;flex-wrap:wrap;color:#a9bfd3;font-size:.72rem;margin:12px 0}.ph-sf-track{height:5px;background:#17283a;border-radius:8px;overflow:hidden}.ph-sf-track span{display:block;width:0;height:100%;background:linear-gradient(90deg,#39b9d3,#55d8e7);transition:width .25s}.ph-sf-note{font-size:.72rem;line-height:1.6;color:#8299b0;margin:10px 0}.ph-sf-results{max-height:360px;overflow:auto;border:1px solid #20354c;border-radius:8px}.ph-sf-results table{width:100%;border-collapse:collapse;font-size:.7rem}.ph-sf-results th,.ph-sf-results td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid #1c2e42;overflow-wrap:anywhere}.ph-sf-results th{position:sticky;top:0;background:#101f30;color:#9fc9f4}.ph-sf-results code{color:#9fc9f4}
+.ph-sf-panel{margin:18px 0}.ph-sf-meta{display:flex;gap:16px;flex-wrap:wrap;color:#a9bfd3;font-size:.72rem;margin:12px 0}.ph-sf-track{height:5px;background:#17283a;border-radius:8px;overflow:hidden}.ph-sf-track span{display:block;width:0;height:100%;background:linear-gradient(90deg,#39b9d3,#55d8e7);transition:width .25s;animation:ph-sf-pulse 1.2s ease-in-out infinite alternate}@keyframes ph-sf-pulse{from{opacity:.45}to{opacity:1}}.ph-sf-note{font-size:.72rem;line-height:1.6;color:#8299b0;margin:10px 0}.ph-sf-results{max-height:360px;overflow:auto;border:1px solid #20354c;border-radius:8px}.ph-sf-results table{width:100%;border-collapse:collapse;font-size:.7rem}.ph-sf-results th,.ph-sf-results td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid #1c2e42;overflow-wrap:anywhere}.ph-sf-results th{position:sticky;top:0;background:#101f30;color:#9fc9f4}.ph-sf-results code{color:#9fc9f4}
 @media(max-width:600px){.ph-sf-meta{gap:8px}.ph-sf-results{max-height:300px}}
 </style>  <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
 <link rel="stylesheet" href="/css/geohunter-header.css?v=1.2.0">
@@ -78,7 +78,7 @@
   <div class="ph-card-head"><div><div class="ph-eyebrow">SPIDERFOOT / PASSIVE SCAN</div><strong>ХОД РАСШИРЕННОЙ ПРОВЕРКИ</strong></div><button class="ph-btn secondary" id="phone-sf-stop" type="button" disabled>Остановить сканирование</button></div>
   <div class="ph-sf-meta"><span id="phone-sf-state">Ожидает запуска</span><span id="phone-sf-time">Время: 00:00</span><span id="phone-sf-count">Найдено событий: 0</span></div>
   <div class="ph-sf-track"><span id="phone-sf-progress"></span></div>
-  <p class="ph-sf-note" id="phone-sf-note">SpiderFoot запускается автоматически вместе с анализом номера. Прогресс отображается по фактическим событиям; точный процент и ETA движок не предоставляет.</p>
+  <p class="ph-sf-note" id="phone-sf-note">SpiderFoot запускается автоматически вместе с анализом номера. Показываем фактические события и прошедшее время, а не выдуманный процент. Длительность зависит от сети и доступности источников; лимит одного сканирования — 60 минут.</p>
   <div class="ph-sf-results"><table><thead><tr><th>Тип</th><th>Найденные данные</th><th>Источник / модуль</th></tr></thead><tbody id="phone-sf-events"><tr><td colspan="3">Пока нет событий.</td></tr></tbody></table></div>
 </section>
 
