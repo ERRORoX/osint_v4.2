@@ -640,14 +640,14 @@ const infoColumns=[
  const infoEditors={};
  const canonicalPhone=value=>{
   const normalized=normalizePhoneInput(String(value||"").trim());
-  const digits=normalized.replace(/\\D/g,"");
+  const digits=normalized.replace(/\D/g,"");
   const isTajik=detectPhoneCountry(normalized,p.country)==="TJ";
   const canonical=(digits.length===9&&isTajik)?"992"+digits:digits;
   return canonical.length>=7&&canonical.length<=15?canonical:"";
  };
  const phoneValues=[p.phone,...(p.identifiers||[]).filter(x=>/^(phone|mobile|телефон)$/i.test(String(x.kind||"").trim())).map(x=>x.normalized_value||x.value),...(p.extra_phones||[]).map(x=>x.phone)]
   .map(x=>normalizePhoneInput(String(x||"").trim())).filter(Boolean);
- const uniquePhones=[...new Map(phoneValues.map(x=>[canonicalPhone(x)||x.replace(/\\D/g,"")||x.toLowerCase(),x])).values()];
+ const uniquePhones=[...new Map(phoneValues.map(x=>[canonicalPhone(x)||x.replace(/\D/g,"")||x.toLowerCase(),x])).values()];
  let infoCount=0;
  infoColumns.forEach(entries=>{const col=el("div","pd-info-column");entries.forEach(([k,key,v])=>{
   infoCount++;
