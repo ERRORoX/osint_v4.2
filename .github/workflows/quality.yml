@@ -85,6 +85,9 @@ jobs:
       - name: Compile database, admin and SpiderFoot backend modules
         run: python -m py_compile backend/app.py backend/spiderfoot_manager.py backend/spiderfoot_graph.py tools/spiderfoot/backend/tool.py backend/db/attachment_store.py backend/db/data_center_search.py backend/db/document_indexer.py backend/db/people_store.py backend/db/people_migration.py backend/db/people_import.py backend/db/people_tools.py
 
+      - name: Test SQLite database path discovery
+        run: python -m unittest discover -s backend/tests -p "test_database_path_resolution.py" -v
+
       - name: Check People Database JavaScript syntax
         run: |
           python -c "from pathlib import Path; s=Path('tools/people-database/frontend/index.html').read_text(); Path('/tmp/people-database.js').write_text(s.split('<script>', 1)[1].split('</script>', 1)[0])"
