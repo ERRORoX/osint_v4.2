@@ -341,7 +341,7 @@ def _clean_note_text(value):
         "SIP-адрес", "Идентификатор",
     )
     label_pattern = re.compile(
-        r"(?<![\w])( + "|".join(re.escape(label) for label in labels) + r")\s*[:：]",
+        r"(?<![\w])(" + "|".join(re.escape(label) for label in labels) + r")\s*[:：]",
         re.I,
     )
     fragments = []
