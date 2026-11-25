@@ -107,7 +107,7 @@ button,input,textarea,select{font:inherit}
 .pd-social-account-actions{display:flex;gap:3px;opacity:.25;transition:opacity .15s}
 .pd-social-account-row:hover .pd-social-account-actions,.pd-social-account-actions:focus-within{opacity:1}
 .pd-social-edit-controls{display:flex;gap:6px;margin:5px 0}
-</style><style>
+\n.pd-social-auto-badge{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;border:1px solid #285577;border-radius:20px;background:#0b2940;color:#8fd7ff;font-size:10px;font-weight:700;white-space:nowrap;cursor:help}\n</style><style>
 
 /* Profile page redesign */
 .pd-profile-page{display:block!important}
@@ -772,13 +772,28 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
  };
  renderMedia();media.append(mg);const galleryState={setLoading:()=>{},setProgress:()=>{},refreshItems:()=>{}};const hiddenUpload=el("input","");hiddenUpload.type="file";hiddenUpload.id="pd-profile-upload";hiddenUpload.accept="image/*";hiddenUpload.multiple=true;hiddenUpload.hidden=true;hiddenUpload.addEventListener("change",async()=>{const chosen=[...hiddenUpload.files];if(!chosen.length)return;let uploaded=0,duplicates=0,failed=[];galleryState.setLoading(true,chosen.length);let processed=0;galleryState.setProgress(0,chosen.length);try{for(const file of chosen){const form=new FormData();form.append("file",file);form.append("caption",file.name);try{const response=await fetch("/api/people/"+encodeURIComponent(p.id)+"/media",{method:"POST",body:form});const result=await response.json();if(!response.ok)throw new Error(result.error||"Ошибка загрузки");if(result.duplicate)duplicates++;else uploaded++;processed++;galleryState.setProgress(processed,chosen.length,file.name);}catch(e){failed.push(file.name+": "+e.message);break;}}if(uploaded||duplicates){const fresh=await api("/api/people/"+encodeURIComponent(p.id));const raw=(fresh.media||[]).slice().sort((a,b)=>Number(b.id||0)-Number(a.id||0)),seen=new Set(),freshFiles=raw.filter(x=>{const key=String(x.sha256||x.attachment_id||x.id||"");if(!key)return true;if(seen.has(key))return false;seen.add(key);return true}),freshPhotos=freshFiles.filter(x=>image(x)&&url(x));files.splice(0,files.length,...freshFiles);photos.splice(0,photos.length,...freshPhotos);renderMedia();mh.querySelector(".pd-count-badge").textContent=String(files.length);mediaGalleryBtn.textContent="Открыть галерею ("+photos.length+")";galleryState.refreshItems(photos.slice());}if(failed.length)showProfileToast("Ошибка загрузки: "+failed[0]);else if(uploaded)showProfileToast("Добавлено фотографий: "+uploaded);else if(duplicates)showProfileToast("Все выбранные фото уже есть в профиле");}catch(e){showProfileToast("Не удалось обновить фотографии: "+e.message)}finally{hiddenUpload.value="";galleryState.setLoading(false,0)}});media.append(hiddenUpload);
  const mediaGalleryBtn=el("button","pd-action-btn pd-media-gallery-button","Открыть галерею ("+photos.length+")");mediaGalleryBtn.type="button";mediaGalleryBtn.addEventListener("click",()=>openGallery(photos,()=>hiddenUpload.click(),p.avatar,state=>{galleryState.setLoading=state.setLoading;galleryState.setProgress=state.setProgress;galleryState.refreshItems=state.refreshItems}));media.append(mediaGalleryBtn);right.append(media);
- const socialPhoneValues=[p.phone,...(p.identifiers||[]).filter(x=>/^(phone|mobile|телефон)$/i.test(String(x.kind||"").trim())).map(x=>x.value),...(p.extra_phones||[]).map(x=>x.phone)].map(x=>String(x||"").trim()).filter(Boolean);
- const phones=[...new Map(socialPhoneValues.map(value=>{const digits=value.replace(/\D/g,"");return [digits,digits]})).values()].filter(digits=>digits.length>=7&&digits.length<=15);
+ // AUTO_PHONE_LINK строятся только из текущих телефонных полей профиля.
+ const canonicalPhone=value=>{
+  const raw=String(value||"").trim();
+  if(!raw)return "";
+  const normalized=normalizePhoneInput(raw),digits=normalized.replace(/\D/g,"");
+  const isTajik=detectPhoneCountry(normalized,p.country)==="TJ";
+  const canonical=(digits.length===9&&isTajik)?"992"+digits:digits;
+  return canonical.length>=7&&canonical.length<=15?canonical:"";
+ };
+ const socialPhoneValues=[p.phone,...(p.identifiers||[]).filter(x=>/^(phone|mobile|телефон)$/i.test(String(x.kind||"").trim())).map(x=>x.normalized_value||x.value),...(p.extra_phones||[]).map(x=>x.phone)];
+ const phones=[...new Set(socialPhoneValues.map(canonicalPhone).filter(Boolean))];
  const virtualPhoneSocial=phones.flatMap(digits=>[
   {platform:"WhatsApp",title:"+"+digits,url:"https://wa.me/"+digits,raw:"AUTO_PHONE_LINK|"+digits,autoPhone:true,virtual:true},
   {platform:"Telegram",title:"+"+digits,url:"https://t.me/+"+digits,raw:"AUTO_PHONE_LINK|"+digits,autoPhone:true,virtual:true}
  ]);
- const allSocial=[...(p.social_profiles||[]).map(x=>({...x,autoPhone:/^AUTO_PHONE_LINK\|\d+$/i.test(String(x.raw||""))})),...virtualPhoneSocial,...socialFromRecords.map(x=>({...x.profile,id:x.record.id,record:x.record}))];
+ // Старые сохранённые AUTO_PHONE_LINK не являются ручными профилями и никогда
+ // не используются как источник: это устраняет устаревшие номера после удаления.
+ const allSocial=[
+  ...(p.social_profiles||[]).filter(x=>!/^AUTO_PHONE_LINK\|\d+$/i.test(String(x.raw||""))),
+  ...virtualPhoneSocial,
+  ...socialFromRecords.filter(x=>!/^AUTO_PHONE_LINK\|\d+$/i.test(String(x.record.raw_text||x.record.text||""))).map(x=>({...x.profile,id:x.record.id,record:x.record}))
+ ];
  const socialIdentity=x=>{
   const platform=String(x.platform||"").trim().toLowerCase();
   const title=String(x.title||"").trim(),raw=String(x.raw||x.text||x.raw_text||"").trim(),url=String(x.url||"").trim();
@@ -860,7 +875,8 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
    if(label)main.append(el("div","pd-social-account-title",label));row.append(main);
    let href=String(x.url||"").trim();if(!href&&telegram){if(handle)href="https://t.me/"+(handle[1]||handle[2]);else if(idMatch)href="tg://user?id="+idMatch[1]}
    if(href){const open=el("a","pd-social-icon-btn pd-social-open","↗");open.href=href;open.target="_blank";open.rel="noopener noreferrer";open.title=x.autoPhone?(telegram?"Открыть Telegram по номеру":"Открыть WhatsApp по номеру"):"Открыть профиль";row.append(open)}
-   if(x.id){const actions=el("div","pd-social-account-actions"),edit=el("button","pd-record-icon","✎"),del=el("button","pd-record-icon danger","⌫");edit.type=del.type="button";edit.title="Редактировать";del.title="Удалить";
+   if(x.autoPhone){const autoBadge=el("span","pd-social-auto-badge","Авто");autoBadge.title="Изменяется в Основной информации";row.append(autoBadge);}
+   if(x.id&&!x.autoPhone){const actions=el("div","pd-social-account-actions"),edit=el("button","pd-record-icon","✎"),del=el("button","pd-record-icon danger","⌫");edit.type=del.type="button";edit.title="Редактировать";del.title="Удалить";
     edit.addEventListener("click",()=>{const editor=el("textarea","pd-inline-editor"),save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена");editor.value=raw;editor.rows=2;save.type=cancel.type="button";row.replaceWith(editor);const controls=el("div","pd-social-edit-controls");controls.append(save,cancel);list.insertBefore(controls,editor.nextSibling);save.addEventListener("click",async()=>{if(!editor.value.trim())return alert("Введите данные профиля.");save.disabled=true;try{await api("/api/people/records/"+x.id,{method:"PATCH",body:JSON.stringify({text:editor.value.trim(),raw_text:editor.value.trim()})});await reloadProfile()}catch(e){save.disabled=false;alert(e.message)}});cancel.addEventListener("click",()=>{editor.replaceWith(row);controls.remove()})});
     del.addEventListener("click",async()=>{if(!await confirmDelete("Удалить аккаунт?","Профиль будет удалён из карточки человека."))return;try{const endpoint=x.record?("/api/people/records/"+x.id):("/api/people/social/"+x.id);await api(endpoint,{method:"DELETE"});await reloadProfile()}catch(e){alert("Не удалось удалить профиль: "+e.message)}});actions.append(edit,del);row.append(actions)}
    if(index>=2)row.hidden=true;
