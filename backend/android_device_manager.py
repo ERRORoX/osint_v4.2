@@ -90,7 +90,12 @@ def _devices():
 
 def _build_apk():
     if APK.is_file():
-        source_files = (list(COMPANION.rglob("*.kt")) + list(COMPANION.rglob("*.xml"))\n                        + list(COMPANION.rglob("*.gradle")) + list(COMPANION.rglob("*.properties")))
+        source_files = (
+            list(COMPANION.rglob("*.kt"))
+            + list(COMPANION.rglob("*.xml"))
+            + list(COMPANION.rglob("*.gradle"))
+            + list(COMPANION.rglob("*.properties"))
+        )
         if source_files and APK.stat().st_mtime >= max(p.stat().st_mtime for p in source_files):
             return APK
     from shutil import which
