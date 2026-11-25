@@ -108,7 +108,7 @@ class PhoneLookupSearchTests(unittest.TestCase):
                     result = PHONE_MODULE._search_public_person("Иван Иванов", "Душанбе")
         self.assertEqual(result["status"], "completed")
         self.assertEqual(len(result["results"]), 1)
-        self.assertEqual(urlopen.call_count, 14)
+        self.assertEqual(urlopen.call_count, 17)
         queries = [parse_qs(urlparse(call.args[0].full_url).query)["q"][0] for call in urlopen.call_args_list]
         ok_query = next(query for query in queries if "site:ok.ru" in query)
         self.assertIn("Иван Иванов", ok_query)
@@ -122,7 +122,7 @@ class PhoneLookupSearchTests(unittest.TestCase):
         tool = PHONE_MODULE.ToolPhoneLookup()
         result = tool.search_person("И")
         self.assertFalse(result["success"])
-        self.assertIn("имя и фамилию", result["error"])
+        self.assertIn("имя или ФИО", result["error"])
 
 
 if __name__ == "__main__":
