@@ -297,7 +297,7 @@ def get_person(person_id, investigation_id=None):
             (person_id,)
         ).fetchall()]
         person["audit_log"] = [dict(r) for r in conn.execute(
-            "SELECT * FROM person_audit_log WHERE entity_type='person' AND entity_id=? ORDER BY created_at DESC, id DESC LIMIT 100",
+            "SELECT * FROM person_audit_log WHERE entity_type='person' AND entity_id=? ORDER BY created_at DESC, id DESC LIMIT 200",
             (person_id,)
         ).fetchall()]
         person["relationships"] = [dict(r) for r in conn.execute(
@@ -483,6 +483,18 @@ def add_person_relationship(person_id, data, investigation_id=None):
             (investigation_id, int(person_id), related_id, relation, _clean(data.get("notes"), 2000),
              _safe_url(data.get("source_url")), confidence),
         )
+        if cur.lastrowid:
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            payload = {"relationship_id": cur.lastrowid, "related_person_id": related_id,
+                       "relationship_type": relation, "notes": _clean(data.get("notes"), 2000)}
+            encoded = json.dumps(payload, ensure_ascii=False, default=str)
+            for audit_person_id in {int(person_id), related_id}:
+                conn.execute(
+                    """INSERT INTO person_audit_log
+                       (action, entity_type, entity_id, old_value, new_value, created_at)
+                       VALUES ('relationship_added', 'person', ?, '{}', ?, ?)""",
+                    (audit_person_id, encoded, now),
+                )
         return cur.lastrowid
 
 
