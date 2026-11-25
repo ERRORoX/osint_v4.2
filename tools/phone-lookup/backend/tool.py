@@ -12,119 +12,6 @@ from urllib.request import Request, urlopen
 from tools.base import ToolBase
 
 
-def _search_public_web(e164: str) -> dict[str, Any]:
-    """Search a broad set of public, indexed web sources; never query private accounts or leaked dumps."""
-    brave_key = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
-    google_key = os.environ.get("GOOGLE_CSE_API_KEY", "").strip()
-    engine_id = os.environ.get("GOOGLE_CSE_CX", "").strip()
-    if brave_key:
-        provider, provider_key = "Brave Search", brave_key
-    elif google_key and engine_id:
-        provider, provider_key = "Google Custom Search", google_key
-    else:
-        return {
-            "configured": False, "status": "not_configured", "provider": None,
-            "provider_label": "Публичный веб-поиск",
-            "message": "Добавьте BRAVE_SEARCH_API_KEY на сервере либо GOOGLE_CSE_API_KEY и GOOGLE_CSE_CX.",
-            "services": [], "results": [],
-        }
-
-    digits = "".join(ch for ch in e164 if ch.isdigit())
-    spaced = " ".join([digits[:3], digits[3:6], digits[6:]])
-    exact = f'"{e164}" OR "{digits}" OR "{spaced}"'
-    queries = [
-        ("Общий поиск · точный номер", exact),
-        ("Общий поиск · альтернативная запись", f'"{digits}" OR "{digits[1:]}"'),
-        ("Одноклассники · публичные упоминания", f'{exact} site:ok.ru'),
-        ("VK · публичные упоминания", f'{exact} site:vk.com'),
-        ("Telegram · публичные страницы", f'{exact} site:t.me'),
-        ("WhatsApp · публичные ссылки", f'{exact} (site:wa.me OR site:whatsapp.com)'),
-        ("imo · публичные упоминания", f'{exact} (site:imo.im OR site:imoapp.com)'),
-        ("Социальные сети · публичные страницы", f'{exact} (site:instagram.com OR site:facebook.com OR site:tiktok.com OR site:x.com OR site:linkedin.com)'),
-        ("Объявления · публичные публикации", f'{exact} (объявление OR продажа OR аренда OR classifieds OR marketplace)'),
-        ("Бизнес · публичные контакты", f'{exact} (контакты OR телефон OR компания OR business OR contact)'),
-        ("Карты и каталоги · публичные карточки", f'{exact} (карта OR каталог OR directory OR maps OR справочник)'),
-        ("Антиспам · жалобы и отзывы", f'{exact} (спам OR мошенничество OR нежелательный звонок OR scam OR spam OR robocall)'),
-        ("Форумы · публичные обсуждения", f'{exact} (форум OR обсуждение OR отзывы OR forum OR discussion)'),
-        ("Публичные документы и публикации", f'{exact} (filetype:pdf OR filetype:doc OR filetype:xls)'),
-        ("Видео и сообщества", f'{exact} (site:youtube.com OR site:reddit.com OR site:github.com)'),
-    ]
-    services: list[dict[str, Any]] = []
-    results: list[dict[str, str]] = []
-    seen_urls: set[str] = set()
-    min_interval, last_request = 1.0, 0.0
-    retrieved_at = datetime.now(timezone.utc).isoformat()
-    for label, query in queries:
-        try:
-            if provider == "Brave Search":
-                now = time.monotonic()
-                if last_request:
-                    time.sleep(max(0.0, min_interval - (now - last_request)))
-                last_request = time.monotonic()
-                request = Request(
-                    "https://api.search.brave.com/res/v1/web/search?" + urlencode({"q": query, "count": 20, "safesearch": "moderate"}),
-                    headers={"Accept": "application/json", "X-Subscription-Token": provider_key,
-                             "User-Agent": "OSINT-Panel-PhoneLookup/2.7"},
-                )
-                with urlopen(request, timeout=15) as response:
-                    payload = json.loads(response.read(1_000_000).decode("utf-8"))
-                    headers = getattr(response, "headers", {})
-                    limit = headers.get("X-RateLimit-Limit") if hasattr(headers, "get") else None
-                    if limit:
-                        try:
-                            min_interval = 1.0 / max(0.1, float(str(limit).split(",")[0].strip()))
-                        except (TypeError, ValueError):
-                            pass
-                items = (payload.get("web") or {}).get("results") or []
-            else:
-                request = Request(
-                    "https://www.googleapis.com/customsearch/v1?" + urlencode(
-                        {"key": provider_key, "cx": engine_id, "q": query, "num": 10}
-                    ),
-                    headers={"Accept": "application/json", "User-Agent": "OSINT-Panel-PhoneLookup/2.7"},
-                )
-                with urlopen(request, timeout=15) as response:
-                    payload = json.loads(response.read(1_000_000).decode("utf-8"))
-                items = payload.get("items") or []
-
-            found = 0
-            for item in items[:20]:
-                link = str(item.get("url") or item.get("link") or "").strip()
-                if not link.startswith(("https://", "http://")) or link in seen_urls:
-                    continue
-                seen_urls.add(link)
-                results.append({
-                    "title": str(item.get("title") or "Без заголовка")[:240],
-                    "url": link[:2000],
-                    "domain": (urlparse(link).hostname or "").lower()[:180],
-                    "snippet": str(item.get("description") or item.get("snippet") or "")[:600],
-                    "source": label,
-                    "query": query[:500],
-                    "retrieved_at": retrieved_at,
-                    "confidence": "низкая",
-                    "confidence_reason": "Совпадение найдено поисковым индексом; принадлежность номера и актуальность сведений не подтверждены.",
-                })
-                found += 1
-            services.append({"name": label, "status": "found" if found else "no_public_results", "count": found})
-        except Exception as exc:
-            code = getattr(exc, "code", None)
-            services.append({"name": label, "status": "error", "count": 0,
-                             "message": f"HTTP {code}" if isinstance(code, int) else type(exc).__name__})
-
-    successful = sum(s["status"] != "error" for s in services)
-    return {
-        "configured": True,
-        "status": "completed" if successful else "provider_error",
-        "provider": provider, "provider_label": provider,
-        "retrieved_at": retrieved_at,
-        "message": (
-            f"Провайдер: {provider}. Выполнено {len(queries)} поисковых направлений; "
-            f"найдено {len(results)} уникальных публичных страниц. Совпадения требуют проверки."
-        ),
-        "methodology": "Публичный поисковый индекс; результаты не доказывают владельца номера, регистрацию аккаунта или актуальность данных.",
-        "services": services, "results": results[:500],
-    }
-
 def _person_name_variants(name: str) -> list[str]:
     """Generate conservative Cyrillic/Latin variants locally."""
     translit = {"а":"a","б":"b","в":"v","г":"g","д":"d","е":"e","ё":"yo","ж":"zh","з":"z","и":"i","й":"y","к":"k","л":"l","м":"m","н":"n","о":"o","п":"p","р":"r","с":"s","т":"t","у":"u","ф":"f","х":"kh","ц":"ts","ч":"ch","ш":"sh","щ":"shch","ъ":"","ы":"y","ь":"","э":"e","ю":"yu","я":"ya","ғ":"gh","ӣ":"i","қ":"q","ӯ":"u","ҳ":"h","ҷ":"j"}
@@ -381,8 +268,6 @@ class ToolPhoneLookup(ToolBase):
             "Источник: локальная база метаданных libphonenumber.",
         ]
         report = {"success": True, "output": "\n".join(lines), "metadata": metadata}
-        if params.get("search_public") is True:
-            report["public_search"] = _search_public_web(e164)
         return report
 
 
