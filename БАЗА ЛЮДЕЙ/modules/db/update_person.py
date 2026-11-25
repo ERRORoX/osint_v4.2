@@ -17,7 +17,7 @@ def update_person(person_id: int, **fields) -> None:
     normalized_phones = None
     if phone_numbers is not None:
         if isinstance(phone_numbers, str):
-            phone_numbers = phone_numbers.replace(",", "\\n").replace(";", "\\n").splitlines()
+            phone_numbers = phone_numbers.replace(",", "\n").replace(";", "\n").splitlines()
         normalized_phones = []
         for value in phone_numbers or []:
             normalized = normalize_phone(str(value or "").strip())
