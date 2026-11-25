@@ -24,15 +24,11 @@ def _ensure_blackbird_dependencies(timeout_sec: int = 900) -> tuple[bool, str]:
     if not os.path.isfile(requirements):
         return False, "Не найден tools/blackbird/requirements.txt."
     try:
-        check = subprocess.run(
-            [sys.executable, "-m", "pip", "check"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=45,
-        )
-        # A clean environment may still lack Blackbird-specific modules.
+        # Check only Blackbird's own imports. A global `pip check` can fail because
+        # of unrelated packages in the OSINT Panel environment and must not block this tool.
         import importlib.util
         missing = [name for name in ("aiohttp", "dotenv", "rich", "reportlab") if importlib.util.find_spec(name) is None]
-        if not missing and check.returncode == 0:
+        if not missing:
             return True, ""
         install = subprocess.run(
             [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-r", requirements],
