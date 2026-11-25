@@ -47,6 +47,8 @@
 | Вкладки инструментов | `/p/<id>/` | `google-osint`, `ai-agent`, `instagram-bruter`, `anonsms`, `grabcam`, `history`, `settings` |
 | История | `/p/history/` | Сохранённые запуски |
 | Настройки | `/p/settings/` | API-ключи (не хранить в Git) |
+| База людей | `/modules/people-database/` | Единая база профилей текущего расследования |
+| Android-устройства | `/modules/people-database/devices.html` | Обнаружение телефонов, установка компаньона и импорт контактов через интерфейс |
 
 **Стили:** для вкладок с хаба подключается **`/css/tool-bundle/<tool_id>.css`** (сборка в `backend/css_bundle.py` из `static/css/tools/packs/…`). Страницы **Домен**, **Username**, **Фото** используют свои каталоги под `static/`.
 
