@@ -2124,13 +2124,14 @@ def api_people_confidence_item(person_id, kind, item_id):
         return jsonify({"error": "Неизвестный тип элемента."}), 400
     payload = request.get_json(silent=True) or {}
     confidence = str(payload.get("confidence") or "").strip().lower()
-    if confidence not in ("confirmed", "probable", "unverified"):
-        return jsonify({"error": "Недопустимый статус уверенности."}), 400
     source_url = str(payload.get("source_url") or "").strip()[:1500]
-    if confidence == "confirmed" and not source_url:
-        return jsonify({"error": "Для подтверждённого статуса укажите ссылку на источник."}), 400
-    if source_url and not re.match(r"^https?://", source_url, re.I):
-        return jsonify({"error": "Ссылка должна начинаться с http:// или https://."}), 400
+    if request.method == "PATCH":
+        if confidence not in ("confirmed", "probable", "unverified"):
+            return jsonify({"error": "Недопустимый статус уверенности."}), 400
+        if confidence == "confirmed" and not source_url:
+            return jsonify({"error": "Для подтверждённого статуса укажите ссылку на источник."}), 400
+        if source_url and not re.match(r"^https?://", source_url, re.I):
+            return jsonify({"error": "Ссылка должна начинаться с http:// или https://."}), 400
     table = {"identifier": "person_identifiers", "source": "person_sources",
              "relationship": "person_relationships"}[kind]
     with get_db() as conn:
