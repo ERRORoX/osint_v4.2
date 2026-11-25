@@ -204,6 +204,10 @@ class ModuleFrontendTests(unittest.TestCase):
                 self.assertIn('value="' + mode + '"', page)
                 self.assertIn('mode.startsWith("group-")', script)
         self.assertIn(".graph-advanced-filters", styles)
+        self.assertIn("graphLayoutClusters", script)
+        self.assertIn("graph-cluster-label-bg", script)
+        self.assertIn(".graph-cluster-label", styles)
+        self.assertIn("cluster.ids.reduce", script)
 
     def test_homepage_uses_professional_dashboard_layer(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
