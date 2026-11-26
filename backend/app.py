@@ -1526,6 +1526,9 @@ def api_data_center_health():
             "table_count": len(tables),
             "record_count": total_rows,
             "database_size_bytes": os.path.getsize(DB_PATH) if os.path.isfile(DB_PATH) else 0,
+            "database_path": str(DB_PATH),
+            "uploads_path": str(UPLOADS_DIR),
+            "backups_path": str(BACKUPS_DIR),
             "evidence_file_count": file_count,
             "evidence_size_bytes": file_bytes,
         })
