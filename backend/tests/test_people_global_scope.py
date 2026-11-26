@@ -91,8 +91,8 @@ class PeopleGlobalScopeTests(unittest.TestCase):
                 INSERT INTO person_identifiers
                     (id, person_id, kind, value, normalized_value)
                 VALUES
-                    (1, 1, 'phone', '+992 90 703 9266', '992907039266'),
-                    (2, 2, 'phone', '992907039266', '992907039266');
+                    (1, 1, 'phone', '+992 90 703 9266', '+992907039266'),
+                    (2, 2, 'phone', '992907039266', '+992907039266');
 
                 INSERT INTO person_aliases (id, person_id, alias)
                 VALUES (1, 1, 'shared-name'), (2, 2, 'shared-name');
