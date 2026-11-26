@@ -93,6 +93,54 @@ def find_legacy_person_media_file(legacy_person_id, original_name, media_type=""
                      item.get("filename") or item.get("original_name") or original_name)
 
 
+def inspect_legacy_person_media_source(legacy_person_id, original_name):
+    """Return non-sensitive diagnostics for legacy media recovery."""
+    result = {
+        "source_database_exists": SOURCE_DB.is_file(),
+        "legacy_person_linked": bool(legacy_person_id),
+        "media_table_exists": False,
+        "media_records_for_person": 0,
+        "matching_filename_records": 0,
+        "legacy_upload_directory_exists": UPLOAD_DIR.is_dir(),
+        "candidate_file_found": False,
+    }
+    if not result["source_database_exists"] or not legacy_person_id:
+        return result
+    try:
+        uri = "file:" + quote(str(SOURCE_DB.resolve())) + "?mode=ro"
+        with sqlite3.connect(uri, uri=True) as source:
+            result["media_table_exists"] = bool(source.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='media'"
+            ).fetchone())
+            if not result["media_table_exists"]:
+                return result
+            source.row_factory = sqlite3.Row
+            rows = source.execute(
+                "SELECT * FROM media WHERE person_id = ?", (legacy_person_id,)
+            ).fetchall()
+        result["media_records_for_person"] = len(rows)
+        wanted = Path(str(original_name or "").replace("\\\\", "/")).name.casefold()
+        matching = []
+        for row in rows:
+            item = dict(row)
+            names = {
+                Path(str(item.get("filename") or "").replace("\\\\", "/")).name.casefold(),
+                Path(str(item.get("original_name") or "").replace("\\\\", "/")).name.casefold(),
+            }
+            names.discard("")
+            if wanted and wanted in names:
+                matching.append(item)
+        result["matching_filename_records"] = len(matching)
+        if len(matching) == 1:
+            item = matching[0]
+            result["candidate_file_found"] = bool(_file_for(
+                item.get("media_type"), item.get("filename") or item.get("original_name")
+            ))
+    except (sqlite3.Error, OSError, ValueError):
+        result["source_database_readable"] = False
+    return result
+
+
 def migrate_legacy_people_db():
     """Import all legacy PeopleDB records into the active OSINT investigation.
 
