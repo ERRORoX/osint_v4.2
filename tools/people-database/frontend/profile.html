@@ -577,6 +577,17 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.pd-gallery-modal-body::-webkit-
 .pd-evidence-field label{display:grid;gap:5px;color:#9bb6ce;font-size:10px}
 .pd-evidence-field input,.pd-evidence-field textarea,.pd-evidence-field select{width:100%;min-width:0}
 .pd-evidence-actions{justify-content:flex-end}
+.pd-evidence-address-heading{display:grid;gap:6px;min-width:0}
+.pd-evidence-best{display:inline-flex;width:max-content;max-width:100%;padding:4px 8px;border:1px solid #456c42;border-radius:6px;background:#152a1c;color:#b8e6b2;font-size:10px}
+.pd-address-sources{margin-top:13px;padding-top:11px;border-top:1px solid #20374d}
+.pd-address-sources-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;color:#a9cbe4;font-size:11px}
+.pd-address-source{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px;margin:7px 0;border:1px solid #203b54;border-radius:8px;background:#081624}
+.pd-address-source-main{display:grid;gap:4px;min-width:0}
+.pd-address-source-main strong{font-size:11px;color:#dfedf8;overflow-wrap:anywhere}
+.pd-address-source-main small{font-size:10px;color:#8da7bd}
+.pd-address-source-main p{margin:2px 0;color:#b6c8d8;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pd-evidence-highlight{outline:2px solid #48aee9;box-shadow:0 0 25px #238bc744}
+@media(max-width:680px){.pd-address-source{flex-direction:column}.pd-address-source .pd-record-actions{align-self:flex-end}}
 @media(max-width:680px){.pd-evidence-details,.pd-evidence-form{grid-template-columns:1fr}.pd-evidence-wide,.pd-evidence-form>strong,.pd-evidence-actions{grid-column:auto}.pd-evidence-card-head{align-items:flex-start;flex-direction:column}}
 </style>
 </head><body><header class="pd-header"><a href="/" style="color:#62b9f4;text-decoration:none;font-size:20px">⌂</a><div class="pd-brand"><strong><span style="color:#62b9f4">OSINT</span> БАЗА ЛЮДЕЙ</strong><small>Профили · идентификаторы · источники · связи</small></div><nav class="pd-nav"><a href="/">Главная</a><a class="active" href="/modules/people-database/">База людей</a></nav><div class="app-header-right"></div></header><main class="pd-wrap"><div id="root" class="pd-status">Загружаю профиль…</div></main>
@@ -802,7 +813,7 @@ const infoColumns=[
  }
  function evidenceValues(form){
   const data={};
-  form.querySelectorAll("[data-field]").forEach(input=>{data[input.dataset.field]=input.value.trim()});
+  form.querySelectorAll("[data-field]").forEach(input=>{data[input.dataset.field]=input.type==="checkbox"?input.checked:input.value.trim()});
   return data;
  }
  function evidenceDetails(card,items){
@@ -820,6 +831,9 @@ const infoColumns=[
   const form=el("div","pd-record-compose pd-evidence-form");
   form.append(el("strong","",item?"Изменить адрес":"Добавить адрес"));
   evidenceField(form,"Адрес","address",item?.address||"","text",true);
+  const bestWrap=el("div","pd-evidence-field pd-evidence-wide"),bestLabel=el("label","","Отметить как наиболее подтверждённый по имеющимся данным");
+  const bestInput=el("input","");bestInput.type="checkbox";bestInput.dataset.field="is_most_supported";bestInput.checked=!!item?.is_most_supported;
+  bestLabel.prepend(bestInput);bestWrap.append(bestLabel);form.append(bestWrap);
   evidenceField(form,"Период данных","data_period",item?.data_period||"");
   evidenceField(form,"Упоминания адреса","mentions",item?.mentions??1,"number");
   evidenceField(form,"Источник адреса","source_name",item?.source_name||"");
@@ -838,6 +852,31 @@ const infoColumns=[
    }catch(error){controls.save.disabled=false;alert("Не удалось сохранить адрес: "+error.message)}
   });
  }
+ function openAddressSourceForm(card,address,source=null){
+  if(card.querySelector(".pd-evidence-source-form"))return;
+  const form=el("div","pd-record-compose pd-evidence-form pd-evidence-source-form");
+  form.append(el("strong","",source?"Изменить источник адреса":"Добавить источник адреса"));
+  evidenceField(form,"Название источника","source_name",source?.source_name||"");
+  evidenceField(form,"Год источника","source_year",source?.source_year||"");
+  evidenceField(form,"Упоминания","mentions",source?.mentions??0,"number");
+  evidenceField(form,"Ссылка на источник","source_url",source?.source_url||"","url");
+  evidenceField(form,"Описание / фрагмент записи","source_note",source?.source_note||"","textarea",true);
+  card.append(form);
+  const controls=evidenceActions(form,async()=>{
+   const data=evidenceValues(form);data.mentions=Number(data.mentions||0);
+   controls.save.disabled=true;
+   try{
+    await api(source?"/api/people/address-sources/"+encodeURIComponent(source.id):"/api/people/addresses/"+encodeURIComponent(address.id)+"/sources",{method:source?"PATCH":"POST",body:JSON.stringify(data)});
+    await reloadProfile();
+   }catch(error){controls.save.disabled=false;alert("Не удалось сохранить источник адреса: "+error.message)}
+  });
+ }
+ function scrollToAddressSource(source){
+  const match=(p.documents||[]).find(doc=>String(doc.source_name||"").trim().toLocaleLowerCase()===String(source.source_name||"").trim().toLocaleLowerCase()&&(!source.source_year||!doc.source_year||String(doc.source_year)===String(source.source_year)));
+  if(!match)return;
+  const target=document.getElementById("pd-document-"+match.id);
+  if(target){target.scrollIntoView({behavior:"smooth",block:"center"});target.classList.add("pd-evidence-highlight");setTimeout(()=>target.classList.remove("pd-evidence-highlight"),1800)}
+ }
  function renderAddresses(){
   const section=el("section","pd-panel pd-profile-section pd-evidence-section");
   const head=el("div","pd-panel-head"),title=el("h2","","Адреса ("+(p.addresses||[]).length+")");
@@ -847,24 +886,60 @@ const infoColumns=[
   const rows=Array.isArray(p.addresses)?p.addresses:[];
   if(!rows.length)section.append(el("div","pd-evidence-empty","Адреса ещё не добавлены. Здесь можно хранить несколько адресов, периоды данных и источники."));
   rows.forEach(item=>{
-   const card=el("article","pd-evidence-card");
-   const top=el("div","pd-evidence-card-head");
-   top.append(el("strong","",item.address||"Адрес без названия"));
+   const card=el("article","pd-evidence-card"),top=el("div","pd-evidence-card-head");
+   const heading=el("div","pd-evidence-address-heading");
+   heading.append(el("strong","",item.address||"Адрес без названия"));
+   if(item.is_most_supported)heading.append(el("span","pd-evidence-best","Наиболее подтверждённый по найденным данным"));
+   top.append(heading);
    const actions=el("div","pd-record-actions");
    const edit=el("button","pd-action-btn","Изменить"),del=el("button","pd-action-btn danger","Удалить");
    edit.type=del.type="button";
    edit.addEventListener("click",()=>openAddressForm(section,item));
-   del.addEventListener("click",async()=>{if(!await confirmDelete("Удалить адрес?","Будет удалена эта запись адреса и её данные об источнике."))return;try{await api("/api/people/addresses/"+encodeURIComponent(item.id),{method:"DELETE"});await reloadProfile()}catch(error){alert(error.message)}});
+   del.addEventListener("click",async()=>{if(!await confirmDelete("Удалить адрес?","Будет удалена эта запись адреса и все её источники."))return;try{await api("/api/people/addresses/"+encodeURIComponent(item.id),{method:"DELETE"});await reloadProfile()}catch(error){alert(error.message)}});
    actions.append(edit,del);top.append(actions);card.append(top);
+   const sources=[];
+   if(item.source_name||item.source_year||item.source_note||item.source_url)sources.push({id:null,source_name:item.source_name,source_year:item.source_year,mentions:item.source_mentions,source_note:item.source_note,source_url:item.source_url,_primary:true});
+   (item.sources||[]).forEach(source=>sources.push(source));
+   const sourceGroups=new Set(sources.map(source=>String(source.source_name||"").trim().toLocaleLowerCase()).filter(Boolean)).size;
+   const years=sources.map(source=>Number(String(source.source_year||"").match(/\d{4}/)?.[0])).filter(year=>Number.isFinite(year)&&year>0);
    evidenceDetails(card,[
     ["Период данных",item.data_period],
-    ["Упоминания",item.mentions],
-    ["Источник",item.source_name],
-    ["Год источника",item.source_year],
-    ["Упоминания в источнике",item.source_mentions],
-    ["Примечание",item.source_note]
+    ["Упоминания адреса",item.mentions],
+    ["Групп источников",sourceGroups],
+    ["Последние данные",years.length?Math.max(...years):""]
    ]);
-   if(item.source_url){const link=el("a","pd-evidence-link","Открыть источник");link.href=item.source_url;link.target="_blank";link.rel="noopener noreferrer";card.append(link)}
+   const sourcesWrap=el("div","pd-address-sources");
+   const sourcesHead=el("div","pd-address-sources-head");
+   sourcesHead.append(el("strong","","Источники адреса ("+sources.length+")"));
+   const addSource=el("button","pd-action-btn","＋ Добавить источник");addSource.type="button";
+   addSource.addEventListener("click",()=>openAddressSourceForm(card,item));
+   sourcesHead.append(addSource);sourcesWrap.append(sourcesHead);
+   if(!sources.length)sourcesWrap.append(el("div","pd-evidence-empty","Источники для этого адреса ещё не добавлены."));
+   sources.forEach(source=>{
+    const sourceCard=el("div","pd-address-source");
+    const sourceMain=el("div","pd-address-source-main");
+    sourceMain.append(el("strong","",source.source_name||"Источник не указан"));
+    const sourceMeta=[source.source_year,source.mentions!==null&&source.mentions!==undefined?"Упоминаний: "+source.mentions:""].filter(Boolean).join(" · ");
+    if(sourceMeta)sourceMain.append(el("small","",sourceMeta));
+    if(source.source_note)sourceMain.append(el("p","",source.source_note));
+    sourceCard.append(sourceMain);
+    const sourceActions=el("div","pd-record-actions");
+    const openRecord=el("button","pd-action-btn","Посмотреть запись");openRecord.type="button";
+    openRecord.disabled=!(p.documents||[]).some(doc=>String(doc.source_name||"").trim().toLocaleLowerCase()===String(source.source_name||"").trim().toLocaleLowerCase()&&(!source.source_year||!doc.source_year||String(doc.source_year)===String(source.source_year)));
+    openRecord.addEventListener("click",()=>scrollToAddressSource(source));
+    sourceActions.append(openRecord);
+    if(!source._primary){
+     const editSource=el("button","pd-action-btn","Изменить"),deleteSource=el("button","pd-action-btn danger","Удалить");
+     editSource.type=deleteSource.type="button";
+     editSource.addEventListener("click",()=>openAddressSourceForm(card,item,source));
+     deleteSource.addEventListener("click",async()=>{if(!await confirmDelete("Удалить источник?","Источник будет удалён из этой записи адреса."))return;try{await api("/api/people/address-sources/"+encodeURIComponent(source.id),{method:"DELETE"});await reloadProfile()}catch(error){alert(error.message)}});
+     sourceActions.append(editSource,deleteSource);
+    }
+    sourceCard.append(sourceActions);
+    if(source.source_url){const link=el("a","pd-evidence-link","Открыть ссылку");link.href=source.source_url;link.target="_blank";link.rel="noopener noreferrer";sourceCard.append(link)}
+    sourcesWrap.append(sourceCard);
+   });
+   card.append(sourcesWrap);
    if(item.address){const map=el("a","pd-evidence-link","На карте");map.href="https://yandex.ru/maps/?text="+encodeURIComponent(item.address);map.target="_blank";map.rel="noopener noreferrer";card.append(map)}
    section.append(card);
   });
