@@ -2108,8 +2108,12 @@ def api_people_media_upload(person_id):
         return jsonify({"error": "Выберите файл."}), 400
     content = uploaded.stream.read(100 * 1024 * 1024 + 1)
     try:
+        # Profile attachments belong to the permanent People Database, not
+        # to an investigation. Keep ordinary People Database uploads scoped
+        # as before, but store profile-page uploads globally.
+        attachment_scope_id = None if request.headers.get("X-People-Profile-ID") else active_id
         attachment = save_attachment_bytes(
-            content, uploaded.filename, investigation_id=active_id,
+            content, uploaded.filename, investigation_id=attachment_scope_id,
             source_tool="people-database", allow_large=True,
         )
         with get_db() as conn:
