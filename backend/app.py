@@ -2931,8 +2931,71 @@ def api_public_person_search():
     result = tool.search_person(data.get("name", ""), data.get("location", ""))
     saved_count = 0
     person_search = result.get("person_search") if isinstance(result, dict) else None
+    people_db_saved = 0
     if result.get("success") and isinstance(person_search, dict):
         name = " ".join(str(data.get("name") or "").split())[:180]
+        # Keep public search candidates separate from established people:
+        # a matching name alone is not enough to attach evidence to a real profile.
+        normalize_name = lambda value: re.sub(r"[^0-9a-zа-я]+", " ", str(value or "").casefold().replace("ё", "е")).strip()
+        public_entries = []
+        seen_urls = set()
+        for entry in (person_search.get("results") or [])[:100]:
+            url = str(entry.get("url") or "").strip()
+            parsed_url = urlparse(url)
+            if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc or url in seen_urls:
+                continue
+            seen_urls.add(url)
+            public_entries.append(entry)
+        if public_entries and name:
+            try:
+                marker = "[Автопоиск ФИО]"
+                candidate = next((person for person in list_people(None, name, limit=500)
+                                  if normalize_name(person.get("full_name")) == normalize_name(name)
+                                  and marker in str(person.get("notes") or "")), None)
+                if candidate:
+                    candidate_id = int(candidate["id"])
+                else:
+                    candidate_id = create_person({
+                        "full_name": name,
+                        "notes": marker + " Профиль-контейнер для публичных результатов People Search. Совпадение имени не подтверждает личность.",
+                    }, None)
+                with get_db() as conn:
+                    for entry in public_entries:
+                        url = str(entry.get("url") or "").strip()
+                        title = str(entry.get("title") or entry.get("source") or "Публичная страница")[:180]
+                        snippet = str(entry.get("snippet") or "")[:1000]
+                        host = (urlparse(url).hostname or "").lower().removeprefix("www.")
+                        existing = conn.execute(
+                            "SELECT id FROM person_social_profiles WHERE person_id=? AND url=? LIMIT 1",
+                            (candidate_id, url),
+                        ).fetchone()
+                        if not existing:
+                            conn.execute(
+                                """INSERT INTO person_social_profiles
+                                   (person_id, platform, title, url, extra, raw, created_at)
+                                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                                (candidate_id, str(entry.get("source") or host or "web")[:80],
+                                 title, url, snippet, json.dumps(entry, ensure_ascii=False),
+                                 datetime.now(timezone.utc).isoformat(timespec="seconds")),
+                            )
+                            people_db_saved += 1
+                        source_exists = conn.execute(
+                            "SELECT id FROM person_sources WHERE person_id=? AND source_url=? LIMIT 1",
+                            (candidate_id, url),
+                        ).fetchone()
+                        if not source_exists:
+                            conn.execute(
+                                """INSERT INTO person_sources
+                                   (person_id, investigation_id, source_type, source_url, source_note, confidence, observed_at)
+                                   VALUES (?, NULL, 'public_person_search', ?, ?, 'unverified', ?)""",
+                                (candidate_id, url,
+                                 "People Search: публичное совпадение по ФИО «" + name + "». Личность не подтверждена. " + snippet[:500],
+                                 datetime.now(timezone.utc).isoformat(timespec="seconds")),
+                            )
+            except Exception:
+                app.logger.exception("Could not persist public People Search candidates to People Database")
+                result["people_database_save_error"] = "Не удалось сохранить публичные результаты в People Database."
+        result["saved_to_people_database"] = people_db_saved
         for entry in (person_search.get("results") or [])[:100]:
             url = str(entry.get("url") or "")
             if not url.startswith(("https://", "http://")):
