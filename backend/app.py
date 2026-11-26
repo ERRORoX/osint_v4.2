@@ -2006,7 +2006,10 @@ def api_people_import_commit():
         return jsonify({"error": str(exc)}), 400
     except Exception:
         app.logger.exception("People text import failed")
-        return jsonify({"error": "Не удалось сохранить импортируе@app.route("/api/people/by-phone", methods=["GET"])
+        return jsonify({"error": "Не удалось сохранить импортируемые данные."}), 500
+
+
+@app.route("/api/people/by-phone", methods=["GET"])
 def api_people_by_phone():
     """Find exact phone matches in the local People Database."""
     scope_all = request.args.get("scope", "").lower() == "all"
@@ -2031,8 +2034,6 @@ def api_people_by_phone():
     except Exception:
         app.logger.exception("People Database exact phone lookup failed")
         return jsonify({"error": "Не удалось выполнить поиск по локальной базе людей. Проверьте журнал сервера."}), 500
-e_all else "active"})
-
 
 @app.route("/api/people", methods=["GET", "POST"])
 def api_people_collection():
