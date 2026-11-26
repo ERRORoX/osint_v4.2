@@ -708,7 +708,7 @@ const infoColumns=[
  info.append(grid);
  const deleteProfile=el("button","pd-action-btn danger pd-delete-profile","Удалить профиль");
  deleteProfile.type="button";
- deleteProfile.addEventListener("click",async()=>{if(!await confirmDelete("Удалить профиль?","Будут удалены профиль и связанные с ним данные. Это действие нельзя отменить."))return;try{await api("/api/people/"+p.id,{method:"DELETE"});location.href="/modules/people-database/"}catch(e){alert("Не удалось удалить профиль: "+e.message)}});
+ deleteProfile.addEventListener("click",async()=>{if(!await confirmDelete("Удалить профиль?","Будет удалена карточка человека, её записи, источники, псевдонимы и связи с другими профилями. Привязки файлов исчезнут из карточки, но оригиналы останутся в Центре данных. Это действие нельзя отменить."))return;try{await api("/api/people/"+p.id,{method:"DELETE"});location.href="/modules/people-database/"}catch(e){alert("Не удалось удалить профиль: "+e.message)}});
  const deleteWrap=el("div","pd-profile-danger-zone");deleteWrap.append(deleteProfile);
  saveProfile.addEventListener("click",async()=>{
   const data={};Object.entries(infoEditors).forEach(([key,input])=>{data[key]=input.value.trim()});
