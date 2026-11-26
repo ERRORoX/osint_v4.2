@@ -159,6 +159,7 @@ def save_attachment_bytes(content, filename, investigation_id=None, source_tool=
             return item
 
     ensure_storage_dirs()
+    STORAGE_DIR.mkdir(parents=True, exist_ok=True)
     target = STORAGE_DIR / stored_name
     with open(target, "xb") as stream:
         stream.write(content)
