@@ -475,9 +475,7 @@ def create_person(data, investigation_id=None):
             for existing in existing_phone_rows:
                 existing_digits = re.sub(r"\\D", "", str(existing["phone_value"] or ""))
                 if phone_digits and phone_digits == existing_digits:
-                    existing_name = re.sub(r"[^0-9a-zа-я]+", " ", str(existing["full_name"] or "").casefold().replace("ё", "е")).strip()
-                    if normalized_name == existing_name:
-                        raise ValueError("Такой профиль с этим ФИО и номером уже существует (ID " + str(existing["id"]) + "). Откройте существующую запись вместо создания дубликата.")
+                    raise ValueError("Этот номер уже сохранён у другого профиля (ID " + str(existing["id"]) + ", " + str(existing["full_name"] or "без ФИО") + "). Один номер нельзя повторно добавлять в базу.")
         cur = conn.execute(
             """INSERT INTO people
                (investigation_id, full_name, birth_date, city, country, notes, phone, email,
@@ -570,6 +568,30 @@ def update_person(person_id, data, investigation_id=None):
         if not before:
             return None
         before = dict(before)
+        if "phone" in data and _clean(data.get("phone"), 80):
+            new_digits = re.sub(r"\\D", "", _clean(data.get("phone"), 80))
+            phone_tables = {row["name"] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()}
+            checks = [
+                """SELECT p.id, p.full_name, p.phone AS phone_value FROM people p
+                   WHERE p.id<>? AND COALESCE(p.phone, '')<>''"""
+            ]
+            if "person_identifiers" in phone_tables:
+                checks.append(
+                    """SELECT p.id, p.full_name, i.value FROM person_identifiers i
+                       JOIN people p ON p.id=i.person_id
+                       WHERE p.id<>? AND lower(i.kind)='phone'"""
+                )
+            if "person_extra_phones" in phone_tables:
+                checks.append(
+                    """SELECT p.id, p.full_name, ep.phone FROM person_extra_phones ep
+                       JOIN people p ON p.id=ep.person_id WHERE p.id<>?"""
+                )
+            for query in checks:
+                for duplicate in conn.execute(query, (int(person_id),)).fetchall():
+                    if new_digits and new_digits == re.sub(r"\\D", "", str(duplicate["phone_value"] or "")):
+                        raise ValueError("Этот номер уже сохранён у другого профиля (ID " + str(duplicate["id"]) + ", " + str(duplicate["full_name"] or "без ФИО") + ").")
         changed_old, changed_new = {}, {}
         for key in data:
             if key not in allowed and key not in ("age", "is_favorite"):
