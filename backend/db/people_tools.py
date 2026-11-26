@@ -4,19 +4,30 @@ from __future__ import annotations
 from .database import get_db
 
 
+def _normalize_name(value):
+    import re
+    return re.sub(r"[^0-9a-zа-я]+", " ", str(value or "").casefold().replace("ё", "е")).strip()
+
+
 def find_people_duplicates(investigation_id=None):
-    """Find duplicate identifiers across the entire People Database by default."""
+    """Find exact duplicate names and phone numbers across the global People Database.
+
+    Potential duplicate groups are reported for review; this function never
+    merges people automatically because names can be shared and phone numbers
+    can be family/business contacts.
+    """
     groups = []
-    scope = " AND p.investigation_id=?" if investigation_id else ""
     with get_db() as conn:
         params = (investigation_id,) if investigation_id else ()
+        scope_people = " AND p.investigation_id=?" if investigation_id else ""
+
+        # Exact normalized full-name duplicates.
         rows = conn.execute(
-            f"""SELECT i.kind, i.normalized_value, MIN(i.value) AS value,
+            f"""SELECT lower(trim(p.full_name)) AS name_key,
                        GROUP_CONCAT(DISTINCT p.id) AS person_ids
-                FROM person_identifiers i
-                JOIN people p ON p.id=i.person_id
-                WHERE i.normalized_value<>''{scope}
-                GROUP BY i.kind, i.normalized_value
+                FROM people p
+                WHERE trim(COALESCE(p.full_name, ''))<>''{scope_people}
+                GROUP BY name_key
                 HAVING COUNT(DISTINCT p.id)>1
                 ORDER BY COUNT(DISTINCT p.id) DESC LIMIT 200""",
             params,
@@ -26,16 +37,78 @@ def find_people_duplicates(investigation_id=None):
             if len(ids) < 2:
                 continue
             placeholders = ",".join("?" for _ in ids)
-            people_sql = "SELECT id, full_name, phone, email FROM people WHERE id IN (" + placeholders + ")"
-            people_params = list(ids)
-            if investigation_id:
-                people_sql += " AND investigation_id=?"
-                people_params.append(investigation_id)
-            people_sql += " ORDER BY full_name"
-            people = conn.execute(people_sql, people_params).fetchall()
+            people = conn.execute(
+                "SELECT id, full_name, phone, email FROM people WHERE id IN (" + placeholders + ") ORDER BY full_name, id",
+                ids,
+            ).fetchall()
+            buckets = {}
+            for person in people:
+                buckets.setdefault(_normalize_name(person["full_name"]), []).append(dict(person))
+            for key, bucket in buckets.items():
+                if len(bucket) > 1:
+                    groups.append({"kind": "full_name", "value": bucket[0]["full_name"],
+                                   "match": "exact_normalized_name", "people": bucket})
+
+        # Collect primary, normalized identifier and extra-phone fields in one set.
+        phone_rows = conn.execute(
+            f"""SELECT p.id AS person_id, p.full_name, p.phone AS primary_phone,
+                       p.email, p.phone AS phone_value
+                FROM people p
+                WHERE trim(COALESCE(p.phone, ''))<>''{scope_people}
+                UNION ALL
+                SELECT p.id, p.full_name, p.phone, p.email, i.value
+                FROM person_identifiers i JOIN people p ON p.id=i.person_id
+                WHERE lower(i.kind)='phone' AND trim(COALESCE(i.value, ''))<>''{scope_people}
+                UNION ALL
+                SELECT p.id, p.full_name, p.phone, p.email, ep.phone
+                FROM person_extra_phones ep JOIN people p ON p.id=ep.person_id
+                WHERE trim(COALESCE(ep.phone, ''))<>''{scope_people}""",
+            params * 3,
+        ).fetchall()
+        phone_groups = {}
+        import re
+        for row in phone_rows:
+            digits = re.sub(r"\D", "", str(row["phone_value"] or ""))
+            if len(digits) < 7:
+                continue
+            phone_groups.setdefault(digits, {})[int(row["person_id"])] = {
+                "id": int(row["person_id"]), "full_name": row["full_name"],
+                "phone": row["primary_phone"], "email": row["email"],
+            }
+        for digits, people_map in phone_groups.items():
+            if len(people_map) > 1:
+                groups.append({"kind": "phone", "value": digits,
+                               "match": "same_normalized_phone",
+                               "people": sorted(people_map.values(), key=lambda item: (str(item["full_name"] or "").casefold(), item["id"]))})
+
+        # Existing normalized identifiers can also collide (email, username, etc.).
+        rows = conn.execute(
+            f"""SELECT i.kind, i.normalized_value, MIN(i.value) AS value,
+                       GROUP_CONCAT(DISTINCT p.id) AS person_ids
+                FROM person_identifiers i JOIN people p ON p.id=i.person_id
+                WHERE i.normalized_value<>''{scope_people}
+                GROUP BY i.kind, i.normalized_value
+                HAVING COUNT(DISTINCT p.id)>1
+                ORDER BY COUNT(DISTINCT p.id) DESC LIMIT 200""",
+            params,
+        ).fetchall()
+        seen = {(g["kind"], g["value"]) for g in groups}
+        for row in rows:
+            key = (row["kind"], row["value"])
+            if key in seen:
+                continue
+            ids = [int(value) for value in (row["person_ids"] or "").split(",") if value]
+            if len(ids) < 2:
+                continue
+            placeholders = ",".join("?" for _ in ids)
+            people = conn.execute(
+                "SELECT id, full_name, phone, email FROM people WHERE id IN (" + placeholders + ") ORDER BY full_name",
+                ids,
+            ).fetchall()
             groups.append({"kind": row["kind"], "value": row["value"],
+                           "match": "same_normalized_identifier",
                            "people": [dict(person) for person in people]})
-    return groups
+    return groups[:500]
 
 
 def merge_people_profiles(source_id, target_id, investigation_id=None):
