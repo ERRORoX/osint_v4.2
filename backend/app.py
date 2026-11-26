@@ -51,7 +51,7 @@ from db import init_db, save_run, get_run_history, get_last_successful_run, dele
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes, get_graph_timeline, get_graph_replay, get_cross_investigation_entities)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person
-from db.people_migration import migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source
+from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
 from db.database import get_db, DB_PATH
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
@@ -1696,9 +1696,54 @@ def api_people_media_download(media_id):
                 ),
                 download_name=filename,
             )
-    # Last read-only recovery path: resolve the exact source row in the legacy
-    # PeopleDB using the profile's legacy ID and media metadata. This avoids
-    # guessing by basename, which could expose another person's same-named file.
+    # A profile upload may already exist in Data Center under a generated
+    # storage ID even when the legacy media row has no attachment_id. Reuse it
+    # only when there is exactly one PeopleDB-origin attachment with this name.
+    with get_db() as conn:
+        attachment_rows = conn.execute(
+            """SELECT id FROM data_attachments
+               WHERE lower(original_name)=lower(?)
+                 AND source_tool IN (
+                   'people-database',
+                   'people-database-migration',
+                   'people-database-avatar-migration'
+                 )""",
+            (str(row["original_name"] or ""),),
+        ).fetchall()
+    if len(attachment_rows) == 1:
+        try:
+            item = get_attachment(attachment_rows[0]["id"])
+            media_type = item.get("media_type") or "application/octet-stream"
+            return send_file(
+                item["path"],
+                mimetype=media_type,
+                as_attachment=not (
+                    media_type.startswith("image/")
+                    or media_type.startswith("video/")
+                    or media_type.startswith("audio/")
+                ),
+                download_name=item.get("original_name") or filename,
+            )
+        except ValueError:
+            pass
+
+    # Search only known upload roots, including nested folders from older releases.
+    # A basename is served only when exactly one physical file matches globally.
+    local_recovery_path = find_unique_person_media_file(filename, media_kind)
+    if local_recovery_path and local_recovery_path.is_file():
+        guessed_type = mimetypes.guess_type(local_recovery_path.name)[0] or "application/octet-stream"
+        return send_file(
+            str(local_recovery_path),
+            mimetype=guessed_type,
+            as_attachment=not (
+                guessed_type.startswith("image/")
+                or guessed_type.startswith("video/")
+                or guessed_type.startswith("audio/")
+            ),
+            download_name=filename,
+        )
+
+    # Read-only lookup in a source database that still contains the legacy media row.
     legacy_path = find_legacy_person_media_file(
         row["legacy_id"], row["original_name"], row["media_type"],
         row["caption"], row["created_at"],
@@ -1715,6 +1760,26 @@ def api_people_media_download(media_id):
             ),
             download_name=os.path.basename(str(row["original_name"] or legacy_path.name).replace("\\", "/")),
         )
+    # Search full backups using the archived profile/media/attachment relationship.
+    # This does not extract, overwrite, or delete any live user files.
+    backup_recovery = find_person_media_backup_file(
+        row["legacy_id"], row["original_name"], row["media_type"],
+        row["caption"], row["created_at"],
+    )
+    if backup_recovery:
+        backup_bytes, backup_name = backup_recovery
+        guessed_type = mimetypes.guess_type(backup_name)[0] or "application/octet-stream"
+        return send_file(
+            io.BytesIO(backup_bytes),
+            mimetype=guessed_type,
+            as_attachment=not (
+                guessed_type.startswith("image/")
+                or guessed_type.startswith("video/")
+                or guessed_type.startswith("audio/")
+            ),
+            download_name=filename,
+        )
+
     diagnostics = inspect_legacy_person_media_source(row["legacy_id"], row["original_name"])
     return jsonify({
         "error": "Файл не найден. Диагностика показывает, на каком этапе отсутствует связь со старым хранилищем.",
