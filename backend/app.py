@@ -1713,7 +1713,7 @@ def api_people_media_download(media_id):
                 or guessed_type.startswith("video/")
                 or guessed_type.startswith("audio/")
             ),
-            download_name=os.path.basename(str(row["original_name"] or legacy_path.name).replace("\\\\", "/")),
+            download_name=os.path.basename(str(row["original_name"] or legacy_path.name).replace("\\", "/")),
         )
     return jsonify({"error": "Файл отсутствует в новом и старом хранилищах; точная исходная запись также не найдена."}), 404
 
