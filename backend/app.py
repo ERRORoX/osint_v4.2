@@ -2207,6 +2207,27 @@ def api_people_phone_add(person_id):
         if not person:
             return jsonify({"error": "Профиль не найден."}), 404
 
+        # A phone number is unique across people in the global database.
+        # Return the conflicting profile instead of silently creating a duplicate.
+        other_phone_rows = conn.execute(
+            """SELECT p.id, p.full_name, p.phone AS phone_value FROM people p
+               WHERE p.id<>? AND COALESCE(p.phone, '')<>''
+               UNION ALL
+               SELECT p.id, p.full_name, i.value FROM person_identifiers i
+               JOIN people p ON p.id=i.person_id
+               WHERE p.id<>? AND lower(i.kind)='phone'
+               UNION ALL
+               SELECT p.id, p.full_name, ep.phone FROM person_extra_phones ep
+               JOIN people p ON p.id=ep.person_id WHERE p.id<>?""",
+            (person_id, person_id, person_id),
+        ).fetchall()
+        for other in other_phone_rows:
+            if re.sub(r"\D", "", str(other["phone_value"] or "")) == normalized:
+                return jsonify({
+                    "error": "Этот номер уже сохранён у другого профиля.",
+                    "duplicate": {"person_id": int(other["id"]), "full_name": other["full_name"]},
+                }), 409
+
         already_saved = re.sub(r"\D", "", str(person["phone"] or "")) == normalized
         for row in conn.execute(
             "SELECT value, normalized_value FROM person_identifiers WHERE person_id=? AND lower(kind)='phone'",
