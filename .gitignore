@@ -43,10 +43,11 @@ tools/grabcam/form_captures.json
 tools/grabcam/options.json
 tools/grabcam/ip.txt
 
-# SQLite (создаётся при запуске)
+# SQLite and all private runtime data (tracked legacy files are not removed here)
 *.db
 *.sqlite
 *.sqlite3
+/БАЗА ЛЮДЕЙ/data/
 
 # Сборки / артефакты (сгенерированные презентации в корне)
 OSINT_Panel_презентация*.pptx
