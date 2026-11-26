@@ -2089,6 +2089,7 @@ def api_people_address_create(person_id):
         "address": 1500, "data_period": 80, "source_name": 180,
         "source_year": 40, "source_note": 3000, "source_url": 1500
     })
+    is_most_supported = 1 if payload.get("is_most_supported") else 0
     if not data.get("address"):
         return jsonify({"error": "Укажите адрес."}), 400
     try:
@@ -2103,11 +2104,11 @@ def api_people_address_create(person_id):
             return jsonify({"error": "Профиль не найден."}), 404
         cur = conn.execute(
             """INSERT INTO person_addresses
-               (person_id, address, data_period, mentions, source_name, source_year,
+               (person_id, address, data_period, mentions, is_most_supported, source_name, source_year,
                 source_mentions, source_note, source_url, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (person_id, data.get("address", ""), data.get("data_period", ""),
-             mentions, data.get("source_name", ""), data.get("source_year", ""),
+             mentions, is_most_supported, data.get("source_name", ""), data.get("source_year", ""),
              source_mentions, data.get("source_note", ""), data.get("source_url", ""),
              datetime.now(timezone.utc).isoformat(timespec="seconds"),
              datetime.now(timezone.utc).isoformat(timespec="seconds")),
@@ -2136,6 +2137,8 @@ def api_people_address_item(address_id):
         })
         if "address" in data and not data["address"]:
             return jsonify({"error": "Адрес не может быть пустым."}), 400
+        if "is_most_supported" in payload:
+            data["is_most_supported"] = 1 if payload.get("is_most_supported") else 0
         for key in ("mentions", "source_mentions"):
             if key in payload:
                 try:
@@ -2152,6 +2155,71 @@ def api_people_address_item(address_id):
             new_value = dict(conn.execute("SELECT * FROM person_addresses WHERE id=?", (address_id,)).fetchone())
             if old_value != new_value:
                 _audit_person_change(conn, old_value["person_id"], "address_updated", old_value, new_value)
+    return jsonify({"success": True})
+
+
+
+@app.route("/api/people/addresses/<int:address_id>/sources", methods=["POST"])
+def api_people_address_source_create(address_id):
+    payload = request.get_json(silent=True) or {}
+    data = _people_child_payload(payload, {
+        "source_name": 180, "source_year": 40, "source_note": 3000, "source_url": 1500
+    })
+    if not data.get("source_name"):
+        return jsonify({"error": "Укажите название источника."}), 400
+    try:
+        mentions = max(0, min(1000000, int(payload.get("mentions", 0) or 0)))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Количество упоминаний должно быть целым числом."}), 400
+    with get_db() as conn:
+        address = conn.execute("SELECT * FROM person_addresses WHERE id=?", (address_id,)).fetchone()
+        if not address:
+            return jsonify({"error": "Адрес не найден."}), 404
+        cur = conn.execute(
+            """INSERT INTO person_address_sources
+               (person_id, address_id, source_name, source_year, mentions, source_note, source_url)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (address["person_id"], address_id, data["source_name"], data.get("source_year", ""),
+             mentions, data.get("source_note", ""), data.get("source_url", "")),
+        )
+        source_id = cur.lastrowid
+        _audit_person_change(conn, address["person_id"], "address_source_added", {},
+                             {"address_id": address_id, "source_id": source_id, **data, "mentions": mentions})
+    return jsonify({"success": True, "source_id": source_id}), 201
+
+
+@app.route("/api/people/address-sources/<int:source_id>", methods=["PATCH", "DELETE"])
+def api_people_address_source_item(source_id):
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM person_address_sources WHERE id=?", (source_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "Источник адреса не найден."}), 404
+        old_value = dict(row)
+        if request.method == "DELETE":
+            conn.execute("DELETE FROM person_address_sources WHERE id=?", (source_id,))
+            _audit_person_change(conn, old_value["person_id"], "address_source_deleted", old_value, {})
+            return jsonify({"success": True})
+        payload = request.get_json(silent=True) or {}
+        data = _people_child_payload(payload, {
+            "source_name": 180, "source_year": 40, "source_note": 3000, "source_url": 1500
+        })
+        if "source_name" in data and not data["source_name"]:
+            return jsonify({"error": "Название источника не может быть пустым."}), 400
+        if "mentions" in payload:
+            try:
+                data["mentions"] = max(0, min(1000000, int(payload.get("mentions") or 0)))
+            except (TypeError, ValueError):
+                return jsonify({"error": "Количество упоминаний должно быть целым числом."}), 400
+        if data:
+            assignments = [f"{key}=?" for key in data]
+            values = list(data.values())
+            assignments.append("updated_at=?")
+            values.append(datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            values.append(source_id)
+            conn.execute("UPDATE person_address_sources SET " + ", ".join(assignments) + " WHERE id=?", values)
+            new_value = dict(conn.execute("SELECT * FROM person_address_sources WHERE id=?", (source_id,)).fetchone())
+            if old_value != new_value:
+                _audit_person_change(conn, old_value["person_id"], "address_source_updated", old_value, new_value)
     return jsonify({"success": True})
 
 
