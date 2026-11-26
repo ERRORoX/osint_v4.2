@@ -1938,6 +1938,50 @@ def api_people_analytics():
     return jsonify(get_people_analytics(None))
 
 
+@app.route("/api/people/import-json", methods=["POST"])
+def api_people_import_json():
+    """Import one structured JSON profile and its source records."""
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Ожидается JSON-объект одного профиля."}), 400
+    profile = payload.get("profile", payload)
+    if not isinstance(profile, dict):
+        return jsonify({"error": "В JSON отсутствуют данные профиля."}), 400
+    records = profile.get("records", [])
+    if records is None:
+        records = []
+    if not isinstance(records, list) or len(records) > 100:
+        return jsonify({"error": "Поле records должно быть списком не более чем из 100 записей."}), 400
+    try:
+        person_id = create_person(profile, None)
+        inserted = 0
+        with get_db() as conn:
+            for record in records:
+                if not isinstance(record, dict):
+                    continue
+                record_text = str(record.get("text") or "").strip()[:10000]
+                if not record_text:
+                    continue
+                conn.execute(
+                    """INSERT INTO person_records
+                       (person_id, text, record_date, record_time, category, raw_text, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (person_id, record_text,
+                     str(record.get("record_date") or "")[:20],
+                     str(record.get("record_time") or "")[:20],
+                     str(record.get("category") or "info")[:40],
+                     str(record.get("raw_text") or record_text)[:10000],
+                     datetime.now(timezone.utc).isoformat(timespec="seconds")),
+                )
+                inserted += 1
+        return jsonify({"success": True, "person_id": person_id, "records_added": inserted}), 201
+    except (ValueError, TypeError) as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Structured People Database JSON import failed")
+        return jsonify({"error": "Не удалось импортировать JSON-профиль."}), 500
+
+
 @app.route("/api/people/import/preview", methods=["POST"])
 def api_people_import_preview():
     from db.people_import import preview_people_import
