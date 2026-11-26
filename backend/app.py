@@ -2033,7 +2033,7 @@ def api_people_record_create(person_id):
     with get_db() as conn:
         person = conn.execute("SELECT id FROM people WHERE id=?", (person_id,)).fetchone()
         if not person:
-            return jsonify({"error": "Профиль не найден в текущем расследовании."}), 404
+            return jsonify({"error": "Профиль не найден в базе людей."}), 404
         cur = conn.execute(
             """INSERT INTO person_records
                (person_id, text, record_date, record_time, category, raw_text, created_at)
