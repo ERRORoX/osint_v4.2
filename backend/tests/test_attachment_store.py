@@ -104,6 +104,37 @@ class AttachmentStoreTests(unittest.TestCase):
                 self.assertEqual(attachment_store.list_attachments()["count"], 0)
                 self.assertFalse(storage.joinpath(saved["id"] + ".png").exists())
 
+    def test_reads_legacy_evidence_directory_without_moving_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            db_path = root / "data.sqlite3"
+            current_storage = root / "uploads"
+            legacy_storage = root / "old_evidence"
+            legacy_storage.mkdir()
+            stored_name = "a" * 32 + ".jpg"
+            original = bytes.fromhex("ffd8ff") + b"legacy-photo"
+            (legacy_storage / stored_name).write_bytes(original)
+            factory = lambda: _temporary_connection(db_path)
+
+            with patch.object(attachment_store, "get_db", factory), \\
+                 patch.object(attachment_store, "STORAGE_DIR", current_storage), \\
+                 patch.object(attachment_store, "LEGACY_STORAGE_DIRS", (legacy_storage,)):
+                with factory() as conn:
+                    attachment_store._ensure(conn)
+                    conn.execute(
+                        """INSERT INTO data_attachments
+                           (id, investigation_id, original_name, stored_name, media_type,
+                            size_bytes, sha256, source_tool, created_at)
+                           VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?)""",
+                        ("a" * 32, "legacy.jpg", stored_name, "image/jpeg",
+                         len(original), "b" * 64, "legacy-test", "2026-01-01T00:00:00+00:00"),
+                    )
+
+                loaded = attachment_store.get_attachment("a" * 32)
+                self.assertEqual(Path(loaded["path"]), legacy_storage / stored_name)
+                self.assertEqual((legacy_storage / stored_name).read_bytes(), original)
+                self.assertFalse(current_storage.exists())
+
     def test_investigation_scope_is_enforced_on_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
