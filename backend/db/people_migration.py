@@ -47,6 +47,52 @@ def _file_for(media_type, filename):
     return candidate if candidate.is_file() else None
 
 
+def find_legacy_person_media_file(legacy_person_id, original_name, media_type="", caption="", created_at=""):
+    """Resolve one exact legacy media record to its original file without modifying data."""
+    if not legacy_person_id or not original_name or not SOURCE_DB.is_file():
+        return None
+    try:
+        uri = "file:" + quote(str(SOURCE_DB.resolve())) + "?mode=ro"
+        with sqlite3.connect(uri, uri=True) as source:
+            source.row_factory = sqlite3.Row
+            table = source.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='media'"
+            ).fetchone()
+            if not table:
+                return None
+            rows = source.execute(
+                "SELECT * FROM media WHERE person_id = ?", (legacy_person_id,)
+            ).fetchall()
+    except (sqlite3.Error, OSError, ValueError):
+        return None
+
+    wanted = Path(str(original_name).replace("\\\\", "/")).name.casefold()
+    candidates = []
+    for row in rows:
+        item = dict(row)
+        names = {
+            Path(str(item.get("filename") or "").replace("\\\\", "/")).name.casefold(),
+            Path(str(item.get("original_name") or "").replace("\\\\", "/")).name.casefold(),
+        }
+        names.discard("")
+        if wanted in names:
+            candidates.append(item)
+
+    # Narrow duplicate filenames only with exact metadata; never guess between files.
+    for key, expected in (("media_type", media_type), ("caption", caption), ("created_at", created_at)):
+        if len(candidates) <= 1 or not expected:
+            continue
+        exact = [item for item in candidates if str(item.get(key) or "") == str(expected)]
+        if exact:
+            candidates = exact
+    if len(candidates) != 1:
+        return None
+
+    item = candidates[0]
+    return _file_for(item.get("media_type") or media_type,
+                     item.get("filename") or item.get("original_name") or original_name)
+
+
 def migrate_legacy_people_db():
     """Import all legacy PeopleDB records into the active OSINT investigation.
 
