@@ -220,9 +220,9 @@
         card.tabIndex = 0;
         card.setAttribute("role","link");
         card.setAttribute("aria-label","Открыть профиль: "+(person.full_name || "Имя не указано"));
-        card.addEventListener("click",()=>openProfile(person.id, person.investigation_id));
+        card.addEventListener("click",()=>openProfile(person.id));
         card.addEventListener("keydown",event=>{
-          if(event.key==="Enter"||event.key===" "){event.preventDefault();openProfile(person.id, person.investigation_id);}
+          if(event.key==="Enter"||event.key===" "){event.preventDefault();openProfile(person.id);}
         });
         const avatar = el("div","people-result-avatar");
         const initials = el("span","",personInitials(person.full_name));
@@ -253,7 +253,7 @@
         main.append(meta);
         const open = el("button", "people-result-open", "Открыть профиль ↗");
         open.type = "button";
-        open.addEventListener("click",event=>{event.stopPropagation();openProfile(person.id, person.investigation_id);});
+        open.addEventListener("click",event=>{event.stopPropagation();openProfile(person.id);});
         card.append(avatar,main,open);
         results.append(card);
       });
@@ -317,10 +317,9 @@
       }
       return items.length;
     }
-    async function openProfile(personId, investigationId) {
+    async function openProfile(personId) {
       if (!personId) return;
-      const params = new URLSearchParams({id:String(personId),scope:"all"});
-      if (investigationId) params.set("investigation_id", String(investigationId));
+      const params = new URLSearchParams({id:String(personId)});
       window.location.href = "/modules/people-database/profile/?" + params.toString();
     }
     function renderProfile(p) {
