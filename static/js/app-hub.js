@@ -813,7 +813,7 @@ async function graphRunTransform(node,toolId){
   graphData=graphValidate(saved);graphSelected=node.id;graphSelectedIds=new Set([node.id,...extracted.map(item=>item.id)]);
   graphRender();graphSelect(node.id);graphFocusNode(node.id);
   if(badge)badge.textContent="СОХРАНЕНО";
-  if(status)status.textContent=transformLabel+": добавлено "+additions.length+" сущностей и "+edges.length+" связей в общую карту."+(isNameSearch?" Кандидаты не подтверждают личность.":"");
+  if(status)status.textContent=transformLabel+": добавлено "+additions.length+" сущностей и "+edges.length+" связей в общую карту."+(isNameSearch?" В базе найдено: "+(result.local_count||0)+", новых ссылок сохранено: "+(result.saved_count||0)+"."+(result.external_error?" "+result.external_error:"")+" Кандидаты не подтверждают личность.":"");
  }catch(error){if(status)status.textContent=transformLabel+": "+(error.message||"неизвестная ошибка");}
 }
 const GRAPH_TOOL_LINKS={
