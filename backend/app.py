@@ -118,6 +118,10 @@ from bs4 import BeautifulSoup
 app = Flask(__name__, static_folder="../static", static_url_path="")
 CORS(app)
 
+# Создать единые локальные каталоги до инициализации SQLite.
+# Это не перемещает, не объединяет и не очищает существующие пользовательские данные.
+ensure_storage_dirs()
+
 # Инициализация БД и загрузка ключей из .env при старте
 init_db()
 init_people_schema()
