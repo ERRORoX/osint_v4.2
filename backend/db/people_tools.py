@@ -38,7 +38,7 @@ def find_people_duplicates(investigation_id=None):
     return groups
 
 
-def merge_people_profiles(source_id, target_id, investigation_id):
+def merge_people_profiles(source_id, target_id, investigation_id=None):
     source_id, target_id = int(source_id), int(target_id)
     if source_id == target_id:
         raise ValueError("Нельзя объединить профиль с самим собой.")
@@ -106,7 +106,7 @@ def merge_people_profiles(source_id, target_id, investigation_id):
                     """INSERT OR IGNORE INTO person_relationships
                        (investigation_id, person_id, related_person_id, relationship_type, notes, source_url, confidence, created_at)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (investigation_id, left, right, link["relationship_type"], link["notes"],
+                    (link["investigation_id"], left, right, link["relationship_type"], link["notes"],
                      link["source_url"], link["confidence"], link["created_at"]),
                 )
         conn.execute("DELETE FROM person_relationships WHERE person_id=? OR related_person_id=?",
