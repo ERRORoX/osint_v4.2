@@ -116,9 +116,11 @@ class AttachmentStoreTests(unittest.TestCase):
             (legacy_storage / stored_name).write_bytes(original)
             factory = lambda: _temporary_connection(db_path)
 
-            with patch.object(attachment_store, "get_db", factory), \\
-                 patch.object(attachment_store, "STORAGE_DIR", current_storage), \\
-                 patch.object(attachment_store, "LEGACY_STORAGE_DIRS", (legacy_storage,)):
+            with (
+                patch.object(attachment_store, "get_db", factory),
+                patch.object(attachment_store, "STORAGE_DIR", current_storage),
+                patch.object(attachment_store, "LEGACY_STORAGE_DIRS", (legacy_storage,)),
+            ):
                 with factory() as conn:
                     attachment_store._ensure(conn)
                     conn.execute(
