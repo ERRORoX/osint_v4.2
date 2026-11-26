@@ -21,33 +21,23 @@ def find_people_duplicates(investigation_id=None):
         params = (investigation_id,) if investigation_id else ()
         scope_people = " AND p.investigation_id=?" if investigation_id else ""
 
-        # Exact normalized full-name duplicates.
-        rows = conn.execute(
-            f"""SELECT lower(trim(p.full_name)) AS name_key,
-                       GROUP_CONCAT(DISTINCT p.id) AS person_ids
-                FROM people p
-                WHERE trim(COALESCE(p.full_name, ''))<>''{scope_people}
-                GROUP BY name_key
-                HAVING COUNT(DISTINCT p.id)>1
-                ORDER BY COUNT(DISTINCT p.id) DESC LIMIT 200""",
+        # Normalize every full name in Python so case, repeated spaces,
+        # punctuation and Russian ё/е variants are treated consistently.
+        all_people = conn.execute(
+            "SELECT id, full_name, phone, email FROM people" +
+            (" WHERE investigation_id=?" if investigation_id else "") +
+            " ORDER BY full_name, id",
             params,
         ).fetchall()
-        for row in rows:
-            ids = [int(value) for value in (row["person_ids"] or "").split(",") if value]
-            if len(ids) < 2:
-                continue
-            placeholders = ",".join("?" for _ in ids)
-            people = conn.execute(
-                "SELECT id, full_name, phone, email FROM people WHERE id IN (" + placeholders + ") ORDER BY full_name, id",
-                ids,
-            ).fetchall()
-            buckets = {}
-            for person in people:
-                buckets.setdefault(_normalize_name(person["full_name"]), []).append(dict(person))
-            for key, bucket in buckets.items():
-                if len(bucket) > 1:
-                    groups.append({"kind": "full_name", "value": bucket[0]["full_name"],
-                                   "match": "exact_normalized_name", "people": bucket})
+        name_groups = {}
+        for person in all_people:
+            key = _normalize_name(person["full_name"])
+            if key:
+                name_groups.setdefault(key, []).append(dict(person))
+        for bucket in name_groups.values():
+            if len(bucket) > 1:
+                groups.append({"kind": "full_name", "value": bucket[0]["full_name"],
+                               "match": "exact_normalized_name", "people": bucket})
 
         # Collect primary, normalized identifier and extra-phone fields in one set.
         phone_rows = conn.execute(
