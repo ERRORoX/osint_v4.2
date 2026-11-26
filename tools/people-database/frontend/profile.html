@@ -401,6 +401,16 @@ body:has(.pd-profile-page) .pd-detail-pane{background:transparent!important}
 .pd-confidence-badge-unverified{color:#aab8c5;background:#202c38;border-color:#3c4b59}
 .pd-confidence-form{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;width:min(100%,330px);padding:9px;border:1px solid #25445e;border-radius:8px;background:#081725}
 .pd-confidence-form[hidden]{display:none}
+.pd-confidence-field-label{display:block;color:#a9c5dc;font-size:11px;font-weight:650;line-height:1.35}
+.pd-confidence-form>.pd-inline-editor{width:100%;min-width:0;box-sizing:border-box}
+.pd-confidence-hint{display:block;color:#e6bd71;font-size:10px;line-height:1.45}
+.pd-confidence-hint[hidden]{display:none!important}
+.pd-confidence-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.pd-confidence-actions .pd-action-btn{justify-self:start}
+.pd-confidence-actions .pd-action-btn:disabled{opacity:.45;cursor:not-allowed}
+.pd-relationship-main>.pd-confidence-editor{display:flex;width:min(100%,360px);max-width:100%;margin-top:5px}
+.pd-relationship-main>.pd-confidence-editor .pd-confidence-form{width:100%;max-width:100%;box-sizing:border-box}
+.pd-relationship-main>.pd-confidence-editor .pd-confidence-badge{align-self:flex-start}
 .pd-confidence-form .pd-action-btn{justify-self:start}
 .pd-confidence-select,.pd-confidence-select option{background:#0a1928!important;color:#dceaf5!important;color-scheme:dark}
 .pd-identifier-row{display:flex;align-items:center;gap:11px}.pd-identifier-row{padding:12px 16px!important}
@@ -745,16 +755,33 @@ function confidenceEditor(kind,x){
  const [label,cls]=statusMap[current];
  const toggle=el("button","pd-confidence-badge pd-confidence-badge-"+cls,label);toggle.type="button";toggle.setAttribute("aria-label","Изменить статус и источник");
  const form=el("div","pd-confidence-form");form.hidden=true;
+ const selectLabel=el("label","pd-confidence-field-label","Статус достоверности");
  const select=el("select","pd-inline-editor pd-confidence-select");
  [["unverified","Не проверено"],["probable","Вероятно"],["confirmed","Подтверждено"]].forEach(([v,t])=>{const o=new Option(t,v);select.add(o);o.style.background="#0a1928";o.style.color="#dceaf5"});
  select.value=current;
- const evidence=el("input","pd-inline-editor");evidence.type="url";evidence.value=x.source_url||"";evidence.placeholder=isAdbSource?"Ссылка на источник (необязательно)":"Ссылка на источник (https://…)";
+ const evidenceLabel=el("label","pd-confidence-field-label","Ссылка на подтверждающий источник");
+ const evidence=el("input","pd-inline-editor");evidence.type="url";evidence.value=x.source_url||"";evidence.placeholder="https://…";evidence.autocomplete="url";
+ evidence.id="pd-confidence-source-"+kind+"-"+x.id;evidenceLabel.htmlFor=evidence.id;
+ const hint=el("small","pd-confidence-hint","Для статуса «Подтверждено» ссылка на источник обязательна.");
+ const actions=el("div","pd-confidence-actions");
  const save=el("button","pd-action-btn","Сохранить оценку");save.type="button";
  const cancel=el("button","pd-action-btn","Отмена");cancel.type="button";
- toggle.addEventListener("click",()=>{form.hidden=!form.hidden});
- cancel.addEventListener("click",()=>{select.value=current;evidence.value=x.source_url||"";form.hidden=true});
- save.addEventListener("click",async()=>{if(select.value==="confirmed"&&!evidence.value.trim()&&!isAdbSource)return alert("Для статуса «Подтверждено» укажите ссылку на источник.");save.disabled=true;try{await api("/api/people/"+p.id+"/confidence/"+kind+"/"+x.id,{method:"PATCH",body:JSON.stringify({confidence:select.value,source_url:evidence.value.trim()})});await reloadProfile()}catch(e){save.disabled=false;alert("Не удалось сохранить оценку: "+e.message)}});
- form.append(select,evidence,save,cancel);wrap.append(toggle,form);return wrap
+ const requiresEvidence=()=>select.value==="confirmed"&&!isAdbSource;
+ const syncEvidenceState=()=>{const required=requiresEvidence();evidence.required=required;hint.hidden=!required;save.disabled=required&&!evidence.value.trim()};
+ selectLabel.htmlFor="pd-confidence-status-"+kind+"-"+x.id;select.id=selectLabel.htmlFor;
+ syncEvidenceState();
+ select.addEventListener("change",syncEvidenceState);
+ evidence.addEventListener("input",syncEvidenceState);
+ toggle.addEventListener("click",()=>{form.hidden=!form.hidden;if(!form.hidden)syncEvidenceState()});
+ cancel.addEventListener("click",()=>{select.value=current;evidence.value=x.source_url||"";syncEvidenceState();form.hidden=true});
+ save.addEventListener("click",async()=>{
+  if(requiresEvidence()&&!evidence.value.trim()){evidence.focus();syncEvidenceState();return}
+  if(evidence.value.trim()&&!/^https?:\/\//i.test(evidence.value.trim())){evidence.setCustomValidity("Ссылка должна начинаться с http:// или https://.");evidence.reportValidity();return}
+  evidence.setCustomValidity("");save.disabled=true;
+  try{await api("/api/people/"+p.id+"/confidence/"+kind+"/"+x.id,{method:"PATCH",body:JSON.stringify({confidence:select.value,source_url:evidence.value.trim()})});await reloadProfile()}
+  catch(e){save.disabled=false;alert("Не удалось сохранить оценку: "+e.message)}
+ });
+ form.append(selectLabel,select,evidenceLabel,evidence,hint,actions);actions.append(save,cancel);wrap.append(toggle,form);return wrap
 }
 const identifierItems=(()=>{const technical=(p.identifiers||[]).filter(x=>{const kind=String(x.kind||"").trim().toLowerCase(),value=String(x.value||"").trim();const nameKind=/alias|nickname|username|name|псевдоним|ник|имя|фио/i.test(kind);const nameValue=/^(доктор|сапаргелди ахмедович к\.?|[А-ЯЁ][а-яё]+(?:\s+[А-ЯЁ][а-яё]+){1,3})$/i.test(value);return !nameKind&&!nameValue});const byKey=new Map();for(const x of technical){const kind=String(x.kind||"").trim().toLowerCase(),raw=String(x.value||"").trim(),isPhone=/phone|телефон|mobile|номер/i.test(kind),digits=raw.replace(/\D/g,""),normalized=isPhone?digits:raw.toLowerCase().replace(/^@/,""),key=(isPhone?"phone:":"other:")+normalized;if(!normalized)continue;const rank={confirmed:3,probable:2,unverified:1},old=byKey.get(key);if(!old||(rank[String(x.confidence||"").toLowerCase()]||0)>(rank[String(old.confidence||"").toLowerCase()]||0)){byKey.set(key,{...x,_displayValue:isPhone?(raw.startsWith("+")?raw:(digits.length>=10&&digits.length<=15?"+"+digits:raw)):raw});}}return [...byKey.values()]})();
 const identifiersSection=section("Идентификаторы",identifierItems,x=>{const d=el("div","pd-source pd-identifier-row");const kind=String(x.kind||"").trim().toLowerCase(),raw=String(x.value||"").trim(),isPhone=/phone|телефон|mobile|номер/i.test(kind),isUser=/username|user|пользователь|ник/i.test(kind),clean=raw.replace(/^(phone|username)\s*:\s*/i,"");const iconName=isPhone?"phone":isUser?"user-round":"tag";const icon=makeInfoIcon(iconName);icon.classList.add("pd-identifier-icon");const main=el("div","pd-identifier-main");main.append(el("span","pd-identifier-value",isPhone?(x._displayValue||clean):clean));d.append(icon,main,confidenceEditor("identifier",x));return d});
@@ -783,7 +810,7 @@ const auditSection=section("История изменений",p.audit_log||[],e
 });
 
 const relationshipLabel=value=>{const raw=String(value||"").trim(),key=raw.toLowerCase().replace(/[ -]+/g,"_");const labels={family:"Семья",familial:"Семья",родственник:"Семья",родство:"Семья",father:"Отец",dad:"Отец",родитель_отец:"Отец",отец:"Отец",mother:"Мать",mom:"Мать",родитель_мать:"Мать",мать:"Мать",daughter:"Дочь",дочь:"Дочь",son:"Сын",сын:"Сын",brother:"Брат",брат:"Брат",sister:"Сестра",сестра:"Сестра",spouse:"Супруг(а)",wife:"Жена",husband:"Муж",friend:"Друг",friends:"Дружба",друг:"Друг",дружба:"Дружба",colleague:"Коллега",коллега:"Коллега",work:"Работа",рабочие:"Рабочие отношения",связь:"Связь",connection:"Связь",acquaintance:"Знакомый",знакомый:"Знакомый"};return labels[key]||raw};
-const relationsSection=section("Связи",p.relationships||[],x=>{const d=el("div","pd-source pd-data-row pd-relationship-row"),main=el("div","pd-relationship-main"),meta=el("div","pd-relationship-meta");main.append(el("strong","",x.related_name||"Связанный профиль"));const relType=relationshipLabel(x.relationship_type);if(relType)meta.append(el("span","pd-relationship-type",relType));if(x.notes)meta.append(el("span","pd-relationship-notes",x.notes));meta.append(confidenceEditor("relationship",x));main.append(meta);const actions=el("div","pd-record-actions"),edit=recordIconButton("Изменить",["m16 4 4 4","M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z"]),del=recordIconButton("Удалить",["M3 6h18","M8 6V4h8v2","M19 6l-1 14H6L5 6","M10 11v5","M14 11v5"],true);edit.type=del.type="button";
+const relationsSection=section("Связи",p.relationships||[],x=>{const d=el("div","pd-source pd-data-row pd-relationship-row"),main=el("div","pd-relationship-main"),meta=el("div","pd-relationship-meta");main.append(el("strong","",x.related_name||"Связанный профиль"));const relType=relationshipLabel(x.relationship_type);if(relType)meta.append(el("span","pd-relationship-type",relType));if(x.notes)meta.append(el("span","pd-relationship-notes",x.notes));main.append(meta,confidenceEditor("relationship",x));const actions=el("div","pd-record-actions"),edit=recordIconButton("Изменить",["m16 4 4 4","M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z"]),del=recordIconButton("Удалить",["M3 6h18","M8 6V4h8v2","M19 6l-1 14H6L5 6","M10 11v5","M14 11v5"],true);edit.type=del.type="button";
 edit.addEventListener("click",()=>{const form=el("div","pd-record-compose"),type=el("input","pd-inline-editor"),notes=el("textarea","pd-inline-editor");type.value=x.relationship_type||"Связь";notes.value=x.notes||"";type.placeholder="Тип связи";notes.placeholder="Комментарий";const save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена");save.type=cancel.type="button";form.append(type,notes,save,cancel);d.replaceChildren(form);save.addEventListener("click",async()=>{save.disabled=true;try{await api("/api/people/relationships/"+x.id,{method:"PATCH",body:JSON.stringify({relationship_type:type.value,notes:notes.value,confidence:x.confidence||"unverified",source_url:x.source_url||""})});await reloadProfile()}catch(e){save.disabled=false;alert(e.message)}});cancel.addEventListener("click",()=>reloadProfile())});
 del.addEventListener("click",async()=>{if(!await confirmDelete("Удалить связь?","Связь будет удалена из профиля."))return;try{await api("/api/people/relationships/"+x.id,{method:"DELETE"});await reloadProfile()}catch(e){alert(e.message)}});
 actions.append(edit,del);d.append(main,actions);return d});const relHead=relationsSection.querySelector("h2"),addRelation=el("button","pd-action-btn","＋ Добавить связь");addRelation.type="button";relHead.append(addRelation);addRelation.addEventListener("click",async()=>{if(relationsSection.querySelector(".pd-relation-compose"))return;const form=el("div","pd-record-compose pd-relation-compose"),person=el("select","pd-inline-editor"),type=el("input","pd-inline-editor"),notes=el("textarea","pd-inline-editor");person.append(new Option("Выберите человека из базы…",""));type.placeholder="Тип связи: родственник, коллега, знакомый…";notes.placeholder="Комментарий / основание связи";try{const data=await api("/api/people?limit=500");const people=Array.isArray(data)?data:(data.items||data.people||[]);people.filter(v=>Number(v.id)!==Number(p.id)).forEach(v=>person.add(new Option(v.full_name+" · #"+v.id,String(v.id))))}catch(e){alert("Не удалось загрузить список людей: "+e.message);return}const save=el("button","pd-action-btn","Сохранить связь"),cancel=el("button","pd-action-btn","Отмена");save.type=cancel.type="button";form.append(person,type,notes,save,cancel);relationsSection.append(form);save.addEventListener("click",async()=>{if(!person.value)return alert("Выберите человека.");save.disabled=true;try{await api("/api/people/"+p.id+"/relationships",{method:"POST",body:JSON.stringify({related_person_id:Number(person.value),relationship_type:type.value||"Связь",notes:notes.value})});await reloadProfile()}catch(e){save.disabled=false;alert(e.message)}});cancel.addEventListener("click",()=>form.remove())});const media=el("section","pd-panel pd-profile-section"),mh=el("div","pd-panel-head");mh.append(el("h2","","Фотографии, видео и файлы"),el("span","pd-count-badge",String(files.length)));media.append(mh);
