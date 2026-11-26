@@ -525,6 +525,22 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.pd-gallery-modal-body::-webkit-
 <style id="pd-profile-editor">.pd-edit-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:#02070dcc;backdrop-filter:blur(8px)}.pd-edit-dialog{width:min(760px,100%);max-height:min(88vh,900px);overflow:auto;padding:22px;border:1px solid #2b4962;border-radius:15px;background:linear-gradient(155deg,#101d2b,#08111c);box-shadow:0 24px 90px #000b}.pd-edit-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.pd-edit-head h2{margin:0;font-size:19px}.pd-edit-close{width:36px;height:36px;border:1px solid #304b64;border-radius:8px;background:#142338;color:#dceaf6;font-size:24px;cursor:pointer}.pd-edit-hint{margin:8px 0 18px;color:#8fa4b9;font-size:12px}.pd-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.pd-edit-field{display:flex;min-width:0;flex-direction:column;gap:6px;color:#a9bfd2;font-size:11px}.pd-edit-field input,.pd-edit-field textarea{width:100%;min-width:0;padding:10px 11px;border:1px solid #2a4056;border-radius:8px;outline:none;background:#091522;color:#e8f0f8}.pd-edit-field input:focus,.pd-edit-field textarea:focus{border-color:#58a9e0;box-shadow:0 0 0 2px #398bc333}.pd-edit-wide{grid-column:1/-1}.pd-edit-favorite{display:flex;align-items:center;gap:9px;margin-top:15px;color:#c8d9e8;font-size:12px}.pd-edit-favorite input{accent-color:#48a9e8;width:16px;height:16px}.pd-edit-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px;padding-top:15px;border-top:1px solid #22364b}.pd-edit-actions button{cursor:pointer}.pd-edit-actions button:disabled{opacity:.55;cursor:wait}@media(max-width:560px){.pd-edit-dialog{padding:16px}.pd-edit-grid{grid-template-columns:1fr}.pd-edit-wide{grid-column:auto}.pd-edit-actions{flex-direction:column-reverse}.pd-edit-actions button{width:100%}}
 </style>
 <style id="pd-profile-history">.pd-history-list{display:grid;gap:8px;max-height:320px;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y;padding:2px 8px 2px 2px;scrollbar-width:none;-ms-overflow-style:none}.pd-history-list,.pd-history-list *{scrollbar-width:none;-ms-overflow-style:none}.pd-history-list::-webkit-scrollbar,.pd-history-list *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;background:transparent}.pd-history-entry{display:flex;flex-direction:column;gap:6px;padding:9px!important;min-width:0}.pd-history-diff{display:grid;grid-template-columns:minmax(90px,.35fr) minmax(0,1fr);gap:8px;padding-top:6px;border-top:1px solid #22364b;min-width:0}.pd-history-label{color:#8fa4b9;font-size:10px}.pd-history-values{display:flex;gap:6px;flex-wrap:wrap;min-width:0;font-size:10px;overflow-wrap:anywhere;word-break:break-word}.pd-history-old{color:#f0a0a8;text-decoration:line-through}.pd-history-arrow{color:#7890a7}.pd-history-new{color:#8fe0b5}
+
+.pd-social-list{display:grid;gap:7px;max-height:320px;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y;padding:2px 8px 2px 2px;scrollbar-width:none;-ms-overflow-style:none}
+.pd-social-list,.pd-social-list *{scrollbar-width:none;-ms-overflow-style:none}
+.pd-social-list::-webkit-scrollbar,.pd-social-list *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;background:transparent}
+.pd-social-list .pd-social-group-card{padding:8px 10px;margin:0 0 6px;border-radius:9px}
+.pd-social-list .pd-social-group-heading{gap:7px;padding-bottom:6px}
+.pd-social-list .pd-social-group-heading strong{font-size:12px}
+.pd-social-list .pd-social-account-row{gap:7px;padding:6px 2px}
+.pd-social-list .pd-social-account-main{gap:3px}
+.pd-social-list .pd-social-account-id{font-size:10px}
+.pd-social-list .pd-social-account-title{font-size:11px}
+.pd-social-list .pd-social-more,.pd-social-list .pd-social-more-all{margin:5px 0 1px;padding:5px 8px;font-size:10px}
+.pd-profile-page .pd-import-history-list{max-height:320px;gap:8px;overscroll-behavior-y:contain;touch-action:pan-y}
+.pd-profile-page .pd-import-history-item{padding:9px;border-radius:9px;gap:5px}
+.pd-profile-page .pd-import-history-diagnostics{gap:5px;margin-top:6px;padding-top:6px}
+.pd-profile-page .pd-import-history-diagnostic{padding:6px 8px}
 </style><style id="pd-profile-file-cards">
 .pd-profile-page .pd-file-list{display:grid;gap:9px;margin-top:14px;min-width:0}
 .pd-profile-page .pd-file-list[hidden]{display:none!important}
@@ -1003,6 +1019,7 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
   return card;
  });
  const socialStack=socialSection.querySelector(".pd-side-stack");
+ socialStack?.classList.add("pd-social-list");
  const socialCards=[...socialStack.children].filter(node=>node.classList.contains("pd-social-group-card"));
  if(socialCards.length>4){
   socialCards.slice(4).forEach(card=>card.hidden=true);
