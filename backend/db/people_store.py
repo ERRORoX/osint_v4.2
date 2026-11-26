@@ -210,6 +210,11 @@ def init_people_schema() -> None:
             migration_key TEXT PRIMARY KEY, completed_at TEXT NOT NULL, stats_json TEXT NOT NULL
         );
         """)
+        # Keep the schema upgrade safe if a previous panel version already
+        # created the address table before the support marker was introduced.
+        address_columns = {row["name"] for row in conn.execute("PRAGMA table_info(person_addresses)")}
+        if "is_most_supported" not in address_columns:
+            conn.execute("ALTER TABLE person_addresses ADD COLUMN is_most_supported INTEGER NOT NULL DEFAULT 0")
 
 
 def _clean(value, limit=2000):
