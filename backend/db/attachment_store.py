@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .database import DB_PATH, get_db
 from .storage_paths import (
-    UPLOADS_DIR, LEGACY_EVIDENCE_DIRS, ensure_storage_dirs,
+    UPLOADS_DIR, LEGACY_EVIDENCE_DIRS,
 )
 
 # All new attachments go to one canonical folder, independent of which legacy
@@ -158,7 +158,6 @@ def save_attachment_bytes(content, filename, investigation_id=None, source_tool=
                 pass
             return item
 
-    ensure_storage_dirs()
     STORAGE_DIR.mkdir(parents=True, exist_ok=True)
     target = STORAGE_DIR / stored_name
     with open(target, "xb") as stream:
