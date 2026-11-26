@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from typing import Any, Generator, Optional
 
 # Путь к БД рядом с проектом.
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from .storage_paths import BASE_DIR, DATA_DIR
 
 
 def _database_file_exists(path: str) -> bool:
