@@ -2959,6 +2959,7 @@ def api_public_person_search():
                         "full_name": name,
                         "notes": marker + " Профиль-контейнер для публичных результатов People Search. Совпадение имени не подтверждает личность.",
                     }, None)
+                person_search["people_database_person_id"] = candidate_id
                 with get_db() as conn:
                     for entry in public_entries:
                         url = str(entry.get("url") or "").strip()
@@ -2996,6 +2997,7 @@ def api_public_person_search():
                 app.logger.exception("Could not persist public People Search candidates to People Database")
                 result["people_database_save_error"] = "Не удалось сохранить публичные результаты в People Database."
         result["saved_to_people_database"] = people_db_saved
+        person_search["saved_to_people_database"] = people_db_saved
         for entry in (person_search.get("results") or [])[:100]:
             url = str(entry.get("url") or "")
             if not url.startswith(("https://", "http://")):
