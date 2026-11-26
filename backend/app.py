@@ -1700,6 +1700,9 @@ def api_people_media_download(media_id):
     # storage ID even when the legacy media row has no attachment_id. Reuse it
     # only when there is exactly one PeopleDB-origin attachment with this name.
     with get_db() as conn:
+        has_attachments_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='data_attachments'"
+        ).fetchone()
         attachment_rows = conn.execute(
             """SELECT id FROM data_attachments
                WHERE lower(original_name)=lower(?)
@@ -1709,7 +1712,7 @@ def api_people_media_download(media_id):
                    'people-database-avatar-migration'
                  )""",
             (str(row["original_name"] or ""),),
-        ).fetchall()
+        ).fetchall() if has_attachments_table else []
     if len(attachment_rows) == 1:
         try:
             item = get_attachment(attachment_rows[0]["id"])
