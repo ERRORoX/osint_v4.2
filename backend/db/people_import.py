@@ -183,7 +183,7 @@ def find_import_candidates(profile, investigation_id=None):
     return list(candidates.values())
 
 
-def preview_people_import(raw_text, investigation_id):
+def preview_people_import(raw_text, investigation_id=None):
     items = []
     for index, profile in enumerate(parse_people_text(raw_text), 1):
         items.append({"index": index, "profile": profile,
@@ -191,7 +191,7 @@ def preview_people_import(raw_text, investigation_id):
     return {"items": items, "count": len(items)}
 
 
-def commit_people_import(items, investigation_id):
+def commit_people_import(items, investigation_id=None):
     if not isinstance(items, list) or not items or len(items) > 500:
         raise ValueError("Передайте от 1 до 500 подготовленных записей.")
     stats = {"created": 0, "updated": 0, "records_added": 0, "identifiers_added": 0,
