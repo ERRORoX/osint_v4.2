@@ -348,14 +348,17 @@
       ],x=>{const item=el("div","profile-item");item.append(el("strong","",x.label+": "+x.value));if(x.source){const a=el("a","","Источник ↗");a.href=x.source;a.target="_blank";a.rel="noopener noreferrer";item.append(a);}if(x.confidence)item.append(el("small","","Достоверность: "+x.confidence));return item;});
       section(profile,"Фотографии, видео и файлы",p.media||[],x=>{
         const item=el("div","media-card");
-        const attachment=x.attachment_id?"/api/data-center/attachments/"+encodeURIComponent(x.attachment_id)+"/download":"";
-        const type=x.media_type||x.stored_media_type||"file";
-        const name=x.original_name||x.stored_original_name||"Файл";
-        if(attachment && type==="photo"){const img=document.createElement("img");img.src=attachment;img.alt=name;img.loading="lazy";item.append(img);}
-        else if(attachment && type==="video"){const video=document.createElement("video");video.src=attachment;video.controls=true;video.preload="metadata";item.append(video);}
-        else if(attachment && (type==="audio"||type==="voice")){const audio=document.createElement("audio");audio.src=attachment;audio.controls=true;item.append(audio);}
+        const attachment=x.id?"/api/people/media/"+encodeURIComponent(x.id)+"/download":(x.attachment_id?"/api/data-center/attachments/"+encodeURIComponent(x.attachment_id)+"/download":"");
+        const type=String(x.stored_media_type||x.media_type||"").toLowerCase();
+        const name=x.caption||x.original_name||x.stored_original_name||"Файл";
+        const isImage=type.startsWith("image/")||["photo","image","avatar"].includes(type)||/\.(png|jpe?g|gif|webp|bmp|avif|heic)$/i.test(name);
+        const isVideo=type.startsWith("video/")||type==="video"||/\.(mp4|webm|mov|m4v|avi|mkv)$/i.test(name);
+        const isAudio=type.startsWith("audio/")||["audio","voice"].includes(type);
+        if(attachment && isImage){const img=document.createElement("img");img.src=attachment;img.alt=name;img.loading="lazy";img.onerror=()=>{img.replaceWith(el("small","media-unavailable","Изображение недоступно"));};item.append(img);}
+        else if(attachment && isVideo){const video=document.createElement("video");video.src=attachment;video.controls=true;video.preload="metadata";item.append(video);}
+        else if(attachment && isAudio){const audio=document.createElement("audio");audio.src=attachment;audio.controls=true;item.append(audio);}
         item.append(el("p","",x.caption||name));
-        if(attachment){const a=el("a","","Открыть / скачать ↗");a.href=attachment;a.target="_blank";a.rel="noopener noreferrer";item.append(a);}
+        if(attachment){const a=el("a","","Открыть / скачать ↗");a.href=attachment;a.target="_blank";a.rel="noopener noreferrer";a.addEventListener("click",event=>event.stopPropagation());item.append(a);}
         return item;
       });
       section(profile,"Записи и заметки",p.records||[],x=>{const item=el("div","profile-item");item.append(el("div","",x.text||x.raw_text||""));item.append(el("small","",[x.record_date,x.record_time,x.category].filter(Boolean).join(" · ")));return item;});
