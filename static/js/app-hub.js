@@ -678,7 +678,7 @@ async function graphRunChain(node){
  graphChainRunning=true;
  const status=document.getElementById("graph-import-status"),menu=document.getElementById("graph-context-menu"),badge=document.getElementById("graph-data-mode");
  if(menu)menu.hidden=true;
- const queue=node.type==="domain"?[
+ const queue=node.type==="person"&&/\\s/.test(node.label.trim())?[{id:"person-name-search",label:"Поиск публичных профилей по ФИО",params:{name:node.label}}]:node.type==="domain"?[
   {id:"domain-search",label:"Анализ домена",params:{domain:node.label}},
   {id:"subfinder",label:"Поиск поддоменов",params:{domain:node.label}},
   {id:"dnsx",label:"DNS-записи",params:{domain:node.label}},
@@ -696,11 +696,20 @@ async function graphRunChain(node){
   const task=queue[i];
   if(status)status.textContent="Автоцепочка: "+task.label+" ("+(i+1)+"/"+queue.length+")…";
   try{
-   const response=await fetch(API+"/tools/"+encodeURIComponent(task.id)+"/run",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(task.params)});
+   const response=await fetch(task.id==="person-name-search"?API+"/graph/person-search":API+"/tools/"+encodeURIComponent(task.id)+"/run",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(task.params)});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||!result.success)throw new Error(result.error||"инструмент вернул ошибку");
-   const output=[result.output,result.error,result.data,result.records,result.results].map(value=>typeof value==="string"?value:value?JSON.stringify(value):"").filter(Boolean).join("\n");
-   graphExtractEntities(output,node).forEach(entity=>addResult(entity,task.label,task.id));
+   if(task.id==="person-name-search"){
+    (result.items||[]).forEach((item,index)=>addResult({
+     id:graphStableId("person-profile:"+item.url),type:"person",label:item.title||item.host||("Публичный профиль "+(index+1)),
+     details:["Кандидат из публичной поисковой выдачи","Сайт: "+(item.host||"—"),"Ссылка: "+item.url,item.snippet?"Фрагмент: "+item.snippet:"","Совпадение личности не подтверждено."].filter(Boolean).join("\n"),
+     relation:"возможный публичный профиль · не подтверждён",
+     provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Кандидат не подтверждён."}
+    },task.label,task.id));
+   }else{
+    const output=[result.output,result.error,result.data,result.records,result.results].map(value=>typeof value==="string"?value:value?JSON.stringify(value):"").filter(Boolean).join("\n");
+    graphExtractEntities(output,node).forEach(entity=>addResult(entity,task.label,task.id));
+   }
   }catch(error){errors.push(task.label+": "+(error.message||"ошибка"));}
  }
  let discovered=[...collected.values()];
@@ -757,17 +766,23 @@ async function graphRunChain(node){
 }
 async function graphRunTransform(node,toolId){
  if(graphChainRunning){const status=document.getElementById("graph-import-status");if(status)status.textContent="Дождитесь завершения автоцепочки.";return;}
+ const isNameSearch=node?.type==="person"&&toolId==="person-name-search";
  const transform=(GRAPH_TRANSFORMS[node.type]||[]).find(item=>item.id===toolId);
- if(!transform)return;
+ if(!transform&&!isNameSearch)return;
+ const transformLabel=isNameSearch?"Поиск публичных профилей по ФИО":transform.label;
  const menu=document.getElementById("graph-context-menu"),status=document.getElementById("graph-import-status"),badge=document.getElementById("graph-data-mode");
  if(menu)menu.hidden=true;
- if(status)status.textContent="Запуск "+transform.label+"…";
+ if(status)status.textContent="Запуск "+transformLabel+"…";
  try{
-  const response=await fetch(API+"/tools/"+encodeURIComponent(toolId)+"/run",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(transform.params(node.label))});
+  const response=await fetch(isNameSearch?API+"/graph/person-search":API+"/tools/"+encodeURIComponent(toolId)+"/run",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(isNameSearch?{name:node.label}:transform.params(node.label))});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.success)throw new Error(result.error||result.output||"Инструмент завершился с ошибкой.");
-  const rawOutput=[result.output,result.data,result.records,result.results].map(value=>typeof value==="string"?value:value?JSON.stringify(value):"").filter(Boolean).join("\n");
-  const extracted=graphExtractEntities(rawOutput,node).map(item=>({...item,provenance:{source:transform.label,tool_id:toolId,observed_at:new Date().toISOString(),evidence:"Извлечено из результата "+transform.label}}));
+  const extracted=isNameSearch?(result.items||[]).map((item,index)=>({
+   id:graphStableId("person-profile:"+item.url),type:"person",label:item.title||item.host||("Публичный профиль "+(index+1)),
+   details:["Кандидат из публичной поисковой выдачи","Сайт: "+(item.host||"—"),"Ссылка: "+item.url,item.snippet?"Фрагмент: "+item.snippet:"","Важно: совпадение личности с исходным ФИО не подтверждено."].filter(Boolean).join("\n"),
+   relation:"возможный публичный профиль · не подтверждён",
+   provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Это кандидат, а не подтверждённая идентификация."}
+  })):[...graphExtractEntities([result.output,result.data,result.records,result.results].map(value=>typeof value==="string"?value:value?JSON.stringify(value):"").filter(Boolean).join("\n"),node).map(item=>({...item,provenance:{source:transformLabel,tool_id:toolId,observed_at:new Date().toISOString(),evidence:"Извлечено из результата "+transformLabel}}))];
   if(node.type==="phone"&&result.metadata){
    const meta=result.metadata;
    extracted.push({
@@ -784,8 +799,8 @@ async function graphRunTransform(node,toolId){
   graphData=graphValidate(saved);graphSelected=node.id;graphSelectedIds=new Set([node.id,...extracted.map(item=>item.id)]);
   graphRender();graphSelect(node.id);graphFocusNode(node.id);
   if(badge)badge.textContent="СОХРАНЕНО";
-  if(status)status.textContent=transform.label+": добавлено "+additions.length+" сущностей и "+edges.length+" связей в общую карту.";
- }catch(error){if(status)status.textContent=transform.label+": "+(error.message||"неизвестная ошибка");}
+  if(status)status.textContent=transformLabel+": добавлено "+additions.length+" сущностей и "+edges.length+" связей в общую карту."+(isNameSearch?" Кандидаты не подтверждают личность.":"");
+ }catch(error){if(status)status.textContent=transformLabel+": "+(error.message||"неизвестная ошибка");}
 }
 const GRAPH_TOOL_LINKS={
  domain:{label:"Domain Search",href:"/modules/domain-search/"},
@@ -807,9 +822,13 @@ function graphShowContextMenu(node,event){
  menu.replaceChildren();
  const title=document.createElement("div");title.className="graph-context-title";title.textContent=node.label;
  menu.append(title);
- const transformList=GRAPH_TRANSFORMS[node.type]||[];
+ const isFullName=node.type==="person"&&/\\s/.test(node.label.trim());
+ const transformList=isFullName?[]:(GRAPH_TRANSFORMS[node.type]||[]);
  if(["domain","ip","email","person","phone"].includes(node.type)){const chainButton=document.createElement("button");chainButton.type="button";chainButton.dataset.graphChain="true";chainButton.textContent="Запустить автоцепочку";chainButton.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();graphRunChain(node);});menu.append(chainButton);}
- if(transformList.length){
+ if(isFullName){
+  const heading=document.createElement("div");heading.className="graph-context-section";heading.textContent="ПОИСК ПО ФИО";menu.append(heading);
+  const button=document.createElement("button");button.type="button";button.dataset.transform="person-name-search";button.textContent="Найти публичные профили по ФИО";button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();graphRunTransform(node,"person-name-search");});menu.append(button);
+ }else if(transformList.length){
   const heading=document.createElement("div");heading.className="graph-context-section";heading.textContent="TRANSFORMS · OSINT";menu.append(heading);
   transformList.forEach(item=>{const button=document.createElement("button");button.type="button";button.dataset.transform=item.id;button.textContent=item.label;button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();graphRunTransform(node,item.id);});menu.append(button);});
  }
