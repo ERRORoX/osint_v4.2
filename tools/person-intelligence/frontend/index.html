@@ -418,7 +418,7 @@
       } catch (error) {
         if(sequence !== searchSequence) return;
         results.replaceChildren(el("div","people-empty",error.message||"Ошибка поиска"));
-        status.textContent = "Не удалось выполнить поиск. Проверьте активное расследование и подключение к базе.";
+        status.textContent = "Не удалось выполнить поиск. Проверьте подключение к локальной базе.";
       } finally {
         if(sequence === searchSequence){
           button.disabled = false;
