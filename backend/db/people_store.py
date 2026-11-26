@@ -459,6 +459,14 @@ def create_person(data, investigation_id=None):
     with get_db() as conn:
         primary_phone = _clean(data.get("phone") or next((x.get("value") for x in identifiers if isinstance(x, dict) and x.get("kind") == "phone"), ""), 80)
         primary_email = _clean(data.get("email") or next((x.get("value") for x in identifiers if isinstance(x, dict) and x.get("kind") == "email"), ""), 180)
+        normalized_name = re.sub(r"[^0-9a-zа-я]+", " ", name.casefold().replace("ё", "е")).strip()
+        if primary_phone:
+            phone_digits = re.sub(r"\\D", "", primary_phone)
+            for existing in conn.execute("SELECT id, full_name, phone FROM people WHERE phone<>''").fetchall():
+                existing_digits = re.sub(r"\\D", "", str(existing["phone"] or ""))
+                existing_name = re.sub(r"[^0-9a-zа-я]+", " ", str(existing["full_name"] or "").casefold().replace("ё", "е")).strip()
+                if phone_digits and phone_digits == existing_digits and normalized_name == existing_name:
+                    raise ValueError("Такой профиль с этим ФИО и номером уже существует (ID " + str(existing["id"]) + "). Откройте существующую запись вместо создания дубликата.")
         cur = conn.execute(
             """INSERT INTO people
                (investigation_id, full_name, birth_date, city, country, notes, phone, email,
