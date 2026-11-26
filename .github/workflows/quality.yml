@@ -104,6 +104,9 @@ jobs:
       - name: Test People Intelligence text parser
         run: python -m unittest discover -s backend/tests -p "test_people_import.py" -v
 
+      - name: Test exact People Database phone search
+        run: python -m unittest discover -s backend/tests -p "test_people_phone_search.py" -v
+
       - name: Test safe legacy PeopleDB media recovery
         run: python -m unittest discover -s backend/tests -p "test_people_migration_media.py" -v
 
