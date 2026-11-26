@@ -142,31 +142,41 @@ def parse_people_text(raw_text):
     return [item for item in parsed if item["phones"] or item["email"] or item["full_name"] or item["raw"]]
 
 
-def find_import_candidates(profile, investigation_id):
+def find_import_candidates(profile, investigation_id=None):
+    """Find possible duplicates globally unless a legacy case scope is requested."""
     values = []
     for phone in profile.get("phones", []):
         values.append(("phone", phone, _normalize("phone", phone)))
     if profile.get("email"):
         values.append(("email", profile["email"], _normalize("email", profile["email"])))
     candidates = {}
+    scope = " AND p.investigation_id=?" if investigation_id else ""
     with get_db() as conn:
         for kind, value, normalized in values:
+            params = (kind, normalized, investigation_id) if investigation_id else (kind, normalized)
             rows = conn.execute(
-                """SELECT DISTINCT p.id, p.full_name, p.phone, i.value
-                   FROM person_identifiers i JOIN people p ON p.id=i.person_id
-                   WHERE p.investigation_id=? AND i.kind=? AND i.normalized_value=? LIMIT 10""",
-                (investigation_id, kind, normalized),
+                f"""SELECT DISTINCT p.id, p.full_name, p.phone, i.value
+                    FROM person_identifiers i JOIN people p ON p.id=i.person_id
+                    WHERE i.kind=? AND i.normalized_value=?{scope} LIMIT 10""",
+                params,
             ).fetchall()
             for row in rows:
                 candidates[row["id"]] = {"id": row["id"], "full_name": row["full_name"],
                     "phone": row["phone"], "match_reason": f"{kind}: {row['value']}"}
         name = (profile.get("full_name") or "").strip()
         if name:
-            rows = conn.execute(
-                """SELECT id, full_name, phone FROM people
-                   WHERE investigation_id=? AND full_name LIKE ? COLLATE NOCASE LIMIT 10""",
-                (investigation_id, f"%{name}%"),
-            ).fetchall()
+            if investigation_id:
+                rows = conn.execute(
+                    """SELECT id, full_name, phone FROM people
+                       WHERE investigation_id=? AND full_name LIKE ? COLLATE NOCASE LIMIT 10""",
+                    (investigation_id, f"%{name}%"),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """SELECT id, full_name, phone FROM people
+                       WHERE full_name LIKE ? COLLATE NOCASE LIMIT 10""",
+                    (f"%{name}%",),
+                ).fetchall()
             for row in rows:
                 candidates.setdefault(row["id"], {"id": row["id"], "full_name": row["full_name"],
                     "phone": row["phone"], "match_reason": "похожее имя"})
@@ -196,10 +206,15 @@ def commit_people_import(items, investigation_id):
         candidates = find_import_candidates(profile, investigation_id)
         if target_id:
             with get_db() as conn:
-                row = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
-                                   (int(target_id), investigation_id)).fetchone()
+                if investigation_id:
+                    row = conn.execute(
+                        "SELECT id FROM people WHERE id=? AND investigation_id=?",
+                        (int(target_id), investigation_id),
+                    ).fetchone()
+                else:
+                    row = conn.execute("SELECT id FROM people WHERE id=?", (int(target_id),)).fetchone()
             if not row:
-                raise ValueError("Выбранный профиль не найден в текущем расследовании.")
+                raise ValueError("Выбранный профиль не найден в базе людей.")
         elif not force_new and candidates:
             raise ValueError("Для совпадающих данных выберите существующий профиль или явно создайте новый.")
         prepared.append((profile, int(target_id) if target_id else None))
@@ -207,8 +222,13 @@ def commit_people_import(items, investigation_id):
     with get_db() as conn:
         for profile, target_id in prepared:
             if target_id:
-                current = conn.execute("SELECT * FROM people WHERE id=? AND investigation_id=?",
-                                       (target_id, investigation_id)).fetchone()
+                if investigation_id:
+                    current = conn.execute(
+                        "SELECT * FROM people WHERE id=? AND investigation_id=?",
+                        (target_id, investigation_id),
+                    ).fetchone()
+                else:
+                    current = conn.execute("SELECT * FROM people WHERE id=?", (target_id,)).fetchone()
                 changes = {}
                 for field in ("full_name", "birth_date", "city", "country", "notes"):
                     if profile.get(field) and not current[field]:
