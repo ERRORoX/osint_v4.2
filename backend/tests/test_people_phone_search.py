@@ -62,7 +62,7 @@ class PeoplePhoneSearchTests(unittest.TestCase):
                     INSERT INTO person_identifiers
                         VALUES (2, 2, 'phone', '992 90 703 9266', '992907039266');
                     INSERT INTO person_extra_phones
-                        VALUES (1, 3, '90-703-9266', 'additional');
+                        VALUES (1, 3, '+992 90-703-9266', 'additional');
                 """)
 
             factory = lambda: temporary_connection(db_path)
@@ -74,9 +74,9 @@ class PeoplePhoneSearchTests(unittest.TestCase):
                     "992907039266", investigation_id="case-a", scope_all=False
                 )
 
-            self.assertEqual({item["id"] for item in matches}, {1, 2})
+            self.assertEqual({item["id"] for item in matches}, {1, 2, 3})
             self.assertEqual({item["id"] for item in active_matches}, {1, 2})
-            self.assertEqual(len(matches), 2)
+            self.assertEqual(len(matches), 3)
 
     def test_does_not_require_optional_phone_tables_or_investigation_columns(self):
         with tempfile.TemporaryDirectory() as temp:
