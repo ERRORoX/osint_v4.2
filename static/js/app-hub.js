@@ -700,11 +700,17 @@ async function graphRunChain(node){
    const result=await response.json().catch(()=>({}));
    if(!response.ok||!result.success)throw new Error(result.error||"инструмент вернул ошибку");
    if(task.id==="person-name-search"){
+    (result.local_items||[]).forEach(person=>addResult({
+     id:"people-db-"+person.id,type:"person",label:person.full_name||person.name||("Профиль базы #"+person.id),
+     details:["Уже сохранён в People Database · ID "+person.id,person.phone?"Телефон: "+person.phone:"",person.email?"Email: "+person.email:"",person.city?"Город: "+person.city:""].filter(Boolean).join("\n"),
+     relation:"найден во внутренней базе",
+     provenance:{source:"People Database",tool_id:"person-name-search",person_id:person.id,observed_at:new Date().toISOString(),confidence:1,evidence:"Найден в общей локальной базе."}
+    },task.label,task.id));
     (result.items||[]).forEach((item,index)=>addResult({
      id:graphStableId("person-profile:"+item.url),type:"person",label:item.title||item.host||("Публичный профиль "+(index+1)),
-     details:["Кандидат из публичной поисковой выдачи","Сайт: "+(item.host||"—"),"Ссылка: "+item.url,item.snippet?"Фрагмент: "+item.snippet:"","Совпадение личности не подтверждено."].filter(Boolean).join("\n"),
+     details:["Новый публичный результат · сохранён в People Database #"+(item.person_id||result.saved_person_id||"—"),"Сайт: "+(item.host||"—"),"Ссылка: "+item.url,item.snippet?"Фрагмент: "+item.snippet:"","Совпадение личности не подтверждено."].filter(Boolean).join("\n"),
      relation:"возможный публичный профиль · не подтверждён",
-     provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Кандидат не подтверждён."}
+     provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,person_id:item.person_id||result.saved_person_id,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Сохранено в People Database как неподтверждённый кандидат."}
     },task.label,task.id));
    }else{
     const output=[result.output,result.error,result.data,result.records,result.results].map(value=>typeof value==="string"?value:value?JSON.stringify(value):"").filter(Boolean).join("\n");
@@ -777,12 +783,20 @@ async function graphRunTransform(node,toolId){
   const response=await fetch(isNameSearch?API+"/graph/person-search":API+"/tools/"+encodeURIComponent(toolId)+"/run",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(isNameSearch?{name:node.label}:transform.params(node.label))});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.success)throw new Error(result.error||result.output||"Инструмент завершился с ошибкой.");
-  const extracted=isNameSearch?(result.items||[]).map((item,index)=>({
-   id:graphStableId("person-profile:"+item.url),type:"person",label:item.title||item.host||("Публичный профиль "+(index+1)),
-   details:["Кандидат из публичной поисковой выдачи","Сайт: "+(item.host||"—"),"Ссылка: "+item.url,item.snippet?"Фрагмент: "+item.snippet:"","Важно: совпадение личности с исходным ФИО не подтверждено."].filter(Boolean).join("\n"),
-   relation:"возможный публичный профиль · не подтверждён",
-   provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Это кандидат, а не подтверждённая идентификация."}
-  })):[...graphExtractEntities([result.output,result.data,result.records,result.results].map(value=>typeof value==="string"?value:value?JSON.stringify(value):"").filter(Boolean).join("\n"),node).map(item=>({...item,provenance:{source:transformLabel,tool_id:toolId,observed_at:new Date().toISOString(),evidence:"Извлечено из результата "+transformLabel}}))];
+  const extracted=isNameSearch?[
+   ...(result.local_items||[]).map((person,index)=>({
+    id:"people-db-"+person.id,type:"person",label:person.full_name||person.name||("Профиль базы #"+person.id),
+    details:["Уже сохранён в People Database · ID "+person.id,person.phone?"Телефон: "+person.phone:"",person.email?"Email: "+person.email:"",person.city?"Город: "+person.city:""].filter(Boolean).join("\n"),
+    relation:"найден во внутренней базе",
+    provenance:{source:"People Database",tool_id:"person-name-search",person_id:person.id,observed_at:new Date().toISOString(),confidence:1,evidence:"Найден в общей локальной базе по ФИО и связанным данным."}
+   })),
+   ...(result.items||[]).map((item,index)=>({
+    id:graphStableId("person-profile:"+item.url),type:"person",label:item.title||item.host||("Публичный профиль "+(index+1)),
+    details:["Новый публичный результат · сохранён в People Database #"+(item.person_id||result.saved_person_id||"—"),"Сайт: "+(item.host||"—"),"Ссылка: "+item.url,item.snippet?"Фрагмент: "+item.snippet:"","Важно: совпадение личности с исходным ФИО не подтверждено."].filter(Boolean).join("\n"),
+    relation:"возможный публичный профиль · не подтверждён",
+    provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,person_id:item.person_id||result.saved_person_id,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Кандидат сохранён в People Database, личность не подтверждена."}
+   }))
+  ]:[...graphExtractEntities([result.output,result.data,result.records,result.results].map(value=>typeof value==="string"?value:value?JSON.stringify(value):"").filter(Boolean).join("\n"),node).map(item=>({...item,provenance:{source:transformLabel,tool_id:toolId,observed_at:new Date().toISOString(),evidence:"Извлечено из результата "+transformLabel}}))];
   if(node.type==="phone"&&result.metadata){
    const meta=result.metadata;
    extracted.push({
