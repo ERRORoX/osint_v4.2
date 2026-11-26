@@ -1378,6 +1378,7 @@ def api_data_center_backup():
             (f"legacy/evidence_files_{index}", path)
             for index, path in enumerate(LEGACY_EVIDENCE_DIRS, start=1)
         )
+        storage_roots.append(("legacy/people_uploads", LEGACY_PEOPLE_UPLOADS_DIR))
         with zipfile.ZipFile(temp_zip, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.write(temp_db, "database/osint_panel.db")
             for archive_prefix, storage_root in storage_roots:
@@ -1499,7 +1500,7 @@ def api_data_center_health():
                 total_rows += int(conn.execute("SELECT COUNT(*) FROM " + table).fetchone()[0])
         file_count = 0
         file_bytes = 0
-        storage_roots = [UPLOADS_DIR, *LEGACY_EVIDENCE_DIRS]
+        storage_roots = [UPLOADS_DIR, *LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR]
         seen_files = set()
         for storage_root in storage_roots:
             if not os.path.isdir(storage_root):
