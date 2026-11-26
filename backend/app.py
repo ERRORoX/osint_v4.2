@@ -2673,9 +2673,12 @@ def api_graph_person_name_search():
             })
             if len(items) >= 20:
                 break
-    except requests.RequestException:
+    except requests.RequestException as exc:
         app.logger.exception("Public profile name search failed")
-        return jsonify({"success": False, "error": "Внешний поиск временно недоступен. Результаты локальной базы доступны только при успешном ответе сервера."}), 502
+        items = []
+        external_error = "Внешний поиск временно недоступен; показаны результаты локальной базы."
+    else:
+        external_error = ""
 
     # Store new public findings in the global People Database. Results remain
     # explicitly unverified; a search result is not proof of identity.
@@ -2732,6 +2735,7 @@ def api_graph_person_name_search():
         "items": items, "count": len(items), "saved_person_id": saved_person_id,
         "saved_count": len(items),
         "notice": "Новые ссылки сохранены в People Database как неподтверждённые. Проверьте их перед использованием.",
+        "external_error": external_error,
         "source": "People Database + DuckDuckGo HTML",
     })
 
