@@ -371,6 +371,98 @@
 
     let debounceTimer = null;
     let searchSequence = 0;
+    function graphKey(value) {
+      let hash=2166136261;
+      for(const char of String(value||"")){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}
+      return (hash>>>0).toString(16);
+    }
+    async function syncPeopleSearchToGraph(query, localPeople, publicData) {
+      const nodes=[],edges=[],added=new Set();
+      const addNode=node=>{if(!added.has(node.id)){added.add(node.id);nodes.push(node);}};
+      const addEdge=(source,target,label,provenance)=>{
+        if(source&&target&&source!==target)edges.push({source,target,label,provenance});
+      };
+      const observedAt=new Date().toISOString();
+      const localList=Array.isArray(localPeople)?localPeople.slice(0,40):[];
+      const details=await Promise.allSettled(localList.map(person=>requestJson("/api/people/"+encodeURIComponent(person.id))));
+      localList.forEach((summary,index)=>{
+        const response=details[index];
+        const person=response.status==="fulfilled"?(response.value.person||response.value.item||response.value):summary;
+        const id=Number(person.id||summary.id);
+        if(!Number.isFinite(id)||id<=0)return;
+        const personNodeId="people-db-"+id;
+        const name=String(person.full_name||summary.full_name||("Профиль #"+id)).trim();
+        const provenance={source:"People Search / People Database",tool_id:"people-search",person_id:id,observed_at:observedAt,confidence:"из локальной базы",evidence:"Профиль и связанные сведения загружены из общей People Database."};
+        const info=[
+          "Запись People Database · ID "+id,
+          person.birth_date?"Дата рождения: "+person.birth_date:"",
+          person.phone?"Телефон: "+person.phone:"",
+          person.email?"Email: "+person.email:"",
+          person.address?"Адрес: "+person.address:"",
+          [person.city,person.region,person.country].filter(Boolean).join(", "),
+          person.notes?"Заметки: "+String(person.notes).slice(0,350):"",
+          ...(person.records||[]).slice(0,4).map(item=>"Запись: "+String(item.text||item.raw_text||"").slice(0,180))
+        ].filter(Boolean);
+        addNode({id:personNodeId,type:"person",label:(name+" · БД #"+id).slice(0,180),details:info.join("\n").slice(0,1200),provenance});
+        const contacts=[
+          ...(person.phone?[{value:person.phone,label:"основной телефон"}]:[]),
+          ...(person.extra_phones||[]).map(item=>({value:item.phone,label:item.label||"дополнительный телефон"})),
+          ...(person.identifiers||[]).filter(item=>String(item.kind||"").toLowerCase()==="phone").map(item=>({value:item.value,label:"телефон"}))
+        ];
+        contacts.forEach(contact=>{
+          const value=String(contact.value||"").trim(),digits=value.replace(/\D/g,"");
+          if(digits.length<7)return;
+          const nodeId="people-phone-"+id+"-"+graphKey(digits);
+          addNode({id:nodeId,type:"phone",label:value.slice(0,180),details:contact.label+" · профиль People Database #"+id,provenance:{...provenance,evidence:"Номер сохранён в локальном профиле человека."}});
+          addEdge(personNodeId,nodeId,contact.label,{...provenance,evidence:"Связь взята из локального профиля."});
+        });
+        const emails=[
+          ...(person.email?[person.email]:[]),
+          ...(person.identifiers||[]).filter(item=>String(item.kind||"").toLowerCase()==="email").map(item=>item.value)
+        ];
+        emails.forEach(value=>{
+          const email=String(value||"").trim();
+          if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return;
+          const nodeId="people-email-"+id+"-"+graphKey(email.toLowerCase());
+          addNode({id:nodeId,type:"email",label:email.slice(0,180),details:"Email из People Database · профиль #"+id,provenance});
+          addEdge(personNodeId,nodeId,"email из профиля",provenance);
+        });
+        (person.social_profiles||[]).forEach(item=>{
+          let host="",url=String(item.url||"");
+          try{host=new URL(url).hostname.toLowerCase().replace(/^www\./,"");}catch(_){}
+          if(!host)return;
+          const nodeId="people-social-"+graphKey(host);
+          addNode({id:nodeId,type:"domain",label:host.slice(0,180),details:[item.platform,item.title,url].filter(Boolean).join("\n").slice(0,1200),provenance:{...provenance,source_url:url,evidence:"Ссылка на социальный профиль сохранена в People Database."}});
+          addEdge(personNodeId,nodeId,"публичный профиль / ссылка",provenance);
+        });
+        (person.aliases||[]).forEach(item=>{
+          const alias=String(item.alias||"").trim();
+          if(!alias)return;
+          const nodeId="people-alias-"+id+"-"+graphKey(alias.toLowerCase());
+          addNode({id:nodeId,type:"person",label:(alias+" · псевдоним #"+id).slice(0,180),details:"Псевдоним из локального профиля "+name,provenance});
+          addEdge(personNodeId,nodeId,"псевдоним",provenance);
+        });
+      });
+      const publicItems=Array.isArray(publicData?.results)?publicData.results.slice(0,50):[];
+      if(publicItems.length){
+        const queryNodeId="people-search-"+graphKey(query.toLowerCase().replace(/\s+/g," "));
+        addNode({id:queryNodeId,type:"person",label:(query+" · поиск").slice(0,180),details:"Узел поискового запроса People Search. Найденные публичные страницы являются кандидатами и не подтверждают личность.",provenance:{source:"People Search",tool_id:"public-person-search",observed_at:observedAt,confidence:"не подтверждено",evidence:"Поиск публичных страниц по ФИО."}});
+        publicItems.forEach(item=>{
+          let host="",url=String(item.url||"");
+          try{const parsed=new URL(url);if(!["http:","https:"].includes(parsed.protocol))return;host=parsed.hostname.toLowerCase().replace(/^www\./,"");}catch(_){return;}
+          if(!host)return;
+          const nodeId="people-public-"+graphKey(url);
+          const source=String(item.source||item.domain||host);
+          addNode({id:nodeId,type:"domain",label:host.slice(0,180),details:[item.title||"Публичная страница",url,item.snippet||"",source,"Совпадение по ФИО не подтверждено."].filter(Boolean).join("\n").slice(0,1200),provenance:{source:"Публичный поиск People Search",tool_id:"public-person-search",source_url:url,observed_at:observedAt,confidence:0.2,evidence:"Кандидат найден по совпадению имени; принадлежность страницы человеку не подтверждена."}});
+          addEdge(queryNodeId,nodeId,"возможное совпадение · не подтверждено",{source:"Публичный поиск People Search",tool_id:"public-person-search",source_url:url,observed_at:observedAt,confidence:0.2,evidence:"Публичный результат поисковой выдачи."});
+        });
+      }
+      if(!nodes.length)return {nodes:0,edges:0};
+      const response=await fetch("/api/graph/merge",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({nodes,edges})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"Не удалось добавить результаты в граф.");
+      return {nodes:nodes.length,edges:edges.length};
+    }
     async function runSearch(rawQuery, includePublic=false) {
       const query = String(rawQuery || "").trim().replace(/\s+/g," ");
       const sequence = ++searchSequence;
@@ -402,13 +494,28 @@
             results.append(el("div","people-empty","Ошибка поиска в локальной базе: "+(localResult.reason?.message||"неизвестная ошибка")));
           }
           let publicCount = 0;
+          let publicData = null;
           if(publicResult.status === "fulfilled"){
-            publicCount = renderPublicResults(publicResult.value);
+            publicData = publicResult.value;
+            publicCount = renderPublicResults(publicData);
           }else{
             results.append(el("div","public-search-empty","Публичный поиск не выполнен: "+(publicResult.reason?.message||"неизвестная ошибка")));
           }
+          let graphSummary = "";
+          try{
+            const graphResult = await syncPeopleSearchToGraph(
+              query,
+              localResult.status === "fulfilled" ? localResult.value : [],
+              publicData
+            );
+            graphSummary = " · в граф добавлено/обновлено: "+graphResult.nodes+" узлов, "+graphResult.edges+" связей";
+          }catch(graphError){
+            graphSummary = " · граф: "+(graphError.message||"ошибка добавления");
+            results.append(el("div","public-search-note","Не удалось обновить граф связей: "+(graphError.message||"ошибка")));
+          }
           status.textContent = "Локальная база: "+(localResult.status==="fulfilled"?localCount+" профилей":"ошибка")
-            +" · публичные источники: "+(publicResult.status==="fulfilled"?publicCount+" результатов":"ошибка");
+            +" · публичные источники: "+(publicResult.status==="fulfilled"?publicCount+" результатов":"ошибка")
+            +graphSummary;
         }else{
           const people = await searchPeople(query);
           if(sequence !== searchSequence) return;
