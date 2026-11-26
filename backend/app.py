@@ -4014,7 +4014,7 @@ def api_people_social_import(person_id):
                     confidence, observed_at, created_at)
                    VALUES (?, ?, 'social_profile', ?, ?, 'api_verified', ?, ?)""",
                 (
-                    person_id, active_id, canonical_url, f"OK.ru UID {uid}",
+                    person_id, None, canonical_url, f"OK.ru UID {uid}",
                     datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 ),
