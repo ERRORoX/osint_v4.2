@@ -1287,6 +1287,7 @@ async function graphWire(){
  };
  const setMode=()=>{
   graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
+  if(graphData.nodes.length)autoLayout();
   const drawer=document.getElementById("graph-node-details");if(drawer){drawer.hidden=true;drawer.setAttribute("aria-hidden","true");}
   if(badge)badge.textContent=serverGraph.nodes.length?"СОХРАНЕНО":"КАРТА ПУСТА";
   if(status&&!serverGraph.nodes.length)status.textContent="Карта пока пуста. Запустите анализ — найденные сущности появятся здесь автоматически.";
@@ -1421,6 +1422,49 @@ async function graphWire(){
    graphPan={x:0,y:0};graphScale=1;graphRender();graphFitView();
   };
   const sorted=nodes.slice().sort((a,b)=>a.type.localeCompare(b.type)||a.label.localeCompare(b.label,"ru"));
+  if(mode==="semantic"){
+   graphLayoutClusters=[];
+   const degree=new Map(nodes.map(node=>[node.id,0]));
+   edges.forEach(edge=>{if(degree.has(edge.source))degree.set(edge.source,degree.get(edge.source)+1);if(degree.has(edge.target))degree.set(edge.target,degree.get(edge.target)+1);});
+   const people=nodes.filter(node=>node.type==="person").sort((a,b)=>(degree.get(b.id)||0)-(degree.get(a.id)||0)||a.label.localeCompare(b.label,"ru"));
+   const root=people[0]||nodes.slice().sort((a,b)=>(degree.get(b.id)||0)-(degree.get(a.id)||0))[0];
+   const centerX=900,centerY=900;
+   root.x=centerX;root.y=centerY;
+   const placeRing=(items,radius,startAngle,span)=>{
+    if(!items.length)return;
+    const spacing=235;
+    const capacity=Math.max(1,Math.floor(radius*span/spacing));
+    let offset=0,ring=0;
+    while(offset<items.length){
+     const ringItems=items.slice(offset,offset+capacity),ringRadius=radius+ring*260;
+     ringItems.forEach((node,index)=>{
+      const angle=ringItems.length===1?startAngle:startAngle-span/2+(span*index/(ringItems.length-1));
+      node.x=centerX+Math.cos(angle)*ringRadius;
+      node.y=centerY+Math.sin(angle)*ringRadius;
+     });
+     offset+=ringItems.length;ring++;
+    }
+   };
+   const otherPeople=people.filter(node=>node.id!==root.id);
+   const peopleRadius=Math.max(360,otherPeople.length*235/(Math.PI*2));
+   otherPeople.forEach((node,index)=>{
+    const angle=-Math.PI/2+(Math.PI*2*index/Math.max(1,otherPeople.length));
+    node.x=centerX+Math.cos(angle)*peopleRadius;
+    node.y=centerY+Math.sin(angle)*peopleRadius;
+   });
+   const sectors={phone:-Math.PI/2,domain:-Math.PI/6,email:Math.PI/6,ip:Math.PI/2,organization:5*Math.PI/6,other:Math.PI};
+   const groups=new Map();
+   nodes.filter(node=>node.id!==root.id&&node.type!=="person").forEach(node=>{
+    const key=Object.prototype.hasOwnProperty.call(sectors,node.type)?node.type:"other";
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(node);
+   });
+   ["phone","domain","email","ip","organization","other"].forEach((type,index)=>{
+    const items=(groups.get(type)||[]).sort((a,b)=>a.label.localeCompare(b.label,"ru"));
+    if(items.length)placeRing(items,Math.max(650,peopleRadius+330)+index*30,sectors[type],Math.PI/3);
+   });
+   normalizeAndRender();return;
+  }
   if(mode.startsWith("group-")){
    const grouping=mode.slice(6),buckets=new Map();
    graphLayoutClusters=[];
