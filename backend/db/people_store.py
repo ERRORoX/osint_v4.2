@@ -608,9 +608,15 @@ def add_person_relationship(person_id, data, investigation_id=None):
     confidence = data.get("confidence") if data.get("confidence") in ("confirmed", "probable", "unverified") else "unverified"
     with get_db() as conn:
         for pid in (int(person_id), related_id):
-            row = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id IS ?", (pid, investigation_id)).fetchone()
+            if investigation_id:
+                row = conn.execute(
+                    "SELECT id FROM people WHERE id=? AND investigation_id=?",
+                    (pid, investigation_id),
+                ).fetchone()
+            else:
+                row = conn.execute("SELECT id FROM people WHERE id=?", (pid,)).fetchone()
             if not row:
-                raise ValueError("Один из профилей не найден в текущем расследовании.")
+                raise ValueError("Один из профилей не найден в базе людей.")
         cur = conn.execute(
             """INSERT OR IGNORE INTO person_relationships
                (investigation_id, person_id, related_person_id, relationship_type, notes, source_url, confidence)
