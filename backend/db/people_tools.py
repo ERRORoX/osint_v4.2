@@ -93,6 +93,10 @@ def find_people_duplicates(investigation_id=None):
         ).fetchall()
         seen = {(g["kind"], g["value"]) for g in groups}
         for row in rows:
+            # Phone collisions were already normalized across primary phones,
+            # identifiers and extra-phone rows above.
+            if str(row["kind"] or "").lower() == "phone":
+                continue
             key = (row["kind"], row["value"])
             if key in seen:
                 continue
