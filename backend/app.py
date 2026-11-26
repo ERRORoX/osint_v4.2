@@ -53,6 +53,7 @@ from db.intelligence_store import list_findings, list_all_findings, save_finding
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person
 from db.people_migration import migrate_legacy_people_db
 from db.database import get_db, DB_PATH
+from db.storage_paths import (UPLOADS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
 from tools import get_all_tools, get_tool, run_tool as _run_tool
 from db.run_recorder import record_tool_run
@@ -1371,16 +1372,23 @@ def api_data_center_backup():
             destination.close()
             source.close()
 
-        evidence_dir = os.path.join(os.path.dirname(DB_PATH), "evidence_files")
+        ensure_storage_dirs()
+        storage_roots = [("uploads", UPLOADS_DIR)]
+        storage_roots.extend(
+            (f"legacy/evidence_files_{index}", path)
+            for index, path in enumerate(LEGACY_EVIDENCE_DIRS, start=1)
+        )
         with zipfile.ZipFile(temp_zip, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.write(temp_db, "database/osint_panel.db")
-            if os.path.isdir(evidence_dir):
-                for root, _, files in os.walk(evidence_dir):
+            for archive_prefix, storage_root in storage_roots:
+                if not os.path.isdir(storage_root):
+                    continue
+                for root, _, files in os.walk(storage_root):
                     for filename in files:
                         full_path = os.path.join(root, filename)
                         if os.path.isfile(full_path):
-                            relative = os.path.relpath(full_path, evidence_dir)
-                            archive.write(full_path, os.path.join("evidence_files", relative))
+                            relative = os.path.relpath(full_path, storage_root)
+                            archive.write(full_path, os.path.join(archive_prefix, relative))
 
         os.unlink(temp_db)
         temp_db = None
@@ -1489,13 +1497,19 @@ def api_data_center_health():
             for row in tables:
                 table = '"' + row["name"].replace('"', '""') + '"'
                 total_rows += int(conn.execute("SELECT COUNT(*) FROM " + table).fetchone()[0])
-        evidence_dir = os.path.join(os.path.dirname(DB_PATH), "evidence_files")
         file_count = 0
         file_bytes = 0
-        if os.path.isdir(evidence_dir):
-            for root, _, files in os.walk(evidence_dir):
+        storage_roots = [UPLOADS_DIR, *LEGACY_EVIDENCE_DIRS]
+        seen_files = set()
+        for storage_root in storage_roots:
+            if not os.path.isdir(storage_root):
+                continue
+            for root, _, files in os.walk(storage_root):
                 for filename in files:
-                    path = os.path.join(root, filename)
+                    path = os.path.realpath(os.path.join(root, filename))
+                    if path in seen_files:
+                        continue
+                    seen_files.add(path)
                     try:
                         if os.path.isfile(path):
                             file_count += 1
@@ -1645,24 +1659,29 @@ def api_people_media_download(media_id):
     else:
         folders = ("photos", "avatars")
 
-    legacy_root = os.path.realpath(os.path.join(_PROJECT_ROOT, "БАЗА ЛЮДЕЙ", "data", "uploads"))
-    candidates = [os.path.join(legacy_root, folder, filename) for folder in folders]
-    candidates.append(os.path.join(legacy_root, filename))
-    for candidate in candidates:
-        resolved = os.path.realpath(candidate)
-        if os.path.commonpath((legacy_root, resolved)) != legacy_root or not os.path.isfile(resolved):
-            continue
-        guessed_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-        return send_file(
-            resolved,
-            mimetype=guessed_type,
-            as_attachment=not (
-                guessed_type.startswith("image/")
-                or guessed_type.startswith("video/")
-                or guessed_type.startswith("audio/")
-            ),
-            download_name=filename,
-        )
+    # Check the canonical uploads folder first, then untouched legacy PeopleDB files.
+    storage_roots = [
+        (os.path.realpath(UPLOADS_DIR), folders),
+        (os.path.realpath(LEGACY_PEOPLE_UPLOADS_DIR), folders),
+    ]
+    for storage_root, folder_names in storage_roots:
+        candidates = [os.path.join(storage_root, folder, filename) for folder in folder_names]
+        candidates.append(os.path.join(storage_root, filename))
+        for candidate in candidates:
+            resolved = os.path.realpath(candidate)
+            if os.path.commonpath((storage_root, resolved)) != storage_root or not os.path.isfile(resolved):
+                continue
+            guessed_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+            return send_file(
+                resolved,
+                mimetype=guessed_type,
+                as_attachment=not (
+                    guessed_type.startswith("image/")
+                    or guessed_type.startswith("video/")
+                    or guessed_type.startswith("audio/")
+                ),
+                download_name=filename,
+            )
     return jsonify({"error": "Файл отсутствует и в новом, и в старом хранилище."}), 404
 
 
