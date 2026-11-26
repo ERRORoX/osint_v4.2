@@ -213,6 +213,7 @@ def find_people_by_phone(phone, investigation_id=None, scope_all=False, limit=10
         if not scope_all and has_case_column and not investigation_id:
             return []
         case_select = "p.investigation_id" if has_case_column else "NULL AS investigation_id"
+        primary_phone_select = "COALESCE(p.phone, '')" if "phone" in people_columns else "''"
         scope_clause = ""
         scope_params = []
         if not scope_all and has_case_column:
@@ -251,7 +252,7 @@ def find_people_by_phone(phone, investigation_id=None, scope_all=False, limit=10
                     normalized_clause = f" OR {compact('i.normalized_value')}=?"
                 collect(
                     f"""SELECT p.id, p.full_name,
-                               COALESCE(p.phone, '') AS phone,
+                               {primary_phone_select} AS phone,
                                i.value AS matched_phone,
                                {case_select}
                         FROM people p
@@ -272,7 +273,7 @@ def find_people_by_phone(phone, investigation_id=None, scope_all=False, limit=10
             if {"person_id", "phone"}.issubset(extra_columns):
                 collect(
                     f"""SELECT p.id, p.full_name,
-                               COALESCE(p.phone, '') AS phone,
+                               {primary_phone_select} AS phone,
                                ep.phone AS matched_phone,
                                {case_select}
                         FROM people p
