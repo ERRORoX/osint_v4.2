@@ -50,7 +50,7 @@ from datetime import datetime, timezone, timedelta
 from db import init_db, save_run, get_run_history, get_last_successful_run, delete_run, clear_runs
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes, get_graph_timeline, get_graph_replay, get_cross_investigation_entities)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
-from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person
+from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person, find_people_by_phone
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
 from db.database import get_db, DB_PATH
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
@@ -2006,57 +2006,32 @@ def api_people_import_commit():
         return jsonify({"error": str(exc)}), 400
     except Exception:
         app.logger.exception("People text import failed")
-        return jsonify({"error": "Не удалось сохранить импортируемые данные."}), 500
-
-
-@app.route("/api/people/by-phone", methods=["GET"])
+        return jsonify({"error": "Не удалось сохранить импортируе@app.route("/api/people/by-phone", methods=["GET"])
 def api_people_by_phone():
-    """Find exact phone matches across all investigations or only the active one."""
+    """Find exact phone matches in the local People Database."""
     scope_all = request.args.get("scope", "").lower() == "all"
     active_id = None if scope_all else list_investigations().get("active_id")
-    if not scope_all and not active_id:
-        return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
-    digits = re.sub(r"\D", "", str(request.args.get("phone") or ""))
+    digits = re.sub(r"[^0-9]", "", str(request.args.get("phone") or ""))
     if not 7 <= len(digits) <= 15:
         return jsonify({"error": "Введите номер длиной от 7 до 15 цифр."}), 400
-
-    def compact(column):
-        expression = f"COALESCE({column}, '')"
-        for character in ("+", " ", "-", "(", ")", ".", "/"):
-            expression = f"REPLACE({expression}, '{character}', '')"
-        return expression
-
-    scope_sql = "" if scope_all else " AND p.investigation_id=?"
-    params = []
-    sql = f"""
-        SELECT DISTINCT p.id, p.full_name, p.phone, p.phone AS matched_phone,
-               p.investigation_id, inv.name AS investigation_name
-        FROM people p LEFT JOIN investigations inv ON inv.id=p.investigation_id
-        WHERE {compact("p.phone") }=?{scope_sql}
-        UNION
-        SELECT DISTINCT p.id, p.full_name, p.phone, i.value AS matched_phone,
-               p.investigation_id, inv.name AS investigation_name
-        FROM people p JOIN person_identifiers i ON i.person_id=p.id
-        LEFT JOIN investigations inv ON inv.id=p.investigation_id
-        WHERE i.kind='phone'
-          AND REPLACE(COALESCE(i.normalized_value, ''), '+', '')=?{scope_sql}
-        UNION
-        SELECT DISTINCT p.id, p.full_name, p.phone, ep.phone AS matched_phone,
-               p.investigation_id, inv.name AS investigation_name
-        FROM people p JOIN person_extra_phones ep ON ep.person_id=p.id
-        LEFT JOIN investigations inv ON inv.id=p.investigation_id
-        WHERE {compact("ep.phone") }=?{scope_sql}
-        ORDER BY full_name COLLATE NOCASE, id
-        LIMIT 100
-    """
-    for _ in range(3):
-        params.append(digits)
-        if not scope_all:
-            params.append(active_id)
-    with get_db() as conn:
-        rows = conn.execute(sql, params).fetchall()
-    return jsonify({"items": [dict(row) for row in rows], "count": len(rows),
-                    "scope": "all" if scope_all else "active"})
+    try:
+        matches = find_people_by_phone(
+            digits,
+            investigation_id=active_id,
+            scope_all=scope_all,
+            limit=100,
+        )
+        return jsonify({
+            "items": matches,
+            "count": len(matches),
+            "scope": "all" if scope_all else "active",
+        })
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("People Database exact phone lookup failed")
+        return jsonify({"error": "Не удалось выполнить поиск по локальной базе людей. Проверьте журнал сервера."}), 500
+e_all else "active"})
 
 
 @app.route("/api/people", methods=["GET", "POST"])
