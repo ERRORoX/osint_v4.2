@@ -51,7 +51,7 @@ from db import init_db, save_run, get_run_history, get_last_successful_run, dele
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes, get_graph_timeline, get_graph_replay, get_cross_investigation_entities)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person
-from db.people_migration import migrate_legacy_people_db, find_legacy_person_media_file
+from db.people_migration import migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source
 from db.database import get_db, DB_PATH
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
@@ -1715,7 +1715,11 @@ def api_people_media_download(media_id):
             ),
             download_name=os.path.basename(str(row["original_name"] or legacy_path.name).replace("\\", "/")),
         )
-    return jsonify({"error": "Файл отсутствует в новом и старом хранилищах; точная исходная запись также не найдена."}), 404
+    diagnostics = inspect_legacy_person_media_source(row["legacy_id"], row["original_name"])
+    return jsonify({
+        "error": "Файл не найден. Диагностика показывает, на каком этапе отсутствует связь со старым хранилищем.",
+        "diagnostics": diagnostics,
+    }), 404
 
 
 @app.route("/api/data-center/attachments/<attachment_id>", methods=["DELETE"])
