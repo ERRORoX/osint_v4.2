@@ -71,6 +71,8 @@ def init_people_schema() -> None:
             "operator": "TEXT DEFAULT ''", "address": "TEXT DEFAULT ''",
             "region": "TEXT DEFAULT ''", "legacy_max": "TEXT DEFAULT ''",
             "bank": "TEXT DEFAULT ''", "age": "INTEGER",
+            "passport_number": "TEXT DEFAULT ''", "snils": "TEXT DEFAULT ''",
+            "place_of_birth": "TEXT DEFAULT ''", "citizenship": "TEXT DEFAULT ''",
             "is_favorite": "INTEGER NOT NULL DEFAULT 0", "avatar": "TEXT DEFAULT ''",
             "legacy_id": "INTEGER",
         }
@@ -135,6 +137,50 @@ def init_people_schema() -> None:
             reminder_date TEXT DEFAULT '', reminder_time TEXT DEFAULT '', title TEXT DEFAULT '',
             notes TEXT DEFAULT '', is_completed INTEGER DEFAULT 0, created_at TEXT DEFAULT ''
         );
+        CREATE TABLE IF NOT EXISTS person_addresses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+            address TEXT NOT NULL DEFAULT '',
+            data_period TEXT DEFAULT '',
+            mentions INTEGER NOT NULL DEFAULT 1,
+            source_name TEXT DEFAULT '',
+            source_year TEXT DEFAULT '',
+            source_mentions INTEGER NOT NULL DEFAULT 0,
+            source_note TEXT DEFAULT '',
+            source_url TEXT DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_person_addresses_person
+            ON person_addresses(person_id, id DESC);
+        CREATE TABLE IF NOT EXISTS person_documents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+            source_name TEXT DEFAULT '',
+            source_year TEXT DEFAULT '',
+            document_type TEXT DEFAULT '',
+            series_number TEXT DEFAULT '',
+            issue_date TEXT DEFAULT '',
+            event_date TEXT DEFAULT '',
+            information_received_at TEXT DEFAULT '',
+            full_name TEXT DEFAULT '',
+            birth_date TEXT DEFAULT '',
+            snils TEXT DEFAULT '',
+            participant_role TEXT DEFAULT '',
+            place_of_birth TEXT DEFAULT '',
+            citizenship TEXT DEFAULT '',
+            passport_number TEXT DEFAULT '',
+            issuing_authority TEXT DEFAULT '',
+            registered_address TEXT DEFAULT '',
+            event_type TEXT DEFAULT '',
+            source_url TEXT DEFAULT '',
+            notes TEXT DEFAULT '',
+            confidence TEXT NOT NULL DEFAULT 'unverified',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_person_documents_person
+            ON person_documents(person_id, id DESC);
         CREATE TABLE IF NOT EXISTS person_audit_log (
             id INTEGER PRIMARY KEY, action TEXT NOT NULL, entity_type TEXT NOT NULL,
             entity_id INTEGER, old_value TEXT, new_value TEXT, created_at TEXT DEFAULT ''
@@ -421,6 +467,8 @@ def get_person(person_id, investigation_id=None):
             "aliases": "SELECT * FROM person_aliases WHERE person_id=? ORDER BY id",
             "tags": "SELECT t.* FROM person_tag_catalog t JOIN person_tags pt ON pt.tag_id=t.id WHERE pt.person_id=? ORDER BY t.name",
             "reminders": "SELECT * FROM person_reminders WHERE person_id=? ORDER BY reminder_date, reminder_time",
+            "addresses": "SELECT * FROM person_addresses WHERE person_id=? ORDER BY id DESC",
+            "documents": "SELECT * FROM person_documents WHERE person_id=? ORDER BY id DESC",
         }.items():
             person[key] = [dict(r) for r in conn.execute(query, (person_id,)).fetchall()]
         person["sources"] = [dict(r) for r in conn.execute(
@@ -479,13 +527,16 @@ def create_person(data, investigation_id=None):
         cur = conn.execute(
             """INSERT INTO people
                (investigation_id, full_name, birth_date, city, country, notes, phone, email,
-                operator, address, region, legacy_max, bank, age, is_favorite)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                operator, address, region, legacy_max, bank, age, passport_number, snils,
+                place_of_birth, citizenship, is_favorite)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (investigation_id, name, _clean(data.get("birth_date"), 20), _clean(data.get("city"), 120),
              _clean(data.get("country"), 120), _clean(data.get("notes"), 5000), primary_phone,
              primary_email, _clean(data.get("operator"), 120), _clean(data.get("address"), 500),
              _clean(data.get("region"), 120), _clean(data.get("legacy_max"), 500),
              _clean(data.get("bank"), 120), data.get("age") if str(data.get("age") or "").isdigit() else None,
+             _clean(data.get("passport_number"), 120), _clean(data.get("snils"), 120),
+             _clean(data.get("place_of_birth"), 180), _clean(data.get("citizenship"), 120),
              int(bool(data.get("is_favorite")))),
         )
         person_id = cur.lastrowid
@@ -532,7 +583,7 @@ def update_person(person_id, data, investigation_id=None):
         data["phone"] = cleaned_phones[0][0] if cleaned_phones else ""
     else:
         cleaned_phones = None
-    allowed = {"full_name": 180, "birth_date": 20, "city": 120, "country": 120, "notes": 5000, "phone": 80, "email": 180, "operator": 120, "address": 500, "region": 120, "legacy_max": 500, "bank": 120, "avatar": 100}
+    allowed = {"full_name": 180, "birth_date": 20, "city": 120, "country": 120, "notes": 5000, "phone": 80, "email": 180, "operator": 120, "address": 500, "region": 120, "legacy_max": 500, "bank": 120, "passport_number": 120, "snils": 120, "place_of_birth": 180, "citizenship": 120, "avatar": 100}
     fields, values = [], []
     for key, limit in allowed.items():
         if key in data:
@@ -698,7 +749,8 @@ def delete_person(person_id, investigation_id=None):
         conn.execute("DELETE FROM person_sources WHERE person_id=?", (pid,))
         conn.execute("DELETE FROM person_relationships WHERE person_id=? OR related_person_id=?", (pid, pid))
         for table in ("person_extra_phones", "person_records", "person_media", "person_tags",
-                      "person_social_profiles", "person_aliases", "person_reminders", "person_import_history"):
+                      "person_social_profiles", "person_aliases", "person_reminders",
+                      "person_addresses", "person_documents", "person_import_history"):
             conn.execute(f"DELETE FROM {table} WHERE person_id=?", (pid,))
         conn.execute(
             "DELETE FROM person_audit_log WHERE entity_type='person' AND entity_id=?",
