@@ -188,6 +188,23 @@ def list_people(investigation_id=None, query="", limit=200, sort="updated"):
             where.append("p.investigation_id = ?")
             params.append(investigation_id)
         sql = """SELECT p.*, inv.name AS investigation_name,
+            (SELECT m.attachment_id FROM person_media m
+             WHERE m.person_id=p.id AND COALESCE(m.attachment_id, '') <> ''
+               AND (
+                 lower(COALESCE(m.media_type, '')) IN ('avatar', 'photo', 'image')
+                 OR lower(COALESCE(m.media_type, '')) LIKE 'image/%'
+                 OR lower(COALESCE(m.original_name, '')) GLOB '*.jpg'
+                 OR lower(COALESCE(m.original_name, '')) GLOB '*.jpeg'
+                 OR lower(COALESCE(m.original_name, '')) GLOB '*.png'
+                 OR lower(COALESCE(m.original_name, '')) GLOB '*.webp'
+                 OR lower(COALESCE(m.original_name, '')) GLOB '*.gif'
+                 OR lower(COALESCE(m.original_name, '')) GLOB '*.bmp'
+               )
+             ORDER BY CASE WHEN lower(COALESCE(m.media_type, ''))='avatar'
+                                OR lower(COALESCE(m.caption, '')) LIKE '%аватар%'
+                           THEN 0 ELSE 1 END,
+                      m.created_at DESC, m.id DESC
+             LIMIT 1) AS avatar_attachment_id,
             (SELECT COUNT(*) FROM person_identifiers i WHERE i.person_id=p.id) AS identifier_count,
             (SELECT COUNT(*) FROM person_relationships r WHERE r.person_id=p.id OR r.related_person_id=p.id) AS relationship_count,
             (SELECT COUNT(*) FROM person_records rec WHERE rec.person_id=p.id) AS record_count,
