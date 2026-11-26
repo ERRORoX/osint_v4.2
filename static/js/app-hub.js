@@ -558,7 +558,7 @@ function showInitNotice(message){
 const GRAPH_STORAGE_KEY="osint-panel-graph-data-v1";
 const GRAPH_TYPES=["person","domain","ip","email","organization","phone"];
 const GRAPH_TYPE_LABELS={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон"};
-let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null,graphChainRunning=false,graphPathNodeIds=new Set(),graphPathEdgeIds=new Set(),graphLayoutClusters=[];
+let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null,graphChainRunning=false,graphPathNodeIds=new Set(),graphPathEdgeIds=new Set(),graphLayoutClusters=[],graphAutoLayoutSignature="";
 function graphReadLocal(){try{const value=JSON.parse(localStorage.getItem(GRAPH_STORAGE_KEY)||"null");return value&&Array.isArray(value.nodes)&&Array.isArray(value.edges)?value:null;}catch{return null;}}
 function graphValidate(value){
  if(!value||!Array.isArray(value.nodes)||!Array.isArray(value.edges))throw new Error("Ожидаются массивы nodes и edges.");
@@ -1287,7 +1287,7 @@ async function graphWire(){
  };
  const setMode=()=>{
   graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
-  if(graphData.nodes.length)autoLayout();
+  if(graphData.nodes.length){autoLayout();graphAutoLayoutSignature=graphData.nodes.map(node=>node.id).sort().join("|");}
   const drawer=document.getElementById("graph-node-details");if(drawer){drawer.hidden=true;drawer.setAttribute("aria-hidden","true");}
   if(badge)badge.textContent=serverGraph.nodes.length?"СОХРАНЕНО":"КАРТА ПУСТА";
   if(status&&!serverGraph.nodes.length)status.textContent="Карта пока пуста. Запустите анализ — найденные сущности появятся здесь автоматически.";
@@ -1299,6 +1299,11 @@ async function graphWire(){
    const loaded=await requestGraph("GET");
    serverGraph=graphValidate(loaded);serverUpdatedAt=loaded.updated_at||null;
    graphData=serverGraph;
+   const layoutSignature=graphData.nodes.map(node=>node.id).sort().join("|");
+   if(layoutSignature!==graphAutoLayoutSignature){
+    if(graphData.nodes.length){autoLayout();await persistCurrent();}
+    graphAutoLayoutSignature=layoutSignature;
+   }
    if(badge)badge.textContent=serverGraph.nodes.length?"СОХРАНЕНО":"КАРТА ПУСТА";
    graphFitView();graphRender();
    await loadInvestigationList();
