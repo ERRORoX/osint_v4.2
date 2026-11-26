@@ -2497,8 +2497,6 @@ def api_people_confidence_item(person_id, kind, item_id):
             return jsonify({"error": "Недопустимый статус уверенности."}), 400
         if source_url and not re.match(r"^https?://", source_url, re.I):
             return jsonify({"error": "Ссылка должна начинаться с http:// или https://."}), 400
-        if kind == "relationship" and confidence == "confirmed" and not source_url:
-            return jsonify({"error": "Для подтверждённой связи укажите ссылку на источник."}), 400
     table = {"identifier": "person_identifiers", "source": "person_sources",
              "relationship": "person_relationships"}[kind]
     with get_db() as conn:
