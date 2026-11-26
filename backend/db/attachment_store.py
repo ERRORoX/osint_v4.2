@@ -11,13 +11,15 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .database import BASE_DIR, DB_PATH, get_db
+from .database import DB_PATH, get_db
+from .storage_paths import (
+    UPLOADS_DIR, LEGACY_EVIDENCE_DIRS, ensure_storage_dirs,
+)
 
-# The active SQLite database and all newly uploaded binary files share one root.
-# Keep the former data/evidence_files directory as read-only fallback so existing
-# attachment records remain accessible after installations that used backend/*.db.
-STORAGE_DIR = Path(DB_PATH).resolve().parent / "evidence_files"
-LEGACY_STORAGE_DIR = Path(BASE_DIR).resolve() / "data" / "evidence_files"
+# All new attachments go to one canonical folder, independent of which legacy
+# database file was selected. Older evidence directories remain read-only fallbacks.
+STORAGE_DIR = UPLOADS_DIR
+LEGACY_STORAGE_DIRS = tuple(Path(path) for path in LEGACY_EVIDENCE_DIRS)
 MAX_FILE_BYTES = 25 * 1024 * 1024
 _ALLOWED_EXTENSIONS = {
     ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic",
@@ -156,7 +158,7 @@ def save_attachment_bytes(content, filename, investigation_id=None, source_tool=
                 pass
             return item
 
-    STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+    ensure_storage_dirs()
     target = STORAGE_DIR / stored_name
     with open(target, "xb") as stream:
         stream.write(content)
@@ -245,8 +247,9 @@ def get_attachment(item_id):
             raise ValueError("Файл не найден.")
         item = dict(row)
     storage_roots = [STORAGE_DIR]
-    if LEGACY_STORAGE_DIR.resolve() != STORAGE_DIR.resolve():
-        storage_roots.append(LEGACY_STORAGE_DIR)
+    for legacy_root in LEGACY_STORAGE_DIRS:
+        if legacy_root.resolve() != STORAGE_DIR.resolve():
+            storage_roots.append(legacy_root)
 
     target = None
     for storage_root in storage_roots:
@@ -287,13 +290,18 @@ def delete_attachments_for_investigation(investigation_id):
             (investigation_id,),
         )
     removed = 0
-    root = STORAGE_DIR.resolve()
+    roots = [STORAGE_DIR, *LEGACY_STORAGE_DIRS]
     for row in rows:
-        target = (STORAGE_DIR / row["stored_name"]).resolve()
-        if target.parent == root:
+        for storage_root in roots:
+            root = storage_root.resolve()
+            target = (storage_root / row["stored_name"]).resolve()
+            if target.parent != root:
+                continue
             try:
-                target.unlink(missing_ok=True)
-                removed += 1
+                if target.is_file():
+                    target.unlink()
+                    removed += 1
+                break
             except OSError:
-                pass
+                break
     return removed
