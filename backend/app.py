@@ -51,6 +51,7 @@ from db import init_db, save_run, get_run_history, get_last_successful_run, dele
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes, get_graph_timeline, get_graph_replay, get_cross_investigation_entities)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person, find_people_by_phone
+from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
 from db.database import get_db, DB_PATH
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
@@ -125,6 +126,10 @@ ensure_storage_dirs()
 # Инициализация БД и загрузка ключей из .env при старте
 init_db()
 init_people_schema()
+try:
+    load_private_people_seed()
+except Exception:
+    app.logger.exception("Не удалось загрузить локальный приватный seed-профиль People Database")
 # Legacy PeopleDB import is deliberately manual. Starting the panel must not
 # copy or alter personal records/files without the user's explicit action.
 PEOPLE_MIGRATION_RESULT = {"status": "manual-required"}
