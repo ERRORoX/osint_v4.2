@@ -173,6 +173,122 @@ def _normalize(kind, value):
     return re.sub(r"\s+", " ", value).casefold()
 
 
+def find_people_by_phone(phone, investigation_id=None, scope_all=False, limit=100):
+    """Find exact phone matches in all supported People Database phone fields.
+
+    This query intentionally does not depend on the investigations table: the
+    Phone workspace searches the permanent local People Database across scopes.
+    Older databases may not yet have every optional phone table/column.
+    """
+    digits = re.sub(r"[^0-9]", "", str(phone or ""))
+    if not 7 <= len(digits) <= 15:
+        raise ValueError("Введите номер длиной от 7 до 15 цифр.")
+
+    limit = max(1, min(100, int(limit or 100)))
+
+    def compact(column):
+        expression = f"COALESCE({column}, '')"
+        for character in ("+", " ", "-", "(", ")", ".", "/"):
+            expression = f"REPLACE({expression}, '{character}', '')"
+        for codepoint in (9, 10, 13, 160):
+            expression = f"REPLACE({expression}, char({codepoint}), '')"
+        return expression
+
+    with get_db() as conn:
+        tables = {
+            row["name"] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        if "people" not in tables:
+            return []
+
+        people_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(people)").fetchall()
+        }
+        if not {"id", "full_name"}.issubset(people_columns):
+            raise RuntimeError("Структура таблицы людей не содержит обязательных полей.")
+
+        has_case_column = "investigation_id" in people_columns
+        if not scope_all and has_case_column and not investigation_id:
+            return []
+        case_select = "p.investigation_id" if has_case_column else "NULL AS investigation_id"
+        scope_clause = ""
+        scope_params = []
+        if not scope_all and has_case_column:
+            scope_clause = " AND p.investigation_id=?"
+            scope_params.append(investigation_id)
+
+        matches = {}
+
+        def collect(sql, params):
+            for row in conn.execute(sql, params).fetchall():
+                item = dict(row)
+                matches.setdefault(int(item["id"]), item)
+
+        if "phone" in people_columns:
+            collect(
+                f"""SELECT p.id, p.full_name,
+                           COALESCE(p.phone, '') AS phone,
+                           COALESCE(p.phone, '') AS matched_phone,
+                           {case_select}
+                    FROM people p
+                    WHERE {compact('p.phone')}=?{scope_clause}
+                    ORDER BY p.full_name COLLATE NOCASE, p.id
+                    LIMIT ?""",
+                [digits, *scope_params, limit],
+            )
+
+        if "person_identifiers" in tables:
+            identifier_columns = {
+                row["name"] for row in conn.execute(
+                    "PRAGMA table_info(person_identifiers)"
+                ).fetchall()
+            }
+            if {"person_id", "kind", "value"}.issubset(identifier_columns):
+                normalized_clause = ""
+                if "normalized_value" in identifier_columns:
+                    normalized_clause = f" OR {compact('i.normalized_value')}=?"
+                collect(
+                    f"""SELECT p.id, p.full_name,
+                               COALESCE(p.phone, '') AS phone,
+                               i.value AS matched_phone,
+                               {case_select}
+                        FROM people p
+                        JOIN person_identifiers i ON i.person_id=p.id
+                        WHERE lower(COALESCE(i.kind, ''))='phone'
+                          AND ({compact('i.value')}=?{normalized_clause}){scope_clause}
+                        ORDER BY p.full_name COLLATE NOCASE, p.id
+                        LIMIT ?""",
+                    [digits, *([digits] if normalized_clause else []), *scope_params, limit],
+                )
+
+        if "person_extra_phones" in tables:
+            extra_columns = {
+                row["name"] for row in conn.execute(
+                    "PRAGMA table_info(person_extra_phones)"
+                ).fetchall()
+            }
+            if {"person_id", "phone"}.issubset(extra_columns):
+                collect(
+                    f"""SELECT p.id, p.full_name,
+                               COALESCE(p.phone, '') AS phone,
+                               ep.phone AS matched_phone,
+                               {case_select}
+                        FROM people p
+                        JOIN person_extra_phones ep ON ep.person_id=p.id
+                        WHERE {compact('ep.phone')}=?{scope_clause}
+                        ORDER BY p.full_name COLLATE NOCASE, p.id
+                        LIMIT ?""",
+                    [digits, *scope_params, limit],
+                )
+
+    return sorted(
+        matches.values(),
+        key=lambda item: (str(item.get("full_name") or "").casefold(), int(item["id"])),
+    )[:limit]
+
+
 def list_people(investigation_id=None, query="", limit=200, sort="updated"):
     """Search people and related profile data with Unicode-aware matching.
 
