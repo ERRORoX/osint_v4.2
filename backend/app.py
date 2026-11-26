@@ -3,6 +3,7 @@
 """
 import io
 import hashlib
+import mimetypes
 import csv
 import base64
 import json
@@ -1598,6 +1599,71 @@ def api_data_center_attachment_download(attachment_id):
         )
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 404
+
+
+@app.route("/api/people/media/<int:media_id>/download", methods=["GET"])
+def api_people_media_download(media_id):
+    """Serve migrated attachments or read-only legacy PeopleDB uploads."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT attachment_id, media_type, original_name FROM person_media WHERE id = ?",
+            (media_id,),
+        ).fetchone()
+    if not row:
+        return jsonify({"error": "Медиафайл не найден."}), 404
+
+    attachment_id = str(row["attachment_id"] or "").strip()
+    if attachment_id:
+        try:
+            item = get_attachment(attachment_id)
+            media_type = item.get("media_type") or "application/octet-stream"
+            return send_file(
+                item["path"],
+                mimetype=media_type,
+                as_attachment=not (
+                    media_type.startswith("image/")
+                    or media_type.startswith("video/")
+                    or media_type.startswith("audio/")
+                ),
+                download_name=item.get("original_name") or "evidence",
+            )
+        except ValueError:
+            # A legacy import may reference a missing attachment; use its untouched source copy.
+            pass
+
+    filename = os.path.basename(str(row["original_name"] or "").replace("\\", "/")).strip()
+    if not filename or filename in {".", ".."}:
+        return jsonify({"error": "У медиафайла нет имени исходного файла."}), 404
+
+    media_kind = str(row["media_type"] or "").strip().lower()
+    if media_kind == "avatar":
+        folders = ("avatars", "photos")
+    elif media_kind == "video":
+        folders = ("video",)
+    elif media_kind in {"voice", "audio"}:
+        folders = ("voice",)
+    else:
+        folders = ("photos", "avatars")
+
+    legacy_root = os.path.realpath(os.path.join(_PROJECT_ROOT, "БАЗА ЛЮДЕЙ", "data", "uploads"))
+    candidates = [os.path.join(legacy_root, folder, filename) for folder in folders]
+    candidates.append(os.path.join(legacy_root, filename))
+    for candidate in candidates:
+        resolved = os.path.realpath(candidate)
+        if os.path.commonpath((legacy_root, resolved)) != legacy_root or not os.path.isfile(resolved):
+            continue
+        guessed_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        return send_file(
+            resolved,
+            mimetype=guessed_type,
+            as_attachment=not (
+                guessed_type.startswith("image/")
+                or guessed_type.startswith("video/")
+                or guessed_type.startswith("audio/")
+            ),
+            download_name=filename,
+        )
+    return jsonify({"error": "Файл отсутствует и в новом, и в старом хранилище."}), 404
 
 
 @app.route("/api/data-center/attachments/<attachment_id>", methods=["DELETE"])
