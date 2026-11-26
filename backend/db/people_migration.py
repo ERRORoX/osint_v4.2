@@ -159,10 +159,16 @@ def _backup_storage_member(names, stored_name):
     for name in names:
         normalized = str(name).replace("\\", "/")
         parts = normalized.split("/")
+        is_legacy_evidence = (
+            len(parts) >= 3
+            and parts[0] == "legacy"
+            and parts[1].startswith("evidence_files_")
+            and parts[1][len("evidence_files_"):].isdigit()
+        )
         if ".." in parts or not (
             normalized.startswith("uploads/")
             or normalized.startswith("legacy/people_uploads/")
-            or any(normalized.startswith(f"legacy/evidence_files_{i}/") for i in range(1, 20))
+            or is_legacy_evidence
         ):
             continue
         if parts[-1] == safe_name:
@@ -269,18 +275,29 @@ def find_person_media_backup_file(
                                     # but an empty media.attachment_id. Reuse it only if
                                     # exactly one PeopleDB-import attachment has this name.
                                     if not stored_name and len(media_matches) == 1 and "data_attachments" in table_names:
-                                        attachment_rows = source.execute(
-                                            """SELECT stored_name FROM data_attachments
-                                               WHERE lower(original_name)=lower(?)
-                                                 AND source_tool IN (
-                                                   'people-database',
-                                                   'people-database-migration',
-                                                   'people-database-avatar-migration'
-                                                 )""",
-                                            (str(original_name or ""),),
-                                        ).fetchall()
-                                        if len(attachment_rows) == 1:
-                                            stored_name = attachment_rows[0]["stored_name"]
+                                        attachment_columns = {
+                                            row[1] for row in source.execute("PRAGMA table_info(data_attachments)")
+                                        }
+                                        if {"stored_name", "original_name"}.issubset(attachment_columns):
+                                            if "source_tool" in attachment_columns:
+                                                attachment_rows = source.execute(
+                                                    """SELECT stored_name FROM data_attachments
+                                                       WHERE lower(original_name)=lower(?)
+                                                         AND source_tool IN (
+                                                           'people-database',
+                                                           'people-database-migration',
+                                                           'people-database-avatar-migration'
+                                                         )""",
+                                                    (str(original_name or ""),),
+                                                ).fetchall()
+                                            else:
+                                                attachment_rows = source.execute(
+                                                    """SELECT stored_name FROM data_attachments
+                                                       WHERE lower(original_name)=lower(?)""",
+                                                    (str(original_name or ""),),
+                                                ).fetchall()
+                                            if len(attachment_rows) == 1:
+                                                stored_name = attachment_rows[0]["stored_name"]
                                     if stored_name:
                                         member = _backup_storage_member(names, stored_name)
                     finally:
@@ -297,10 +314,16 @@ def find_person_media_backup_file(
                     for name in names:
                         normalized = str(name).replace("\\", "/")
                         parts = normalized.split("/")
+                        is_legacy_evidence = (
+                            len(parts) >= 3
+                            and parts[0] == "legacy"
+                            and parts[1].startswith("evidence_files_")
+                            and parts[1][len("evidence_files_"):].isdigit()
+                        )
                         if ".." in parts or not (
                             normalized.startswith("uploads/")
                             or normalized.startswith("legacy/people_uploads/")
-                            or any(normalized.startswith(f"legacy/evidence_files_{i}/") for i in range(1, 20))
+                            or is_legacy_evidence
                         ):
                             continue
                         if parts[-1].casefold() == wanted:
