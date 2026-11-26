@@ -445,8 +445,9 @@
       });
       const publicItems=Array.isArray(publicData?.results)?publicData.results.slice(0,50):[];
       if(publicItems.length){
-        const queryNodeId="people-search-"+graphKey(query.toLowerCase().replace(/\s+/g," "));
-        addNode({id:queryNodeId,type:"person",label:(query+" · поиск").slice(0,180),details:"Узел поискового запроса People Search. Найденные публичные страницы являются кандидатами и не подтверждают личность.",provenance:{source:"People Search",tool_id:"public-person-search",observed_at:observedAt,confidence:"не подтверждено",evidence:"Поиск публичных страниц по ФИО."}});
+        const candidateId=Number(publicData.people_database_person_id||0);
+        const queryNodeId=candidateId>0?"people-db-"+candidateId:"people-search-"+graphKey(query.toLowerCase().replace(/\s+/g," "));
+        addNode({id:queryNodeId,type:"person",label:(query+(candidateId>0?" · кандидат БД #"+candidateId:" · поиск")).slice(0,180),details:"Профиль-кандидат создан по результатам People Search. Найденные публичные страницы не подтверждают личность и требуют ручной проверки.",provenance:{source:"People Search / People Database",tool_id:"public-person-search",person_id:candidateId||undefined,observed_at:observedAt,confidence:0.2,evidence:"Публичные страницы найдены по совпадению ФИО; принадлежность человеку не подтверждена."}});
         publicItems.forEach(item=>{
           let host="",url=String(item.url||"");
           try{const parsed=new URL(url);if(!["http:","https:"].includes(parsed.protocol))return;host=parsed.hostname.toLowerCase().replace(/^www\./,"");}catch(_){return;}
@@ -515,6 +516,7 @@
           }
           status.textContent = "Локальная база: "+(localResult.status==="fulfilled"?localCount+" профилей":"ошибка")
             +" · публичные источники: "+(publicResult.status==="fulfilled"?publicCount+" результатов":"ошибка")
+            +(publicData&&publicData.saved_to_people_database?" · в People Database сохранено: "+publicData.saved_to_people_database:"")
             +graphSummary;
         }else{
           const people = await searchPeople(query);
