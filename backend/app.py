@@ -53,7 +53,7 @@ from db.intelligence_store import list_findings, list_all_findings, save_finding
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person
 from db.people_migration import migrate_legacy_people_db
 from db.database import get_db, DB_PATH
-from db.storage_paths import (UPLOADS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
+from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
 from tools import get_all_tools, get_tool, run_tool as _run_tool
 from db.run_recorder import record_tool_run
@@ -1394,13 +1394,15 @@ def api_data_center_backup():
 
         os.unlink(temp_db)
         temp_db = None
-        response = send_file(
-            temp_zip, as_attachment=True,
-            download_name="osint_panel_full_backup.zip",
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        backup_path = BACKUPS_DIR / f"osint_panel_full_backup_{stamp}.zip"
+        shutil.move(temp_zip, str(backup_path))
+        temp_zip = None
+        return send_file(
+            str(backup_path), as_attachment=True,
+            download_name=backup_path.name,
             mimetype="application/zip",
         )
-        response.call_on_close(lambda: os.path.exists(temp_zip) and os.unlink(temp_zip))
-        return response
     except Exception:
         for path in (temp_db, temp_zip):
             if path and os.path.exists(path):
