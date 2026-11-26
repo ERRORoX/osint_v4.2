@@ -2075,6 +2075,9 @@ def _people_child_payload(payload, allowed):
         if key not in payload:
             continue
         value = str(payload.get(key) or "").strip()[:limit]
+        if key == "source_url" and value:
+            parsed = urlparse(value)
+            value = value if parsed.scheme.lower() in ("http", "https") and parsed.netloc else ""
         result[key] = value
     return result
 
