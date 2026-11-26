@@ -2127,6 +2127,8 @@ def api_people_address_item(address_id):
             return jsonify({"error": "Адрес не найден."}), 404
         old_value = dict(row)
         if request.method == "DELETE":
+            # Explicit cleanup also works when SQLite foreign-key enforcement is disabled.
+            conn.execute("DELETE FROM person_address_sources WHERE address_id=?", (address_id,))
             conn.execute("DELETE FROM person_addresses WHERE id=?", (address_id,))
             _audit_person_change(conn, old_value["person_id"], "address_deleted", old_value, {})
             return jsonify({"success": True})
