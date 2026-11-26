@@ -4,13 +4,16 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import tempfile
+import zipfile
+import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
 from .database import BASE_DIR, DB_PATH, get_db
 from .attachment_store import save_attachment_bytes
-from .storage_paths import BACKUPS_DIR
+from .storage_paths import (BACKUPS_DIR, UPLOADS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR)
 from .graph_store import list_investigations, create_investigation, activate_investigation
 
 SOURCE_DIR = Path(BASE_DIR) / "БАЗА ЛЮДЕЙ"
@@ -92,6 +95,235 @@ def find_legacy_person_media_file(legacy_person_id, original_name, media_type=""
     return _file_for(item.get("media_type") or media_type,
                      item.get("filename") or item.get("original_name") or original_name)
 
+
+
+def _person_media_storage_roots():
+    """Known upload roots only; never search the whole project or user disk."""
+    roots = (UPLOAD_DIR, UPLOADS_DIR, LEGACY_PEOPLE_UPLOADS_DIR, *LEGACY_EVIDENCE_DIRS)
+    unique = []
+    seen = set()
+    for root in roots:
+        try:
+            resolved = Path(root).resolve()
+        except OSError:
+            continue
+        key = str(resolved)
+        if key not in seen and resolved.is_dir():
+            seen.add(key)
+            unique.append(resolved)
+    return unique
+
+
+def find_unique_person_media_file(original_name, media_type=""):
+    """Find an exact filename in known upload roots, including older nested layouts.
+
+    A result is returned only when exactly one physical file matches. Duplicate
+    basenames are deliberately treated as ambiguous to avoid cross-profile leaks.
+    """
+    wanted = Path(str(original_name or "").replace("\\", "/")).name.casefold()
+    if not wanted:
+        return None
+    matches = set()
+    scanned = 0
+    max_scanned = 100000
+    for root in _person_media_storage_roots():
+        for current, directories, files in os.walk(root, followlinks=False):
+            directories[:] = [
+                name for name in directories
+                if not (Path(current) / name).is_symlink()
+            ]
+            for filename in files:
+                scanned += 1
+                if scanned > max_scanned:
+                    return None
+                if filename.casefold() != wanted:
+                    continue
+                candidate = (Path(current) / filename).resolve()
+                try:
+                    if os.path.commonpath((str(root), str(candidate))) != str(root):
+                        continue
+                except ValueError:
+                    continue
+                if candidate.is_file():
+                    matches.add(candidate)
+                    if len(matches) > 1:
+                        return None
+    return next(iter(matches)) if len(matches) == 1 else None
+
+
+def _backup_storage_member(names, stored_name):
+    safe_name = Path(str(stored_name or "").replace("\\", "/")).name
+    if not safe_name or safe_name in {".", ".."}:
+        return None
+    allowed = []
+    for name in names:
+        normalized = str(name).replace("\\", "/")
+        parts = normalized.split("/")
+        if ".." in parts or not (
+            normalized.startswith("uploads/")
+            or normalized.startswith("legacy/people_uploads/")
+            or any(normalized.startswith(f"legacy/evidence_files_{i}/") for i in range(1, 20))
+        ):
+            continue
+        if parts[-1] == safe_name:
+            allowed.append(normalized)
+    return allowed[0] if len(allowed) == 1 else None
+
+
+def find_person_media_backup_file(
+    legacy_person_id, original_name, media_type="", caption="", created_at=""
+):
+    """Recover a profile attachment from full ZIP backups using its DB relationship.
+
+    The backup database must link the exact legacy profile and media row to one
+    attachment ID. Direct filename fallback is accepted only when the basename is
+    unique inside an individual archive and all matching backups contain identical
+    bytes. Nothing is extracted or written to the live storage.
+    """
+    wanted = Path(str(original_name or "").replace("\\", "/")).name.casefold()
+    if not wanted or not BACKUPS_DIR.is_dir():
+        return None
+
+    recovered = {}
+    try:
+        backups = sorted(
+            BACKUPS_DIR.glob("osint_panel_full_backup_*.zip"),
+            key=lambda item: item.stat().st_mtime,
+            reverse=True,
+        )[:50]
+    except OSError:
+        return None
+
+    for backup in backups:
+        try:
+            with zipfile.ZipFile(backup, "r") as archive:
+                names = archive.namelist()
+                member = None
+                database_member = "database/osint_panel.db"
+                if legacy_person_id and database_member in names:
+                    database_bytes = archive.read(database_member)
+                    temp_path = None
+                    try:
+                        with tempfile.NamedTemporaryFile(suffix=".sqlite3", delete=False) as temp:
+                            temp.write(database_bytes)
+                            temp_path = temp.name
+                        uri = "file:" + quote(str(Path(temp_path).resolve())) + "?mode=ro"
+                        with sqlite3.connect(uri, uri=True) as source:
+                            source.row_factory = sqlite3.Row
+                            table_names = {
+                                row[0] for row in source.execute(
+                                    "SELECT name FROM sqlite_master WHERE type='table'"
+                                ).fetchall()
+                            }
+                            if {"people", "person_media"}.issubset(table_names):
+                                people_columns = {
+                                    row[1] for row in source.execute("PRAGMA table_info(people)")
+                                }
+                                if "legacy_id" in people_columns:
+                                    people_rows = source.execute(
+                                        "SELECT id FROM people WHERE CAST(legacy_id AS TEXT)=?",
+                                        (str(legacy_person_id),),
+                                    ).fetchall()
+                                    people_ids = [row["id"] for row in people_rows]
+                                    media_rows = []
+                                    if people_ids:
+                                        placeholders = ",".join("?" for _ in people_ids)
+                                        media_rows = [
+                                            dict(row) for row in source.execute(
+                                                f"SELECT * FROM person_media WHERE person_id IN ({placeholders})",
+                                                tuple(people_ids),
+                                            ).fetchall()
+                                        ]
+                                    media_matches = []
+                                    for item in media_rows:
+                                        stored_names = {
+                                            Path(str(item.get("original_name") or "").replace("\\", "/")).name.casefold(),
+                                            Path(str(item.get("filename") or "").replace("\\", "/")).name.casefold(),
+                                        }
+                                        stored_names.discard("")
+                                        if wanted in stored_names:
+                                            media_matches.append(item)
+                                    for key, expected in (
+                                        ("media_type", media_type),
+                                        ("caption", caption),
+                                        ("created_at", created_at),
+                                    ):
+                                        if len(media_matches) > 1 and expected:
+                                            exact = [
+                                                item for item in media_matches
+                                                if str(item.get(key) or "") == str(expected)
+                                            ]
+                                            if exact:
+                                                media_matches = exact
+                                    stored_name = ""
+                                    if len(media_matches) == 1:
+                                        attachment_id = str(media_matches[0].get("attachment_id") or "").strip()
+                                        if attachment_id and "data_attachments" in table_names:
+                                            attachment = source.execute(
+                                                "SELECT stored_name FROM data_attachments WHERE id=?",
+                                                (attachment_id,),
+                                            ).fetchone()
+                                            if attachment:
+                                                stored_name = attachment["stored_name"]
+                                    # Some older snapshots have a valid attachment record
+                                    # but an empty media.attachment_id. Reuse it only if
+                                    # exactly one PeopleDB-import attachment has this name.
+                                    if not stored_name and len(media_matches) == 1 and "data_attachments" in table_names:
+                                        attachment_rows = source.execute(
+                                            """SELECT stored_name FROM data_attachments
+                                               WHERE lower(original_name)=lower(?)
+                                                 AND source_tool IN (
+                                                   'people-database',
+                                                   'people-database-migration',
+                                                   'people-database-avatar-migration'
+                                                 )""",
+                                            (str(original_name or ""),),
+                                        ).fetchall()
+                                        if len(attachment_rows) == 1:
+                                            stored_name = attachment_rows[0]["stored_name"]
+                                    if stored_name:
+                                        member = _backup_storage_member(names, stored_name)
+                    finally:
+                        if temp_path:
+                            try:
+                                os.unlink(temp_path)
+                            except OSError:
+                                pass
+
+                # Last resort for older full backups that stored the original
+                # basename directly. Never choose among duplicate names in one ZIP.
+                if not member:
+                    direct_matches = []
+                    for name in names:
+                        normalized = str(name).replace("\\", "/")
+                        parts = normalized.split("/")
+                        if ".." in parts or not (
+                            normalized.startswith("uploads/")
+                            or normalized.startswith("legacy/people_uploads/")
+                            or any(normalized.startswith(f"legacy/evidence_files_{i}/") for i in range(1, 20))
+                        ):
+                            continue
+                        if parts[-1].casefold() == wanted:
+                            direct_matches.append(normalized)
+                    if len(direct_matches) == 1:
+                        member = direct_matches[0]
+
+                if not member:
+                    continue
+                info = archive.getinfo(member)
+                if info.file_size <= 0 or info.file_size > 100 * 1024 * 1024:
+                    continue
+                content = archive.read(member)
+                if not content:
+                    continue
+                digest = hashlib.sha256(content).hexdigest()
+                recovered[digest] = (content, Path(member).name)
+        except (OSError, zipfile.BadZipFile, KeyError, sqlite3.Error, ValueError):
+            continue
+
+    # Several backups may contain the same photo. Return it only if their bytes
+    # agree; different files with the same name remain ambiguous.
+    return next(iter(recovered.values())) if len(recovered) == 1 else None
 
 def inspect_legacy_person_media_source(legacy_person_id, original_name):
     """Return non-sensitive diagnostics for legacy media recovery."""
