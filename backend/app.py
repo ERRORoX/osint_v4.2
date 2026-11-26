@@ -4039,8 +4039,9 @@ def api_people_social_import(person_id):
 def _okru_extract_photo_url(photo):
     """Извлекает URL изображения из известных полей ответа OK.ru, включая вложенные размеры."""
     preferred = (
-        "standard_url", "preview_url", "pic_full", "pic_max", "pic_5",
-        "pic_4", "pic_3", "pic_2", "pic_1", "pic_640", "pic_320",
+        "standard_url", "preview_url", "pic_full", "pic_max",
+        "pic640x480", "pic1024x768", "pic_5", "pic_4", "pic_3",
+        "pic128x128", "pic50x50", "pic_2", "pic_1", "pic_640", "pic_320",
         "url",
     )
     queue = [photo]
