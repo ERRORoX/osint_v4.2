@@ -3868,7 +3868,7 @@ def api_people_social_import(person_id):
             (person_id,),
         ).fetchone()
         if not person:
-            return jsonify({"success": False, "error": "Карточка человека не найдена в текущем расследовании."}), 404
+            return jsonify({"success": False, "error": "Карточка человека не найдена в базе людей."}), 404
 
         existing_social = conn.execute(
             """SELECT id FROM person_social_profiles
@@ -3997,8 +3997,8 @@ def api_people_social_import(person_id):
         if updates:
             assignments = ", ".join(f"{key}=?" for key in updates)
             conn.execute(
-                f"UPDATE people SET {assignments}, updated_at=? WHERE id=? AND investigation_id=?",
-                (*updates.values(), datetime.now(timezone.utc).isoformat(timespec="seconds"), person_id, active_id),
+                f"UPDATE people SET {assignments}, updated_at=? WHERE id=?",
+                (*updates.values(), datetime.now(timezone.utc).isoformat(timespec="seconds"), person_id),
             )
             imported_fields.extend(updates.keys())
 
