@@ -1670,6 +1670,10 @@ def api_people_media_download(media_id):
     storage_roots = [
         (os.path.realpath(UPLOADS_DIR), folders),
         (os.path.realpath(LEGACY_PEOPLE_UPLOADS_DIR), folders),
+        *[
+            (os.path.realpath(root), folders)
+            for root in LEGACY_EVIDENCE_DIRS
+        ],
     ]
     for storage_root, folder_names in storage_roots:
         candidates = [os.path.join(storage_root, folder, filename) for folder in folder_names]
