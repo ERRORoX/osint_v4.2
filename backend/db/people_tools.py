@@ -39,22 +39,31 @@ def find_people_duplicates(investigation_id=None):
                 groups.append({"kind": "full_name", "value": bucket[0]["full_name"],
                                "match": "exact_normalized_name", "people": bucket})
 
-        # Collect primary, normalized identifier and extra-phone fields in one set.
-        phone_rows = conn.execute(
+        # Collect primary, identifier and extra-phone fields only when the
+        # corresponding legacy tables exist (older installations may lack them).
+        tables = {row["name"] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()}
+        phone_queries = [
             f"""SELECT p.id AS person_id, p.full_name, p.phone AS primary_phone,
                        p.email, p.phone AS phone_value
-                FROM people p
-                WHERE trim(COALESCE(p.phone, ''))<>''{scope_people}
-                UNION ALL
-                SELECT p.id, p.full_name, p.phone, p.email, i.value
-                FROM person_identifiers i JOIN people p ON p.id=i.person_id
-                WHERE lower(i.kind)='phone' AND trim(COALESCE(i.value, ''))<>''{scope_people}
-                UNION ALL
-                SELECT p.id, p.full_name, p.phone, p.email, ep.phone
-                FROM person_extra_phones ep JOIN people p ON p.id=ep.person_id
-                WHERE trim(COALESCE(ep.phone, ''))<>''{scope_people}""",
-            params * 3,
-        ).fetchall()
+                FROM people p WHERE trim(COALESCE(p.phone, ''))<>''{scope_people}"""
+        ]
+        if "person_identifiers" in tables:
+            phone_queries.append(
+                f"""SELECT p.id, p.full_name, p.phone, p.email, i.value
+                    FROM person_identifiers i JOIN people p ON p.id=i.person_id
+                    WHERE lower(i.kind)='phone' AND trim(COALESCE(i.value, ''))<>''{scope_people}"""
+            )
+        if "person_extra_phones" in tables:
+            phone_queries.append(
+                f"""SELECT p.id, p.full_name, p.phone, p.email, ep.phone
+                    FROM person_extra_phones ep JOIN people p ON p.id=ep.person_id
+                    WHERE trim(COALESCE(ep.phone, ''))<>''{scope_people}"""
+            )
+        phone_rows = []
+        for query in phone_queries:
+            phone_rows.extend(conn.execute(query, params).fetchall())
         phone_groups = {}
         import re
         for row in phone_rows:
