@@ -1106,15 +1106,15 @@ function openGallery(items,onUpload,currentAvatarId,registerState){
  const title=el("strong","","Фотографии ("+items.length+")");
  const controls=el("div","pd-gallery-controls");
  const selectAll=el("button","pd-action-btn","Выбрать все");selectAll.type="button";
- const deleteSelected=el("button","pd-action-btn danger","Удалить выбранные (0)");deleteSelected.type="button";deleteSelected.hidden=true;
+ const deleteSelected=el("button","pd-action-btn danger","Убрать выбранные (0)");deleteSelected.type="button";deleteSelected.hidden=true;
  const upload=el("button","pd-action-btn","＋ Добавить фото");upload.type="button";upload.addEventListener("click",()=>{if(typeof onUpload==="function"&&!upload.disabled)onUpload()});
  const close=el("button","pd-action-btn","Закрыть");close.type="button";close.addEventListener("click",()=>modal.remove());
  controls.append(upload,selectAll,deleteSelected,close);head.append(title,controls);
- const hint=el("div","pd-gallery-hint","Нажмите на изображение для просмотра. Отметьте фото, чтобы удалить несколько сразу.");
+ const hint=el("div","pd-gallery-hint","Нажмите на изображение для просмотра. Отметьте фото, чтобы убрать их из профиля. Оригиналы останутся в Центре данных.");
  const progress=el("div","pd-gallery-upload-progress");progress.hidden=true;progress.setAttribute("role","status");const progressLabel=el("span","","");const progressTrack=el("div","pd-gallery-progress-track"),progressBar=el("span","");progressTrack.append(progressBar);progress.append(progressLabel,progressTrack);
  const grid=el("div","pd-gallery-grid"),selected=new Set(),checks=[];
  function refresh(){
-  deleteSelected.textContent="Удалить выбранные ("+selected.size+")";
+  deleteSelected.textContent="Убрать выбранные ("+selected.size+")";
   deleteSelected.hidden=selected.size===0;
   selectAll.textContent=selected.size===items.length?"Снять выбор":"Выбрать все";
  }
@@ -1137,8 +1137,6 @@ function openGallery(items,onUpload,currentAvatarId,registerState){
  });}
  renderGalleryItems();
  selectAll.addEventListener("click",()=>{const all=selected.size!==items.length;checks.forEach((check,i)=>{check.checked=all;grid.children[i].classList.toggle("is-selected",all);if(all)selected.add(String(items[i].id));else selected.delete(String(items[i].id))});refresh()});
- const confirmDeleteButton=el("button","pd-action-btn danger","Убрать выбранные из профиля");
- confirmDeleteButton.type="button";
  deleteSelected.addEventListener("click",async()=>{const ids=[...selected];if(!ids.length)return;const approved=await confirmDelete("Убрать выбранные фотографии из профиля?",ids.length+" фотографий будут отвязаны от этого профиля. Оригиналы останутся в Центре данных.");if(!approved)return;deleteSelected.disabled=true;selectAll.disabled=true;upload.disabled=true;close.disabled=true;deleteSelected.textContent="Убираем…";const failed=[];for(const mediaId of ids){try{await api("/api/people/media/"+encodeURIComponent(mediaId),{method:"DELETE"})}catch(e){failed.push({id:mediaId,error:e.message})}}try{const fresh=await api("/api/people/"+encodeURIComponent(id));render(fresh);const raw=(fresh.media||[]).slice().sort((a,b)=>Number(b.id||0)-Number(a.id||0)),seen=new Set(),freshFiles=raw.filter(x=>{const key=String(x.sha256||x.attachment_id||x.id||"");if(!key)return true;if(seen.has(key))return false;seen.add(key);return true});items=freshFiles.filter(x=>image(x)&&url(x));renderGalleryItems();title.textContent="Фотографии ("+items.length+")";refresh()}catch(e){alert("Не удалось обновить галерею после удаления: "+e.message);deleteSelected.disabled=false;selectAll.disabled=false;upload.disabled=false;close.disabled=false;return}deleteSelected.disabled=false;selectAll.disabled=false;upload.disabled=false;close.disabled=false;if(failed.length){const details=failed.map(x=>"#"+x.id+": "+x.error).join("\\n");alert("Не удалось убрать "+failed.length+" из "+ids.length+" фотографий из профиля.\\n"+details)}else{showProfileToast("Убрано фотографий из профиля: "+ids.length)}});
  panel.append(head,progress,hint,grid);modal.append(panel);modal.addEventListener("click",e=>{if(e.target===modal)modal.remove()});document.body.append(modal);refresh();if(typeof registerState==="function")registerState({setLoading:(active,count)=>{upload.disabled=!!active;upload.innerHTML=active?'<span class="pd-gallery-spinner" aria-hidden="true"></span>Загрузка...':"＋ Добавить фото";progress.hidden=!active;if(active){progressLabel.textContent="Загружается "+count+" файл(ов)... 0/"+count;progressBar.style.width="0%"}else{progressLabel.textContent="";progressBar.style.width="0%"}},setProgress:(done,total,fileName)=>{progressLabel.textContent="Загружается "+total+" файл(ов)... "+done+"/"+total+(fileName?" · "+fileName:"");progressBar.style.width=(total?Math.min(100,done/total*100):0)+"%"},refreshItems:next=>{items=next;renderGalleryItems();refresh();title.textContent="Фотографии ("+items.length+")"}})
 }
