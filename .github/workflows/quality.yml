@@ -107,6 +107,14 @@ jobs:
       - name: Test exact People Database phone search
         run: python -m unittest discover -s backend/tests -p "test_people_phone_search.py" -v
 
+      - name: Test People Database global scope
+        run: python -m unittest discover -s backend/tests -p "test_people_global_scope.py" -v
+
+      - name: Check Person Intelligence JavaScript syntax
+        run: |
+          python -c "from pathlib import Path; s=Path('tools/person-intelligence/frontend/index.html').read_text(); Path('/tmp/person-intelligence.js').write_text(s.split('<script>', 1)[1].split('</script>', 1)[0])"
+          node --check /tmp/person-intelligence.js
+
       - name: Test safe legacy PeopleDB media recovery
         run: python -m unittest discover -s backend/tests -p "test_people_migration_media.py" -v
 
