@@ -1751,6 +1751,26 @@ def people_database_module_assets(filename):
     return response
 
 
+def _people_request_investigation_id():
+    """Resolve the owning People record scope for profile-page requests.
+
+    The People Database is usable independently of the currently active
+    investigation. A profile request may supply its person ID; the server
+    always resolves the scope from that record rather than trusting a client
+    supplied investigation ID.
+    """
+    raw_person_id = str(request.headers.get("X-People-Profile-ID") or "").strip()
+    if raw_person_id.isdigit():
+        with get_db() as conn:
+            row = conn.execute(
+                "SELECT investigation_id FROM people WHERE id = ?",
+                (int(raw_person_id),),
+            ).fetchone()
+        if row:
+            return row["investigation_id"]
+    return list_investigations().get("active_id")
+
+
 @app.route("/api/people/migration-status", methods=["GET"])
 def api_people_migration_status():
     with get_db() as conn:
@@ -1789,7 +1809,7 @@ def api_people_migrate():
 
 @app.route("/api/people/export", methods=["GET"])
 def api_people_export():
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if not active_id:
         return jsonify({"error": "Нет активного расследования."}), 400
     people = list_people(active_id, limit=500)
@@ -1814,7 +1834,7 @@ def api_people_export():
 
 @app.route("/api/people/search-presets", methods=["GET", "POST"])
 def api_people_search_presets():
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if request.method == "GET":
         with get_db() as conn:
             rows = conn.execute(
@@ -1847,7 +1867,7 @@ def api_people_search_preset_delete(preset_id):
 @app.route("/api/people/duplicates", methods=["GET"])
 def api_people_duplicates():
     from db.people_tools import find_people_duplicates
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if not active_id:
         return jsonify({"error": "Нет активного расследования."}), 400
     return jsonify({"items": find_people_duplicates(active_id)})
@@ -1856,7 +1876,7 @@ def api_people_duplicates():
 @app.route("/api/people/merge", methods=["POST"])
 def api_people_merge():
     from db.people_tools import merge_people_profiles
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if not active_id:
         return jsonify({"error": "Нет активного расследования."}), 400
     payload = request.get_json(silent=True) or {}
@@ -1873,7 +1893,7 @@ def api_people_merge():
 @app.route("/api/people/relationship-suggestions", methods=["GET"])
 def api_people_relationship_suggestions():
     from db.people_tools import suggest_people_relationships
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if not active_id:
         return jsonify({"error": "Нет активного расследования."}), 400
     return jsonify({"items": suggest_people_relationships(active_id)})
@@ -1882,7 +1902,7 @@ def api_people_relationship_suggestions():
 @app.route("/api/people/analytics", methods=["GET"])
 def api_people_analytics():
     from db.people_tools import get_people_analytics
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if not active_id:
         return jsonify({"error": "Нет активного расследования."}), 400
     return jsonify(get_people_analytics(active_id))
@@ -1891,7 +1911,7 @@ def api_people_analytics():
 @app.route("/api/people/import/preview", methods=["POST"])
 def api_people_import_preview():
     from db.people_import import preview_people_import
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if not active_id:
         return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
     payload = request.get_json(silent=True) or {}
@@ -1907,7 +1927,7 @@ def api_people_import_preview():
 @app.route("/api/people/import", methods=["POST"])
 def api_people_import_commit():
     from db.people_import import commit_people_import
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if not active_id:
         return jsonify({"error": "Сначала создайте или активируйте расследование."}), 400
     payload = request.get_json(silent=True) or {}
@@ -1989,7 +2009,7 @@ def api_people_collection():
 
 @app.route("/api/people/<int:person_id>", methods=["GET", "PATCH", "DELETE"])
 def api_people_item(person_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     # Read access to the permanent People Database is independent of the
     # currently selected investigation. Writes remain scoped to the owner case.
     if request.method == "GET":
@@ -2011,7 +2031,7 @@ def api_people_item(person_id):
 
 @app.route("/api/people/<int:person_id>/records", methods=["POST"])
 def api_people_record_create(person_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     payload = request.get_json(silent=True) or {}
     record_text = str(payload.get("text") or "").strip()
     if not record_text:
@@ -2043,7 +2063,7 @@ def api_people_record_create(person_id):
 
 @app.route("/api/people/records/<int:record_id>", methods=["PATCH", "DELETE"])
 def api_people_record_item(record_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     with get_db() as conn:
         row = conn.execute(
             """SELECT r.* FROM person_records r JOIN people p ON p.id=r.person_id
@@ -2079,7 +2099,7 @@ def api_people_record_item(record_id):
 
 @app.route("/api/people/<int:person_id>/media", methods=["POST"])
 def api_people_media_upload(person_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     person = get_person(person_id, active_id)
     if not person:
         return jsonify({"error": "Профиль не найден в текущем расследовании."}), 404
@@ -2123,7 +2143,7 @@ def api_people_media_upload(person_id):
 
 @app.route("/api/people/media/<int:media_id>", methods=["DELETE"])
 def api_people_media_delete(media_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if not active_id:
         return jsonify({"error": "Нет активного расследования."}), 400
     with get_db() as conn:
@@ -2147,7 +2167,7 @@ def api_people_media_delete(media_id):
 
 @app.route("/api/people/tags", methods=["GET"])
 def api_people_tags_list():
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     with get_db() as conn:
         rows = conn.execute(
             """SELECT t.*, COUNT(p.id) AS people_count
@@ -2161,7 +2181,7 @@ def api_people_tags_list():
 
 @app.route("/api/people/<int:person_id>/tags", methods=["POST"])
 def api_people_tag_assign(person_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     payload = request.get_json(silent=True) or {}
     name = str(payload.get("name") or "").strip()[:80]
     if not name:
@@ -2186,7 +2206,7 @@ def api_people_tag_assign(person_id):
 
 @app.route("/api/people/<int:person_id>/tags/<int:tag_id>", methods=["DELETE"])
 def api_people_tag_remove(person_id, tag_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     with get_db() as conn:
         exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
                               (person_id, active_id)).fetchone()
@@ -2198,7 +2218,7 @@ def api_people_tag_remove(person_id, tag_id):
 
 @app.route("/api/people/<int:person_id>/phones", methods=["POST"])
 def api_people_phone_add(person_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     payload = request.get_json(silent=True) or {}
     submitted = str(payload.get("phone") or "").strip()[:80]
     digits = re.sub(r"\D", "", submitted)
@@ -2251,7 +2271,7 @@ def api_people_phone_add(person_id):
 
 @app.route("/api/people/<int:person_id>/aliases", methods=["POST"])
 def api_people_alias_add(person_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     payload = request.get_json(silent=True) or {}
     alias = str(payload.get("alias") or "").strip()[:180]
     if not alias:
@@ -2276,7 +2296,7 @@ def api_people_alias_add(person_id):
 @app.route("/api/people/aliases/<int:alias_id>", methods=["PATCH", "DELETE"])
 def api_people_alias_item(alias_id):
     """Изменяет или удаляет псевдоним только в активном расследовании."""
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     with get_db() as conn:
         row = conn.execute(
             """SELECT a.id, a.person_id, a.alias
@@ -2335,7 +2355,7 @@ def api_people_alias_item(alias_id):
 
 @app.route("/api/people/<int:person_id>/social", methods=["POST"])
 def api_people_social_add(person_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     payload = request.get_json(silent=True) or {}
     platform = str(payload.get("platform") or "").strip()[:40]
     url = str(payload.get("url") or "").strip()[:1500]
@@ -2362,7 +2382,7 @@ def api_people_social_add(person_id):
 
 @app.route("/api/people/<int:person_id>/reminders", methods=["POST"])
 def api_people_reminder_add(person_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     payload = request.get_json(silent=True) or {}
     title = str(payload.get("title") or "").strip()[:180]
     if not title:
@@ -2386,7 +2406,7 @@ def api_people_reminder_add(person_id):
 
 @app.route("/api/people/reminders/<int:reminder_id>", methods=["PATCH", "DELETE"])
 def api_people_reminder_item(reminder_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     with get_db() as conn:
         row = conn.execute(
             """SELECT r.id FROM person_reminders r JOIN people p ON p.id=r.person_id
@@ -2416,7 +2436,7 @@ def api_people_reminder_item(reminder_id):
 
 @app.route("/api/people/<int:person_id>/confidence/<kind>/<int:item_id>", methods=["PATCH", "DELETE"])
 def api_people_confidence_item(person_id, kind, item_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if not active_id:
         return jsonify({"error": "Нет активного расследования."}), 400
     if kind not in ("identifier", "source", "relationship"):
@@ -2479,7 +2499,7 @@ def api_people_confidence_item(person_id, kind, item_id):
 
 @app.route("/api/people/relationships/<int:relationship_id>", methods=["PATCH", "DELETE"])
 def api_people_relationship_item(relationship_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if not active_id:
         return jsonify({"error": "Нет активного расследования."}), 400
     with get_db() as conn:
@@ -2518,7 +2538,7 @@ def api_people_relationship_item(relationship_id):
 
 @app.route("/api/people/<int:person_id>/relationships", methods=["POST"])
 def api_people_relationships(person_id):
-    active_id = list_investigations().get("active_id")
+    active_id = _people_request_investigation_id()
     if not active_id:
         return jsonify({"error": "Нет активного расследования."}), 400
     try:
