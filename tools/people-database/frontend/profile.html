@@ -897,10 +897,13 @@ const infoColumns=[
   head.append(title,add);section.append(head);
   section.append(el("div","pd-evidence-hint","Сравнение учитывает группы источников, количество упоминаний и год последних данных. Это не подтверждение текущего места проживания."));
   const manualBest=rows.find(item=>item.is_most_supported);
-  const bestAddress=manualBest||rows.slice().sort((a,b)=>{
+  const bestAddress=manualBest||rows.filter(item=>{
+   const stats=addressStats(item);
+   return !!item.address&&(stats.groups>0||stats.mentions>0||stats.latestYear>0);
+  }).sort((a,b)=>{
    const A=addressStats(a),B=addressStats(b);
    return B.groups-A.groups||B.mentions-A.mentions||B.latestYear-A.latestYear;
-  }).find(item=>item.address);
+  })[0];
   if(!rows.length)section.append(el("div","pd-evidence-empty","Адреса ещё не добавлены. Здесь можно хранить несколько адресов, периоды данных и источники."));
   rows.forEach(item=>{
    const stats=addressStats(item),isBest=!!bestAddress&&String(bestAddress.id)===String(item.id);
