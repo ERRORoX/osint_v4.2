@@ -121,12 +121,9 @@ CORS(app)
 # Инициализация БД и загрузка ключей из .env при старте
 init_db()
 init_people_schema()
-try:
-    PEOPLE_MIGRATION_RESULT = migrate_legacy_people_db()
-    app.logger.info("PeopleDB migration: %s", PEOPLE_MIGRATION_RESULT)
-except Exception:
-    PEOPLE_MIGRATION_RESULT = {"status": "error"}
-    app.logger.exception("Legacy PeopleDB migration failed; source data was not deleted.")
+# Legacy PeopleDB import is deliberately manual. Starting the panel must not
+# copy or alter personal records/files without the user's explicit action.
+PEOPLE_MIGRATION_RESULT = {"status": "manual-required"}
 load_env_into_os()
 
 
