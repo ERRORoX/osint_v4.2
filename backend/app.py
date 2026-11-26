@@ -51,7 +51,7 @@ from db import init_db, save_run, get_run_history, get_last_successful_run, dele
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes, get_graph_timeline, get_graph_replay, get_cross_investigation_entities)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person
-from db.people_migration import migrate_legacy_people_db
+from db.people_migration import migrate_legacy_people_db, find_legacy_person_media_file
 from db.database import get_db, DB_PATH
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
@@ -1627,7 +1627,10 @@ def api_people_media_download(media_id):
     """Serve migrated attachments or read-only legacy PeopleDB uploads."""
     with get_db() as conn:
         row = conn.execute(
-            "SELECT attachment_id, media_type, original_name FROM person_media WHERE id = ?",
+            """SELECT m.person_id, m.attachment_id, m.media_type, m.original_name,
+                      m.caption, m.created_at, p.legacy_id
+               FROM person_media m LEFT JOIN people p ON p.id=m.person_id
+               WHERE m.id = ?""",
             (media_id,),
         ).fetchone()
     if not row:
@@ -1693,7 +1696,26 @@ def api_people_media_download(media_id):
                 ),
                 download_name=filename,
             )
-    return jsonify({"error": "Файл отсутствует и в новом, и в старом хранилище."}), 404
+    # Last read-only recovery path: resolve the exact source row in the legacy
+    # PeopleDB using the profile's legacy ID and media metadata. This avoids
+    # guessing by basename, which could expose another person's same-named file.
+    legacy_path = find_legacy_person_media_file(
+        row["legacy_id"], row["original_name"], row["media_type"],
+        row["caption"], row["created_at"],
+    )
+    if legacy_path and legacy_path.is_file():
+        guessed_type = mimetypes.guess_type(legacy_path.name)[0] or "application/octet-stream"
+        return send_file(
+            str(legacy_path),
+            mimetype=guessed_type,
+            as_attachment=not (
+                guessed_type.startswith("image/")
+                or guessed_type.startswith("video/")
+                or guessed_type.startswith("audio/")
+            ),
+            download_name=Path(str(row["original_name"] or legacy_path.name)).name,
+        )
+    return jsonify({"error": "Файл отсутствует в новом и старом хранилищах; точная исходная запись также не найдена."}), 404
 
 
 @app.route("/api/data-center/attachments/<attachment_id>", methods=["DELETE"])
