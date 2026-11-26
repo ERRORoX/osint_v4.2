@@ -2622,7 +2622,7 @@ def api_investigation_note_item(note_id):
 def api_graph_person_name_search():
     """Search public social/profile pages by a full name; results are unverified candidates."""
     payload = request.get_json(silent=True) or {}
-    name = re.sub(r"\\s+", " ", str(payload.get("name") or "")).strip()
+    name = re.sub(r"\s+", " ", str(payload.get("name") or "")).strip()
     if len(name) < 3 or len(name) > 120 or len(name.split()) < 2:
         return jsonify({"success": False, "error": "Введите ФИО минимум из двух слов (до 120 символов)."}), 400
 
