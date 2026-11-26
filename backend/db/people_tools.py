@@ -4,29 +4,35 @@ from __future__ import annotations
 from .database import get_db
 
 
-def find_people_duplicates(investigation_id):
+def find_people_duplicates(investigation_id=None):
+    """Find duplicate identifiers across the entire People Database by default."""
     groups = []
+    scope = " AND p.investigation_id=?" if investigation_id else ""
     with get_db() as conn:
+        params = (investigation_id,) if investigation_id else ()
         rows = conn.execute(
-            """SELECT i.kind, i.normalized_value, MIN(i.value) AS value,
-                      GROUP_CONCAT(DISTINCT p.id) AS person_ids
-               FROM person_identifiers i
-               JOIN people p ON p.id=i.person_id
-               WHERE p.investigation_id=? AND i.normalized_value<>''
-               GROUP BY i.kind, i.normalized_value
-               HAVING COUNT(DISTINCT p.id)>1
-               ORDER BY COUNT(DISTINCT p.id) DESC LIMIT 200""",
-            (investigation_id,),
+            f"""SELECT i.kind, i.normalized_value, MIN(i.value) AS value,
+                       GROUP_CONCAT(DISTINCT p.id) AS person_ids
+                FROM person_identifiers i
+                JOIN people p ON p.id=i.person_id
+                WHERE i.normalized_value<>''{scope}
+                GROUP BY i.kind, i.normalized_value
+                HAVING COUNT(DISTINCT p.id)>1
+                ORDER BY COUNT(DISTINCT p.id) DESC LIMIT 200""",
+            params,
         ).fetchall()
         for row in rows:
             ids = [int(value) for value in (row["person_ids"] or "").split(",") if value]
             if len(ids) < 2:
                 continue
-            people = conn.execute(
-                "SELECT id, full_name, phone, email FROM people WHERE investigation_id=? AND id IN (" +
-                ",".join("?" for _ in ids) + ") ORDER BY full_name",
-                (investigation_id, *ids),
-            ).fetchall()
+            placeholders = ",".join("?" for _ in ids)
+            people_sql = "SELECT id, full_name, phone, email FROM people WHERE id IN (" + placeholders + ")"
+            people_params = list(ids)
+            if investigation_id:
+                people_sql += " AND investigation_id=?"
+                people_params.append(investigation_id)
+            people_sql += " ORDER BY full_name"
+            people = conn.execute(people_sql, people_params).fetchall()
             groups.append({"kind": row["kind"], "value": row["value"],
                            "people": [dict(person) for person in people]})
     return groups
@@ -37,16 +43,20 @@ def merge_people_profiles(source_id, target_id, investigation_id):
     if source_id == target_id:
         raise ValueError("Нельзя объединить профиль с самим собой.")
     with get_db() as conn:
-        source = conn.execute(
-            "SELECT * FROM people WHERE id=? AND investigation_id=?",
-            (source_id, investigation_id),
-        ).fetchone()
-        target = conn.execute(
-            "SELECT * FROM people WHERE id=? AND investigation_id=?",
-            (target_id, investigation_id),
-        ).fetchone()
+        if investigation_id:
+            source = conn.execute(
+                "SELECT * FROM people WHERE id=? AND investigation_id=?",
+                (source_id, investigation_id),
+            ).fetchone()
+            target = conn.execute(
+                "SELECT * FROM people WHERE id=? AND investigation_id=?",
+                (target_id, investigation_id),
+            ).fetchone()
+        else:
+            source = conn.execute("SELECT * FROM people WHERE id=?", (source_id,)).fetchone()
+            target = conn.execute("SELECT * FROM people WHERE id=?", (target_id,)).fetchone()
         if not source or not target:
-            raise ValueError("Оба профиля должны находиться в текущем расследовании.")
+            raise ValueError("Оба профиля должны существовать в базе людей.")
 
         fill_fields = ("birth_date", "city", "country", "notes", "phone", "email",
                        "operator", "address", "region", "legacy_max", "bank", "age", "avatar")
@@ -105,47 +115,68 @@ def merge_people_profiles(source_id, target_id, investigation_id):
             "UPDATE person_audit_log SET entity_id=? WHERE entity_type='person' AND entity_id=?",
             (target_id, source_id),
         )
-        conn.execute("DELETE FROM people WHERE id=? AND investigation_id=?", (source_id, investigation_id))
+        if investigation_id:
+            conn.execute("DELETE FROM people WHERE id=? AND investigation_id=?", (source_id, investigation_id))
+        else:
+            conn.execute("DELETE FROM people WHERE id=?", (source_id,))
     return {"success": True, "source_id": source_id, "target_id": target_id}
 
 
-def get_people_analytics(investigation_id):
+def get_people_analytics(investigation_id=None):
+    """Return statistics for all people unless a legacy case scope is supplied."""
     with get_db() as conn:
+        people_where = " WHERE investigation_id=?" if investigation_id else ""
+        joined_where = " AND p.investigation_id=?" if investigation_id else ""
+        relationship_where = " WHERE investigation_id=?" if investigation_id else ""
+        params = (investigation_id,) if investigation_id else ()
+
+        totals_sql = f"""SELECT COUNT(*) AS people,
+            (SELECT COUNT(*) FROM person_identifiers i JOIN people p ON p.id=i.person_id WHERE 1=1{joined_where}) AS identifiers,
+            (SELECT COUNT(*) FROM person_records r JOIN people p ON p.id=r.person_id WHERE 1=1{joined_where}) AS records,
+            (SELECT COUNT(*) FROM person_media m JOIN people p ON p.id=m.person_id WHERE 1=1{joined_where}) AS media,
+            (SELECT COUNT(*) FROM person_relationships{relationship_where}) AS relationships
+            FROM people{people_where}"""
+        totals = conn.execute(totals_sql, params * 5).fetchone()
+
         def grouped(sql):
-            return [dict(row) for row in conn.execute(sql, (investigation_id,)).fetchall()]
-        totals = conn.execute(
-            """SELECT COUNT(*) AS people,
-                      (SELECT COUNT(*) FROM person_identifiers i JOIN people p ON p.id=i.person_id WHERE p.investigation_id=?) AS identifiers,
-                      (SELECT COUNT(*) FROM person_records r JOIN people p ON p.id=r.person_id WHERE p.investigation_id=?) AS records,
-                      (SELECT COUNT(*) FROM person_media m JOIN people p ON p.id=m.person_id WHERE p.investigation_id=?) AS media,
-                      (SELECT COUNT(*) FROM person_relationships WHERE investigation_id=?) AS relationships
-               FROM people WHERE investigation_id=?""",
-            (investigation_id, investigation_id, investigation_id, investigation_id, investigation_id),
-        ).fetchone()
-        countries = grouped("SELECT COALESCE(NULLIF(country,''),'Не указана') AS label, COUNT(*) AS count FROM people WHERE investigation_id=? GROUP BY label ORDER BY count DESC LIMIT 20")
-        operators = grouped("SELECT COALESCE(NULLIF(operator,''),'Не указан') AS label, COUNT(*) AS count FROM people WHERE investigation_id=? GROUP BY label ORDER BY count DESC LIMIT 20")
-        ages = grouped("SELECT age AS label, COUNT(*) AS count FROM people WHERE investigation_id=? AND age IS NOT NULL GROUP BY age ORDER BY age")
+            return [dict(row) for row in conn.execute(sql, params).fetchall()]
+
+        countries = grouped(
+            "SELECT COALESCE(NULLIF(country,''),'Не указана') AS label, COUNT(*) AS count "
+            "FROM people" + people_where + " GROUP BY label ORDER BY count DESC LIMIT 20"
+        )
+        operators = grouped(
+            "SELECT COALESCE(NULLIF(operator,''),'Не указан') AS label, COUNT(*) AS count "
+            "FROM people" + people_where + " GROUP BY label ORDER BY count DESC LIMIT 20"
+        )
+        ages_where = " WHERE age IS NOT NULL" + (" AND investigation_id=?" if investigation_id else "")
+        ages = grouped(
+            "SELECT age AS label, COUNT(*) AS count FROM people" + ages_where + " GROUP BY age ORDER BY age"
+        )
         return {"totals": dict(totals), "countries": countries, "operators": operators, "ages": ages}
 
 
-def suggest_people_relationships(investigation_id):
-    """Return reviewable relationship candidates based on shared aliases; never auto-link."""
+def suggest_people_relationships(investigation_id=None):
+    """Suggest reviewable relationships across all people; never auto-link."""
     suggestions = []
+    scope = " AND p.investigation_id=?" if investigation_id else ""
     with get_db() as conn:
         rows = conn.execute(
-            """SELECT lower(trim(a.alias)) AS alias_key, MIN(a.alias) AS alias,
-                      GROUP_CONCAT(DISTINCT p.id) AS ids
-               FROM person_aliases a JOIN people p ON p.id=a.person_id
-               WHERE p.investigation_id=? AND trim(a.alias)<>''
-               GROUP BY lower(trim(a.alias))
-               HAVING COUNT(DISTINCT p.id)>1
-               ORDER BY COUNT(DISTINCT p.id) DESC LIMIT 100""",
-            (investigation_id,),
+            f"""SELECT lower(trim(a.alias)) AS alias_key, MIN(a.alias) AS alias,
+                       GROUP_CONCAT(DISTINCT p.id) AS ids
+                FROM person_aliases a JOIN people p ON p.id=a.person_id
+                WHERE trim(a.alias)<>''{scope}
+                GROUP BY lower(trim(a.alias))
+                HAVING COUNT(DISTINCT p.id)>1
+                ORDER BY COUNT(DISTINCT p.id) DESC LIMIT 100""",
+            (investigation_id,) if investigation_id else (),
         ).fetchall()
-        existing = conn.execute(
-            "SELECT person_id, related_person_id FROM person_relationships WHERE investigation_id=?",
-            (investigation_id,),
-        ).fetchall()
+        existing_sql = "SELECT person_id, related_person_id FROM person_relationships"
+        existing_params = ()
+        if investigation_id:
+            existing_sql += " WHERE investigation_id=?"
+            existing_params = (investigation_id,)
+        existing = conn.execute(existing_sql, existing_params).fetchall()
         known = set()
         for row in existing:
             known.add((min(row["person_id"], row["related_person_id"]),
@@ -160,10 +191,16 @@ def suggest_people_relationships(investigation_id):
                     if key in known:
                         continue
                     known.add(key)
-                    people = conn.execute(
-                        "SELECT id, full_name FROM people WHERE investigation_id=? AND id IN (?,?)",
-                        (investigation_id, left, right),
-                    ).fetchall()
+                    if investigation_id:
+                        people = conn.execute(
+                            "SELECT id, full_name FROM people WHERE investigation_id=? AND id IN (?,?)",
+                            (investigation_id, left, right),
+                        ).fetchall()
+                    else:
+                        people = conn.execute(
+                            "SELECT id, full_name FROM people WHERE id IN (?,?)",
+                            (left, right),
+                        ).fetchall()
                     if len(people) == 2:
                         names = {person["id"]: person["full_name"] for person in people}
                         suggestions.append({"person1_id": left, "person2_id": right,
