@@ -2620,17 +2620,25 @@ def api_investigation_note_item(note_id):
 
 @app.route("/api/graph/person-search", methods=["POST"])
 def api_graph_person_name_search():
-    """Search public social/profile pages by a full name; results are unverified candidates."""
+    """Search the global People Database and public profile pages by full name."""
     payload = request.get_json(silent=True) or {}
-    name = re.sub(r"\s+", " ", str(payload.get("name") or "")).strip()
+    name = re.sub(r"\\s+", " ", str(payload.get("name") or "")).strip()
     if len(name) < 3 or len(name) > 120 or len(name.split()) < 2:
         return jsonify({"success": False, "error": "Введите ФИО минимум из двух слов (до 120 символов)."}), 400
+
+    normalize_name = lambda value: " ".join(str(value or "").casefold().replace("ё", "е").split())
+    try:
+        # Search all records and related identifiers, notes, aliases and social profiles.
+        local_items = list_people(None, name, limit=50)
+    except Exception:
+        app.logger.exception("People Database full-name lookup failed")
+        return jsonify({"success": False, "error": "Не удалось выполнить поиск в локальной базе людей."}), 500
 
     allowed_hosts = (
         "vk.com", "ok.ru", "instagram.com", "facebook.com", "linkedin.com",
         "github.com", "t.me", "youtube.com", "youtu.be", "tiktok.com", "x.com", "twitter.com",
     )
-    query = '"' + name.replace('"', " ") + '" (' + " OR ".join("site:" + host for host in allowed_hosts) + ")"
+    query = '"' + name.replace('"', ' ') + '" (' + " OR ".join("site:" + host for host in allowed_hosts) + ")"
     try:
         response = requests.get(
             "https://html.duckduckgo.com/html/",
@@ -2665,14 +2673,67 @@ def api_graph_person_name_search():
             })
             if len(items) >= 20:
                 break
-        return jsonify({
-            "success": True, "query": name, "items": items, "count": len(items),
-            "notice": "Это кандидаты из публичной поисковой выдачи. Совпадение личности не подтверждено.",
-            "source": "DuckDuckGo HTML",
-        })
     except requests.RequestException:
         app.logger.exception("Public profile name search failed")
-        return jsonify({"success": False, "error": "Поиск публичных профилей временно недоступен. Проверьте подключение к интернету и повторите попытку."}), 502
+        return jsonify({"success": False, "error": "Внешний поиск временно недоступен. Результаты локальной базы доступны только при успешном ответе сервера."}), 502
+
+    # Store new public findings in the global People Database. Results remain
+    # explicitly unverified; a search result is not proof of identity.
+    saved_person_id = None
+    if items:
+        try:
+            exact = next((person for person in list_people(None, name, limit=500)
+                          if normalize_name(person.get("full_name")) == normalize_name(name)), None)
+            if exact:
+                saved_person_id = int(exact["id"])
+            else:
+                saved_person_id = create_person({
+                    "full_name": name,
+                    "notes": "Профиль создан автоматическим поиском публичных страниц. Личность и принадлежность найденных страниц не подтверждены.",
+                    "confidence": "unverified",
+                }, None)
+            with get_db() as conn:
+                for item in items:
+                    existing = conn.execute(
+                        "SELECT id FROM person_social_profiles WHERE person_id=? AND url=? LIMIT 1",
+                        (saved_person_id, item["url"]),
+                    ).fetchone()
+                    if not existing:
+                        conn.execute(
+                            """INSERT INTO person_social_profiles
+                               (person_id, platform, title, url, extra, raw, created_at)
+                               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                            (saved_person_id, item["host"], item["title"], item["url"],
+                             item["snippet"], json.dumps(item, ensure_ascii=False),
+                             datetime.now(timezone.utc).isoformat(timespec="seconds")),
+                        )
+                    source_exists = conn.execute(
+                        "SELECT id FROM person_sources WHERE person_id=? AND source_url=? LIMIT 1",
+                        (saved_person_id, item["url"]),
+                    ).fetchone()
+                    if not source_exists:
+                        conn.execute(
+                            """INSERT INTO person_sources
+                               (person_id, investigation_id, source_type, source_url, source_note, confidence, observed_at)
+                               VALUES (?, NULL, 'web_search', ?, ?, 'unverified', ?)""",
+                            (saved_person_id, item["url"],
+                             "Найдено DuckDuckGo по запросу ФИО «" + name + "». Совпадение личности не подтверждено.",
+                             datetime.now(timezone.utc).isoformat(timespec="seconds")),
+                        )
+            for item in items:
+                item["person_id"] = saved_person_id
+        except Exception:
+            app.logger.exception("Could not persist public name-search findings to People Database")
+            return jsonify({"success": False, "error": "Результаты найдены, но не удалось сохранить их в базу людей."}), 500
+
+    return jsonify({
+        "success": True, "query": name,
+        "local_items": local_items, "local_count": len(local_items),
+        "items": items, "count": len(items), "saved_person_id": saved_person_id,
+        "saved_count": len(items),
+        "notice": "Новые ссылки сохранены в People Database как неподтверждённые. Проверьте их перед использованием.",
+        "source": "People Database + DuckDuckGo HTML",
+    })
 
 
 @app.route("/api/graph", methods=["GET", "PUT", "DELETE"])
