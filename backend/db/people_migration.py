@@ -66,13 +66,13 @@ def find_legacy_person_media_file(legacy_person_id, original_name, media_type=""
     except (sqlite3.Error, OSError, ValueError):
         return None
 
-    wanted = Path(str(original_name).replace("\\\\", "/")).name.casefold()
+    wanted = Path(str(original_name).replace("\\", "/")).name.casefold()
     candidates = []
     for row in rows:
         item = dict(row)
         names = {
-            Path(str(item.get("filename") or "").replace("\\\\", "/")).name.casefold(),
-            Path(str(item.get("original_name") or "").replace("\\\\", "/")).name.casefold(),
+            Path(str(item.get("filename") or "").replace("\\", "/")).name.casefold(),
+            Path(str(item.get("original_name") or "").replace("\\", "/")).name.casefold(),
         }
         names.discard("")
         if wanted in names:
