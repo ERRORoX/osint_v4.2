@@ -568,8 +568,11 @@ def update_person(person_id, data, investigation_id=None):
         if not before:
             return None
         before = dict(before)
-        if "phone" in data and _clean(data.get("phone"), 80):
-            new_digits = re.sub(r"\\D", "", _clean(data.get("phone"), 80))
+        candidate_phones = ([item[0] for item in cleaned_phones] if cleaned_phones is not None
+                            else ([_clean(data.get("phone"), 80)] if "phone" in data else []))
+        candidate_digits = {re.sub(r"\\D", "", value) for value in candidate_phones}
+        candidate_digits.discard("")
+        if candidate_digits:
             phone_tables = {row["name"] for row in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'"
             ).fetchall()}
@@ -590,7 +593,8 @@ def update_person(person_id, data, investigation_id=None):
                 )
             for query in checks:
                 for duplicate in conn.execute(query, (int(person_id),)).fetchall():
-                    if new_digits and new_digits == re.sub(r"\\D", "", str(duplicate["phone_value"] or "")):
+                    duplicate_digits = re.sub(r"\\D", "", str(duplicate["phone_value"] or ""))
+                    if duplicate_digits in candidate_digits:
                         raise ValueError("Этот номер уже сохранён у другого профиля (ID " + str(duplicate["id"]) + ", " + str(duplicate["full_name"] or "без ФИО") + ").")
         changed_old, changed_new = {}, {}
         for key in data:
