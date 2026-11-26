@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 from .database import BASE_DIR, DB_PATH, get_db
 from .attachment_store import save_attachment_bytes
+from .storage_paths import BACKUPS_DIR
 from .graph_store import list_investigations, create_investigation, activate_investigation
 
 SOURCE_DIR = Path(BASE_DIR) / "БАЗА ЛЮДЕЙ"
@@ -74,7 +75,7 @@ def migrate_legacy_people_db():
         return {"status": "already-migrated", "stats": stats}
 
     Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
-    backup_dir = Path(BASE_DIR) / "data" / "backups"
+    backup_dir = BACKUPS_DIR
     backup_dir.mkdir(parents=True, exist_ok=True)
     if Path(DB_PATH).is_file():
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
