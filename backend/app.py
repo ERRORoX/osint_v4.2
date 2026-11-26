@@ -2618,6 +2618,63 @@ def api_investigation_note_item(note_id):
         return jsonify({"error": str(exc)}), 404
 
 
+@app.route("/api/graph/person-search", methods=["POST"])
+def api_graph_person_name_search():
+    """Search public social/profile pages by a full name; results are unverified candidates."""
+    payload = request.get_json(silent=True) or {}
+    name = re.sub(r"\\s+", " ", str(payload.get("name") or "")).strip()
+    if len(name) < 3 or len(name) > 120 or len(name.split()) < 2:
+        return jsonify({"success": False, "error": "Введите ФИО минимум из двух слов (до 120 символов)."}), 400
+
+    allowed_hosts = (
+        "vk.com", "ok.ru", "instagram.com", "facebook.com", "linkedin.com",
+        "github.com", "t.me", "youtube.com", "youtu.be", "tiktok.com", "x.com", "twitter.com",
+    )
+    query = '"' + name.replace('"', " ") + '" (' + " OR ".join("site:" + host for host in allowed_hosts) + ")"
+    try:
+        response = requests.get(
+            "https://html.duckduckgo.com/html/",
+            params={"q": query},
+            headers={"User-Agent": "Mozilla/5.0 (compatible; OSINT-Panel/1.0)", "Accept": "text/html"},
+            timeout=15,
+        )
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
+        items, seen = [], set()
+        for result in soup.select(".result"):
+            anchor = result.select_one("a.result__a")
+            if not anchor:
+                continue
+            href = str(anchor.get("href") or "").strip()
+            if "uddg=" in href:
+                href = requests.utils.unquote(href.split("uddg=", 1)[1].split("&", 1)[0])
+            parsed = urlparse(href)
+            host = (parsed.hostname or "").lower().removeprefix("www.")
+            if parsed.scheme not in {"http", "https"} or not any(host == allowed or host.endswith("." + allowed) for allowed in allowed_hosts):
+                continue
+            canonical = parsed._replace(query="", fragment="").geturl()
+            if canonical in seen:
+                continue
+            seen.add(canonical)
+            snippet_node = result.select_one(".result__snippet")
+            items.append({
+                "title": str(anchor.get_text(" ", strip=True))[:180] or host,
+                "url": canonical[:1000],
+                "snippet": str(snippet_node.get_text(" ", strip=True) if snippet_node else "")[:280],
+                "host": host,
+            })
+            if len(items) >= 20:
+                break
+        return jsonify({
+            "success": True, "query": name, "items": items, "count": len(items),
+            "notice": "Это кандидаты из публичной поисковой выдачи. Совпадение личности не подтверждено.",
+            "source": "DuckDuckGo HTML",
+        })
+    except requests.RequestException:
+        app.logger.exception("Public profile name search failed")
+        return jsonify({"success": False, "error": "Поиск публичных профилей временно недоступен. Проверьте подключение к интернету и повторите попытку."}), 502
+
+
 @app.route("/api/graph", methods=["GET", "PUT", "DELETE"])
 def api_relationship_graph():
     """Чтение, замена или очистка постоянного графа расследований."""
