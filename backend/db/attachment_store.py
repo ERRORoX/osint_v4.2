@@ -11,9 +11,13 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .database import BASE_DIR, get_db
+from .database import BASE_DIR, DB_PATH, get_db
 
-STORAGE_DIR = Path(BASE_DIR) / "data" / "evidence_files"
+# The active SQLite database and all newly uploaded binary files share one root.
+# Keep the former data/evidence_files directory as read-only fallback so existing
+# attachment records remain accessible after installations that used backend/*.db.
+STORAGE_DIR = Path(DB_PATH).resolve().parent / "evidence_files"
+LEGACY_STORAGE_DIR = Path(BASE_DIR).resolve() / "data" / "evidence_files"
 MAX_FILE_BYTES = 25 * 1024 * 1024
 _ALLOWED_EXTENSIONS = {
     ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic",
@@ -240,8 +244,17 @@ def get_attachment(item_id):
         if not row:
             raise ValueError("Файл не найден.")
         item = dict(row)
-    target = (STORAGE_DIR / item["stored_name"]).resolve()
-    if target.parent != STORAGE_DIR.resolve() or not target.is_file():
+    storage_roots = [STORAGE_DIR]
+    if LEGACY_STORAGE_DIR.resolve() != STORAGE_DIR.resolve():
+        storage_roots.append(LEGACY_STORAGE_DIR)
+
+    target = None
+    for storage_root in storage_roots:
+        candidate = (storage_root / item["stored_name"]).resolve()
+        if candidate.parent == storage_root.resolve() and candidate.is_file():
+            target = candidate
+            break
+    if target is None:
         raise ValueError("Файл отсутствует в локальном хранилище.")
     item["path"] = str(target)
     return item
