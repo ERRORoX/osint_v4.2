@@ -143,6 +143,7 @@ def init_people_schema() -> None:
             address TEXT NOT NULL DEFAULT '',
             data_period TEXT DEFAULT '',
             mentions INTEGER NOT NULL DEFAULT 1,
+            is_most_supported INTEGER NOT NULL DEFAULT 0,
             source_name TEXT DEFAULT '',
             source_year TEXT DEFAULT '',
             source_mentions INTEGER NOT NULL DEFAULT 0,
@@ -153,6 +154,20 @@ def init_people_schema() -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_person_addresses_person
             ON person_addresses(person_id, id DESC);
+        CREATE TABLE IF NOT EXISTS person_address_sources (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+            address_id INTEGER NOT NULL REFERENCES person_addresses(id) ON DELETE CASCADE,
+            source_name TEXT DEFAULT '',
+            source_year TEXT DEFAULT '',
+            mentions INTEGER NOT NULL DEFAULT 0,
+            source_note TEXT DEFAULT '',
+            source_url TEXT DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_person_address_sources_address
+            ON person_address_sources(address_id, id DESC);
         CREATE TABLE IF NOT EXISTS person_documents (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
@@ -411,6 +426,9 @@ def list_people(investigation_id=None, query="", limit=200, sort="updated"):
             ("person_aliases al", "al.person_id", "COALESCE(al.alias,'')"),
             ("person_sources src", "src.person_id", "COALESCE(src.source_note,'') || ' ' || COALESCE(src.source_type,'') || ' ' || COALESCE(src.source_url,'')"),
             ("person_reminders rem", "rem.person_id", "COALESCE(rem.title,'') || ' ' || COALESCE(rem.notes,'')"),
+            ("person_addresses pa", "pa.person_id", "COALESCE(pa.address,'') || ' ' || COALESCE(pa.data_period,'') || ' ' || COALESCE(pa.source_name,'') || ' ' || COALESCE(pa.source_year,'') || ' ' || COALESCE(pa.source_note,'')"),
+            ("person_address_sources pas", "pas.person_id", "COALESCE(pas.source_name,'') || ' ' || COALESCE(pas.source_year,'') || ' ' || COALESCE(pas.source_note,'')"),
+            ("person_documents pd", "pd.person_id", "COALESCE(pd.source_name,'') || ' ' || COALESCE(pd.document_type,'') || ' ' || COALESCE(pd.series_number,'') || ' ' || COALESCE(pd.full_name,'') || ' ' || COALESCE(pd.snils,'') || ' ' || COALESCE(pd.passport_number,'') || ' ' || COALESCE(pd.issuing_authority,'') || ' ' || COALESCE(pd.registered_address,'') || ' ' || COALESCE(pd.event_type,'') || ' ' || COALESCE(pd.notes,'')"),
         ]
         union_parts = []
         union_params = []
@@ -435,7 +453,8 @@ def list_people(investigation_id=None, query="", limit=200, sort="updated"):
         for person in rows:
             base = " ".join(str(person.get(key) or "") for key in (
                 "full_name", "city", "country", "region", "address", "phone",
-                "email", "operator", "bank", "notes"
+                "email", "operator", "bank", "notes", "passport_number", "snils",
+                "place_of_birth", "citizenship"
             ))
             haystack = normalize(base + " " + " ".join(searchable.get(person["id"], [])))
             if needle in haystack or all(token in haystack for token in tokens):
@@ -471,6 +490,11 @@ def get_person(person_id, investigation_id=None):
             "documents": "SELECT * FROM person_documents WHERE person_id=? ORDER BY id DESC",
         }.items():
             person[key] = [dict(r) for r in conn.execute(query, (person_id,)).fetchall()]
+        for address in person.get("addresses", []):
+            address["sources"] = [dict(r) for r in conn.execute(
+                "SELECT * FROM person_address_sources WHERE address_id=? ORDER BY id DESC",
+                (address["id"],)
+            ).fetchall()]
         person["sources"] = [dict(r) for r in conn.execute(
             "SELECT * FROM person_sources WHERE person_id=? ORDER BY id DESC", (person_id,)
         ).fetchall()]
@@ -750,7 +774,7 @@ def delete_person(person_id, investigation_id=None):
         conn.execute("DELETE FROM person_relationships WHERE person_id=? OR related_person_id=?", (pid, pid))
         for table in ("person_extra_phones", "person_records", "person_media", "person_tags",
                       "person_social_profiles", "person_aliases", "person_reminders",
-                      "person_addresses", "person_documents", "person_import_history"):
+                      "person_address_sources", "person_addresses", "person_documents", "person_import_history"):
             conn.execute(f"DELETE FROM {table} WHERE person_id=?", (pid,))
         conn.execute(
             "DELETE FROM person_audit_log WHERE entity_type='person' AND entity_id=?",
