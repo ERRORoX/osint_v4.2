@@ -33,7 +33,7 @@
       section.className = "graph-replay-controls";
       section.style.cssText = "border:1px solid var(--border-color, #334155);border-radius:10px;padding:12px;margin:12px 0;background:rgba(100,116,139,.08)";
       add(section, "strong", "Воспроизведение графа");
-      add(section, "p", "Выберите сохранённый снимок. Просмотр не меняет данные расследования.");
+      add(section, "p", "Выберите сохранённый снимок. Просмотр не меняет данные общей карты.");
       drawer.appendChild(section);
 
       const response = await fetch("/api/graph/replay", { headers: { Accept: "application/json" } });
