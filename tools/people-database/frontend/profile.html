@@ -578,6 +578,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.pd-gallery-modal-body::-webkit-
 .pd-evidence-field input,.pd-evidence-field textarea,.pd-evidence-field select{width:100%;min-width:0}
 .pd-evidence-actions{justify-content:flex-end}
 .pd-evidence-address-heading{display:grid;gap:6px;min-width:0}
+.pd-evidence-hint{margin:-2px 0 10px;color:#829bb1;font-size:10px;line-height:1.5}
 .pd-evidence-best{display:inline-flex;width:max-content;max-width:100%;padding:4px 8px;border:1px solid #456c42;border-radius:6px;background:#152a1c;color:#b8e6b2;font-size:10px}
 .pd-address-sources{margin-top:13px;padding-top:11px;border-top:1px solid #20374d}
 .pd-address-sources-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;color:#a9cbe4;font-size:11px}
@@ -877,19 +878,36 @@ const infoColumns=[
   const target=document.getElementById("pd-document-"+match.id);
   if(target){target.scrollIntoView({behavior:"smooth",block:"center"});target.classList.add("pd-evidence-highlight");setTimeout(()=>target.classList.remove("pd-evidence-highlight"),1800)}
  }
+ function addressStats(item){
+  const sources=[];
+  if(item.source_name||item.source_year||item.source_note||item.source_url)sources.push({source_name:item.source_name,source_year:item.source_year,mentions:item.source_mentions});
+  (item.sources||[]).forEach(source=>sources.push(source));
+  const groups=new Set(sources.map(source=>String(source.source_name||"").trim().toLocaleLowerCase()).filter(Boolean)).size;
+  const years=[item.data_period,item.source_year,...sources.map(source=>source.source_year)]
+   .map(value=>Number(String(value||"").match(/(?:19|20)\d{2}/)?.[0]))
+   .filter(year=>Number.isFinite(year)&&year>0);
+  return {sources,groups,mentions:Number(item.mentions||0),latestYear:years.length?Math.max(...years):0};
+ }
  function renderAddresses(){
   const section=el("section","pd-panel pd-profile-section pd-evidence-section");
-  const head=el("div","pd-panel-head"),title=el("h2","","Адреса ("+(p.addresses||[]).length+")");
+  const head=el("div","pd-panel-head"),rows=Array.isArray(p.addresses)?p.addresses:[];
+  const title=el("h2","","Адреса ("+rows.length+")");
   const add=el("button","pd-action-btn","＋ Добавить адрес");add.type="button";
   add.addEventListener("click",()=>openAddressForm(section));
   head.append(title,add);section.append(head);
-  const rows=Array.isArray(p.addresses)?p.addresses:[];
+  section.append(el("div","pd-evidence-hint","Сравнение учитывает группы источников, количество упоминаний и год последних данных. Это не подтверждение текущего места проживания."));
+  const manualBest=rows.find(item=>item.is_most_supported);
+  const bestAddress=manualBest||rows.slice().sort((a,b)=>{
+   const A=addressStats(a),B=addressStats(b);
+   return B.groups-A.groups||B.mentions-A.mentions||B.latestYear-A.latestYear;
+  }).find(item=>item.address);
   if(!rows.length)section.append(el("div","pd-evidence-empty","Адреса ещё не добавлены. Здесь можно хранить несколько адресов, периоды данных и источники."));
   rows.forEach(item=>{
+   const stats=addressStats(item),isBest=!!bestAddress&&String(bestAddress.id)===String(item.id);
    const card=el("article","pd-evidence-card"),top=el("div","pd-evidence-card-head");
    const heading=el("div","pd-evidence-address-heading");
    heading.append(el("strong","",item.address||"Адрес без названия"));
-   if(item.is_most_supported)heading.append(el("span","pd-evidence-best","Наиболее подтверждённый по найденным данным"));
+   if(isBest)heading.append(el("span","pd-evidence-best","Наиболее подтверждённый по найденным данным"));
    top.append(heading);
    const actions=el("div","pd-record-actions");
    const edit=el("button","pd-action-btn","Изменить"),del=el("button","pd-action-btn danger","Удалить");
@@ -897,16 +915,12 @@ const infoColumns=[
    edit.addEventListener("click",()=>openAddressForm(section,item));
    del.addEventListener("click",async()=>{if(!await confirmDelete("Удалить адрес?","Будет удалена эта запись адреса и все её источники."))return;try{await api("/api/people/addresses/"+encodeURIComponent(item.id),{method:"DELETE"});await reloadProfile()}catch(error){alert(error.message)}});
    actions.append(edit,del);top.append(actions);card.append(top);
-   const sources=[];
-   if(item.source_name||item.source_year||item.source_note||item.source_url)sources.push({id:null,source_name:item.source_name,source_year:item.source_year,mentions:item.source_mentions,source_note:item.source_note,source_url:item.source_url,_primary:true});
-   (item.sources||[]).forEach(source=>sources.push(source));
-   const sourceGroups=new Set(sources.map(source=>String(source.source_name||"").trim().toLocaleLowerCase()).filter(Boolean)).size;
-   const years=sources.map(source=>Number(String(source.source_year||"").match(/\d{4}/)?.[0])).filter(year=>Number.isFinite(year)&&year>0);
+   const sources=stats.sources.map(source=>({...source,_primary:source.id===undefined||source.id===null}));
    evidenceDetails(card,[
     ["Период данных",item.data_period],
-    ["Упоминания адреса",item.mentions],
-    ["Групп источников",sourceGroups],
-    ["Последние данные",years.length?Math.max(...years):""]
+    ["Упоминания адреса",stats.mentions],
+    ["Групп источников",stats.groups],
+    ["Последние данные",stats.latestYear||""]
    ]);
    const sourcesWrap=el("div","pd-address-sources");
    const sourcesHead=el("div","pd-address-sources-head");
