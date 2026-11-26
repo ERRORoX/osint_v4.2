@@ -678,7 +678,7 @@ async function graphRunChain(node){
  graphChainRunning=true;
  const status=document.getElementById("graph-import-status"),menu=document.getElementById("graph-context-menu"),badge=document.getElementById("graph-data-mode");
  if(menu)menu.hidden=true;
- const queue=node.type==="person"&&/\\s/.test(node.label.trim())?[{id:"person-name-search",label:"Поиск публичных профилей по ФИО",params:{name:node.label}}]:node.type==="domain"?[
+ const queue=node.type==="person"&&/\s/.test(node.label.trim())?[{id:"person-name-search",label:"Поиск публичных профилей по ФИО",params:{name:node.label}}]:node.type==="domain"?[
   {id:"domain-search",label:"Анализ домена",params:{domain:node.label}},
   {id:"subfinder",label:"Поиск поддоменов",params:{domain:node.label}},
   {id:"dnsx",label:"DNS-записи",params:{domain:node.label}},
@@ -791,8 +791,8 @@ async function graphRunTransform(node,toolId){
     relation:"метаданные номера"
    });
   }
-  const additions=extracted.map(item=>({id:item.id,type:item.type,label:item.label,details:item.details||("Получено: "+transform.label),provenance:item.provenance}));
-  const edges=extracted.map(item=>({source:node.id,target:item.id,label:item.relation,provenance:{source:transform.label,tool_id:toolId,observed_at:new Date().toISOString(),evidence:item.provenance?.evidence||"Результат инструмента"}}));
+  const additions=extracted.map(item=>({id:item.id,type:item.type,label:item.label,details:item.details||("Получено: "+transformLabel),provenance:item.provenance}));
+  const edges=extracted.map(item=>({source:node.id,target:item.id,label:item.relation,provenance:{source:transformLabel,tool_id:toolId,observed_at:new Date().toISOString(),evidence:item.provenance?.evidence||"Результат инструмента"}}));
   const merged=await fetch(API+"/graph/merge",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({nodes:additions,edges})});
   const saved=await merged.json().catch(()=>({}));
   if(!merged.ok)throw new Error(saved.error||"Не удалось сохранить результаты в граф.");
@@ -822,7 +822,7 @@ function graphShowContextMenu(node,event){
  menu.replaceChildren();
  const title=document.createElement("div");title.className="graph-context-title";title.textContent=node.label;
  menu.append(title);
- const isFullName=node.type==="person"&&/\\s/.test(node.label.trim());
+ const isFullName=node.type==="person"&&/\s/.test(node.label.trim());
  const transformList=isFullName?[]:(GRAPH_TRANSFORMS[node.type]||[]);
  if(["domain","ip","email","person","phone"].includes(node.type)){const chainButton=document.createElement("button");chainButton.type="button";chainButton.dataset.graphChain="true";chainButton.textContent="Запустить автоцепочку";chainButton.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();graphRunChain(node);});menu.append(chainButton);}
  if(isFullName){
@@ -1030,7 +1030,7 @@ function graphSelect(id){
   neighbors.append(button);
  });
  const profileLine=String(node.details||"").split("\n").find(line=>/^(?:URL профиля|Profile URL):/i.test(line.trim()));
- const profileUrlText=profileLine?profileLine.trim().replace(/^(?:URL профиля|Profile URL):\\s*/i,""):"";
+ const profileUrlText=profileLine?profileLine.trim().replace(/^(?:URL профиля|Profile URL):\s*/i,""):"";
  if(profileUrlText){
   try{
    const profileUrl=new URL(profileUrlText);
