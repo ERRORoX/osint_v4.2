@@ -51,13 +51,17 @@ def find_people_duplicates(investigation_id=None):
         ]
         if "person_identifiers" in tables:
             phone_queries.append(
-                f"""SELECT p.id, p.full_name, p.phone, p.email, i.value
+                f"""SELECT p.id AS person_id, p.full_name AS full_name,
+                           p.phone AS primary_phone, p.email AS email,
+                           i.value AS phone_value
                     FROM person_identifiers i JOIN people p ON p.id=i.person_id
                     WHERE lower(i.kind)='phone' AND trim(COALESCE(i.value, ''))<>''{scope_people}"""
             )
         if "person_extra_phones" in tables:
             phone_queries.append(
-                f"""SELECT p.id, p.full_name, p.phone, p.email, ep.phone
+                f"""SELECT p.id AS person_id, p.full_name AS full_name,
+                           p.phone AS primary_phone, p.email AS email,
+                           ep.phone AS phone_value
                     FROM person_extra_phones ep JOIN people p ON p.id=ep.person_id
                     WHERE trim(COALESCE(ep.phone, ''))<>''{scope_people}"""
             )
