@@ -88,12 +88,9 @@
       if(!response.ok)throw new Error(data.error||"Не удалось выполнить поиск по базе людей.");
       if(expectedRequestId!==requestId||lookupId!==peopleLookupId)return {ok:false,stale:true};
       const matches=Array.isArray(data.items)?data.items:[];
-      let graphMatches=[];
-      try{
-        const casesResponse=await fetchWithTimeout("/api/investigations",{headers:{Accept:"application/json"},cache:"no-store"},12000);
-        const casesData=await casesResponse.json().catch(()=>({}));
-        if(casesResponse.ok&&casesData.active_id)graphMatches=matches.filter(person=>String(person.investigation_id)===String(casesData.active_id));
-      }catch(_error){}
+      // People Database is global. Do not filter matches by a legacy investigation_id:
+      // profiles without that metadata must still be represented in the graph.
+      const graphMatches=matches;
       if(!matches.length){
         peopleMatchSection.message.textContent="Точных совпадений в текущей базе людей не найдено. Внешний поиск владельца номера не выполняется.";
         return {ok:true,count:0,matches:[]};
@@ -101,7 +98,7 @@
       peopleMatchSection.message.textContent="Найдено точных совпадений: "+matches.length+". Откройте нужную карточку для просмотра данных.";
       matches.forEach(person=>{
         const link=document.createElement("a");
-        link.href="/modules/people-database/profile/?id="+encodeURIComponent(person.id)+"&investigation_id="+encodeURIComponent(person.investigation_id||"");
+        link.href="/modules/people-database/profile/?id="+encodeURIComponent(person.id);
         link.textContent=person.full_name||("Профиль #"+person.id);
         link.target="_blank";
         link.rel="noopener noreferrer";
@@ -124,13 +121,19 @@
     const idHash=Array.from(phone.toLowerCase()).reduce((hash,char)=>Math.imul(hash^char.charCodeAt(0),16777619)>>>0,2166136261);
     const details=[
       "Источник: Phone / libphonenumber",
+      "Международный формат: "+(metadata.international||metadata.e164||"—"),
+      "Национальный формат: "+(metadata.national||"—"),
       "Страна: "+(metadata.country_name||metadata.region||"—"),
-      "Регион: "+(metadata.region||"—"),
-      "Тип: "+(metadata.number_type||"—"),
+      "Код страны: +"+(metadata.country_calling_code||"—"),
+      "Регион плана нумерации: "+(metadata.region||"—"),
+      "Географическое описание: "+(metadata.geographic_description||"Нет справочных данных"),
+      "Тип номера: "+(metadata.number_type||"—")+" ("+(metadata.number_type_code||"—")+")",
+      "Значащая часть номера: "+(metadata.national_significant_number||"—"),
       "Оператор исходного диапазона: "+(metadata.carrier||"—"),
-      "Код вызова: +"+(metadata.country_calling_code||"—"),
+      "Примечание об операторе: "+(metadata.carrier_note||"Перенос номера может изменить фактического оператора."),
       "Часовые пояса: "+((metadata.time_zones||[]).join(", ")||"—"),
-      "Владелец и местоположение абонента не определяются."
+      "Статус плана нумерации: "+(metadata.is_valid?"Номер соответствует известному диапазону":"Не подтверждён"),
+      "Владелец и текущее местоположение абонента не определяются."
     ].join("\n");
     const phoneNodeId="phone:"+idHash.toString(16);
     const observedAt=new Date().toISOString();
@@ -145,7 +148,7 @@
         id:personNodeId,
         type:"person",
         label:fullName,
-        details:["Источник: локальная база людей","ID профиля: "+personId,"Совпадение: номер телефона найден в сохранённых телефонах профиля","Открыть профиль: /modules/people-database/profile/?id="+personId+"&investigation_id="+encodeURIComponent(person.investigation_id||"")].join("\n"),
+        details:["Источник: локальная база людей","ID профиля: "+personId,"Совпавший номер: "+String(person.matched_phone||person.phone||phone),"Основной номер профиля: "+String(person.phone||"не указан"),"Совпадение означает, что этот номер сохранён в карточке; это не независимое подтверждение личности."].join("\n"),
         provenance:{source:"Phone / локальная база людей",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Точное совпадение нормализованного номера с номером, сохранённым в профиле."}
       });
       edges.push({
