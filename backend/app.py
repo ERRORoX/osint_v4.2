@@ -2068,6 +2068,158 @@ def api_people_item(person_id):
     return jsonify({"success": delete_person(person_id, None)})
 
 
+
+def _people_child_payload(payload, allowed):
+    result = {}
+    for key, limit in allowed.items():
+        if key not in payload:
+            continue
+        value = str(payload.get(key) or "").strip()[:limit]
+        result[key] = value
+    return result
+
+
+@app.route("/api/people/<int:person_id>/addresses", methods=["POST"])
+def api_people_address_create(person_id):
+    payload = request.get_json(silent=True) or {}
+    data = _people_child_payload(payload, {
+        "address": 1500, "data_period": 80, "source_name": 180,
+        "source_year": 40, "source_note": 3000, "source_url": 1500
+    })
+    if not data.get("address"):
+        return jsonify({"error": "Укажите адрес."}), 400
+    try:
+        mentions = max(0, min(1000000, int(payload.get("mentions", 1) or 0)))
+        source_mentions = max(0, min(1000000, int(payload.get("source_mentions", 0) or 0)))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Количество упоминаний должно быть целым числом."}), 400
+    data["mentions"] = mentions
+    data["source_mentions"] = source_mentions
+    with get_db() as conn:
+        if not conn.execute("SELECT id FROM people WHERE id=?", (person_id,)).fetchone():
+            return jsonify({"error": "Профиль не найден."}), 404
+        cur = conn.execute(
+            """INSERT INTO person_addresses
+               (person_id, address, data_period, mentions, source_name, source_year,
+                source_mentions, source_note, source_url, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (person_id, data.get("address", ""), data.get("data_period", ""),
+             mentions, data.get("source_name", ""), data.get("source_year", ""),
+             source_mentions, data.get("source_note", ""), data.get("source_url", ""),
+             datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             datetime.now(timezone.utc).isoformat(timespec="seconds")),
+        )
+        address_id = cur.lastrowid
+        _audit_person_change(conn, person_id, "address_added", {},
+                             {"address_id": address_id, **data})
+    return jsonify({"success": True, "address_id": address_id}), 201
+
+
+@app.route("/api/people/addresses/<int:address_id>", methods=["PATCH", "DELETE"])
+def api_people_address_item(address_id):
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM person_addresses WHERE id=?", (address_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "Адрес не найден."}), 404
+        old_value = dict(row)
+        if request.method == "DELETE":
+            conn.execute("DELETE FROM person_addresses WHERE id=?", (address_id,))
+            _audit_person_change(conn, old_value["person_id"], "address_deleted", old_value, {})
+            return jsonify({"success": True})
+        payload = request.get_json(silent=True) or {}
+        data = _people_child_payload(payload, {
+            "address": 1500, "data_period": 80, "source_name": 180,
+            "source_year": 40, "source_note": 3000, "source_url": 1500
+        })
+        if "address" in data and not data["address"]:
+            return jsonify({"error": "Адрес не может быть пустым."}), 400
+        for key in ("mentions", "source_mentions"):
+            if key in payload:
+                try:
+                    data[key] = max(0, min(1000000, int(payload.get(key) or 0)))
+                except (TypeError, ValueError):
+                    return jsonify({"error": "Количество упоминаний должно быть целым числом."}), 400
+        if data:
+            assignments = [f"{key}=?" for key in data]
+            values = list(data.values())
+            assignments.append("updated_at=?")
+            values.append(datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            values.append(address_id)
+            conn.execute("UPDATE person_addresses SET " + ", ".join(assignments) + " WHERE id=?", values)
+            new_value = dict(conn.execute("SELECT * FROM person_addresses WHERE id=?", (address_id,)).fetchone())
+            if old_value != new_value:
+                _audit_person_change(conn, old_value["person_id"], "address_updated", old_value, new_value)
+    return jsonify({"success": True})
+
+
+_PERSON_DOCUMENT_FIELDS = {
+    "source_name": 180, "source_year": 40, "document_type": 180,
+    "series_number": 180, "issue_date": 80, "event_date": 80,
+    "information_received_at": 100, "full_name": 180, "birth_date": 40,
+    "snils": 80, "participant_role": 240, "place_of_birth": 180,
+    "citizenship": 120, "passport_number": 120, "issuing_authority": 300,
+    "registered_address": 1500, "event_type": 180, "source_url": 1500,
+    "notes": 5000
+}
+
+
+@app.route("/api/people/<int:person_id>/documents", methods=["POST"])
+def api_people_document_create(person_id):
+    payload = request.get_json(silent=True) or {}
+    data = _people_child_payload(payload, _PERSON_DOCUMENT_FIELDS)
+    confidence = str(payload.get("confidence") or "unverified").strip().lower()
+    if confidence not in ("confirmed", "probable", "unverified"):
+        confidence = "unverified"
+    if not any(data.values()):
+        return jsonify({"error": "Заполни хотя бы одно поле документа или источника."}), 400
+    data["confidence"] = confidence
+    with get_db() as conn:
+        if not conn.execute("SELECT id FROM people WHERE id=?", (person_id,)).fetchone():
+            return jsonify({"error": "Профиль не найден."}), 404
+        columns = ["person_id", *data.keys(), "created_at", "updated_at"]
+        values = [person_id, *data.values(),
+                  datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                  datetime.now(timezone.utc).isoformat(timespec="seconds")]
+        placeholders = ", ".join("?" for _ in columns)
+        cur = conn.execute(
+            f"INSERT INTO person_documents ({', '.join(columns)}) VALUES ({placeholders})",
+            values,
+        )
+        document_id = cur.lastrowid
+        _audit_person_change(conn, person_id, "document_added", {},
+                             {"document_id": document_id, **data})
+    return jsonify({"success": True, "document_id": document_id}), 201
+
+
+@app.route("/api/people/documents/<int:document_id>", methods=["PATCH", "DELETE"])
+def api_people_document_item(document_id):
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM person_documents WHERE id=?", (document_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "Документ или запись источника не найдены."}), 404
+        old_value = dict(row)
+        if request.method == "DELETE":
+            conn.execute("DELETE FROM person_documents WHERE id=?", (document_id,))
+            _audit_person_change(conn, old_value["person_id"], "document_deleted", old_value, {})
+            return jsonify({"success": True})
+        payload = request.get_json(silent=True) or {}
+        data = _people_child_payload(payload, _PERSON_DOCUMENT_FIELDS)
+        if "confidence" in payload:
+            confidence = str(payload.get("confidence") or "unverified").strip().lower()
+            data["confidence"] = confidence if confidence in ("confirmed", "probable", "unverified") else "unverified"
+        if data:
+            assignments = [f"{key}=?" for key in data]
+            values = list(data.values())
+            assignments.append("updated_at=?")
+            values.append(datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            values.append(document_id)
+            conn.execute("UPDATE person_documents SET " + ", ".join(assignments) + " WHERE id=?", values)
+            new_value = dict(conn.execute("SELECT * FROM person_documents WHERE id=?", (document_id,)).fetchone())
+            if old_value != new_value:
+                _audit_person_change(conn, old_value["person_id"], "document_updated", old_value, new_value)
+    return jsonify({"success": True})
+
+
 @app.route("/api/people/<int:person_id>/records", methods=["POST"])
 def api_people_record_create(person_id):
     active_id = _people_request_investigation_id()
