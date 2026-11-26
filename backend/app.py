@@ -1561,12 +1561,10 @@ def api_data_center_search():
 
 @app.route("/api/data-center/attachments", methods=["GET", "POST"])
 def api_data_center_attachments():
-    """List or upload local source files for the active investigation."""
-    active_id = list_investigations().get("active_id")
+    """List or upload local source files in the shared Data Center."""
     if request.method == "GET":
-        scope_all = request.args.get("scope", "").lower() == "all"
         return jsonify(list_attachments(
-            None if scope_all else active_id,
+            None,
             limit=request.args.get("limit", 500),
         ))
     uploaded = request.files.get("file")
@@ -1577,7 +1575,7 @@ def api_data_center_attachments():
         item = save_attachment_bytes(
             content,
             uploaded.filename,
-            investigation_id=active_id,
+            investigation_id=None,
             source_tool=request.form.get("source_tool", "manual-upload"),
         )
         return jsonify({"success": True, "attachment": item}), 201
