@@ -2031,8 +2031,7 @@ def api_people_record_create(person_id):
     if len(record_text) > 10000:
         return jsonify({"error": "Максимальная длина записи — 10 000 символов."}), 400
     with get_db() as conn:
-        person = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
-                              (person_id, active_id)).fetchone()
+        person = conn.execute("SELECT id FROM people WHERE id=?", (person_id,)).fetchone()
         if not person:
             return jsonify({"error": "Профиль не найден в текущем расследовании."}), 404
         cur = conn.execute(
@@ -2096,9 +2095,7 @@ def api_people_media_upload(person_id):
         return jsonify({"error": "Выберите файл."}), 400
     content = uploaded.stream.read(100 * 1024 * 1024 + 1)
     try:
-        # Profile attachments belong to the permanent People Database, not
-        # to an investigation. Keep ordinary People Database uploads scoped
-        # as before, but store profile-page uploads globally.
+        # All files linked to a person are stored in the shared data center.
         attachment_scope_id = None
         attachment = save_attachment_bytes(
             content, uploaded.filename, investigation_id=attachment_scope_id,
@@ -2169,8 +2166,7 @@ def api_people_tag_assign(person_id):
     if not name:
         return jsonify({"error": "Укажите название тега."}), 400
     with get_db() as conn:
-        person = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
-                              (person_id, active_id)).fetchone()
+        person = conn.execute("SELECT id FROM people WHERE id=?", (person_id,)).fetchone()
         if not person:
             return jsonify({"error": "Профиль не найден."}), 404
         tag = conn.execute("SELECT id FROM person_tag_catalog WHERE name=? COLLATE NOCASE", (name,)).fetchone()
@@ -2190,8 +2186,7 @@ def api_people_tag_assign(person_id):
 def api_people_tag_remove(person_id, tag_id):
     active_id = _people_request_investigation_id()
     with get_db() as conn:
-        exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
-                              (person_id, active_id)).fetchone()
+        exists = conn.execute("SELECT id FROM people WHERE id=?", (person_id,)).fetchone()
         if not exists:
             return jsonify({"error": "Профиль не найден."}), 404
         conn.execute("DELETE FROM person_tags WHERE person_id=? AND tag_id=?", (person_id, tag_id))
@@ -2256,8 +2251,7 @@ def api_people_alias_add(person_id):
     if not alias:
         return jsonify({"error": "Укажите псевдоним."}), 400
     with get_db() as conn:
-        exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
-                              (person_id, active_id)).fetchone()
+        exists = conn.execute("SELECT id FROM people WHERE id=?", (person_id,)).fetchone()
         if not exists:
             return jsonify({"error": "Профиль не найден."}), 404
         conn.execute("INSERT INTO person_aliases (person_id, alias, source, created_at) VALUES (?, ?, ?, ?)",
@@ -2274,7 +2268,7 @@ def api_people_alias_add(person_id):
 
 @app.route("/api/people/aliases/<int:alias_id>", methods=["PATCH", "DELETE"])
 def api_people_alias_item(alias_id):
-    """Изменяет или удаляет псевдоним только в активном расследовании."""
+    """Изменяет или удаляет псевдоним по его ID в общей базе людей."""
     active_id = _people_request_investigation_id()
     with get_db() as conn:
         row = conn.execute(
@@ -2284,7 +2278,7 @@ def api_people_alias_item(alias_id):
             (alias_id,),
         ).fetchone()
         if not row:
-            return jsonify({"error": "Псевдоним не найден в текущем расследовании."}), 404
+            return jsonify({"error": "Псевдоним не найден."}), 404
         old_alias = str(row["alias"] or "").strip()
         if request.method == "DELETE":
             conn.execute("DELETE FROM person_aliases WHERE id=?", (alias_id,))
@@ -2341,8 +2335,7 @@ def api_people_social_add(person_id):
     if not platform or not (url or title):
         return jsonify({"error": "Укажите платформу и ссылку или имя профиля."}), 400
     with get_db() as conn:
-        exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
-                              (person_id, active_id)).fetchone()
+        exists = conn.execute("SELECT id FROM people WHERE id=?", (person_id,)).fetchone()
         if not exists:
             return jsonify({"error": "Профиль не найден."}), 404
         social_id = conn.execute(
@@ -2366,8 +2359,7 @@ def api_people_reminder_add(person_id):
     if not title:
         return jsonify({"error": "Укажите название напоминания."}), 400
     with get_db() as conn:
-        exists = conn.execute("SELECT id FROM people WHERE id=? AND investigation_id=?",
-                              (person_id, active_id)).fetchone()
+        exists = conn.execute("SELECT id FROM people WHERE id=?", (person_id,)).fetchone()
         if not exists:
             return jsonify({"error": "Профиль не найден."}), 404
         reminder_id = conn.execute(
