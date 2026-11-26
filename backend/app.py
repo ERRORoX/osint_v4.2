@@ -2685,15 +2685,18 @@ def api_graph_person_name_search():
     saved_person_id = None
     if items:
         try:
-            exact = next((person for person in list_people(None, name, limit=500)
-                          if normalize_name(person.get("full_name")) == normalize_name(name)), None)
-            if exact:
-                saved_person_id = int(exact["id"])
+            # Keep unverified web candidates separate from any existing person
+            # record, even when the full name is identical.
+            search_marker = "[Автопоиск ФИО]"
+            existing_candidate = next((person for person in list_people(None, name, limit=500)
+                                       if normalize_name(person.get("full_name")) == normalize_name(name)
+                                       and search_marker in str(person.get("notes") or "")), None)
+            if existing_candidate:
+                saved_person_id = int(existing_candidate["id"])
             else:
                 saved_person_id = create_person({
                     "full_name": name,
-                    "notes": "Профиль создан автоматическим поиском публичных страниц. Личность и принадлежность найденных страниц не подтверждены.",
-                    "confidence": "unverified",
+                    "notes": search_marker + " Профиль-контейнер для неподтверждённых публичных результатов. Не объединять с другими профилями без проверки личности.",
                 }, None)
             with get_db() as conn:
                 for item in items:
