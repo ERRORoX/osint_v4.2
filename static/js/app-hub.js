@@ -7,7 +7,7 @@ let graphReplayReadOnly=false;
 function graphReplayWriteBlocked(){
  if(!graphReplayReadOnly)return false;
  const status=document.getElementById("graph-import-status");
- if(status)status.textContent="Исторический снимок доступен только для чтения. Вернитесь к текущему графу, чтобы вносить изменения.";
+ if(status)status.textContent="Архивный снимок доступен только для чтения. Вернитесь к общей карте, чтобы вносить изменения.";
  return true;
 }
 const TAB_ICONS={
@@ -305,7 +305,7 @@ function renderCaseProjects(){
  const projects=readCaseProjects(),materials=readSavedMaterials()||[];
  if(projects===null){count.textContent="Недоступно";list.innerHTML='<div class="saved-materials-empty">Нет доступа к локальному хранилищу.</div>';return;}
  count.textContent=projects.length+" дел";
- if(!projects.length){list.innerHTML='<div class="saved-materials-empty">Пока нет дел. Создайте первое расследование выше.</div>';return;}
+ if(!projects.length){list.innerHTML='<div class="saved-materials-empty">Пока нет сохранённых материалов. Добавьте первый результат в рабочую область.</div>';return;}
  list.innerHTML=projects.map(project=>{
   const id=escapeHtml(project.id),name=escapeHtml(project.name||"Без названия");
   const note=escapeHtml(project.note||"");
@@ -784,7 +784,7 @@ async function graphRunTransform(node,toolId){
   graphData=graphValidate(saved);graphSelected=node.id;graphSelectedIds=new Set([node.id,...extracted.map(item=>item.id)]);
   graphRender();graphSelect(node.id);graphFocusNode(node.id);
   if(badge)badge.textContent="СОХРАНЕНО";
-  if(status)status.textContent=transform.label+": добавлено "+additions.length+" сущностей и "+edges.length+" связей в текущее расследование.";
+  if(status)status.textContent=transform.label+": добавлено "+additions.length+" сущностей и "+edges.length+" связей в общую карту.";
  }catch(error){if(status)status.textContent=transform.label+": "+(error.message||"неизвестная ошибка");}
 }
 const GRAPH_TOOL_LINKS={
@@ -1218,7 +1218,7 @@ async function graphWire(){
  const requestGraph=async(method="GET",payload=null,path="/graph")=>{
   const normalizedMethod=String(method||"GET").toUpperCase();
   const isInvestigationWrite=(path.startsWith("/graph")||path.startsWith("/investigations"))&&!path.startsWith("/investigations/notes");
-  if(graphReplayReadOnly&&normalizedMethod!=="GET"&&isInvestigationWrite)throw new Error("Исторический снимок доступен только для чтения. Вернитесь к текущему графу, чтобы вносить изменения.");
+  if(graphReplayReadOnly&&normalizedMethod!=="GET"&&isInvestigationWrite)throw new Error("Архивный снимок доступен только для чтения. Вернитесь к общей карте, чтобы вносить изменения.");
   const response=await fetch(API+path,{method,headers:{"Content-Type":"application/json",Accept:"application/json"},body:payload?JSON.stringify(payload):undefined,cache:"no-store"});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||"Не удалось обратиться к хранилищу графа.");
@@ -1255,8 +1255,8 @@ async function graphWire(){
  const setMode=()=>{
   graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
   const drawer=document.getElementById("graph-node-details");if(drawer){drawer.hidden=true;drawer.setAttribute("aria-hidden","true");}
-  if(badge)badge.textContent=serverGraph.nodes.length?"СОХРАНЕНО":"ПУСТОЕ РАССЛЕДОВАНИЕ";
-  if(status&&!serverGraph.nodes.length)status.textContent="Это расследование пока пустое. Запусти анализ — найденные сущности появятся здесь автоматически.";
+  if(badge)badge.textContent=serverGraph.nodes.length?"СОХРАНЕНО":"КАРТА ПУСТА";
+  if(status&&!serverGraph.nodes.length)status.textContent="Карта пока пуста. Запустите анализ — найденные сущности появятся здесь автоматически.";
   graphRender();
   requestAnimationFrame(()=>{graphFitView();graphRender();});
  };
@@ -1265,15 +1265,15 @@ async function graphWire(){
    const loaded=await requestGraph("GET");
    serverGraph=graphValidate(loaded);serverUpdatedAt=loaded.updated_at||null;
    graphData=serverGraph;
-   if(badge)badge.textContent=serverGraph.nodes.length?"СОХРАНЕНО":"ПУСТОЕ РАССЛЕДОВАНИЕ";
+   if(badge)badge.textContent=serverGraph.nodes.length?"СОХРАНЕНО":"КАРТА ПУСТА";
    graphFitView();graphRender();
    await loadInvestigationList();
-  }catch(error){if(status)status.textContent="Не удалось обновить расследование: "+(error.message||"ошибка");}
+  }catch(error){if(status)status.textContent="Не удалось обновить карту связей: "+(error.message||"ошибка");}
  };
  try{
   const list=await loadInvestigationList();
   if(!list.items.length){
-   const created=await requestGraph("POST",{name:"Моё расследование"},"/investigations");
+   const created=await requestGraph("POST",{name:"Общая карта связей"},"/investigations");
    await loadInvestigationList();
   }
   const loaded=await requestGraph("GET");
@@ -1281,9 +1281,9 @@ async function graphWire(){
   if(!serverGraph.nodes.length&&legacy&&legacy.nodes.length){
    const migrated=await requestGraph("PUT",legacy);
    serverGraph=graphValidate(migrated);graphData=serverGraph;serverUpdatedAt=migrated.updated_at||null;
-   if(status)status.textContent="Локальные данные перенесены в первое расследование.";
+   if(status)status.textContent="Локальные данные перенесены в общую карту связей.";
   }
- }catch(error){if(status)status.textContent="Не удалось загрузить список расследований: "+(error.message||"ошибка");}
+ }catch(error){if(status)status.textContent="Не удалось загрузить рабочую карту: "+(error.message||"ошибка");}
  const notesInput=document.getElementById("graph-note-input");
  const notesList=document.getElementById("graph-notes-list");
  const notesCount=document.getElementById("graph-notes-count");
@@ -1598,7 +1598,7 @@ async function graphWire(){
   const id=personRecord?"people-db-"+personRecord.id:"manual-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
   const existing=graphData.nodes.find(node=>node.id===id);if(existing){graphSelectedIds=new Set([id]);graphSelect(id);graphFocusNodeSmooth(id);if(status)status.textContent="Этот профиль уже присутствует на карте.";return;}
   const node={id,type:normalized,label:personRecord?(personRecord.full_name||personRecord.name||label.trim()):label.trim(),details:personRecord?["Профиль People Database #"+personRecord.id,personRecord.phone?"Телефон: "+personRecord.phone:"",personRecord.country?"Страна: "+personRecord.country:"",personRecord.operator?"Оператор: "+personRecord.operator:""].filter(Boolean).join("\n"):"Добавлен вручную в карту связей.",x:anchor?anchor.x+250:380,y:anchor?anchor.y+160:260,provenance:{source:personRecord?"People Database":"Ручное добавление",evidence:personRecord?"Импортирован существующий профиль из локальной базы людей.":"Узел добавлен вручную.",person_id:personRecord?personRecord.id:undefined,observed_at:new Date().toISOString()}};
-  try{const saved=await requestGraph("PUT",{nodes:[...graphData.nodes,node],edges:graphData.edges});graphData=graphValidate(saved);graphSelectedIds=new Set([id]);graphSelect(id);graphFocusNodeSmooth(id);if(status)status.textContent="Узел добавлен в расследование.";}catch(error){if(status)status.textContent="Не удалось добавить узел: "+(error.message||"ошибка");}
+  try{const saved=await requestGraph("PUT",{nodes:[...graphData.nodes,node],edges:graphData.edges});graphData=graphValidate(saved);graphSelectedIds=new Set([id]);graphSelect(id);graphFocusNodeSmooth(id);if(status)status.textContent="Узел добавлен в общую карту.";}catch(error){if(status)status.textContent="Не удалось добавить узел: "+(error.message||"ошибка");}
  });
  document.getElementById("graph-find-path")?.addEventListener("click",()=>{
   const selected=[...graphSelectedIds].filter(id=>graphData.nodes.some(node=>node.id===id));
@@ -1727,7 +1727,7 @@ async function graphWire(){
    graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
    const panel=document.getElementById("graph-node-details");
    if(panel)panel.innerHTML='<span class="graph-detail-type">ОБЪЕКТ НЕ ВЫБРАН</span><strong>Выберите узел на карте</strong><p>Здесь появятся тип сущности, описание и связанные объекты.</p>';
-   graphRender();if(status)status.textContent="Объект и его связи удалены из расследования.";
+   graphRender();if(status)status.textContent="Объект и его связи удалены из общей карты.";
   }catch(error){if(status)status.textContent="Не удалось удалить объект: "+(error.message||"ошибка");}
  });
  document.getElementById("graph-import-button")?.addEventListener("click",async()=>{
@@ -1748,7 +1748,7 @@ async function graphWire(){
   try{
    const cleared=await requestGraph("DELETE");
    serverGraph=graphValidate(cleared);serverUpdatedAt=null;localStorage.removeItem(GRAPH_STORAGE_KEY);
-   graphData=serverGraph;setMode();if(status)status.textContent="Текущее расследование очищено.";
+   graphData=serverGraph;setMode();if(status)status.textContent="Общая карта связей очищена.";
   }catch(error){if(status)status.textContent="Не удалось очистить граф: "+(error.message||"ошибка");}
  });
 
