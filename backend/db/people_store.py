@@ -538,7 +538,7 @@ def create_person(data, investigation_id=None):
         primary_email = _clean(data.get("email") or next((x.get("value") for x in identifiers if isinstance(x, dict) and x.get("kind") == "email"), ""), 180)
         normalized_name = re.sub(r"[^0-9a-zа-я]+", " ", name.casefold().replace("ё", "е")).strip()
         if primary_phone:
-            phone_digits = re.sub(r"\\D", "", primary_phone)
+            phone_digits = re.sub(r"\D", "", primary_phone)
             existing_phone_rows = conn.execute(
                 """SELECT p.id, p.full_name, p.phone AS phone_value FROM people p
                    WHERE COALESCE(p.phone, '')<>''
@@ -550,7 +550,7 @@ def create_person(data, investigation_id=None):
                    JOIN people p ON p.id=ep.person_id"""
             ).fetchall()
             for existing in existing_phone_rows:
-                existing_digits = re.sub(r"\\D", "", str(existing["phone_value"] or ""))
+                existing_digits = re.sub(r"\D", "", str(existing["phone_value"] or ""))
                 if phone_digits and phone_digits == existing_digits:
                     raise ValueError("Этот номер уже сохранён у другого профиля (ID " + str(existing["id"]) + ", " + str(existing["full_name"] or "без ФИО") + "). Один номер нельзя повторно добавлять в базу.")
         cur = conn.execute(
@@ -650,7 +650,7 @@ def update_person(person_id, data, investigation_id=None):
         before = dict(before)
         candidate_phones = ([item[0] for item in cleaned_phones] if cleaned_phones is not None
                             else ([_clean(data.get("phone"), 80)] if "phone" in data else []))
-        candidate_digits = {re.sub(r"\\D", "", value) for value in candidate_phones}
+        candidate_digits = {re.sub(r"\D", "", value) for value in candidate_phones}
         candidate_digits.discard("")
         if candidate_digits:
             phone_tables = {row["name"] for row in conn.execute(
@@ -673,7 +673,7 @@ def update_person(person_id, data, investigation_id=None):
                 )
             for query in checks:
                 for duplicate in conn.execute(query, (int(person_id),)).fetchall():
-                    duplicate_digits = re.sub(r"\\D", "", str(duplicate["phone_value"] or ""))
+                    duplicate_digits = re.sub(r"\D", "", str(duplicate["phone_value"] or ""))
                     if duplicate_digits in candidate_digits:
                         raise ValueError("Этот номер уже сохранён у другого профиля (ID " + str(duplicate["id"]) + ", " + str(duplicate["full_name"] or "без ФИО") + ").")
         changed_old, changed_new = {}, {}
