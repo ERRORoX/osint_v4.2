@@ -462,11 +462,22 @@ def create_person(data, investigation_id=None):
         normalized_name = re.sub(r"[^0-9a-zа-я]+", " ", name.casefold().replace("ё", "е")).strip()
         if primary_phone:
             phone_digits = re.sub(r"\\D", "", primary_phone)
-            for existing in conn.execute("SELECT id, full_name, phone FROM people WHERE phone<>''").fetchall():
-                existing_digits = re.sub(r"\\D", "", str(existing["phone"] or ""))
-                existing_name = re.sub(r"[^0-9a-zа-я]+", " ", str(existing["full_name"] or "").casefold().replace("ё", "е")).strip()
-                if phone_digits and phone_digits == existing_digits and normalized_name == existing_name:
-                    raise ValueError("Такой профиль с этим ФИО и номером уже существует (ID " + str(existing["id"]) + "). Откройте существующую запись вместо создания дубликата.")
+            existing_phone_rows = conn.execute(
+                """SELECT p.id, p.full_name, p.phone AS phone_value FROM people p
+                   WHERE COALESCE(p.phone, '')<>''
+                   UNION ALL
+                   SELECT p.id, p.full_name, i.value FROM person_identifiers i
+                   JOIN people p ON p.id=i.person_id WHERE lower(i.kind)='phone'
+                   UNION ALL
+                   SELECT p.id, p.full_name, ep.phone FROM person_extra_phones ep
+                   JOIN people p ON p.id=ep.person_id"""
+            ).fetchall()
+            for existing in existing_phone_rows:
+                existing_digits = re.sub(r"\\D", "", str(existing["phone_value"] or ""))
+                if phone_digits and phone_digits == existing_digits:
+                    existing_name = re.sub(r"[^0-9a-zа-я]+", " ", str(existing["full_name"] or "").casefold().replace("ё", "е")).strip()
+                    if normalized_name == existing_name:
+                        raise ValueError("Такой профиль с этим ФИО и номером уже существует (ID " + str(existing["id"]) + "). Откройте существующую запись вместо создания дубликата.")
         cur = conn.execute(
             """INSERT INTO people
                (investigation_id, full_name, birth_date, city, country, notes, phone, email,
