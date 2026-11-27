@@ -1014,16 +1014,25 @@ function graphRender(){
   const tooltip=graphSvg("title",{},line);
   tooltip.textContent=(hasArrow?"Направление: "+a.label+" → "+b.label+" · ":"")+edge.label+" · "+confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%")+(edge.provenance?.source?" · "+edge.provenance.source:"");
   if((graphData.edges.length<=35||related||onPath)&&(!graphPathEdgeIds.size||onPath)){
-   const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=-uy,ny=ux;
-   const offset=(edgeIndex%2===0?-1:1)*(edgeIndex%4<2?18:26);
-   const labelX=mx+nx*offset,labelY=my+ny*offset;
+   const nx=-uy,ny=ux;
    const textValue=String(edge.label||"Связь"),shown=textValue.length>36?textValue.slice(0,35)+"…":textValue;
    const width=Math.min(220,Math.max(56,shown.length*5.8+14));
-   const group=graphSvg("g",{class:"graph-edge-label-group"},edgesLayer);
-   graphSvg("rect",{x:labelX-width/2,y:labelY-10,width,height:20,rx:6,class:"graph-edge-label-bg"},group);
-   const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle"},group);
-   label.textContent=shown;
-   const labelTooltip=graphSvg("title",{},group);labelTooltip.textContent=textValue;
+   const labelHalfHeight=10;
+   // Node captions extend to roughly 62px below each node centre.
+   // Keep the edge badge at least 14px beyond that caption along the edge.
+   const endpointClearance=86;
+   const minLength=endpointClearance*2;
+   if(length>=minLength){
+    const t=Math.max(endpointClearance/length,Math.min(0.5,1-endpointClearance/length));
+    const mx=a.x+dx*t,my=a.y+dy*t;
+    const offset=(edgeIndex%2===0?-1:1)*(edgeIndex%4<2?34:42);
+    const labelX=mx+nx*offset,labelY=my+ny*offset;
+    const group=graphSvg("g",{class:"graph-edge-label-group"},edgesLayer);
+    graphSvg("rect",{x:labelX-width/2,y:labelY-labelHalfHeight,width,height:20,rx:6,class:"graph-edge-label-bg"},group);
+    const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle"},group);
+    label.textContent=shown;
+    const labelTooltip=graphSvg("title",{},group);labelTooltip.textContent=textValue;
+   }
   }
  });
  visible.forEach(node=>{
