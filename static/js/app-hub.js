@@ -1043,15 +1043,22 @@ function graphRender(){
   const tooltip=graphSvg("title",{},line);
   tooltip.textContent=(hasArrow?"Направление: "+a.label+" → "+b.label+" · ":"")+edge.label+" · "+confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%")+(edge.provenance?.source?" · "+edge.provenance.source:"");
   if((graphData.edges.length<=35||related||onPath)&&(!graphPathEdgeIds.size||onPath)){
-   const textValue=String(edge.label||"Связь"),shown=textValue.length>36?textValue.slice(0,35)+"…":textValue;
-   const width=Math.min(220,Math.max(56,shown.length*5.8+14));
+   const textValue=String(edge.label||"Связь");
+   // Keep edge badges compact so they cannot cover the central node on short links.
+   const shown=textValue
+    .replace(/ссылка\s+WhatsApp\s+указывает\s+на\s+номер/i,"WhatsApp → номер")
+    .replace(/публичный\s+профиль\s*\/\s*ссылка/i,"публичный профиль")
+    .replace(/подтверждённый\s+аккаунт/i,"подтвержд. аккаунт");
+   const compact=shown.length>25?shown.slice(0,24)+"…":shown;
+   const width=Math.min(150,Math.max(56,compact.length*5.3+14));
    // Exact midpoint of a quadratic Bezier at t = 0.5; for a line this is its midpoint.
+   // A compact badge leaves clearance around both endpoint icons, including the person node.
    const labelX=curvature?0.25*x1+0.5*controlX+0.25*x2:(x1+x2)/2;
    const labelY=curvature?0.25*y1+0.5*controlY+0.25*y2:(y1+y2)/2;
    const group=graphSvg("g",{class:"graph-edge-label-group"},edgesLayer);
    graphSvg("rect",{x:labelX-width/2,y:labelY-10,width,height:20,rx:6,class:"graph-edge-label-bg"},group);
    const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle","paint-order":"stroke","stroke":"#070e1a","stroke-width":"4","stroke-linejoin":"round"},group);
-   label.textContent=shown;
+   label.textContent=compact;
    const labelTooltip=graphSvg("title",{},group);labelTooltip.textContent=textValue+" · "+(Array.isArray(edge.tags)?edge.tags.join(" / "):edge.label);
   }
  });
