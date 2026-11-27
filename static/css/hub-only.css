@@ -1783,3 +1783,19 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .graph-floating-clear-path{position:absolute;top:10px;left:50%;z-index:20;transform:translateX(-50%);padding:6px 11px;border:1px solid rgba(245,158,11,.42);border-radius:7px;background:rgba(18,29,43,.94);box-shadow:0 5px 18px rgba(0,0,0,.28);color:#f6bd62;font:600 10px Arial,sans-serif;white-space:nowrap;cursor:pointer;backdrop-filter:blur(6px)}
 .graph-floating-clear-path:hover{border-color:#F59E0B;background:rgba(44,34,19,.96);color:#ffd28a}
 .graph-floating-clear-path[hidden]{display:none!important}
+
+/* Workspace catalog: distinct passive OSINT and laboratory sections */
+.workspace-catalog-section{margin-top:4px}
+.workspace-catalog-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 12px}
+.workspace-catalog-heading h3{margin:4px 0 0;color:#e4efff;font-size:14px;letter-spacing:-.02em}
+.workspace-catalog-heading p{margin:5px 0 0;color:#8197b8;font-size:10px;line-height:1.5}
+.workspace-laboratory-section{margin-top:20px;padding-top:16px;border-top:1px solid rgba(245,158,11,.22)}
+.workspace-lab-mark{padding:5px 8px;border:1px solid rgba(245,158,11,.35);border-radius:6px;background:rgba(245,158,11,.08);color:#f59e0b;font:700 9px/1 ui-monospace,monospace;letter-spacing:.12em}
+.hub-card-laboratory{border-color:rgba(245,158,11,.25);background:linear-gradient(145deg,rgba(64,42,14,.38),#0b1524 78%)}
+.hub-card-laboratory:hover{border-color:rgba(245,158,11,.62);background:linear-gradient(145deg,rgba(87,54,12,.42),#101a29);box-shadow:0 8px 22px rgba(245,158,11,.08)}
+.hub-card-laboratory .hub-card-icon{border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.12);color:#f59e0b;text-shadow:0 0 13px rgba(245,158,11,.28)}
+.hub-card-laboratory .hub-card-category{color:#f6b94d}
+.hub-card-laboratory .hub-card-open{color:#f5b94f}
+.hub-card-lab-badge{display:inline-flex;align-items:center;max-width:112px;padding:4px 6px;border:1px solid rgba(245,158,11,.38);border-radius:5px;background:rgba(245,158,11,.1);color:#fbbf63;font:700 8px/1.1 ui-monospace,monospace;letter-spacing:.04em;white-space:nowrap}
+.hub-card-laboratory .hub-card-top{justify-content:flex-start;gap:7px;flex-wrap:wrap}
+.hub-card-laboratory .hub-card-index{margin-left:auto}
