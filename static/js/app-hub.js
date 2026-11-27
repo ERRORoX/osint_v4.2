@@ -68,7 +68,8 @@ function applyNavigationModules(items){
  const cardIdMap={"domain-workspace":"domain-tools","username-workspace":"username-tools","photo-workspace":"photo-search"};
  const categoryMap={domain:"recon",network:"recon",identity:"identity",photo:"media",education:"media",utility:"analysis",workspace:"workspace"};
  items.forEach(module=>{
-  if(module.id==="intelligence-center")return;
+  // People Database is intentionally hidden from homepage navigation.
+  if(["intelligence-center","people-database","people-database-ui"].includes(module.id))return;
   // AI Agent is available from the Admin menu, not as a homepage tool card.
   if(["history","settings","admin","ai-agent"].includes(module.id))return;
   const cardId=cardIdMap[module.id]||module.id;
