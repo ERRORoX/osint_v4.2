@@ -589,8 +589,8 @@ function graphValidate(value){
   if(!edge||!ids.has(String(edge.source))||!ids.has(String(edge.target)))throw new Error("Связь №"+(index+1)+" ссылается на неизвестный узел.");
   const provenance=edge.provenance&&typeof edge.provenance==="object"?{...edge.provenance}:{};
   const label=String(edge.label||"Связь").slice(0,100);
-  const labels=[...new Set([...(Array.isArray(provenance.relation_labels)?provenance.relation_labels:[]).map(item=>String(item).slice(0,100)),label])].filter(Boolean);
-  return {source:String(edge.source),target:String(edge.target),label,directed:edge.directed!==false,provenance:{...provenance,relation_labels:labels}};
+  const tags=[...new Set([...(Array.isArray(edge.tags)?edge.tags:[]),...(Array.isArray(provenance.relation_labels)?provenance.relation_labels:[]),label].map(item=>String(item||"").trim().slice(0,100)).filter(Boolean))];
+  return {source:String(edge.source),target:String(edge.target),label,directed:edge.directed!==false,tags,provenance:{...provenance,relation_labels:tags}};
  });
  // Merge duplicate relations for the same ordered pair. Preserve all original
  // relation labels and evidence in the surviving edge's provenance.
@@ -599,15 +599,16 @@ function graphValidate(value){
   const key=JSON.stringify([edge.source,edge.target,edge.directed]);
   const current=edgeGroups.get(key);
   if(!current){edgeGroups.set(key,edge);return;}
-  const labels=[...new Set([...(current.provenance.relation_labels||[]),...(edge.provenance.relation_labels||[])])];
-  const priority=label=>/основн|primary/i.test(label)?3:/телефон|phone/i.test(label)?2:1;
-  const preferred=[...labels].sort((a,b)=>priority(b)-priority(a)||a.localeCompare(b,"ru"))[0]||current.label;
+  const tags=[...new Set([...(current.tags||[]),...(edge.tags||[])])];
+  const priority=label=>/основн.*телефон|primary.*phone/i.test(label)?100:/подтвержд.*аккаунт|verified.*account/i.test(label)?90:/whatsapp.*номер|ссылка whatsapp указывает на номер/i.test(label)?80:/публичн.*профиль|public.*profile/i.test(label)?70:/^телефон$|^phone$/i.test(label)?60:/псевдоним|alias/i.test(label)?50:10;
+  const preferred=[...tags].sort((a,b)=>priority(b)-priority(a)||a.localeCompare(b,"ru"))[0]||current.label;
   const histories=[...(Array.isArray(current.provenance.history)?current.provenance.history:[]),...(Array.isArray(edge.provenance.history)?edge.provenance.history:[])];
   [current.provenance,edge.provenance].forEach(item=>{
    if(item.source||item.tool_id||item.evidence||item.source_url||item.observed_at)histories.push(graphEvidenceSnapshot(item));
   });
   current.label=preferred;
-  current.provenance={...current.provenance,relation_labels:labels,history:histories};
+  current.tags=tags;
+  current.provenance={...current.provenance,relation_labels:tags,history:histories};
  });
  const edges=[...edgeGroups.values()];
  return {nodes,edges};
