@@ -518,5 +518,71 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 self.assertEqual(before_second["nodes"], after_second["nodes"])
 
 
+
+    def test_account_identity_keeps_profiles_on_same_platform_separate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                saved = graph_store.merge_graph_data({
+                    "nodes": [
+                        {"id": "ok-account-one", "type": "account", "label": "Одноклассники · ID 10001",
+                         "identity_key": "ok.ru:profile:10001", "details": "URL профиля: https://ok.ru/profile/10001"},
+                        {"id": "ok-account-two", "type": "account", "label": "Одноклассники · ID 10002",
+                         "identity_key": "ok.ru:profile:10002", "details": "URL профиля: https://ok.ru/profile/10002"},
+                        {"id": "wa-account", "type": "account", "label": "WhatsApp · +15555550123",
+                         "identity_key": "wa.me:15555550123"},
+                        {"id": "phone-one", "type": "phone", "label": "+15555550123"},
+                    ],
+                    "edges": [{
+                        "source": "wa-account", "target": "phone-one",
+                        "label": "ссылка WhatsApp указывает на номер", "directed": True,
+                    }],
+                })
+                accounts = [node for node in saved["nodes"] if node["type"] == "account"]
+                self.assertEqual(len(accounts), 3)
+                self.assertEqual({node.get("identity_key") for node in accounts}, {
+                    "ok.ru:profile:10001", "ok.ru:profile:10002", "wa.me:15555550123",
+                })
+                self.assertEqual(len(saved["edges"]), 1)
+                self.assertTrue(saved["edges"][0]["directed"])
+                self.assertEqual(saved["edges"][0]["source"], "wa-account")
+                self.assertEqual(saved["edges"][0]["target"], "phone-one")
+
+    def test_legacy_wa_me_domain_is_promoted_and_linked_to_phone(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                saved = graph_store.merge_graph_data({
+                    "nodes": [{
+                        "id": "legacy-wa", "type": "domain", "label": "wa.me",
+                        "details": "URL профиля: https://wa.me/15555550123",
+                    }],
+                    "edges": [],
+                })
+                account = next(node for node in saved["nodes"] if node["type"] == "account")
+                phone = next(node for node in saved["nodes"] if node["type"] == "phone")
+                edge = next(edge for edge in saved["edges"] if edge["source"] == account["id"])
+                self.assertEqual(account["identity_key"], "wa.me:15555550123")
+                self.assertEqual(phone["label"], "+15555550123")
+                self.assertEqual(edge["target"], phone["id"])
+                self.assertEqual(edge["label"], "ссылка WhatsApp указывает на номер")
+                self.assertTrue(edge["directed"])
+
+    def test_legacy_ok_profile_domain_is_promoted_to_unique_account(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                saved = graph_store.merge_graph_data({
+                    "nodes": [{
+                        "id": "legacy-ok", "type": "domain", "label": "ok.ru",
+                        "details": "URL профиля: https://ok.ru/profile/910729659265",
+                    }],
+                    "edges": [],
+                })
+                account = next(node for node in saved["nodes"] if node["type"] == "account")
+                self.assertEqual(account["label"], "Одноклассники · ID 910729659265")
+                self.assertEqual(account["identity_key"], "ok.ru:profile:910729659265")
+                self.assertFalse(any(node["type"] == "domain" and node["label"] == "ok.ru" for node in saved["nodes"]))
+
 if __name__ == "__main__":
     unittest.main()
