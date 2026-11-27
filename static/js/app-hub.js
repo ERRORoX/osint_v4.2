@@ -1012,8 +1012,8 @@ function graphFormatEvidenceDate(value){
  return Number.isNaN(date.getTime())?String(value):date.toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"});
 }
 function graphRender(){
- const svg=document.getElementById("investigation-graph"),nodesLayer=document.getElementById("graph-nodes"),edgesLayer=document.getElementById("graph-edges");if(!svg||!nodesLayer||!edgesLayer)return;
- nodesLayer.replaceChildren();edgesLayer.replaceChildren();
+ const svg=document.getElementById("investigation-graph"),nodesLayer=document.getElementById("graph-nodes"),edgesLayer=document.getElementById("graph-edges"),badgesLayer=document.getElementById("graph-edge-badges");if(!svg||!nodesLayer||!edgesLayer||!badgesLayer)return;
+ nodesLayer.replaceChildren();edgesLayer.replaceChildren();badgesLayer.replaceChildren();
  const edgeDefs=graphSvg("defs",{},edgesLayer);
  const arrowMarker=graphSvg("marker",{id:"graph-edge-arrowhead",viewBox:"0 0 8 8",refX:"8",refY:"4",markerWidth:"8",markerHeight:"8",markerUnits:"userSpaceOnUse",orient:"auto"},edgeDefs);
  graphSvg("path",{d:"M0 0 L8 4 L0 8 Z",fill:"#b9d8f5"},arrowMarker);
@@ -1035,9 +1035,20 @@ function graphRender(){
   const canonicalFrom=forwardCanonical?a:b,canonicalTo=forwardCanonical?b:a;
   const canonicalLength=Math.max(1,Math.hypot(canonicalTo.x-canonicalFrom.x,canonicalTo.y-canonicalFrom.y));
   const canonicalUx=(canonicalTo.x-canonicalFrom.x)/canonicalLength,canonicalUy=(canonicalTo.y-canonicalFrom.y)/canonicalLength;
-  const controlX=(x1+x2)/2-canonicalUy*curvature*length,controlY=(y1+y2)/2+canonicalUx*curvature*length;
+  // Detect transit edges whose straight segment would pass through a third node.
+  const blockingNode=graphData.nodes.find(node=>{
+   if(node.id===a.id||node.id===b.id)return false;
+   const vx=b.x-a.x,vy=b.y-a.y,denom=vx*vx+vy*vy||1;
+   const t=((node.x-a.x)*vx+(node.y-a.y)*vy)/denom;
+   if(t<=0.08||t>=0.92)return false;
+   const px=a.x+t*vx,py=a.y+t*vy;
+   return Math.hypot(node.x-px,node.y-py)<60;
+  });
+  const controlX=(x1+x2)/2-canonicalUy*curvature*length;
+  const controlY=(y1+y2)/2+canonicalUx*curvature*length+(blockingNode?220:0);
+  const isCurved=!!curvature||!!blockingNode;
   const hasArrow=edge.directed!==false&&length>sourceRadius+targetRadius+8;
-  const lineAttrs={d:curvature?("M "+x1+" "+y1+" Q "+controlX+" "+controlY+" "+x2+" "+y2):("M "+x1+" "+y1+" L "+x2+" "+y2),fill:"none",class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":""),"aria-label":"От "+a.label+" к "+b.label+": "+edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined};
+  const lineAttrs={d:isCurved?("M "+x1+" "+y1+" Q "+controlX+" "+controlY+" "+x2+" "+y2):("M "+x1+" "+y1+" L "+x2+" "+y2),fill:"none",class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":"")+(blockingNode?" is-obstacle-bypass":""),"aria-label":"От "+a.label+" к "+b.label+": "+edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined};
   if(hasArrow)lineAttrs["marker-end"]="url(#graph-edge-arrowhead)";
   const line=graphSvg("path",lineAttrs,edgesLayer);
   const tooltip=graphSvg("title",{},line);
@@ -1053,9 +1064,9 @@ function graphRender(){
    const width=Math.min(150,Math.max(56,compact.length*5.3+14));
    // Exact midpoint of a quadratic Bezier at t = 0.5; for a line this is its midpoint.
    // A compact badge leaves clearance around both endpoint icons, including the person node.
-   const labelX=curvature?0.25*x1+0.5*controlX+0.25*x2:(x1+x2)/2;
-   const labelY=curvature?0.25*y1+0.5*controlY+0.25*y2:(y1+y2)/2;
-   const group=graphSvg("g",{class:"graph-edge-label-group"},edgesLayer);
+   const labelX=isCurved?0.25*x1+0.5*controlX+0.25*x2:(x1+x2)/2;
+   const labelY=isCurved?0.25*y1+0.5*controlY+0.25*y2:(y1+y2)/2;
+   const group=graphSvg("g",{class:"graph-edge-label-group"},badgesLayer);
    graphSvg("rect",{x:labelX-width/2,y:labelY-10,width,height:20,rx:6,class:"graph-edge-label-bg"},group);
    const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle","paint-order":"stroke","stroke":"#070e1a","stroke-width":"4","stroke-linejoin":"round"},group);
    label.textContent=compact;
@@ -1549,7 +1560,7 @@ async function graphWire(){
    root.x=centerX;root.y=centerY;
    const placeRing=(items,radius,startAngle,span)=>{
     if(!items.length)return;
-    const spacing=235;
+    const spacing=320;
     const capacity=Math.max(1,Math.floor(radius*span/spacing));
     let offset=0,ring=0;
     while(offset<items.length){
@@ -1563,7 +1574,7 @@ async function graphWire(){
     }
    };
    const otherPeople=people.filter(node=>node.id!==root.id);
-   const peopleRadius=Math.max(360,otherPeople.length*235/(Math.PI*2));
+   const peopleRadius=Math.max(420,otherPeople.length*320/(Math.PI*2));
    otherPeople.forEach((node,index)=>{
     const angle=-Math.PI/2+(Math.PI*2*index/Math.max(1,otherPeople.length));
     node.x=centerX+Math.cos(angle)*peopleRadius;
@@ -1601,7 +1612,7 @@ async function graphWire(){
    const groups=[...buckets.entries()].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],"ru"));
    const columns=Math.max(1,Math.ceil(Math.sqrt(groups.length)));
    groups.forEach(([key,items],groupIndex)=>{
-    const centerX=240+(groupIndex%columns)*520,centerY=220+Math.floor(groupIndex/columns)*440;
+    const centerX=240+(groupIndex%columns)*640,centerY=220+Math.floor(groupIndex/columns)*500;
     const radius=Math.max(70,Math.min(230,items.length*22));
     graphLayoutClusters.push({label:key,ids:items.map(item=>item.id),x:centerX-radius-32,y:centerY-radius-48});
     items.slice().sort((a,b)=>a.label.localeCompare(b.label,"ru")).forEach((node,index)=>{
@@ -1615,7 +1626,7 @@ async function graphWire(){
   graphLayoutClusters=[];
   if(mode==="grid"){
    const columns=Math.ceil(Math.sqrt(count));
-   const linkDistance=230;
+   const linkDistance=320;
    sorted.forEach((node,index)=>{node.x=180+(index%columns)*(linkDistance+50);node.y=180+Math.floor(index/columns)*linkDistance;});
    normalizeAndRender();return;
   }
@@ -1680,8 +1691,8 @@ async function graphWire(){
    let maxRadius=0;
    for(let level=1;level<=maxLevel;level++){
     const members=groups.get(level)||[];
-    const required=Math.ceil(members.length*220/(Math.PI*2));
-    const radius=Math.max(maxRadius+250,required,250);
+    const required=Math.ceil(members.length*320/(Math.PI*2));
+    const radius=Math.max(maxRadius+320,required,320);
     radiusByLevel.set(level,radius);maxRadius=radius;
    }
    const componentWidth=Math.max(420,maxRadius*2+300),componentHeight=Math.max(420,maxRadius*2+300);
