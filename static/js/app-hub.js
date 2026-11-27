@@ -585,11 +585,31 @@ function graphValidate(value){
    nodes.forEach((node,index)=>{node.x=160+(index%5)*190;node.y=100+Math.floor(index/5)*145;});
   }
  }
- const edges=value.edges.map((edge,index)=>{
+ const rawEdges=value.edges.map((edge,index)=>{
   if(!edge||!ids.has(String(edge.source))||!ids.has(String(edge.target)))throw new Error("Связь №"+(index+1)+" ссылается на неизвестный узел.");
   const provenance=edge.provenance&&typeof edge.provenance==="object"?{...edge.provenance}:{};
-  return {source:String(edge.source),target:String(edge.target),label:String(edge.label||"Связь").slice(0,100),directed:edge.directed!==false,provenance};
+  const label=String(edge.label||"Связь").slice(0,100);
+  const labels=[...new Set([...(Array.isArray(provenance.relation_labels)?provenance.relation_labels:[]).map(item=>String(item).slice(0,100)),label])].filter(Boolean);
+  return {source:String(edge.source),target:String(edge.target),label,directed:edge.directed!==false,provenance:{...provenance,relation_labels:labels}};
  });
+ // Merge duplicate relations for the same ordered pair. Preserve all original
+ // relation labels and evidence in the surviving edge's provenance.
+ const edgeGroups=new Map();
+ rawEdges.forEach(edge=>{
+  const key=JSON.stringify([edge.source,edge.target,edge.directed]);
+  const current=edgeGroups.get(key);
+  if(!current){edgeGroups.set(key,edge);return;}
+  const labels=[...new Set([...(current.provenance.relation_labels||[]),...(edge.provenance.relation_labels||[])])];
+  const priority=label=>/основн|primary/i.test(label)?3:/телефон|phone/i.test(label)?2:1;
+  const preferred=[...labels].sort((a,b)=>priority(b)-priority(a)||a.localeCompare(b,"ru"))[0]||current.label;
+  const histories=[...(Array.isArray(current.provenance.history)?current.provenance.history:[]),...(Array.isArray(edge.provenance.history)?edge.provenance.history:[])];
+  [current.provenance,edge.provenance].forEach(item=>{
+   if(item.source||item.tool_id||item.evidence||item.source_url||item.observed_at)histories.push(graphEvidenceSnapshot(item));
+  });
+  current.label=preferred;
+  current.provenance={...current.provenance,relation_labels:labels,history:histories};
+ });
+ const edges=[...edgeGroups.values()];
  return {nodes,edges};
 }
 function graphSvg(tag,attrs,parent){const el=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.entries(attrs||{}).forEach(([key,value])=>el.setAttribute(key,String(value)));if(parent)parent.appendChild(el);return el;}
