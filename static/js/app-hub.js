@@ -1151,7 +1151,7 @@ function graphRender(){
   graphData.nodes.forEach(node=>{if(Object.prototype.hasOwnProperty.call(typeCounts,node.type))typeCounts[node.type]++;});
   const setStat=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=String(value);};
   setStat("graph-stat-total",graphData.nodes.length);
-  Object.entries(typeCounts).forEach(([type,count])=>setStat("graph-stat-"+type,count));
+  Object.entries(typeCounts).forEach(([type,count])=>{setStat("graph-stat-"+type,count);const filter=document.querySelector('[data-graph-filter="'+type+'"]');if(filter)filter.hidden=count===0;const segment=document.querySelector('[data-graph-type="'+type+'"]');if(segment){segment.hidden=count===0;segment.setAttribute("aria-pressed",String(filter?.getAttribute("aria-pressed")!=="false"));}});
   setStat("graph-stat-edges",graphData.edges.length);
   const hint=document.getElementById("graph-composition-hint");
   if(hint)hint.textContent=graphData.nodes.length?"Статистика всего набора данных · фильтры карты не влияют на эти показатели.":"Добавьте результаты анализа — здесь появится статистика сущностей и связей.";
@@ -1567,6 +1567,9 @@ async function graphWire(){
   finally{noteSaveBusy=false;if(notesInput&&notesInput.value.trim()&&noteDraftVersion!==version){clearTimeout(noteSaveTimer);noteSaveTimer=setTimeout(saveNote,1000);}}
  };
  notesInput?.addEventListener("input",()=>{noteDraftVersion++;clearTimeout(noteSaveTimer);if(notesStatus)notesStatus.textContent=notesInput.value.trim()?"Черновик · сохранение через 1 сек.":"Ожидание заметки";if(notesInput.value.trim())noteSaveTimer=setTimeout(saveNote,1000);});
+ const addNoteButton=document.getElementById("graph-note-add");
+ addNoteButton?.addEventListener("click",()=>{clearTimeout(noteSaveTimer);if(!String(notesInput?.value||"").trim()){if(notesStatus)notesStatus.textContent="Введите текст заметки.";notesInput?.focus();return;}saveNote();});
+ notesInput?.addEventListener("keydown",event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();clearTimeout(noteSaveTimer);saveNote();}});
  const autoLayout=()=>{
   const nodes=graphData.nodes,edges=graphData.edges,count=nodes.length;
   if(!count)return;
@@ -1794,7 +1797,11 @@ async function graphWire(){
  window.addEventListener("focus",refreshServerGraph);
  window.addEventListener("pageshow",refreshServerGraph);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshServerGraph();});
- document.querySelectorAll("[data-graph-filter]").forEach(control=>control.addEventListener("click",()=>{const active=control.getAttribute("aria-pressed")==="true";control.setAttribute("aria-pressed",String(!active));graphRender();}));
+ const toggleGraphType=type=>{const control=document.querySelector('[data-graph-filter="'+type+'"]');if(!control)return;const active=control.getAttribute("aria-pressed")==="true";control.setAttribute("aria-pressed",String(!active));const segment=document.querySelector('[data-graph-type="'+type+'"]');if(segment)segment.setAttribute("aria-pressed",String(!active));graphRender();};
+ document.querySelectorAll("[data-graph-filter]").forEach(control=>control.addEventListener("click",()=>toggleGraphType(control.dataset.graphFilter)));
+ document.querySelectorAll("[data-graph-type]").forEach(segment=>{segment.addEventListener("click",()=>toggleGraphType(segment.dataset.graphType));segment.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();toggleGraphType(segment.dataset.graphType);}});});
+ const bottomToggle=document.getElementById("graph-workspace-bottom-toggle"),bottomPanel=document.getElementById("graph-workspace-bottom");
+ bottomToggle?.addEventListener("click",()=>{const expanded=bottomToggle.getAttribute("aria-expanded")==="true";bottomToggle.setAttribute("aria-expanded",String(!expanded));if(bottomPanel)bottomPanel.hidden=expanded;bottomToggle.textContent=expanded?"Развернуть аналитику и заметки ▴":"Свернуть аналитику и заметки ▾";});
 
  document.getElementById("graph-auto-layout")?.addEventListener("click",async()=>{
   if(!graphData.nodes.length){if(status)status.textContent="В графе пока нет узлов для расположения.";return;}
