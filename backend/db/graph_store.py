@@ -552,7 +552,7 @@ def _node_identity(node):
         label = label.strip()
     elif kind == "phone":
         # Formatting differences must not create duplicate phone entities.
-        label = re.sub(r"\\D", "", label)
+        label = re.sub(r"\D", "", label)
     return kind, label
 
 
@@ -638,20 +638,20 @@ def _promote_profile_url_nodes(raw_nodes, raw_edges):
         if host not in {"ok.ru", "wa.me"}:
             continue
         details = str(node.get("details") or "")
-        candidates = re.findall(r"https?://[^\\s<>\\\"']+", details, flags=re.IGNORECASE)
+        candidates = re.findall(r"https?://[^\s]+", details, flags=re.IGNORECASE)
         recognized = []
         for candidate in candidates:
             candidate = candidate.rstrip("),.;]")
             parsed = urlparse(candidate)
             parsed_host = (parsed.hostname or "").lower().removeprefix("www.")
             if host == "ok.ru" and parsed_host == "ok.ru":
-                match = re.match(r"^/profile/(\\d+)(?:/|$)", parsed.path, flags=re.IGNORECASE)
+                match = re.match(r"^/profile/(\d+)(?:/|$)", parsed.path, flags=re.IGNORECASE)
                 if match:
                     recognized.append(("ok", match.group(1), parsed.scheme + "://" + parsed.netloc + parsed.path))
             elif host == "wa.me" and parsed_host == "wa.me":
-                match = re.match(r"^/(\\+?\\d{7,15})/?$", parsed.path)
+                match = re.match(r"^/(\+?\d{7,15})/?$", parsed.path)
                 if match:
-                    digits = re.sub(r"\\D", "", match.group(1))
+                    digits = re.sub(r"\D", "", match.group(1))
                     recognized.append(("wa", digits, "https://wa.me/" + digits))
         unique = list(dict.fromkeys(recognized))
         if len(unique) != 1:
