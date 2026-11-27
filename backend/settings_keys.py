@@ -54,6 +54,12 @@ KEYS_CONFIG = [
         "helpUrl": "https://account.shodan.io/",
     },
     {
+        "id": "VIRUSTOTAL_API_KEY",
+        "label": "Link Inspector: VirusTotal",
+        "helpText": "API-ключ VirusTotal для проверки репутации конечного домена в Link Inspector. Ключ хранится локально в .env и не передаётся браузеру. Без ключа анализ редиректов и проверка похожих доменов продолжат работать.",
+        "helpUrl": "https://www.virustotal.com/gui/my-apikey",
+    },
+    {
         "id": "TH_VIRUSTOTAL_KEY",
         "label": "theHarvester: VirusTotal",
         "helpText": "API-ключ VirusTotal для theHarvester. Без ключа модуль virustotal недоступен.",
