@@ -556,8 +556,8 @@ function showInitNotice(message){
 
 // Interactive relationship graph — homepage only. Demo entities are fictional examples.
 const GRAPH_STORAGE_KEY="osint-panel-graph-data-v1";
-const GRAPH_TYPES=["person","domain","ip","email","organization","phone"];
-const GRAPH_TYPE_LABELS={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон"};
+const GRAPH_TYPES=["person","domain","ip","email","organization","phone","account"];
+const GRAPH_TYPE_LABELS={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон",account:"Аккаунт"};
 let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null,graphChainRunning=false,graphPathNodeIds=new Set(),graphPathEdgeIds=new Set(),graphLayoutClusters=[],graphAutoLayoutSignature="";
 function graphReadLocal(){try{const value=JSON.parse(localStorage.getItem(GRAPH_STORAGE_KEY)||"null");return value&&Array.isArray(value.nodes)&&Array.isArray(value.edges)?value:null;}catch{return null;}}
 function graphValidate(value){
@@ -572,9 +572,10 @@ function graphValidate(value){
   if(!label||label.length>180)throw new Error("Название узла обязательно (до 180 символов).");
   ids.add(id);
   const provenance=node.provenance&&typeof node.provenance==="object"?{...node.provenance}:{};
+  const identity_key=String(node.identity_key||"").trim().slice(0,240);
   const hasX=node.x!==null&&node.x!==undefined&&node.x!==""&&Number.isFinite(Number(node.x));
   const hasY=node.y!==null&&node.y!==undefined&&node.y!==""&&Number.isFinite(Number(node.y));
-  return {id,type,label,details:String(node.details||"").slice(0,1200),provenance,x:hasX?Math.max(-100000,Math.min(100000,Number(node.x))):160+(index%5)*190,y:hasY?Math.max(-100000,Math.min(100000,Number(node.y))):100+Math.floor(index/5)*145};
+  return {id,type,label,identity_key,details:String(node.details||"").slice(0,1200),provenance,x:hasX?Math.max(-100000,Math.min(100000,Number(node.x))):160+(index%5)*190,y:hasY?Math.max(-100000,Math.min(100000,Number(node.y))):100+Math.floor(index/5)*145};
  });
  // Repair legacy records whose missing coordinates were coerced to (0, 0).
  if(nodes.length>1){
@@ -587,7 +588,7 @@ function graphValidate(value){
  const edges=value.edges.map((edge,index)=>{
   if(!edge||!ids.has(String(edge.source))||!ids.has(String(edge.target)))throw new Error("Связь №"+(index+1)+" ссылается на неизвестный узел.");
   const provenance=edge.provenance&&typeof edge.provenance==="object"?{...edge.provenance}:{};
-  return {source:String(edge.source),target:String(edge.target),label:String(edge.label||"Связь").slice(0,100),provenance};
+  return {source:String(edge.source),target:String(edge.target),label:String(edge.label||"Связь").slice(0,100),directed:edge.directed!==false,provenance};
  });
  return {nodes,edges};
 }
@@ -628,16 +629,42 @@ function graphStableId(value){
 }
 function graphExtractEntities(output,seed){
  const text=String(output||""),found=new Map(),seedValue=String(seed.label||"").toLowerCase();
- const add=(type,label,relation,details="")=>{
+ const add=(type,label,relation,details="",identityKey="",relatedIdentityKeys=[])=>{
   const value=String(label||"").trim().replace(/[),.;]+$/,"");
   if(!value||value.length>180||value.toLowerCase()===seedValue)return;
-  const key=type+":"+value.toLowerCase();
-  if(!found.has(key))found.set(key,{id:graphStableId(key),type,label:value,details:String(details||"").slice(0,1200),relation});
+  const key=type+":"+(identityKey||value.toLowerCase());
+  if(!found.has(key))found.set(key,{id:graphStableId(key),type,label:value,identity_key:identityKey||"",details:String(details||"").slice(0,1200),relation,relatedIdentityKeys});
  };
  for(const match of text.matchAll(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi))add("email",match[0],"обнаружен в результате");
  for(const match of text.matchAll(/(?<![\w.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\w.])/g))add("ip",match[0],"IP-адрес в результате");
  for(const match of text.matchAll(/https?:\/\/[^\s<>"'\])}]+/gi)){
-  try{const host=new URL(match[0]).hostname.toLowerCase().replace(/^www\./,"");if(host&&host.includes("."))add("domain",host,"публичный профиль или ссылка",match[0]);}catch(_){}
+  const rawUrl=match[0].replace(/[),.;]+$/,"");
+  try{
+   const parsed=new URL(rawUrl),host=parsed.hostname.toLowerCase().replace(/^www\./,"");
+   if(host==="ok.ru"){
+    const profile=parsed.pathname.match(/^\/profile\/(\d+)(?:\/|$)/i);
+    if(profile){
+     const profileId=profile[1],profileUrl=parsed.origin+parsed.pathname;
+     add("account","Одноклассники · ID "+profileId,"публичный профиль / ссылка",
+      ["Платформа: Одноклассники","Идентификатор: "+profileId,"URL профиля: "+profileUrl].join("\n"),
+      "ok.ru:profile:"+profileId);
+     continue;
+    }
+   }
+   if(host==="wa.me"){
+    const chat=parsed.pathname.match(/^\/(\+?\d{7,15})\/?$/);
+    if(chat){
+     const digits=chat[1].replace(/\D/g,""),phoneLabel="+"+digits,profileUrl="https://wa.me/"+digits;
+     add("phone",phoneLabel,"номер телефона в ссылке WhatsApp",
+      "Извлечён из персональной ссылки WhatsApp: "+profileUrl);
+     add("account","WhatsApp · "+phoneLabel,"ссылка WhatsApp / номер",
+      ["Платформа: WhatsApp","Идентификатор: "+phoneLabel,"URL профиля: "+profileUrl].join("\n"),
+      "wa.me:"+digits,["phone:"+digits]);
+     continue;
+    }
+   }
+   if(host&&host.includes("."))add("domain",host,"публичный профиль или ссылка",rawUrl);
+  }catch(_){}
  }
  if(seed.type==="domain"){
   const domain=seed.label.toLowerCase().replace(/^https?:\/\//,"").split("/")[0].replace(/^www\./,"");
@@ -725,8 +752,15 @@ async function graphRunChain(node){
    }catch(error){errors.push("DNS: "+(error.message||"ошибка"));}
  }
  discovered=[...collected.values()];
- const nodes=discovered.map((item,index)=>({id:item.id,type:item.type,label:item.label,details:item.details||"Результат автоматической OSINT-цепочки",x:node.x+150+(index%3)*125,y:node.y+100+Math.floor(index/3)*85,provenance:item.provenance}));
- const edges=discovered.map(item=>({source:node.id,target:item.id,label:relations.get(item.type+":"+item.label.toLowerCase())||"обнаружено",provenance:{source:"Автоматическая OSINT-цепочка",tool_id:item.provenance.tool_id,observed_at:new Date().toISOString(),evidence:item.provenance.evidence}}));
+ const nodes=discovered.map((item,index)=>({id:item.id,type:item.type,label:item.label,identity_key:item.identity_key||undefined,details:item.details||"Результат автоматической OSINT-цепочки",x:node.x+150+(index%3)*125,y:node.y+100+Math.floor(index/3)*85,provenance:item.provenance}));
+ const discoveredIdentity=item=>item.type==="phone"?"phone:"+String(item.label||"").replace(/\D/g,""):(item.identity_key||item.type+":"+String(item.label||"").toLowerCase());
+ const edges=discovered.map(item=>({source:node.id,target:item.id,label:relations.get(item.type+":"+item.label.toLowerCase())||item.relation||"обнаружено",directed:true,provenance:{source:"Автоматическая OSINT-цепочка",tool_id:item.provenance.tool_id,observed_at:new Date().toISOString(),evidence:item.provenance.evidence}}));
+ discovered.forEach(item=>{
+  (item.relatedIdentityKeys||[]).forEach(identity=>{
+   const target=discovered.find(candidate=>discoveredIdentity(candidate)===identity)||graphData.nodes.find(candidate=>discoveredIdentity(candidate)===identity);
+   if(target&&target.id!==item.id)edges.push({source:item.id,target:target.id,label:"ссылка WhatsApp указывает на номер",directed:true,provenance:{source:"Анализ ссылки WhatsApp",tool_id:"profile-url-parser",observed_at:new Date().toISOString(),evidence:"Номер извлечён из персонального URL wa.me."}});
+  });
+ });
  try{
   const response=await fetch(API+"/graph/merge",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({nodes,edges})});
   const saved=await response.json().catch(()=>({}));
@@ -783,8 +817,15 @@ async function graphRunTransform(node,toolId){
     relation:"метаданные номера"
    });
   }
-  const additions=extracted.map(item=>({id:item.id,type:item.type,label:item.label,details:item.details||("Получено: "+transformLabel),provenance:item.provenance}));
-  const edges=extracted.map(item=>({source:node.id,target:item.id,label:item.relation,provenance:{source:transformLabel,tool_id:toolId,observed_at:new Date().toISOString(),evidence:item.provenance?.evidence||"Результат инструмента"}}));
+  const additions=extracted.map(item=>({id:item.id,type:item.type,label:item.label,identity_key:item.identity_key||undefined,details:item.details||("Получено: "+transformLabel),provenance:item.provenance}));
+  const edges=extracted.map(item=>({source:node.id,target:item.id,label:item.relation,directed:true,provenance:{source:transformLabel,tool_id:toolId,observed_at:new Date().toISOString(),evidence:item.provenance?.evidence||"Результат инструмента"}}));
+  const extractedIdentity=item=>item.type==="phone"?"phone:"+String(item.label||"").replace(/\D/g,""):(item.identity_key||item.type+":"+String(item.label||"").toLowerCase());
+  extracted.forEach(item=>{
+   (item.relatedIdentityKeys||[]).forEach(identity=>{
+    const target=extracted.find(candidate=>extractedIdentity(candidate)===identity)||graphData.nodes.find(candidate=>extractedIdentity(candidate)===identity);
+    if(target&&target.id!==item.id)edges.push({source:item.id,target:target.id,label:"ссылка WhatsApp указывает на номер",directed:true,provenance:{source:"Анализ ссылки WhatsApp",tool_id:"profile-url-parser",observed_at:new Date().toISOString(),evidence:"Номер извлечён из персонального URL wa.me."}});
+   });
+  });
   const merged=await fetch(API+"/graph/merge",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({nodes:additions,edges})});
   const saved=await merged.json().catch(()=>({}));
   if(!merged.ok)throw new Error(saved.error||"Не удалось сохранить результаты в граф.");
@@ -929,6 +970,9 @@ function graphFormatEvidenceDate(value){
 function graphRender(){
  const svg=document.getElementById("investigation-graph"),nodesLayer=document.getElementById("graph-nodes"),edgesLayer=document.getElementById("graph-edges");if(!svg||!nodesLayer||!edgesLayer)return;
  nodesLayer.replaceChildren();edgesLayer.replaceChildren();
+ const edgeDefs=graphSvg("defs",{},edgesLayer);
+ const arrowMarker=graphSvg("marker",{id:"graph-edge-arrowhead",viewBox:"0 0 8 8",refX:"8",refY:"4",markerWidth:"8",markerHeight:"8",markerUnits:"userSpaceOnUse",orient:"auto"},edgeDefs);
+ graphSvg("path",{d:"M0 0 L8 4 L0 8 Z",fill:"#b9d8f5"},arrowMarker);
  const visible=graphVisibleNodes(),visibleIds=new Set(visible.map(node=>node.id));
  const clusteredNodeIds=new Set(graphLayoutClusters.flatMap(cluster=>cluster.ids));
  if(clusteredNodeIds.size===graphData.nodes.length&&graphData.nodes.every(node=>clusteredNodeIds.has(node.id)))graphLayoutClusters.forEach(cluster=>{const count=cluster.ids.reduce((total,id)=>total+(visibleIds.has(id)?1:0),0);if(!count)return;const label=cluster.label+" · "+count,width=Math.max(150,Math.min(300,label.length*7+24));const rect=graphSvg("rect",{x:cluster.x,y:cluster.y,width,height:30,rx:8,class:"graph-cluster-label-bg"},edgesLayer);const title=graphSvg("title",{},rect);title.textContent=label;const text=graphSvg("text",{x:cluster.x+12,y:cluster.y+20,class:"graph-cluster-label"},edgesLayer);text.textContent=label;});
@@ -936,25 +980,27 @@ function graphRender(){
   const related=graphSelected&&(edge.source===graphSelected||edge.target===graphSelected);
   const edgeKey=JSON.stringify([edge.source,edge.target,String(edge.label||"").toLocaleLowerCase("ru")]);
   const onPath=graphPathEdgeIds.has(edgeKey),confidence=graphEdgeConfidence(edge);
-  const line=graphSvg("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":""),"aria-label":edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined},edgesLayer);
-  const fullEdgeLabel=String(edge.label||"Связь");
+  const dx=b.x-a.x,dy=b.y-a.y,length=Math.max(1,Math.hypot(dx,dy)),ux=dx/length,uy=dy/length;
+  const sourceRadius=a.type==="person"?25:20,targetRadius=b.type==="person"?25:20;
+  const x1=a.x+ux*sourceRadius,y1=a.y+uy*sourceRadius;
+  const x2=b.x-ux*(targetRadius+9),y2=b.y-uy*(targetRadius+9);
+  const hasArrow=edge.directed!==false&&length>sourceRadius+targetRadius+11;
+  const lineAttrs={x1,y1,x2,y2,class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":""),"aria-label":"От "+a.label+" к "+b.label+": "+edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined};
+  if(hasArrow)lineAttrs["marker-end"]="url(#graph-edge-arrowhead)";
+  const line=graphSvg("line",lineAttrs,edgesLayer);
   const tooltip=graphSvg("title",{},line);
-  tooltip.textContent=fullEdgeLabel+" · "+confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%")+(edge.provenance?.source?" · "+edge.provenance.source:"");
+  tooltip.textContent=(hasArrow?"Направление: "+a.label+" → "+b.label+" · ":"")+edge.label+" · "+confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%")+(edge.provenance?.source?" · "+edge.provenance.source:"");
   if((graphData.edges.length<=35||related||onPath)&&(!graphPathEdgeIds.size||onPath)){
-   // Move the relationship caption away from the connector and put it on an opaque label plate.
-   const dx=b.x-a.x,dy=b.y-a.y,length=Math.max(1,Math.hypot(dx,dy));
-   const normalX=-dy/length,normalY=dx/length;
-   const side=edgeIndex%2===0?-1:1;
-   const offset=side*(17+(Math.floor(edgeIndex/2)%2)*7);
-   const labelX=(a.x+b.x)/2+normalX*offset,labelY=(a.y+b.y)/2+normalY*offset;
-   const shownEdgeLabel=fullEdgeLabel.length>38?fullEdgeLabel.slice(0,37)+"…":fullEdgeLabel;
-   const labelWidth=Math.min(224,Math.max(54,shownEdgeLabel.length*5.8+16));
-   const labelGroup=graphSvg("g",{class:"graph-edge-label-group"},edgesLayer);
-   const plate=graphSvg("rect",{x:labelX-labelWidth/2,y:labelY-10,width:labelWidth,height:20,rx:6,class:"graph-edge-label-bg"},labelGroup);
-   const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle"},labelGroup);
-   label.textContent=shownEdgeLabel;
-   const labelTooltip=graphSvg("title",{},labelGroup);
-   labelTooltip.textContent=fullEdgeLabel;
+   const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=-uy,ny=ux;
+   const offset=(edgeIndex%2===0?-1:1)*(edgeIndex%4<2?18:26);
+   const labelX=mx+nx*offset,labelY=my+ny*offset;
+   const textValue=String(edge.label||"Связь"),shown=textValue.length>36?textValue.slice(0,35)+"…":textValue;
+   const width=Math.min(220,Math.max(56,shown.length*5.8+14));
+   const group=graphSvg("g",{class:"graph-edge-label-group"},edgesLayer);
+   graphSvg("rect",{x:labelX-width/2,y:labelY-10,width,height:20,rx:6,class:"graph-edge-label-bg"},group);
+   const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle"},group);
+   label.textContent=shown;
+   const labelTooltip=graphSvg("title",{},group);labelTooltip.textContent=textValue;
   }
  });
  visible.forEach(node=>{
@@ -962,7 +1008,7 @@ function graphRender(){
   const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":"")+(onPath?" is-path":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id,opacity:graphPathNodeIds.size&&!onPath?"0.24":"1"},nodesLayer);
   graphSvg("circle",{r:node.type==="person"?24:19,class:"graph-node-halo"},group);
   graphSvg("circle",{r:node.type==="person"?17:13,class:"graph-node-core type-"+node.type},group);
-  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎"};const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=nodeIcons[node.type]||"◈";
+  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@"};const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=nodeIcons[node.type]||"◈";
   const short=GRAPH_TYPE_LABELS[node.type].toUpperCase();const type=graphSvg("text",{x:0,y:42,class:"graph-node-type","text-anchor":"middle"},group);type.textContent=short;
   const fullNodeLabel=String(node.label||"");
   const visibleNodeLabel=fullNodeLabel.length>31?fullNodeLabel.slice(0,30)+"…":fullNodeLabel;
@@ -993,7 +1039,7 @@ function graphRender(){
  const summary=document.getElementById("graph-summary");if(summary)summary.textContent=visible.length+" узлов · "+graphData.edges.filter(edge=>visibleIds.has(edge.source)&&visibleIds.has(edge.target)).length+" связей";
  const pathButton=document.getElementById("graph-find-path");if(pathButton)pathButton.disabled=graphSelectedIds.size<2;
  const clearPathButton=document.getElementById("graph-clear-path");if(clearPathButton)clearPathButton.disabled=!graphPathNodeIds.size;
-  const typeCounts={person:0,domain:0,ip:0,email:0,organization:0,phone:0};
+  const typeCounts={person:0,domain:0,ip:0,email:0,organization:0,phone:0,account:0};
   graphData.nodes.forEach(node=>{if(Object.prototype.hasOwnProperty.call(typeCounts,node.type))typeCounts[node.type]++;});
   const setStat=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=String(value);};
   setStat("graph-stat-total",graphData.nodes.length);
@@ -1059,7 +1105,7 @@ function graphSelect(id){
   createLink.addEventListener("click",async()=>{
    const ids=[...graphSelectedIds].filter(value=>graphData.nodes.some(item=>item.id===value));
    if(ids.length<2)return;
-   const label=window.prompt("Укажите тип связи:", "связан с");
+   const label=window.prompt("Тип направленной связи: от первого выбранного объекта к остальным.", "ссылается на");
    if(label===null)return;
    const cleanLabel=String(label).trim().slice(0,100);
    if(!cleanLabel){window.alert("Название связи не может быть пустым.");return;}
@@ -1352,7 +1398,7 @@ async function graphWire(){
  const crossList=document.getElementById("graph-cross-investigation-list");
  const crossSummary=document.getElementById("graph-cross-investigation-summary");
  const crossRefresh=document.getElementById("graph-cross-investigation-refresh");
- const graphTypeNames={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон"};
+ const graphTypeNames={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон",account:"Аккаунт"};
  const loadCrossInvestigationMatches=async()=>{
   if(!crossList)return;
   if(crossSummary)crossSummary.textContent="Сравнение сохранённых расследований…";
@@ -1454,14 +1500,14 @@ async function graphWire(){
     node.x=centerX+Math.cos(angle)*peopleRadius;
     node.y=centerY+Math.sin(angle)*peopleRadius;
    });
-   const sectors={phone:-Math.PI/2,domain:-Math.PI/6,email:Math.PI/6,ip:Math.PI/2,organization:5*Math.PI/6,other:Math.PI};
+   const sectors={phone:-Math.PI/2,account:-Math.PI/4,domain:0,email:Math.PI/4,ip:Math.PI/2,organization:3*Math.PI/4,other:Math.PI};
    const groups=new Map();
    nodes.filter(node=>node.id!==root.id&&node.type!=="person").forEach(node=>{
     const key=Object.prototype.hasOwnProperty.call(sectors,node.type)?node.type:"other";
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(node);
    });
-   ["phone","domain","email","ip","organization","other"].forEach((type,index)=>{
+   ["phone","account","domain","email","ip","organization","other"].forEach((type,index)=>{
     const items=(groups.get(type)||[]).sort((a,b)=>a.label.localeCompare(b.label,"ru"));
     if(items.length)placeRing(items,Math.max(650,peopleRadius+330)+index*30,sectors[type],Math.PI/3);
    });
@@ -1678,7 +1724,7 @@ async function graphWire(){
   graphData.edges.forEach((edge,index)=>{
    if(!visibleIds.has(edge.source)||!visibleIds.has(edge.target))return;
    adjacency.get(edge.source).push({id:edge.target,key:JSON.stringify([edge.source,edge.target,String(edge.label||"").toLocaleLowerCase("ru")])});
-   adjacency.get(edge.target).push({id:edge.source,key:JSON.stringify([edge.source,edge.target,String(edge.label||"").toLocaleLowerCase("ru")])});
+   if(edge.directed===false)adjacency.get(edge.target).push({id:edge.source,key:JSON.stringify([edge.source,edge.target,String(edge.label||"").toLocaleLowerCase("ru")])});
   });
   if(!adjacency.has(start)||!adjacency.has(finish)){if(status)status.textContent="Один из выбранных узлов скрыт текущими фильтрами.";return;}
   const queue=[start],previous=new Map([[start,null]]);
@@ -1699,7 +1745,7 @@ async function graphWire(){
  });
  document.getElementById("graph-link-nodes")?.addEventListener("click",async()=>{
   const ids=[...graphSelectedIds].filter(id=>graphData.nodes.some(node=>node.id===id));if(ids.length<2)return;
-  const label=window.prompt("Тип связи между выбранными узлами:","связан с");if(label===null||!label.trim())return;
+  const label=window.prompt("Тип направленной связи: от первого выбранного объекта к остальным.","ссылается на");if(label===null||!label.trim())return;
   const additions=ids.slice(1).map(target=>({source:ids[0],target,label:label.trim().slice(0,100),provenance:{source:"Ручная связь",observed_at:new Date().toISOString()}}));
   try{const saved=await requestGraph("POST",{nodes:[],edges:additions},"/graph/merge");graphData=graphValidate(saved);graphRender();graphSelect(ids[0]);if(status)status.textContent="Добавлено связей: "+additions.length;}catch(error){if(status)status.textContent="Не удалось создать связь: "+(error.message||"ошибка");}
  });
