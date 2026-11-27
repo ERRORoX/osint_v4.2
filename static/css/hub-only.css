@@ -1799,3 +1799,66 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .hub-card-lab-badge{display:inline-flex;align-items:center;max-width:112px;padding:4px 6px;border:1px solid rgba(245,158,11,.38);border-radius:5px;background:rgba(245,158,11,.1);color:#fbbf63;font:700 8px/1.1 ui-monospace,monospace;letter-spacing:.04em;white-space:nowrap}
 .hub-card-laboratory .hub-card-top{justify-content:flex-start;gap:7px;flex-wrap:wrap}
 .hub-card-laboratory .hub-card-index{margin-left:auto}
+
+
+/* Graph notes and analytics — compact, content-driven layout */
+.dashboard-page .graph-notes-panel{
+  height:auto!important;min-height:0!important;max-height:none!important;
+  align-self:start;overflow:visible!important;
+}
+.dashboard-page .graph-notes-panel textarea{
+  flex:0 0 auto!important;width:100%;height:auto!important;min-height:72px!important;
+  max-height:220px!important;resize:vertical!important;line-height:1.5;
+}
+.dashboard-page .graph-notes-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.dashboard-page .graph-notes-actions #graph-notes-status{margin-right:auto}
+.dashboard-page #graph-note-add{
+  padding:6px 10px;border:1px solid rgba(22,199,181,.3);border-radius:5px;
+  background:rgba(22,199,181,.09);color:#8de0d6;font:600 9px/1.2 var(--oh-font);cursor:pointer
+}
+.dashboard-page #graph-note-add:hover{border-color:#16c7b5;background:rgba(22,199,181,.16)}
+.dashboard-page .graph-notes-list{
+  flex:0 0 auto!important;min-height:0!important;max-height:160px!important;
+  overflow-y:auto!important;margin-top:8px;padding:0 4px 0 0
+}
+.dashboard-page .graph-notes-empty{
+  margin:0;padding:10px 9px;border:1px dashed rgba(138,154,170,.2);border-radius:5px;
+  color:#8296a5!important;font:400 9px/1.4 var(--oh-font);text-align:center
+}
+.dashboard-page .graph-workspace-bottom-toggle{
+  display:flex;justify-content:center;margin:4px 0 0
+}
+.dashboard-page .graph-workspace-bottom-toggle button{
+  padding:5px 12px;border:1px solid #263744;border-bottom:0;border-radius:7px 7px 0 0;
+  background:#111b25;color:#9aabb8;font:600 9px/1.3 var(--oh-font);cursor:pointer
+}
+.dashboard-page .graph-workspace-bottom-toggle button:hover{border-color:rgba(22,199,181,.45);color:#72d9ce}
+.dashboard-page #graph-workspace-bottom[hidden]{display:none!important}
+.dashboard-page .graph-composition-section-label{margin:9px 0 6px!important}
+.dashboard-page .graph-composition-grid{
+  grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;
+  gap:6px!important
+}
+.dashboard-page .graph-composition-filters button{
+  min-width:0;padding:8px 12px!important;grid-template-columns:8px minmax(0,1fr) auto!important;
+  grid-template-rows:auto 3px!important;border:1px solid rgba(138,154,170,.13)!important;
+  border-radius:6px!important;background:#0d1721!important;color:#9aabb8!important;
+  cursor:pointer
+}
+.dashboard-page .graph-composition-filters button[hidden],
+.dashboard-page .graph-composition-distribution button[hidden]{display:none!important}
+.dashboard-page .graph-composition-filters button[aria-pressed=false]{opacity:.42;filter:saturate(.35)}
+.dashboard-page .graph-composition-distribution button{
+  flex:1 1 0;min-width:0;height:7px;padding:0;border:0;border-radius:2px;
+  cursor:pointer;opacity:.95;transition:opacity .15s,filter .15s
+}
+.dashboard-page .graph-composition-distribution button:hover,
+.dashboard-page .graph-composition-distribution button:focus-visible{
+  opacity:1;filter:brightness(1.55);outline:1px solid rgba(230,243,255,.7);outline-offset:2px
+}
+.dashboard-page .graph-composition-distribution button[aria-pressed=false]{opacity:.25}
+@media(max-width:760px){
+ .dashboard-page .graph-notes-panel{height:auto!important;min-height:0!important;max-height:none!important}
+ .dashboard-page .graph-notes-list{max-height:160px!important}
+ .dashboard-page .graph-composition-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important}
+}
