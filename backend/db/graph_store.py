@@ -478,7 +478,19 @@ def validate_graph_payload(payload):
 
 def get_graph_data(investigation_id=None):
     with get_db() as conn:
-        return _read_graph(conn, investigation_id)
+        graph = _read_graph(conn, investigation_id)
+    # Upgrade legacy generic host nodes on first page load, not only after a
+    # later scan/merge. Only enter the write path when a platform URL exists.
+    needs_promotion = any(
+        isinstance(node, dict)
+        and str(node.get("type") or "").lower() == "domain"
+        and str(node.get("label") or "").strip().lower().rstrip(".") in {"ok.ru", "wa.me"}
+        and bool(re.search(r"https?://", str(node.get("details") or "") + " " + str((node.get("provenance") or {}).get("source_url") or ""), re.IGNORECASE))
+        for node in graph.get("nodes", [])
+    )
+    if needs_promotion:
+        return merge_graph_data({"nodes": [], "edges": []}, investigation_id)
+    return graph
 
 
 def _graph_snapshot_payload(graph):
@@ -641,7 +653,9 @@ def _promote_profile_url_nodes(raw_nodes, raw_edges):
         if host not in {"ok.ru", "wa.me"}:
             continue
         details = str(node.get("details") or "")
-        candidates = re.findall(r"https?://[^\s]+", details, flags=re.IGNORECASE)
+        provenance = node.get("provenance") if isinstance(node.get("provenance"), dict) else {}
+        source_url = str(provenance.get("source_url") or "")
+        candidates = re.findall(r"https?://[^\s]+", details + " " + source_url, flags=re.IGNORECASE)
         recognized = []
         for candidate in candidates:
             candidate = candidate.rstrip("),.;]")
