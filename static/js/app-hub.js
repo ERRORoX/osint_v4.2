@@ -1860,7 +1860,7 @@ async function graphWire(){
   const people=graphData.nodes.filter(node=>node.type==="person");
   const normalize=value=>String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^a-zа-я0-9]+/gi," ").trim();
   const tokens=value=>new Set(normalize(value).split(/\s+/).filter(token=>token.length>2));
-  const aliases=id=>graphData.edges.filter(edge=>(edge.source===id||edge.target===id)&&isAlias(edge)).map(edge=>normalize(edge.label)).filter(Boolean);
+  const aliases=id=>graphData.edges.filter(edge=>(edge.source===id||edge.target===id)&&isAlias(edge)).map(edge=>{const other=nodeById.get(edge.source===id?edge.target:edge.source);return normalize(other?.label||"");}).filter(Boolean);
   for(let i=0;i<people.length;i++)for(let j=i+1;j<people.length;j++){
    const left=people[i],right=people[j],a=tokens(left.label),b=tokens(right.label);
    const partial=[...a].filter(token=>b.has(token)).length>=2;
