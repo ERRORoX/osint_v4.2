@@ -1122,7 +1122,7 @@ function graphRender(){
  const empty=document.getElementById("graph-empty-state");if(empty)empty.hidden=visible.length>0;
  const summary=document.getElementById("graph-summary");if(summary)summary.textContent=visible.length+" узлов · "+graphData.edges.filter(edge=>visibleIds.has(edge.source)&&visibleIds.has(edge.target)).length+" связей";
  const pathButton=document.getElementById("graph-find-path");if(pathButton)pathButton.disabled=graphSelectedIds.size<2;
- const clearPathButton=document.getElementById("graph-clear-path");if(clearPathButton)clearPathButton.disabled=!graphPathNodeIds.size;
+ const clearPathButton=document.getElementById("graph-clear-path");if(clearPathButton){clearPathButton.hidden=!graphPathNodeIds.size;clearPathButton.disabled=!graphPathNodeIds.size;}
   const typeCounts={person:0,domain:0,ip:0,email:0,organization:0,phone:0,account:0};
   graphData.nodes.forEach(node=>{if(Object.prototype.hasOwnProperty.call(typeCounts,node.type))typeCounts[node.type]++;});
   const setStat=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=String(value);};
