@@ -1134,7 +1134,9 @@ function graphSelect(id){
  if(!neighborIds.length){const empty=document.createElement("small");empty.textContent="Связанных объектов пока нет.";neighbors.append(empty);}
  neighborIds.slice(0,24).forEach(otherId=>{
   const other=graphData.nodes.find(item=>item.id===otherId);if(!other)return;
-  const button=document.createElement("button");button.type="button";button.textContent=GRAPH_TYPE_LABELS[other.type]+" · "+other.label;
+  const pairEdges=edges.filter(edge=>(edge.source===id&&edge.target===otherId)||(edge.source===otherId&&edge.target===id));
+  const relationNames=[...new Set(pairEdges.flatMap(edge=>Array.isArray(edge.provenance?.relation_labels)?edge.provenance.relation_labels:[edge.label]).filter(Boolean))];
+  const button=document.createElement("button");button.type="button";button.textContent=GRAPH_TYPE_LABELS[other.type]+" · "+other.label+(relationNames.length?" — "+relationNames.join(" / "):"");
   button.addEventListener("click",()=>{graphSelectedIds.clear();graphSelectedIds.add(other.id);graphSelect(other.id);graphFocusNode(other.id);});
   neighbors.append(button);
  });
