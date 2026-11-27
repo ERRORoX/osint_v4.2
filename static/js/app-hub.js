@@ -1025,35 +1025,30 @@ function graphRender(){
   const edgeKey=JSON.stringify([edge.source,edge.target,String(edge.label||"").toLocaleLowerCase("ru")]);
   const onPath=graphPathEdgeIds.has(edgeKey),confidence=graphEdgeConfidence(edge);
   const dx=b.x-a.x,dy=b.y-a.y,length=Math.max(1,Math.hypot(dx,dy)),ux=dx/length,uy=dy/length;
-  const sourceRadius=a.type==="person"?25:20,targetRadius=b.type==="person"?25:20;
+  // Coordinates are node-icon centres. Stop each edge at the outer icon boundary.
+  const sourceRadius=(a.type==="person"?17:13)+10,targetRadius=(b.type==="person"?17:13)+10;
   const x1=a.x+ux*sourceRadius,y1=a.y+uy*sourceRadius;
-  const x2=b.x-ux*(targetRadius+9),y2=b.y-uy*(targetRadius+9);
-  const hasArrow=edge.directed!==false&&length>sourceRadius+targetRadius+11;
-  const lineAttrs={x1,y1,x2,y2,class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":""),"aria-label":"От "+a.label+" к "+b.label+": "+edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined};
+  const x2=b.x-ux*targetRadius,y2=b.y-uy*targetRadius;
+  const reverseExists=graphData.edges.some(other=>other!==edge&&other.source===edge.target&&other.target===edge.source);
+  const curvature=reverseExists?(String(edge.source).localeCompare(String(edge.target))<0?0.15:-0.15):0;
+  const controlX=(x1+x2)/2-uy*curvature*length,controlY=(y1+y2)/2+ux*curvature*length;
+  const hasArrow=edge.directed!==false&&length>sourceRadius+targetRadius+8;
+  const lineAttrs={d:curvature?("M "+x1+" "+y1+" Q "+controlX+" "+controlY+" "+x2+" "+y2):("M "+x1+" "+y1+" L "+x2+" "+y2),fill:"none",class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":""),"aria-label":"От "+a.label+" к "+b.label+": "+edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined};
   if(hasArrow)lineAttrs["marker-end"]="url(#graph-edge-arrowhead)";
-  const line=graphSvg("line",lineAttrs,edgesLayer);
+  const line=graphSvg("path",lineAttrs,edgesLayer);
   const tooltip=graphSvg("title",{},line);
   tooltip.textContent=(hasArrow?"Направление: "+a.label+" → "+b.label+" · ":"")+edge.label+" · "+confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%")+(edge.provenance?.source?" · "+edge.provenance.source:"");
   if((graphData.edges.length<=35||related||onPath)&&(!graphPathEdgeIds.size||onPath)){
-   const nx=-uy,ny=ux;
    const textValue=String(edge.label||"Связь"),shown=textValue.length>36?textValue.slice(0,35)+"…":textValue;
    const width=Math.min(220,Math.max(56,shown.length*5.8+14));
-   const labelHalfHeight=10;
-   // Node captions extend to roughly 62px below each node centre.
-   // Keep the edge badge at least 14px beyond that caption along the edge.
-   const endpointClearance=86;
-   const minLength=endpointClearance*2;
-   if(length>=minLength){
-    const t=Math.max(endpointClearance/length,Math.min(0.5,1-endpointClearance/length));
-    const mx=a.x+dx*t,my=a.y+dy*t;
-    const offset=(edgeIndex%2===0?-1:1)*(edgeIndex%4<2?34:42);
-    const labelX=mx+nx*offset,labelY=my+ny*offset;
-    const group=graphSvg("g",{class:"graph-edge-label-group"},edgesLayer);
-    graphSvg("rect",{x:labelX-width/2,y:labelY-labelHalfHeight,width,height:20,rx:6,class:"graph-edge-label-bg"},group);
-    const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle"},group);
-    label.textContent=shown;
-    const labelTooltip=graphSvg("title",{},group);labelTooltip.textContent=textValue;
-   }
+   // Exact midpoint of a quadratic Bezier at t = 0.5; for a line this is its midpoint.
+   const labelX=curvature?0.25*x1+0.5*controlX+0.25*x2:(x1+x2)/2;
+   const labelY=curvature?0.25*y1+0.5*controlY+0.25*y2:(y1+y2)/2;
+   const group=graphSvg("g",{class:"graph-edge-label-group"},edgesLayer);
+   graphSvg("rect",{x:labelX-width/2,y:labelY-10,width,height:20,rx:6,class:"graph-edge-label-bg"},group);
+   const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle","paint-order":"stroke","stroke":"#070e1a","stroke-width":"4","stroke-linejoin":"round"},group);
+   label.textContent=shown;
+   const labelTooltip=graphSvg("title",{},group);labelTooltip.textContent=textValue+" · "+(Array.isArray(edge.tags)?edge.tags.join(" / "):edge.label);
   }
  });
  visible.forEach(node=>{
@@ -1064,8 +1059,15 @@ function graphRender(){
   const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@"};const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=nodeIcons[node.type]||"◈";
   const short=GRAPH_TYPE_LABELS[node.type].toUpperCase();const type=graphSvg("text",{x:0,y:42,class:"graph-node-type","text-anchor":"middle"},group);type.textContent=short;
   const fullNodeLabel=String(node.label||"");
-  const visibleNodeLabel=fullNodeLabel.length>31?fullNodeLabel.slice(0,30)+"…":fullNodeLabel;
-  const label=graphSvg("text",{x:0,y:56,class:"graph-node-label","text-anchor":"middle"},group);label.textContent=visibleNodeLabel;
+  const splitAt=fullNodeLabel.indexOf(" · ");
+  const mainValue=(splitAt>=0?fullNodeLabel.slice(0,splitAt):fullNodeLabel).trim();
+  const metadata=splitAt>=0?fullNodeLabel.slice(splitAt+3).trim():"";
+  const words=mainValue.split(/\s+/).filter(Boolean),mainLines=[];let currentLine="";
+  words.forEach(word=>{const candidate=currentLine?currentLine+" "+word:word;if(candidate.length>27&&currentLine){mainLines.push(currentLine);currentLine=word;}else currentLine=candidate;});
+  if(currentLine)mainLines.push(currentLine);
+  const label=graphSvg("text",{x:0,y:59,class:"graph-node-label","text-anchor":"middle"},group);
+  mainLines.slice(0,2).forEach((lineText,index)=>{const span=graphSvg("tspan",{x:0,dy:index===0?0:14},label);span.textContent=lineText;});
+  if(metadata){const meta=graphSvg("text",{x:0,y:88,class:"graph-node-meta","text-anchor":"middle"},group);meta.textContent=metadata.length>34?metadata.slice(0,33)+"…":metadata;}
   const nodeTooltip=graphSvg("title",{},group);nodeTooltip.textContent=GRAPH_TYPE_LABELS[node.type]+": "+fullNodeLabel;
   if(graphSelectedIds.has(node.id))group.classList.add("is-group-selected");
   group.addEventListener("click",event=>{
