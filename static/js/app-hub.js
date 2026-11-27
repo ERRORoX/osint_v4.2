@@ -14,13 +14,11 @@ const TAB_ICONS={
  "domain-tools":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>',
  "username-tools":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
  "ai-agent":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5a3 3 0 1 0-6 0 4 4 0 0 0-2 6 4 4 0 0 0 1 6 4 4 0 1 0 7 1z"/><path d="M12 5a3 3 0 1 1 6 0 4 4 0 0 1 2 6 4 4 0 0 1-1 6 4 4 0 1 1-7 1z"/></svg>',
- "photo-search":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12" r="3"/><path d="m7 5 2-2h6l2 2"/></svg>',
  history:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
  settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 13.5a7 7 0 0 0 0-3l2-1.5-2-3.5-2.4 1a7 7 0 0 0-2.6-1.5L13.5 2h-4L9 5a7 7 0 0 0-2.6 1.5L4 5.5 2 9l2 1.5a7 7 0 0 0 0 3L2 15l2 3.5 2.4-1A7 7 0 0 0 9 19l.5 3h4l.5-3a7 7 0 0 0 2.6-1.5l2.4 1 2-3.5z"/></svg>'
 };
 const DOMAIN_TOOLS_IDS=["theharvester","domain-search","shodan","subfinder","dnsx"];
 const USERNAME_TOOLS_IDS=["sherlock","maigret","social-analyzer","blackbird"];
-const TAB_ONLY_TOOL_IDS=["photo-search"];
 const HUB_CARDS=[
  {id:"domain-tools",href:"/domain/",title:"Анализ доменов",desc:"WHOIS, DNS, поддомены и открытая инфраструктура.",category:"recon",icon:"◎"},
  {id:"ip-rdap",href:"/p/ip-rdap/",title:"IP / RDAP",desc:"Пассивная информация о публичном IP: сеть, организация-владелец, страна и даты регистрации.",category:"recon",icon:"⌁"},
@@ -29,7 +27,6 @@ const HUB_CARDS=[
  {id:"google-osint",href:"/p/google-osint/",title:"Email OSINT",desc:"Публичные сигналы и проверка доступных источников по email.",category:"identity",icon:"✉"},
  {id:"phone-lookup",href:"/modules/phone-lookup/",title:"Поиск по номеру телефона",desc:"Анализ телефонного номера и доступных публичных сведений.",category:"identity",icon:"☎"},
  {id:"person-intelligence",href:"/modules/person-intelligence/",title:"Поиск по ФИО",desc:"Поиск человека в локальной базе по полному ФИО, имени, фамилии, отчеству или части строки.",category:"identity",icon:"⌕"},
- {id:"photo-search",href:"/p/photo-search/",title:"Поиск по фото и лицу",desc:"Анализ загруженного изображения, EXIF/GPS, хэши и ссылки на сервисы обратного поиска.",category:"media",icon:"▧"},
  {id:"photo-workspace",href:"/modules/photo-workspace/",title:"GeoHunter",desc:"Расширенная фоторазведка: EXIF/GPS, карта, OCR/QR, форензика и обнаружение лиц.",category:"media",icon:"⌖"},
  {id:"grabcam",href:"/p/grabcam/",title:"GrabCam",desc:"Демонстрация разрешений браузера и получения снимка только после явного согласия пользователя.",category:"laboratory",icon:"◉",lab:true,badge:"CONSENT DEMO"},
  {id:"link-inspector",href:"/p/link-inspector/",title:"Анализ редиректов URL",desc:"Безопасный просмотр HTTP-цепочки, статус-кодов и конечного домена без открытия ссылки в основном браузере.",category:"laboratory",icon:"↗",lab:true,badge:"LINK INSPECTOR"},
@@ -101,7 +98,7 @@ function renderNav(tools){
   {label:"ОБЗОР",ids:[],cards:[]},
   {label:"РАЗВЕДКА",ids:["domain-tools","ip-rdap","spiderfoot"],cards:["domain-tools","ip-rdap","spiderfoot"]},
   {label:"ИДЕНТИФИКАТОРЫ",ids:["username-tools","google-osint","phone-lookup","person-intelligence"],cards:["username-tools","google-osint","phone-lookup","person-intelligence"]},
-  {label:"МЕДИА",ids:["photo-search","photo-workspace"],cards:["photo-search","photo-workspace"]},
+  {label:"МЕДИА",ids:["photo-workspace"],cards:["photo-workspace"]},
   {label:"ЛАБОРАТОРИЯ",ids:["grabcam","link-inspector"],cards:["grabcam","link-inspector"]},
  ];
  const cardById=new Map(HUB_CARDS.map(card=>[card.id,card]));
@@ -140,7 +137,7 @@ function renderHubCards(){
  const query=(document.getElementById("hub-search")?.value||"").trim().toLocaleLowerCase("ru");
  const favorites=getFavorites();
  const categoryLabels={recon:"РАЗВЕДКА",identity:"ИДЕНТИФИКАТОРЫ",media:"МЕДИА",analysis:"АНАЛИЗ",workspace:"РАБОЧЕЕ МЕСТО",laboratory:"ЛАБОРАТОРИЯ"};
- const catalogIds=new Set(["domain-tools","ip-rdap","spiderfoot","username-tools","google-osint","phone-lookup","person-intelligence","photo-search","photo-workspace","grabcam","link-inspector"]);
+ const catalogIds=new Set(["domain-tools","ip-rdap","spiderfoot","username-tools","google-osint","phone-lookup","person-intelligence","photo-workspace","grabcam","link-inspector"]);
  const catalog=HUB_CARDS.filter(card=>catalogIds.has(card.id));
  const matches=card=>{
   const text=[card.title,card.desc,card.id,card.category,categoryLabels[card.category]||"",card.badge||""].join(" ").toLocaleLowerCase("ru");
