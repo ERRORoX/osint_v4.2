@@ -1619,7 +1619,7 @@ async function graphWire(){
    const groups=[...buckets.entries()].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],"ru"));
    const columns=Math.max(1,Math.ceil(Math.sqrt(groups.length)));
    groups.forEach(([key,items],groupIndex)=>{
-    const centerX=240+(groupIndex%columns)*640,centerY=220+Math.floor(groupIndex/columns)*500;
+    const centerX=240+(groupIndex%columns)*640,centerY=220+Math.floor(groupIndex/columns)*640;
     const radius=Math.max(70,Math.min(230,items.length*22));
     graphLayoutClusters.push({label:key,ids:items.map(item=>item.id),x:centerX-radius-32,y:centerY-radius-48});
     items.slice().sort((a,b)=>a.label.localeCompare(b.label,"ru")).forEach((node,index)=>{
