@@ -27,8 +27,11 @@ const HUB_CARDS=[
  {id:"spiderfoot",href:"/modules/spiderfoot/",title:"SpiderFoot",desc:"Автоматизированная OSINT-разведка по доменам, IP, email и другим публичным идентификаторам.",category:"recon",icon:"◉"},
  {id:"username-tools",href:"/username/",title:"Поиск username",desc:"Проверка публичных профилей по имени пользователя.",category:"recon",icon:"＠"},
  {id:"google-osint",href:"/p/google-osint/",title:"Email OSINT",desc:"Публичные сигналы и проверка доступных источников по email.",category:"identity",icon:"✉"},
+ {id:"phone-lookup",href:"/modules/phone-lookup/",title:"Поиск по номеру телефона",desc:"Анализ телефонного номера и доступных публичных сведений.",category:"identity",icon:"☎"},
+ {id:"people-database",href:"/modules/people-database/",title:"База людей",desc:"Локальная база профилей, идентификаторов и связей.",category:"identity",icon:"♟"},
  {id:"photo-search",href:"/photo/",title:"GeoHunter",desc:"Проверка метаданных EXIF, хешей и доступных сведений об изображении.",category:"media",icon:"▧"},
- {id:"grabcam",href:"/p/grabcam/",title:"GrabCam",desc:"Демонстрация получения снимка только после явного разрешения пользователя.",category:"media",icon:"◉"},
+ {id:"grabcam",href:"/p/grabcam/",title:"GrabCam",desc:"Демонстрация разрешений браузера и получения снимка только после явного согласия пользователя.",category:"laboratory",icon:"◉",lab:true,badge:"CONSENT DEMO"},
+ {id:"link-inspector",href:"/p/link-inspector/",title:"Анализ редиректов URL",desc:"Безопасный просмотр HTTP-цепочки, статус-кодов и конечного домена без открытия ссылки в основном браузере.",category:"laboratory",icon:"↗",lab:true,badge:"LINK INSPECTOR"},
 ];
 let activeFilter="all";
 let loadedTools=[];
@@ -129,27 +132,48 @@ function renderNav(tools){
 function getFavorites(){try{return JSON.parse(localStorage.getItem("osint-panel-favorites")||"[]").filter(x=>typeof x==="string");}catch(_){return[];}}
 function setFavorites(items){try{localStorage.setItem("osint-panel-favorites",JSON.stringify(items));}catch(_){}}
 function renderHubCards(){
- const host=document.getElementById("hub-cards");if(!host)return;
+ const mainHost=document.getElementById("hub-cards");
+ const labHost=document.getElementById("lab-cards");
+ if(!mainHost||!labHost)return;
  const query=(document.getElementById("hub-search")?.value||"").trim().toLocaleLowerCase("ru");
  const favorites=getFavorites();
- const categoryLabels={recon:"РАЗВЕДКА",identity:"ИДЕНТИФИКАТОРЫ",media:"МЕДИА",analysis:"АНАЛИЗ",workspace:"РАБОЧЕЕ МЕСТО"};
- const cards=HUB_CARDS.filter(card=>{
-  const matches=[card.title,card.desc,card.id,card.category,categoryLabels[card.category]||""].join(" ").toLocaleLowerCase("ru").includes(query);
-  return matches&&(activeFilter==="all"|| (activeFilter==="favorites"?favorites.includes(card.id):card.category===activeFilter));
- });
+ const categoryLabels={recon:"РАЗВЕДКА",identity:"ИДЕНТИФИКАТОРЫ",media:"МЕДИА",analysis:"АНАЛИЗ",workspace:"РАБОЧЕЕ МЕСТО",laboratory:"ЛАБОРАТОРИЯ"};
+ const catalogIds=new Set(["domain-tools","ip-rdap","spiderfoot","username-tools","google-osint","phone-lookup","people-database","photo-search","grabcam","link-inspector"]);
+ const catalog=HUB_CARDS.filter(card=>catalogIds.has(card.id));
+ const matches=card=>{
+  const text=[card.title,card.desc,card.id,card.category,categoryLabels[card.category]||"",card.badge||""].join(" ").toLocaleLowerCase("ru");
+  return text.includes(query)&&(activeFilter==="all"||(activeFilter==="favorites"?favorites.includes(card.id):activeFilter==="laboratory"?card.lab===true:!card.lab&&card.category===activeFilter));
+ };
+ const mainCards=catalog.filter(card=>!card.lab&&matches(card));
+ const labCards=catalog.filter(card=>card.lab&&matches(card));
+ const shown=mainCards.length+labCards.length;
  const count=document.getElementById("catalog-result-count");
- if(count)count.textContent="Показано "+cards.length+" из "+HUB_CARDS.length+" инструментов";
- const favoriteCount=document.getElementById("catalog-favorite-count");
- if(favoriteCount)favoriteCount.remove();
- host.innerHTML=cards.map(card=>{
+ if(count)count.textContent="Показано "+shown+" из "+catalog.length+" инструментов";
+ const renderCard=card=>{
   const favorite=favorites.includes(card.id);
   const category=categoryLabels[card.category]||"МОДУЛЬ";
-  return '<article class="hub-card" tabindex="0" data-card-href="'+escapeHtml(card.href)+'"><div class="hub-card-top"><span class="hub-card-icon" aria-hidden="true">'+escapeHtml(card.icon)+'</span><span class="hub-card-category">'+category+'</span><span class="hub-card-locale">'+({ "people-database":"PEOPLE DATABASE","phone-lookup":"PHONE INTELLIGENCE","person-intelligence":"PERSON INTELLIGENCE" }[card.id]||"")+'</span><span class="hub-card-index">'+String(HUB_CARDS.indexOf(card)+1).padStart(2,"0")+'</span></div><h3 class="hub-card-title">'+escapeHtml(card.title)+'</h3><p class="hub-card-desc">'+escapeHtml(card.desc)+'</p><div class="hub-card-bottom"><a class="hub-card-open" href="'+escapeHtml(card.href)+'">ОТКРЫТЬ РАЗДЕЛ</a><button class="hub-fav" type="button" data-favorite="'+escapeHtml(card.id)+'" aria-label="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" title="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" aria-pressed="'+favorite+'">'+(favorite?"★":"☆")+"</button></div></article>";
- }).join("");
- const empty=document.getElementById("hub-empty");if(empty){empty.hidden=cards.length!==0;empty.textContent=activeFilter==="favorites"?"В избранном пока нет инструментов. Нажмите ☆ на карточке, чтобы добавить её сюда.":"Инструменты не найдены. Измените запрос или фильтр.";}
- host.querySelectorAll(".hub-card[data-card-href]").forEach(card=>{const open=()=>{location.href=card.dataset.cardHref;};card.addEventListener("click",event=>{if(event.target.closest("[data-favorite]"))return;open();});card.addEventListener("keydown",event=>{if(event.key==="Enter"&&event.target===card){event.preventDefault();open();}});});
- host.querySelectorAll("[data-favorite]").forEach(button=>button.addEventListener("click",event=>{event.stopPropagation();
-  const id=button.dataset.favorite;const next=getFavorites();const updated=next.includes(id)?next.filter(x=>x!==id):[...next,id];setFavorites(updated);renderHubCards();renderFavoritesPanel();
+  const badge=card.badge?'<span class="hub-card-lab-badge">'+escapeHtml(card.badge)+'</span>':"";
+  const locale=({"people-database":"PEOPLE DATABASE","phone-lookup":"PHONE INTELLIGENCE"}[card.id]||"");
+  return '<article class="hub-card'+(card.lab?' hub-card-laboratory':'')+'" tabindex="0" data-card-href="'+escapeHtml(card.href)+'"><div class="hub-card-top"><span class="hub-card-icon" aria-hidden="true">'+escapeHtml(card.icon)+'</span><span class="hub-card-category">'+category+'</span>'+badge+'<span class="hub-card-locale">'+locale+'</span><span class="hub-card-index">'+String(catalog.indexOf(card)+1).padStart(2,"0")+'</span></div><h3 class="hub-card-title">'+escapeHtml(card.title)+'</h3><p class="hub-card-desc">'+escapeHtml(card.desc)+'</p><div class="hub-card-bottom"><a class="hub-card-open" href="'+escapeHtml(card.href)+'">ОТКРЫТЬ РАЗДЕЛ</a><button class="hub-fav" type="button" data-favorite="'+escapeHtml(card.id)+'" aria-label="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" title="'+(favorite?"Убрать из избранного":"Добавить в избранное")+'" aria-pressed="'+favorite+'">'+(favorite?"★":"☆")+'</button></div></article>';
+ };
+ mainHost.innerHTML=mainCards.map(renderCard).join("");
+ labHost.innerHTML=labCards.map(renderCard).join("");
+ const mainSection=document.getElementById("osint-tools-section");
+ const labSection=document.getElementById("laboratory-tools-section");
+ if(mainSection)mainSection.hidden=mainCards.length===0;
+ if(labSection)labSection.hidden=labCards.length===0;
+ const empty=document.getElementById("hub-empty");
+ if(empty){empty.hidden=shown!==0;empty.textContent=activeFilter==="favorites"?"В избранном пока нет инструментов. Нажмите ☆ на карточке, чтобы добавить её сюда.":"Инструменты не найдены. Измените запрос или фильтр.";}
+ document.querySelectorAll(".hub-card[data-card-href]").forEach(card=>{
+  const open=()=>{location.href=card.dataset.cardHref;};
+  card.addEventListener("click",event=>{if(event.target.closest("[data-favorite]"))return;open();});
+  card.addEventListener("keydown",event=>{if(event.key==="Enter"&&event.target===card){event.preventDefault();open();}});
+ });
+ document.querySelectorAll("[data-favorite]").forEach(button=>button.addEventListener("click",event=>{
+  event.stopPropagation();
+  const id=button.dataset.favorite,next=getFavorites();
+  setFavorites(next.includes(id)?next.filter(x=>x!==id):[...next,id]);
+  renderHubCards();renderFavoritesPanel();
  }));
 }
 function renderFavoritesPanel(){
