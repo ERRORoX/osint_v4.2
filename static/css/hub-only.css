@@ -1862,3 +1862,6 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
  .dashboard-page .graph-notes-list{max-height:160px!important}
  .dashboard-page .graph-composition-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important}
 }
+
+.dashboard-page .graph-workspace.graph-fullscreen .graph-workspace-bottom-toggle,
+.dashboard-page .graph-workspace:fullscreen .graph-workspace-bottom-toggle{display:none!important}
