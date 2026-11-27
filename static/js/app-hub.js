@@ -1837,6 +1837,74 @@ async function graphWire(){
   const additions=ids.slice(1).map(target=>({source:ids[0],target,label:label.trim().slice(0,100),provenance:{source:"Ручная связь",observed_at:new Date().toISOString()}}));
   try{const saved=await requestGraph("POST",{nodes:[],edges:additions},"/graph/merge");graphData=graphValidate(saved);graphRender();graphSelect(ids[0]);if(status)status.textContent="Добавлено связей: "+additions.length;}catch(error){if(status)status.textContent="Не удалось создать связь: "+(error.message||"ошибка");}
  });
+ const conflictButton=document.getElementById("graph-check-conflicts");
+ const conflictPanel=document.getElementById("graph-conflict-summary");
+ const runConflictCheck=()=>{
+  graphConflictNodeIds=new Set();graphConflictEdgeKeys=new Set();
+  const issues=[],nodeById=new Map(graphData.nodes.map(node=>[node.id,node]));
+  const adjacency=new Map(graphData.nodes.map(node=>[node.id,new Set()]));
+  graphData.edges.forEach(edge=>{if(adjacency.has(edge.source)&&adjacency.has(edge.target)){adjacency.get(edge.source).add(edge.target);adjacency.get(edge.target).add(edge.source);}});
+  const components=new Map();let componentNo=0;
+  graphData.nodes.forEach(node=>{if(components.has(node.id))return;componentNo++;const queue=[node.id];components.set(node.id,componentNo);while(queue.length){const id=queue.shift();(adjacency.get(id)||[]).forEach(next=>{if(!components.has(next)){components.set(next,componentNo);queue.push(next);}});}});
+  const isAlias=edge=>/псевдоним|alias/i.test([edge.label,...(Array.isArray(edge.tags)?edge.tags:[])].join(" "));
+  const mark=(nodeIds,edges,title,description)=>{
+   nodeIds.forEach(id=>graphConflictNodeIds.add(id));
+   edges.forEach(edge=>graphConflictEdgeKeys.add(JSON.stringify([edge.source,edge.target])));
+   issues.push({title,description,nodeId:nodeIds[0]});
+  };
+  graphData.nodes.filter(node=>node.type==="phone"||node.type==="account").forEach(attribute=>{
+   const links=graphData.edges.filter(edge=>(edge.source===attribute.id||edge.target===attribute.id)&&!isAlias(edge));
+   const people=[...new Set(links.map(edge=>nodeById.get(edge.source===attribute.id?edge.target:edge.source)).filter(node=>node&&node.type==="person").map(node=>node.id))];
+   if(people.length>1)mark([attribute.id,...people],links.filter(edge=>people.includes(edge.source)||people.includes(edge.target)),"Конфликт владельцев атрибута",attribute.label+" связан с "+people.length+" разными людьми.");
+  });
+  const people=graphData.nodes.filter(node=>node.type==="person");
+  const normalize=value=>String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^a-zа-я0-9]+/gi," ").trim();
+  const tokens=value=>new Set(normalize(value).split(/\s+/).filter(token=>token.length>2));
+  const aliases=id=>graphData.edges.filter(edge=>(edge.source===id||edge.target===id)&&isAlias(edge)).map(edge=>normalize(edge.label)).filter(Boolean);
+  for(let i=0;i<people.length;i++)for(let j=i+1;j<people.length;j++){
+   const left=people[i],right=people[j],a=tokens(left.label),b=tokens(right.label);
+   const partial=[...a].filter(token=>b.has(token)).length>=2;
+   const sharedAlias=aliases(left.id).some(alias=>aliases(right.id).includes(alias))&&components.get(left.id)!==components.get(right.id);
+   if(partial||sharedAlias){
+    const related=graphData.edges.filter(edge=>[left.id,right.id].includes(edge.source)||[left.id,right.id].includes(edge.target));
+    mark([left.id,right.id],related,partial?"Возможный дубликат ФИО":"Одинаковый псевдоним в разных компонентах",left.label+" / "+right.label);
+   }
+  }
+  graphData.nodes.forEach(node=>{
+   const p=node.provenance&&typeof node.provenance==="object"?node.provenance:{};
+   const status=String(node.status||node.verification_status||p.status||p.verification_status||"").toLocaleLowerCase("ru");
+   const unverified=/провер|вериф|неподтверж|сомн|pending|unverified|review|required/.test(status);
+   const missingSource=!String(p.source||node.source||"").trim();
+   if(unverified||missingSource){
+    const related=graphData.edges.filter(edge=>edge.source===node.id||edge.target===node.id);
+    mark([node.id],related,unverified?"Требуется верификация":"Не указан источник",node.label+(unverified?" · статус: "+status:""));
+   }
+  });
+  graphRender();
+  if(conflictPanel){
+   conflictPanel.replaceChildren();conflictPanel.hidden=false;
+   const heading=document.createElement("div");heading.className="graph-conflict-heading";
+   const title=document.createElement("strong");title.textContent="Результаты проверки";
+   const count=document.createElement("span");count.textContent=issues.length+" замеч.";
+   const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label","Закрыть результаты");
+   close.addEventListener("click",()=>{conflictPanel.hidden=true;graphConflictNodeIds.clear();graphConflictEdgeKeys.clear();graphRender();});
+   heading.append(title,count,close);conflictPanel.append(heading);
+   if(!issues.length){const empty=document.createElement("p");empty.textContent="Расхождений по заданным правилам не обнаружено.";conflictPanel.append(empty);}
+   issues.forEach(issue=>{
+    const item=document.createElement("button");item.type="button";item.className="graph-conflict-item";item.textContent=issue.title+" — "+issue.description;
+    item.addEventListener("click",()=>{
+     const node=nodeById.get(issue.nodeId);if(!node)return;
+     graphSelect(issue.nodeId);
+     const svg=document.getElementById("investigation-graph"),rect=svg&&svg.getBoundingClientRect();
+     if(svg&&rect){const width=Math.max(320,rect.width||760),height=Math.max(220,rect.height||320);graphScale=1.15;graphPan={x:width/2-node.x*graphScale,y:height/2-node.y*graphScale};graphApplyTransform();}
+     graphRender();
+    });
+    conflictPanel.append(item);
+   });
+  }
+  const status=document.getElementById("graph-summary");if(status)status.textContent="Проверка завершена · замечаний: "+issues.length;
+ };
+ conflictButton?.addEventListener("click",runConflictCheck);
  const downloadGraph=(blob,name)=>{const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  document.getElementById("graph-export-json")?.addEventListener("click",()=>downloadGraph(new Blob([JSON.stringify(graphData,null,2)],{type:"application/json"}),"relationship-graph.json"));
  document.getElementById("graph-export-graphml")?.addEventListener("click",()=>{
