@@ -58,6 +58,9 @@ jobs:
       - name: Compile graph timeline backend
         run: python -m py_compile backend/db/graph_store.py backend/app.py
 
+      - name: Test relationship graph store
+        run: python -m unittest discover -s backend/tests -p "test_graph_store.py" -v
+
       - name: Test graph timeline
         run: python -m unittest discover -s backend/tests -p "test_graph_timeline.py" -v
 
