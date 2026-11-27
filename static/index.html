@@ -116,10 +116,12 @@
                 <button class="hub-filter" type="button" data-hub-filter="media" aria-pressed="false">Медиа</button>
                 <button class="hub-filter" type="button" data-hub-filter="analysis" aria-pressed="false">Анализ</button>
                 <button class="hub-filter" type="button" data-hub-filter="workspace" aria-pressed="false">Рабочее место</button>
+                <button class="hub-filter" type="button" data-hub-filter="laboratory" aria-pressed="false">Лаборатория</button>
                 <button class="hub-filter" type="button" data-hub-filter="favorites" aria-pressed="false">★ Избранное</button><label class="hub-tool-search"><span class="sr-only">Поиск инструментов</span><input id="hub-search" type="search" placeholder="Поиск: почта, камера, IP…"></label>
               </div>
               <div class="catalog-meta"><span id="catalog-result-count" role="status" aria-live="polite">Загрузка каталога…</span></div>
-              <div id="hub-cards" class="hub-grid" aria-label="Каталог инструментов"></div>
+              <section class="workspace-catalog-section" id="osint-tools-section" aria-labelledby="osint-tools-title"><div class="workspace-catalog-heading"><div><span class="eyebrow">PASSIVE INTELLIGENCE</span><h3 id="osint-tools-title">OSINT-инструменты</h3><p>Пассивная разведка и анализ открытых данных.</p></div></div><div id="hub-cards" class="hub-grid" aria-label="Пассивные OSINT-инструменты"></div></section>
+              <section class="workspace-catalog-section workspace-laboratory-section" id="laboratory-tools-section" aria-labelledby="laboratory-tools-title" hidden><div class="workspace-catalog-heading"><div><span class="eyebrow">ACTIVE CHECKS / LAB</span><h3 id="laboratory-tools-title">Лаборатория и диагностика</h3><p>Интерактивные модули диагностики ссылок и демонстрации разрешений браузера.</p></div><span class="workspace-lab-mark">LAB</span></div><div id="lab-cards" class="hub-grid" aria-label="Лаборатория и диагностика"></div></section>
               <p id="hub-empty" class="hub-empty" hidden>Инструменты не найдены. Измените запрос или фильтр.</p>
               <div class="tools-footnote"><span>●</span> Список разделов загружается из локального сервера.</div>
             </section>
@@ -173,7 +175,7 @@
       });
     })();
   </script>
-  <script src="/js/app-hub.js?v=4.2.63-hide-people-database" type="module"></script>
+  <script src="/js/app-hub.js?v=4.2.64-workspace-lab" type="module"></script>
   <script defer src="/js/graph-conflicts.js?v=1.0.0"></script>
   <script defer src="/js/graph-timeline.js?v=1.0.0"></script>
   <script defer src="/js/shared-profile.js?v=1.0.0"></script>
