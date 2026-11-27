@@ -560,11 +560,11 @@ def _merge_node_details(existing, incoming):
     """Preserve distinct provenance/details without repeating identical text."""
     parts = []
     for value in (existing, incoming):
-        for line in str(value or "").splitlines():
+        for line in str(value or "").replace(chr(92) + "n", chr(10)).splitlines():
             clean = line.strip()
             if clean and clean not in parts:
                 parts.append(clean)
-    return "\\n".join(parts)[:1200]
+    return chr(10).join(parts)[:1200]
 
 def _provenance_snapshot(value):
     """Create a compact, timestamped record of one evidence observation."""
@@ -662,7 +662,7 @@ def _promote_profile_url_nodes(raw_nodes, raw_edges):
             node["label"] = "Одноклассники · ID " + identifier
             node["identity_key"] = "ok.ru:profile:" + identifier
             node["details"] = _merge_node_details(
-                details, "Платформа: Одноклассники\\nИдентификатор: " + identifier + "\\nURL профиля: " + profile_url
+                details, chr(10).join(["Платформа: Одноклассники", "Идентификатор: " + identifier, "URL профиля: " + profile_url])
             )
         else:
             phone_label = "+" + identifier
@@ -670,7 +670,7 @@ def _promote_profile_url_nodes(raw_nodes, raw_edges):
             node["label"] = "WhatsApp · " + phone_label
             node["identity_key"] = "wa.me:" + identifier
             node["details"] = _merge_node_details(
-                details, "Платформа: WhatsApp\\nИдентификатор: " + phone_label + "\\nURL профиля: " + profile_url
+                details, chr(10).join(["Платформа: WhatsApp", "Идентификатор: " + phone_label, "URL профиля: " + profile_url])
             )
             phone_id = "phone-wa-" + hashlib.sha256(identifier.encode("ascii")).hexdigest()[:20]
             additions.append({
