@@ -29,7 +29,8 @@ const HUB_CARDS=[
  {id:"google-osint",href:"/p/google-osint/",title:"Email OSINT",desc:"Публичные сигналы и проверка доступных источников по email.",category:"identity",icon:"✉"},
  {id:"phone-lookup",href:"/modules/phone-lookup/",title:"Поиск по номеру телефона",desc:"Анализ телефонного номера и доступных публичных сведений.",category:"identity",icon:"☎"},
  {id:"people-database",href:"/modules/people-database/",title:"База людей",desc:"Локальная база профилей, идентификаторов и связей.",category:"identity",icon:"♟"},
- {id:"photo-search",href:"/photo/",title:"GeoHunter",desc:"Проверка метаданных EXIF, хешей и доступных сведений об изображении.",category:"media",icon:"▧"},
+ {id:"photo-search",href:"/p/photo-search/",title:"Поиск по фото и лицу",desc:"Анализ загруженного изображения, EXIF/GPS, хэши и ссылки на сервисы обратного поиска.",category:"media",icon:"▧"},
+ {id:"photo-workspace",href:"/modules/photo-workspace/",title:"GeoHunter",desc:"Расширенная фоторазведка: EXIF/GPS, карта, OCR/QR, форензика и обнаружение лиц.",category:"media",icon:"⌖"},
  {id:"grabcam",href:"/p/grabcam/",title:"GrabCam",desc:"Демонстрация разрешений браузера и получения снимка только после явного согласия пользователя.",category:"laboratory",icon:"◉",lab:true,badge:"CONSENT DEMO"},
  {id:"link-inspector",href:"/p/link-inspector/",title:"Анализ редиректов URL",desc:"Безопасный просмотр HTTP-цепочки, статус-кодов и конечного домена без открытия ссылки в основном браузере.",category:"laboratory",icon:"↗",lab:true,badge:"LINK INSPECTOR"},
 ];
@@ -68,7 +69,7 @@ function displayToolName(name,id){
  return labels[key]||idLabels[moduleId]||name||id;
 }
 function applyNavigationModules(items){
- const cardIdMap={"domain-workspace":"domain-tools","username-workspace":"username-tools","photo-workspace":"photo-search"};
+ const cardIdMap={"domain-workspace":"domain-tools","username-workspace":"username-tools"};
  const categoryMap={domain:"recon",network:"recon",identity:"identity",photo:"media",education:"media",utility:"analysis",workspace:"workspace"};
  items.forEach(module=>{
   // People Database is intentionally hidden from homepage navigation.
@@ -138,7 +139,7 @@ function renderHubCards(){
  const query=(document.getElementById("hub-search")?.value||"").trim().toLocaleLowerCase("ru");
  const favorites=getFavorites();
  const categoryLabels={recon:"РАЗВЕДКА",identity:"ИДЕНТИФИКАТОРЫ",media:"МЕДИА",analysis:"АНАЛИЗ",workspace:"РАБОЧЕЕ МЕСТО",laboratory:"ЛАБОРАТОРИЯ"};
- const catalogIds=new Set(["domain-tools","ip-rdap","spiderfoot","username-tools","google-osint","phone-lookup","people-database","photo-search","grabcam","link-inspector"]);
+ const catalogIds=new Set(["domain-tools","ip-rdap","spiderfoot","username-tools","google-osint","phone-lookup","people-database","photo-search","photo-workspace","grabcam","link-inspector"]);
  const catalog=HUB_CARDS.filter(card=>catalogIds.has(card.id));
  const matches=card=>{
   const text=[card.title,card.desc,card.id,card.category,categoryLabels[card.category]||"",card.badge||""].join(" ").toLocaleLowerCase("ru");
