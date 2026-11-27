@@ -1209,6 +1209,7 @@ function graphSelect(id){
   const row=document.createElement("div");row.className="graph-edge-evidence-row";
   const edgeProvenance=edge.provenance&&typeof edge.provenance==="object"?edge.provenance:{};
   const label=document.createElement("small");label.textContent=edge.label+" · "+(edgeProvenance.source||"источник не указан");
+  const tags=document.createElement("small");tags.className="graph-edge-tags";tags.textContent="Все типы связи: "+[...new Set([...(Array.isArray(edge.tags)?edge.tags:[]),...(Array.isArray(edgeProvenance.relation_labels)?edgeProvenance.relation_labels:[])])].join(" · ");
   const confidence=graphEdgeConfidence(edge);
   const status=document.createElement("span");status.className="graph-edge-status is-"+confidence.key;status.textContent=confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%");
   const meta=document.createElement("p");meta.className="graph-edge-evidence-meta";
@@ -1267,7 +1268,7 @@ function graphSelect(id){
    }catch(error){window.alert(error.message||"Ошибка сохранения связи.");}
   });
   graphAppendEvidenceSummary(row,edgeProvenance);
- row.append(label,status,meta,timeline,edit);edgeEvidence.append(row);
+ row.append(label,tags,status,meta,timeline,edit);edgeEvidence.append(row);
  });
  if(edges.length)panel.append(edgeEvidence);
  const actions=document.createElement("div");actions.className="graph-detail-actions";
