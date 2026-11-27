@@ -1727,3 +1727,6 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .dashboard-page .graph-workspace .graph-edge-label.is-confirmed{fill:#9bf0c7}
 .dashboard-page .graph-workspace .graph-edge-label.is-probable{fill:#ffe09a}
 .dashboard-page .graph-workspace .graph-edge-label.is-unconfirmed{fill:#ffb3bc}
+
+/* Graph node metadata line: same palette, separate third label tier. */
+.graph-node-meta{fill:#829bb9;font:8px Arial,sans-serif;letter-spacing:.1px;paint-order:stroke;stroke:#07101e;stroke-width:3px;stroke-linejoin:round}
