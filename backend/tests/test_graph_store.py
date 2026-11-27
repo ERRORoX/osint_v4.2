@@ -1,4 +1,5 @@
 """Tests for the persistent relationship graph SQLite store."""
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -583,6 +584,35 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 self.assertEqual(account["label"], "Одноклассники · ID 910729659265")
                 self.assertEqual(account["identity_key"], "ok.ru:profile:910729659265")
                 self.assertFalse(any(node["type"] == "domain" and node["label"] == "ok.ru" for node in saved["nodes"]))
+
+
+    def test_legacy_profile_nodes_are_promoted_on_first_graph_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                investigation_id = graph_store.list_investigations()["active_id"]
+                legacy_graph = {
+                    "nodes": [{
+                        "id": "legacy-wa-read", "type": "domain", "label": "wa.me",
+                        "details": "Ссылка мессенджера",
+                        "provenance": {"source_url": "https://wa.me/992900587979"},
+                        "x": 180, "y": 220,
+                    }],
+                    "edges": [],
+                }
+                with graph_store.get_db() as conn:
+                    conn.execute(
+                        "UPDATE investigation_graphs SET graph_json = ? WHERE investigation_id = ?",
+                        (json.dumps(legacy_graph, ensure_ascii=False), investigation_id),
+                    )
+                loaded = graph_store.get_graph_data(investigation_id)
+                account = next(node for node in loaded["nodes"] if node["type"] == "account")
+                phone = next(node for node in loaded["nodes"] if node["type"] == "phone")
+                edge = next(edge for edge in loaded["edges"] if edge["source"] == account["id"])
+                self.assertEqual(account["identity_key"], "wa.me:992900587979")
+                self.assertEqual(phone["label"], "+992900587979")
+                self.assertEqual(edge["target"], phone["id"])
+                self.assertTrue(edge["directed"])
 
 if __name__ == "__main__":
     unittest.main()
