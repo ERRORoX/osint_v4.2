@@ -1715,3 +1715,15 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
   fill:#c3d3e3!important;
   font-weight:700;
 }
+
+
+/* Distinct account entities and directed relationship arrows. */
+.dashboard-page .graph-node-core.type-account{fill:#263b55!important;stroke:#8dbcf0!important}
+.dashboard-page .graph-stat-dot.account{background:#8dbcf0!important}
+.dashboard-page .graph-composition-grid>div:nth-child(7) .graph-stat-track i{background:#8dbcf0}
+.dashboard-page .graph-composition-distribution .account{background:#8dbcf0}
+.dashboard-page .graph-workspace .graph-edge-label-bg{fill:rgba(5,13,24,.96);stroke:rgba(141,188,240,.42);stroke-width:1}
+.dashboard-page .graph-workspace .graph-edge-label{font:700 9px/1.2 Arial,sans-serif;paint-order:stroke;stroke:#050d18;stroke-width:2.5px;stroke-linejoin:round}
+.dashboard-page .graph-workspace .graph-edge-label.is-confirmed{fill:#9bf0c7}
+.dashboard-page .graph-workspace .graph-edge-label.is-probable{fill:#ffe09a}
+.dashboard-page .graph-workspace .graph-edge-label.is-unconfirmed{fill:#ffb3bc}
