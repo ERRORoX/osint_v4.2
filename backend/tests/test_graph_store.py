@@ -510,9 +510,9 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 self.assertEqual(result["investigations_compared"], 3)
                 self.assertEqual(result["count"], 2)
                 shared = {(item["type"], item["label"]): item for item in result["items"]}
-                self.assertIn(("domain", "Example.org"), shared)
+                self.assertIn(("domain", "example.org"), shared)
                 self.assertIn(("ip", "203.0.113.10"), shared)
-                self.assertEqual(len(shared[("domain", "Example.org")]["investigations"]), 2)
+                self.assertEqual(len(shared[("domain", "example.org")]["investigations"]), 2)
                 self.assertEqual(len(shared[("ip", "203.0.113.10")]["investigations"]), 2)
                 self.assertEqual(before_first["nodes"], after_first["nodes"])
                 self.assertEqual(before_second["nodes"], after_second["nodes"])
