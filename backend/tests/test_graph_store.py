@@ -614,5 +614,45 @@ class RelationshipGraphStoreTests(unittest.TestCase):
                 self.assertEqual(edge["target"], phone["id"])
                 self.assertTrue(edge["directed"])
 
+
+    def test_legacy_merged_platform_node_splits_all_profile_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = str(Path(directory) / "graph.sqlite3")
+            with patch.object(graph_store, "get_db", lambda: _temporary_connection(db_path)):
+                investigation_id = graph_store.list_investigations()["active_id"]
+                legacy_graph = {
+                    "nodes": [
+                        {"id": "person-legacy", "type": "person", "label": "Тестовый человек", "x": 100, "y": 100},
+                        {
+                            "id": "legacy-ok-merged", "type": "domain", "label": "ok.ru",
+                            "details": "Профиль A: https://ok.ru/profile/10001\\nПрофиль B: https://ok.ru/profile/10002",
+                            "x": 300, "y": 100,
+                        },
+                    ],
+                    "edges": [{
+                        "source": "person-legacy", "target": "legacy-ok-merged",
+                        "label": "публичный профиль / ссылка", "directed": True,
+                    }],
+                }
+                with graph_store.get_db() as conn:
+                    conn.execute(
+                        "UPDATE investigation_graphs SET graph_json = ? WHERE investigation_id = ?",
+                        (json.dumps(legacy_graph, ensure_ascii=False), investigation_id),
+                    )
+                loaded = graph_store.get_graph_data(investigation_id)
+                accounts = [node for node in loaded["nodes"] if node["type"] == "account"]
+                self.assertEqual(
+                    {node["identity_key"] for node in accounts},
+                    {"ok.ru:profile:10001", "ok.ru:profile:10002"},
+                )
+                self.assertFalse(any(node["type"] == "domain" and node["label"] == "ok.ru" for node in loaded["nodes"]))
+                account_ids = {node["id"] for node in accounts}
+                person_edges = [
+                    edge for edge in loaded["edges"]
+                    if edge["source"] == "person-legacy" and edge["target"] in account_ids
+                ]
+                self.assertEqual(len(person_edges), 2)
+                self.assertTrue(all(edge["directed"] for edge in person_edges))
+
 if __name__ == "__main__":
     unittest.main()
