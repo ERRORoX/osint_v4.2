@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from .database import get_db
 
-_ALLOWED_TYPES = {"person", "domain", "ip", "email", "organization", "phone"}
+_ALLOWED_TYPES = {"person", "domain", "ip", "email", "organization", "phone", "account"}
 _ID_RE = re.compile(r"^[a-zA-Z0-9:_-]{1,80}$")
 _MAX_NODES = 1000
 _MAX_EDGES = 3000
@@ -428,13 +428,16 @@ def validate_graph_payload(payload):
             raise ValueError(f"Недопустимый тип узла: {kind}.")
         if not label or len(label) > 180:
             raise ValueError(f"Название узла №{index + 1} должно содержать 1–180 символов.")
+        identity_key = str(raw.get("identity_key") or "").strip()
+        if len(identity_key) > 240 or any(ord(char) < 32 for char in identity_key):
+            raise ValueError(f"Некорректный identity_key узла №{index + 1}.")
         seen.add(node_id)
         try:
             x = float(raw.get("x", 0))
             y = float(raw.get("y", 0))
         except (TypeError, ValueError):
             x, y = 0, 0
-        nodes.append({
+        clean_node = {
             "id": node_id,
             "type": kind,
             "label": label,
@@ -442,7 +445,10 @@ def validate_graph_payload(payload):
             "provenance": _clean_provenance(raw.get("provenance")),
             "x": max(-100000, min(100000, x)) if x else None,
             "y": max(25, min(12000, y)) if y else None,
-        })
+        }
+        if identity_key:
+            clean_node["identity_key"] = identity_key[:240]
+        nodes.append(clean_node)
 
     edges = []
     edge_seen = set()
@@ -452,12 +458,18 @@ def validate_graph_payload(payload):
         source = str(raw.get("source") or "").strip()
         target = str(raw.get("target") or "").strip()
         label = str(raw.get("label") or "Связь").strip()[:100]
+        directed = raw.get("directed", True)
+        if not isinstance(directed, bool):
+            raise ValueError(f"Поле directed связи №{index + 1} должно быть логическим.")
         if not source or not target or source == target:
             raise ValueError(f"Некорректные концы связи №{index + 1}.")
-        key = (source, target, label)
+        key = (source, target, label, directed)
         if key not in edge_seen:
             edge_seen.add(key)
-            edges.append({"source": source, "target": target, "label": label or "Связь", "provenance": _clean_provenance(raw.get("provenance"))})
+            edges.append({
+                "source": source, "target": target, "label": label or "Связь",
+                "directed": directed, "provenance": _clean_provenance(raw.get("provenance")),
+            })
     return {"nodes": nodes, "edges": edges}
 
 
@@ -528,12 +540,19 @@ def _write_graph(conn, graph, investigation_id=None):
 def _node_identity(node):
     """Return a stable, type-aware identity used to collapse duplicate entities."""
     kind = str(node.get("type") or "").strip().lower()
+    identity_key = str(node.get("identity_key") or "").strip().casefold()
     label = str(node.get("label") or "").strip().casefold()
+    if kind == "account" and identity_key:
+        # Account identity is platform + platform-specific identifier, never hostname alone.
+        return kind, identity_key
     if kind == "domain":
         # A www host is a distinct DNS name; do not collapse it into its parent.
         label = label.rstrip(".")
     elif kind == "email":
         label = label.strip()
+    elif kind == "phone":
+        # Formatting differences must not create duplicate phone entities.
+        label = re.sub(r"\\D", "", label)
     return kind, label
 
 
@@ -606,17 +625,83 @@ def _ensure_edge_history(provenance):
     return value
 
 
+def _promote_profile_url_nodes(raw_nodes, raw_edges):
+    """Upgrade legacy ok.ru/wa.me hostname nodes when details contain one exact account URL."""
+    nodes = [dict(node) for node in raw_nodes]
+    edges = [dict(edge) for edge in raw_edges]
+    additions = []
+    added_edges = []
+    for node in nodes:
+        if str(node.get("type") or "").lower() != "domain":
+            continue
+        host = str(node.get("label") or "").strip().lower().rstrip(".")
+        if host not in {"ok.ru", "wa.me"}:
+            continue
+        details = str(node.get("details") or "")
+        candidates = re.findall(r"https?://[^\\s<>\\\"']+", details, flags=re.IGNORECASE)
+        recognized = []
+        for candidate in candidates:
+            candidate = candidate.rstrip("),.;]")
+            parsed = urlparse(candidate)
+            parsed_host = (parsed.hostname or "").lower().removeprefix("www.")
+            if host == "ok.ru" and parsed_host == "ok.ru":
+                match = re.match(r"^/profile/(\\d+)(?:/|$)", parsed.path, flags=re.IGNORECASE)
+                if match:
+                    recognized.append(("ok", match.group(1), parsed.scheme + "://" + parsed.netloc + parsed.path))
+            elif host == "wa.me" and parsed_host == "wa.me":
+                match = re.match(r"^/(\\+?\\d{7,15})/?$", parsed.path)
+                if match:
+                    digits = re.sub(r"\\D", "", match.group(1))
+                    recognized.append(("wa", digits, "https://wa.me/" + digits))
+        unique = list(dict.fromkeys(recognized))
+        if len(unique) != 1:
+            continue
+        platform, identifier, profile_url = unique[0]
+        if platform == "ok":
+            node["type"] = "account"
+            node["label"] = "Одноклассники · ID " + identifier
+            node["identity_key"] = "ok.ru:profile:" + identifier
+            node["details"] = _merge_node_details(
+                details, "Платформа: Одноклассники\\nИдентификатор: " + identifier + "\\nURL профиля: " + profile_url
+            )
+        else:
+            phone_label = "+" + identifier
+            node["type"] = "account"
+            node["label"] = "WhatsApp · " + phone_label
+            node["identity_key"] = "wa.me:" + identifier
+            node["details"] = _merge_node_details(
+                details, "Платформа: WhatsApp\\nИдентификатор: " + phone_label + "\\nURL профиля: " + profile_url
+            )
+            phone_id = "phone-wa-" + hashlib.sha256(identifier.encode("ascii")).hexdigest()[:20]
+            additions.append({
+                "id": phone_id, "type": "phone", "label": phone_label,
+                "details": "Номер телефона извлечён из персональной ссылки WhatsApp: " + profile_url,
+                "provenance": {"source": "Graph normalization", "evidence": "Номер указан в URL wa.me."},
+                "x": (node.get("x") or 0) + 210, "y": node.get("y") or 0,
+            })
+            added_edges.append({
+                "source": node["id"], "target": phone_id,
+                "label": "ссылка WhatsApp указывает на номер", "directed": True,
+                "provenance": {"source": "Graph normalization", "evidence": "Номер извлечён из URL wa.me."},
+            })
+    nodes.extend(additions)
+    edges.extend(added_edges)
+    return nodes, edges
+
+
 def merge_graph_data(payload, investigation_id=None):
     incoming = validate_graph_payload(payload)
     with get_db() as conn:
         current = _read_graph(conn, investigation_id)
+        current_nodes, current_edges = _promote_profile_url_nodes(current["nodes"], current["edges"])
+        incoming_nodes, incoming_edges = _promote_profile_url_nodes(incoming["nodes"], incoming["edges"])
 
         # First collapse duplicates already stored in the investigation. This
         # also repairs graphs created by older versions of the panel.
         nodes_by_id = {}
         id_map = {}
         identity_to_id = {}
-        for raw in current["nodes"]:
+        for raw in current_nodes:
             node = dict(raw)
             identity = _node_identity(node)
             canonical_id = identity_to_id.get(identity)
@@ -632,7 +717,7 @@ def merge_graph_data(payload, investigation_id=None):
                 id_map[node["id"]] = node["id"]
 
         # Merge incoming nodes by semantic identity, not only by generated ID.
-        for node in incoming["nodes"]:
+        for node in incoming_nodes:
             identity = _node_identity(node)
             canonical_id = identity_to_id.get(identity)
             if canonical_id:
@@ -658,7 +743,7 @@ def merge_graph_data(payload, investigation_id=None):
         # Remap old and incoming edges to canonical nodes and deduplicate them.
         edges = []
         edge_index = {}
-        for edge in list(current["edges"]) + incoming["edges"]:
+        for edge in list(current_edges) + incoming_edges:
             source = id_map.get(edge["source"], edge["source"])
             target = id_map.get(edge["target"], edge["target"])
             if source == target:
@@ -666,10 +751,15 @@ def merge_graph_data(payload, investigation_id=None):
             if source not in nodes_by_id or target not in nodes_by_id:
                 raise ValueError("Связь ссылается на узел, которого нет в графе.")
             label = str(edge.get("label") or "Связь").strip() or "Связь"
-            key = (source, target, label.casefold())
+            directed = edge.get("directed", True) is not False
+            key = (source, target, label.casefold(), directed)
             if key not in edge_index:
                 edge_index[key] = len(edges)
-                edges.append({"source": source, "target": target, "label": label, "provenance": _ensure_edge_history(edge.get("provenance"))})
+                edges.append({
+                    "source": source, "target": target, "label": label,
+                    "directed": directed,
+                    "provenance": _ensure_edge_history(edge.get("provenance")),
+                })
             elif edge.get("provenance"):
                 existing_edge = edges[edge_index[key]]
                 existing_edge["provenance"] = _merge_provenance(existing_edge.get("provenance"), edge["provenance"])
