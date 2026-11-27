@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070e1a"><title>Поиск по фото и лицу · OSINT Panel</title>
+<link rel="stylesheet" href="/css/variables.css">
+<link rel="stylesheet" href="/css/layout.css">
+<link rel="stylesheet" href="/css/proba-theme.css">
+<link rel="stylesheet" href="/css/tools.css">
+<link rel="stylesheet" href="/css/tools/packs/_shared/cli.css">
+<link rel="stylesheet" href="/css/tools/packs/_shared/google-osint.css">
+<style>
+body{background:#070e1a;color:#e5eefb}.photo-search-shell{max-width:1120px;margin:0 auto;padding:24px 18px 48px}
+.photo-search-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
+.photo-search-top a{color:#9fcaff;text-decoration:none;font-size:12px}
+.photo-search-kicker{color:#7d95b4;font:700 10px ui-monospace,monospace;letter-spacing:.14em}
+.photo-search-title{margin:6px 0 4px;font-size:26px}.photo-search-intro{margin:0;color:#91a5bd;font-size:12px}
+#main-content{max-width:100%;margin:0 auto}.tool-panel{padding:0}
+#photo-search-panel .tool-view-section{margin-bottom:14px;padding:18px;border:1px solid #24364d;border-radius:12px;background:#0c1628}
+#photo-search-panel .card-header{margin-bottom:12px;color:#9db3cd;font-size:11px}
+#photo-search-panel .tool-cli-desc{color:#91a5bd;font-size:12px;line-height:1.6}
+#photo-search-panel .tool-view-section__title{color:#6eb5ff}
+#photo-search-panel .photo-uploader{display:grid;justify-items:center;gap:8px;padding:30px 18px;border:1px dashed #42607e;border-radius:10px;background:#091526;color:#9fcaff;cursor:pointer;text-align:center}
+#photo-search-panel .photo-uploader svg{width:30px;height:30px}
+#photo-search-panel .photo-uploader .label{font-weight:700;font-size:13px}
+#photo-search-panel .photo-uploader .sublabel{font-size:10px;color:#849bb5}
+#photo-search-panel .photo-preview{display:block;max-width:100%;max-height:420px;margin:12px auto;border-radius:9px}
+#photo-search-panel .ps-options{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0}
+#photo-search-panel .ps-opt-label{display:flex;align-items:center;gap:7px;color:#a9bad0;font-size:11px}
+#photo-search-panel .btn{padding:8px 12px;border-radius:7px;border:1px solid #315273;background:#102844;color:#d8eaff;cursor:pointer}
+#photo-search-panel .btn-primary{background:#1253a0;border-color:#2675c9}
+#photo-search-panel .tool-results-card{padding:14px;border:1px solid #263b53;border-radius:9px;background:#091525}
+#photo-search-panel .ps-links-grid{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+#photo-search-panel .ps-kv{display:grid;grid-template-columns:minmax(130px,.7fr) 1.3fr;gap:6px 12px}
+#photo-search-panel .ps-kv dt{color:#8299b5;font-size:11px}#photo-search-panel .ps-kv dd{margin:0;color:#d6e4f5;font-size:11px;overflow-wrap:anywhere}
+@media(max-width:640px){.photo-search-shell{padding:16px 12px 32px}.photo-search-title{font-size:21px}#photo-search-panel .ps-kv{grid-template-columns:1fr;gap:2px}#photo-search-panel .ps-kv dd{margin-bottom:8px}}
+</style>
+</head>
+<body>
+<main class="photo-search-shell">
+ <div class="photo-search-top"><div><span class="photo-search-kicker">OSINT PANEL / IMAGE INTELLIGENCE</span><h1 class="photo-search-title">Поиск по фото и лицу</h1><p class="photo-search-intro">Локальный анализ загруженного изображения и инструменты обратного поиска.</p></div><a href="/">← Workspace</a></div>
+ <div id="main-content"><section class="tool-panel"><div id="photo-search-panel" class="active"></div></section></div>
+</main>
+<script type="module">
+import {initPanel} from "/js/tools/tool-photo-search.js";
+initPanel(document.getElementById("photo-search-panel"));
+</script>
+</body></html>
