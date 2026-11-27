@@ -558,7 +558,7 @@ function showInitNotice(message){
 const GRAPH_STORAGE_KEY="osint-panel-graph-data-v1";
 const GRAPH_TYPES=["person","domain","ip","email","organization","phone","account"];
 const GRAPH_TYPE_LABELS={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон",account:"Аккаунт"};
-let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null,graphChainRunning=false,graphPathNodeIds=new Set(),graphPathEdgeIds=new Set(),graphLayoutClusters=[],graphAutoLayoutSignature="";
+let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null,graphChainRunning=false,graphPathNodeIds=new Set(),graphPathEdgeIds=new Set(),graphLayoutClusters=[],graphAutoLayoutSignature="",graphConflictNodeIds=new Set(),graphConflictEdgeKeys=new Set();
 function graphReadLocal(){try{const value=JSON.parse(localStorage.getItem(GRAPH_STORAGE_KEY)||"null");return value&&Array.isArray(value.nodes)&&Array.isArray(value.edges)?value:null;}catch{return null;}}
 function graphValidate(value){
  if(!value||!Array.isArray(value.nodes)||!Array.isArray(value.edges))throw new Error("Ожидаются массивы nodes и edges.");
@@ -1018,12 +1018,22 @@ function graphRender(){
  const arrowMarker=graphSvg("marker",{id:"graph-edge-arrowhead",viewBox:"0 0 8 8",refX:"8",refY:"4",markerWidth:"8",markerHeight:"8",markerUnits:"userSpaceOnUse",orient:"auto"},edgeDefs);
  graphSvg("path",{d:"M0 0 L8 4 L0 8 Z",fill:"#b9d8f5"},arrowMarker);
  const visible=graphVisibleNodes(),visibleIds=new Set(visible.map(node=>node.id));
- const clusteredNodeIds=new Set(graphLayoutClusters.flatMap(cluster=>cluster.ids));
- if(clusteredNodeIds.size===graphData.nodes.length&&graphData.nodes.every(node=>clusteredNodeIds.has(node.id)))graphLayoutClusters.forEach(cluster=>{const count=cluster.ids.reduce((total,id)=>total+(visibleIds.has(id)?1:0),0);if(!count)return;const label=cluster.label+" · "+count,width=Math.max(150,Math.min(300,label.length*7+24));const rect=graphSvg("rect",{x:cluster.x,y:cluster.y,width,height:30,rx:8,class:"graph-cluster-label-bg"},edgesLayer);const title=graphSvg("title",{},rect);title.textContent=label;const text=graphSvg("text",{x:cluster.x+12,y:cluster.y+20,class:"graph-cluster-label"},edgesLayer);text.textContent=label;});
+ // Group frames are derived from current node positions.
+ graphLayoutClusters.forEach((cluster,index)=>{
+  const members=cluster.ids.map(id=>graphData.nodes.find(node=>node.id===id)).filter(node=>node&&visibleIds.has(node.id));
+  if(!members.length)return;
+  const minX=Math.min(...members.map(node=>node.x))-45,maxX=Math.max(...members.map(node=>node.x))+45;
+  const minY=Math.min(...members.map(node=>node.y))-58,maxY=Math.max(...members.map(node=>node.y))+45;
+  const label=cluster.label+" · "+members.length+" узл.",width=Math.max(150,Math.min(320,label.length*6.5+24));
+  const rect=graphSvg("rect",{x:minX,y:minY,width:maxX-minX,height:maxY-minY,rx:12,class:"graph-group-frame"},edgesLayer);
+  const title=graphSvg("title",{},rect);title.textContent=label;
+  graphSvg("rect",{x:minX+10,y:minY+8,width:Math.min(width,maxX-minX-20),height:25,rx:6,class:"graph-group-title-bg"},edgesLayer);
+  const text=graphSvg("text",{x:minX+20,y:minY+25,class:"graph-group-title"},edgesLayer);text.textContent=label;
+ });
  graphVisibleEdges().forEach((edge,edgeIndex)=>{if(!visibleIds.has(edge.source)||!visibleIds.has(edge.target))return;const a=graphData.nodes.find(node=>node.id===edge.source),b=graphData.nodes.find(node=>node.id===edge.target);if(!a||!b)return;
   const related=graphSelected&&(edge.source===graphSelected||edge.target===graphSelected);
   const edgeKey=JSON.stringify([edge.source,edge.target,String(edge.label||"").toLocaleLowerCase("ru")]);
-  const onPath=graphPathEdgeIds.has(edgeKey),confidence=graphEdgeConfidence(edge);
+  const onPath=graphPathEdgeIds.has(edgeKey),isConflict=graphConflictEdgeKeys.has(JSON.stringify([edge.source,edge.target])),confidence=graphEdgeConfidence(edge);
   const dx=b.x-a.x,dy=b.y-a.y,length=Math.max(1,Math.hypot(dx,dy)),ux=dx/length,uy=dy/length;
   // Coordinates are node-icon centres. Stop each edge at the outer icon boundary.
   const sourceRadius=(a.type==="person"?17:13)+10,targetRadius=(b.type==="person"?17:13)+10;
@@ -1048,7 +1058,7 @@ function graphRender(){
   const controlY=(y1+y2)/2+canonicalUx*curvature*length+(blockingNode?220:0);
   const isCurved=!!curvature||!!blockingNode;
   const hasArrow=edge.directed!==false&&length>sourceRadius+targetRadius+8;
-  const lineAttrs={d:isCurved?("M "+x1+" "+y1+" Q "+controlX+" "+controlY+" "+x2+" "+y2):("M "+x1+" "+y1+" L "+x2+" "+y2),fill:"none",class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":"")+(blockingNode?" is-obstacle-bypass":""),"aria-label":"От "+a.label+" к "+b.label+": "+edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined};
+  const lineAttrs={d:isCurved?("M "+x1+" "+y1+" Q "+controlX+" "+controlY+" "+x2+" "+y2):("M "+x1+" "+y1+" L "+x2+" "+y2),fill:"none",class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":"")+(blockingNode?" is-obstacle-bypass":"")+(isConflict?" is-conflict":""),"aria-label":"От "+a.label+" к "+b.label+": "+edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined};
   if(hasArrow)lineAttrs["marker-end"]="url(#graph-edge-arrowhead)";
   const line=graphSvg("path",lineAttrs,edgesLayer);
   const tooltip=graphSvg("title",{},line);
@@ -1065,14 +1075,14 @@ function graphRender(){
    const labelY=isCurved?0.25*y1+0.5*controlY+0.25*y2:(y1+y2)/2;
    const group=graphSvg("g",{class:"graph-edge-label-group"},badgesLayer);
    graphSvg("rect",{x:labelX-width/2,y:labelY-10,width,height:20,rx:6,class:"graph-edge-label-bg"},group);
-   const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle","paint-order":"stroke","stroke":"#070e1a","stroke-width":"4","stroke-linejoin":"round"},group);
+   const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":"")+(isConflict?" is-conflict":""),"text-anchor":"middle","paint-order":"stroke","stroke":"#070e1a","stroke-width":"4","stroke-linejoin":"round"},group);
    label.textContent=compact;
    const labelTooltip=graphSvg("title",{},group);labelTooltip.textContent=textValue+" · "+(Array.isArray(edge.tags)?edge.tags.join(" / "):edge.label);
   }
  });
  visible.forEach(node=>{
   const onPath=graphPathNodeIds.has(node.id);
-  const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":"")+(onPath?" is-path":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id,opacity:graphPathNodeIds.size&&!onPath?"0.24":"1"},nodesLayer);
+  const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":"")+(onPath?" is-path":"")+(graphConflictNodeIds.has(node.id)?" is-conflict":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id,opacity:graphPathNodeIds.size&&!onPath?"0.24":"1"},nodesLayer);
   graphSvg("circle",{r:node.type==="person"?24:19,class:"graph-node-halo"},group);
   graphSvg("circle",{r:node.type==="person"?17:13,class:"graph-node-core type-"+node.type},group);
   const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@"};const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=nodeIcons[node.type]||"◈";
