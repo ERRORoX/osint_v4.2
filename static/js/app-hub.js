@@ -711,12 +711,24 @@ async function graphRunChain(node){
      relation:"найден во внутренней базе",
      provenance:{source:"People Database",tool_id:"person-name-search",person_id:person.id,observed_at:new Date().toISOString(),confidence:1,evidence:"Найден в общей локальной базе."}
     },task.label,task.id));
-    (result.items||[]).forEach((item,index)=>addResult({
-     id:graphStableId("person-profile:"+item.url),type:"person",label:item.title||item.host||("Публичный профиль "+(index+1)),
-     details:["Новый публичный результат · сохранён в People Database #"+(item.person_id||result.saved_person_id||"—"),"Сайт: "+(item.host||"—"),"Ссылка: "+item.url,item.snippet?"Фрагмент: "+item.snippet:"","Совпадение личности не подтверждено."].filter(Boolean).join("\n"),
-     relation:"возможный публичный профиль · не подтверждён",
-     provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,person_id:item.person_id||result.saved_person_id,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Сохранено в People Database как неподтверждённый кандидат."}
-    },task.label,task.id));
+    (result.items||[]).forEach((item,index)=>{
+     const urlEntities=graphExtractEntities(item.url,node);
+     if(urlEntities.some(entity=>entity.type==="account")){
+      urlEntities.forEach(entity=>addResult({
+       ...entity,
+       details:[entity.details,"Новый публичный результат · People Database #"+(item.person_id||result.saved_person_id||"—"),item.snippet?"Фрагмент: "+item.snippet:"","Совпадение личности не подтверждено."].filter(Boolean).join("\n"),
+       relation:entity.type==="account"?"возможный публичный профиль / ссылка":entity.relation,
+       provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,person_id:item.person_id||result.saved_person_id,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Личность кандидата не подтверждена."}
+      },task.label,task.id));
+     }else{
+      addResult({
+       id:graphStableId("person-profile:"+item.url),type:"person",label:item.title||item.host||("Публичный профиль "+(index+1)),
+       details:["Новый публичный результат · сохранён в People Database #"+(item.person_id||result.saved_person_id||"—"),"Сайт: "+(item.host||"—"),"Ссылка: "+item.url,item.snippet?"Фрагмент: "+item.snippet:"","Совпадение личности не подтверждено."].filter(Boolean).join("\n"),
+       relation:"возможный публичный профиль · не подтверждён",
+       provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,person_id:item.person_id||result.saved_person_id,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Сохранено в People Database как неподтверждённый кандидат."}
+      },task.label,task.id);
+     }
+    });
    }else{
     const output=[result.output,result.error,result.data,result.records,result.results].map(value=>typeof value==="string"?value:value?JSON.stringify(value):"").filter(Boolean).join("\n");
     graphExtractEntities(output,node).forEach(entity=>addResult(entity,task.label,task.id));
@@ -802,12 +814,23 @@ async function graphRunTransform(node,toolId){
     relation:"найден во внутренней базе",
     provenance:{source:"People Database",tool_id:"person-name-search",person_id:person.id,observed_at:new Date().toISOString(),confidence:1,evidence:"Найден в общей локальной базе по ФИО и связанным данным."}
    })),
-   ...(result.items||[]).map((item,index)=>({
-    id:graphStableId("person-profile:"+item.url),type:"person",label:item.title||item.host||("Публичный профиль "+(index+1)),
-    details:["Новый публичный результат · сохранён в People Database #"+(item.person_id||result.saved_person_id||"—"),"Сайт: "+(item.host||"—"),"Ссылка: "+item.url,item.snippet?"Фрагмент: "+item.snippet:"","Важно: совпадение личности с исходным ФИО не подтверждено."].filter(Boolean).join("\n"),
-    relation:"возможный публичный профиль · не подтверждён",
-    provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,person_id:item.person_id||result.saved_person_id,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Кандидат сохранён в People Database, личность не подтверждена."}
-   }))
+   ...(result.items||[]).flatMap((item,index)=>{
+    const urlEntities=graphExtractEntities(item.url,node);
+    if(urlEntities.some(entity=>entity.type==="account")){
+     return urlEntities.map(entity=>({
+      ...entity,
+      details:[entity.details,"Новый публичный результат · People Database #"+(item.person_id||result.saved_person_id||"—"),item.snippet?"Фрагмент: "+item.snippet:"","Совпадение личности не подтверждено."].filter(Boolean).join("\n"),
+      relation:entity.type==="account"?"возможный публичный профиль / ссылка":entity.relation,
+      provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,person_id:item.person_id||result.saved_person_id,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Личность кандидата не подтверждена."}
+     }));
+    }
+    return [{
+     id:graphStableId("person-profile:"+item.url),type:"person",label:item.title||item.host||("Публичный профиль "+(index+1)),
+     details:["Новый публичный результат · сохранён в People Database #"+(item.person_id||result.saved_person_id||"—"),"Сайт: "+(item.host||"—"),"Ссылка: "+item.url,item.snippet?"Фрагмент: "+item.snippet:"","Важно: совпадение личности с исходным ФИО не подтверждено."].filter(Boolean).join("\n"),
+     relation:"возможный публичный профиль · не подтверждён",
+     provenance:{source:"DuckDuckGo",tool_id:"person-name-search",source_url:item.url,person_id:item.person_id||result.saved_person_id,observed_at:new Date().toISOString(),confidence:0.25,evidence:"Публичная поисковая выдача по ФИО «"+node.label+"». Кандидат сохранён в People Database, личность не подтверждена."}
+    }];
+   })
   ]:[...graphExtractEntities([result.output,result.data,result.records,result.results].map(value=>typeof value==="string"?value:value?JSON.stringify(value):"").filter(Boolean).join("\n"),node).map(item=>({...item,provenance:{source:transformLabel,tool_id:toolId,observed_at:new Date().toISOString(),evidence:"Извлечено из результата "+transformLabel}}))];
   if(node.type==="phone"&&result.metadata){
    const meta=result.metadata;
