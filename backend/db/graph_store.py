@@ -240,9 +240,12 @@ def get_cross_investigation_entities(limit=500):
             if identity in seen_in_case:
                 continue
             seen_in_case.add(identity)
+            # Domain names are case-insensitive and a trailing root dot is
+            # presentation noise; expose one deterministic canonical label.
+            display_label = label.rstrip(".").lower() if kind == "domain" else label
             item = matches.setdefault(identity, {
                 "type": kind,
-                "label": label[:180],
+                "label": display_label[:180],
                 "investigations": [],
             })
             item["investigations"].append({
