@@ -1607,7 +1607,8 @@ async function graphWire(){
   graphLayoutClusters=[];
   if(mode==="grid"){
    const columns=Math.ceil(Math.sqrt(count));
-   sorted.forEach((node,index)=>{node.x=180+(index%columns)*270;node.y=180+Math.floor(index/columns)*205;});
+   const linkDistance=230;
+   sorted.forEach((node,index)=>{node.x=180+(index%columns)*(linkDistance+50);node.y=180+Math.floor(index/columns)*linkDistance;});
    normalizeAndRender();return;
   }
   if(mode==="circular"){
