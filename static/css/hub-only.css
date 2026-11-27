@@ -1684,3 +1684,34 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .graph-cross-investigation-open{font-size:11px;text-align:left;overflow-wrap:anywhere}
 .graph-cross-investigation-empty{grid-column:1/-1;margin:4px 0;color:#91a9c1;font-size:12px}
 @media(max-width:640px){.graph-cross-investigation-heading{flex-direction:column}.graph-cross-investigation-heading button{width:100%}}
+
+
+/* Relationship graph: separate captions from connector strokes and improve label contrast. */
+.dashboard-page .graph-workspace .graph-edge-label-bg{
+  fill:rgba(5,13,24,.96);
+  stroke:rgba(151,181,210,.58);
+  stroke-width:1;
+}
+.dashboard-page .graph-workspace .graph-edge-label{
+  font:700 9.5px/1.2 Arial,sans-serif;
+  letter-spacing:.01em;
+  paint-order:stroke;
+  stroke:#050d18;
+  stroke-width:2.5px;
+  stroke-linejoin:round;
+}
+.dashboard-page .graph-workspace .graph-edge-label.is-confirmed{fill:#9bf0c7}
+.dashboard-page .graph-workspace .graph-edge-label.is-probable{fill:#ffe09a}
+.dashboard-page .graph-workspace .graph-edge-label.is-unconfirmed{fill:#ffb3bc}
+.dashboard-page .graph-workspace .graph-node-label{
+  fill:#f3f7ff!important;
+  font:600 9.5px/1.2 Arial,sans-serif;
+  letter-spacing:-.08px;
+  stroke:#07101e;
+  stroke-width:4px;
+  stroke-linejoin:round;
+}
+.dashboard-page .graph-workspace .graph-node-type{
+  fill:#c3d3e3!important;
+  font-weight:700;
+}
