@@ -5119,7 +5119,7 @@ def api_spiderfoot_scan_export(scan_id):
 
 @app.route("/api/url-redirect-inspector", methods=["POST"])
 def api_url_redirect_inspector():
-    """Inspect a public HTTP redirect chain without navigating the user's browser."""
+    """Inspect public redirects, hostname lookalikes, and optional VirusTotal reputation."""
     if not _spiderfoot_local_request():
         return jsonify({"success": False, "error": "Инструмент доступен только с локального компьютера."}), 403
     payload = request.get_json(silent=True) or {}
@@ -5139,7 +5139,7 @@ def api_url_redirect_inspector():
             raise ValueError("Некорректный порт URL.")
         if port not in (80, 443):
             raise ValueError("Проверка разрешена только для стандартных портов 80 и 443.")
-        host = parsed.hostname.rstrip(".").encode("idna").decode("ascii")
+        host = parsed.hostname.rstrip(".").encode("idna").decode("ascii").lower()
         try:
             literal = ipaddress.ip_address(host)
             addresses = [literal]
@@ -5158,6 +5158,104 @@ def api_url_redirect_inspector():
             raise ValueError("Локальные, приватные и специальные IP-адреса запрещены.")
         return parsed, host
 
+    def inspect_lookalikes(host):
+        from difflib import SequenceMatcher
+        import unicodedata
+
+        known = {
+            "google": "google.com", "microsoft": "microsoft.com", "apple": "apple.com",
+            "paypal": "paypal.com", "amazon": "amazon.com", "facebook": "facebook.com",
+            "instagram": "instagram.com", "whatsapp": "whatsapp.com", "telegram": "telegram.org",
+            "github": "github.com", "cloudflare": "cloudflare.com", "openai": "openai.com",
+            "yandex": "yandex.ru", "vk": "vk.com", "ok": "ok.ru", "sberbank": "sberbank.ru",
+            "tinkoff": "tbank.ru", "microsoftonline": "microsoftonline.com",
+        }
+        unicode_host = host
+        try:
+            unicode_host = host.encode("ascii").decode("idna")
+        except (UnicodeError, UnicodeDecodeError):
+            pass
+        table = str.maketrans({
+            "а":"a", "в":"b", "с":"c", "ԁ":"d", "е":"e", "һ":"h", "і":"i",
+            "ј":"j", "к":"k", "м":"m", "ո":"n", "о":"o", "р":"p", "ѕ":"s",
+            "т":"t", "х":"x", "у":"y", "ԛ":"q", "Α":"a", "Β":"b", "Ε":"e",
+            "Ι":"i", "Κ":"k", "Μ":"m", "Ν":"n", "Ο":"o", "Ρ":"p", "Τ":"t",
+            "Χ":"x", "Υ":"y",
+        })
+        skeleton = unicodedata.normalize("NFKC", unicode_host).lower().translate(table)
+        labels = [part for part in skeleton.split(".") if part]
+        findings = []
+        for brand, official in known.items():
+            if host == official or host.endswith("." + official):
+                continue
+            score = 0.0
+            matched = ""
+            for label in labels[:-1] or labels:
+                if len(label) < 2:
+                    continue
+                candidate_score = SequenceMatcher(None, label, brand).ratio()
+                if candidate_score > score:
+                    score, matched = candidate_score, label
+            if score >= 0.82 and matched != brand:
+                findings.append({
+                    "brand": brand, "official_domain": official,
+                    "matched_label": matched, "similarity": round(score * 100),
+                    "reason": "Похожее написание доменного имени",
+                })
+            elif brand in skeleton and not (host == official or host.endswith("." + official)):
+                findings.append({
+                    "brand": brand, "official_domain": official,
+                    "matched_label": brand, "similarity": None,
+                    "reason": "Название бренда присутствует в другом домене",
+                })
+        findings.sort(key=lambda item: (item["similarity"] or 0), reverse=True)
+        return {
+            "unicode_domain": unicode_host,
+            "is_idn": unicode_host != host or host.startswith("xn--") or ".xn--" in host,
+            "homoglyph_normalized_domain": skeleton,
+            "warnings": findings[:5],
+            "status": "warning" if findings or unicode_host != host else "clear",
+            "notice": "Эвристика сходства: возможны ложные срабатывания; это не подтверждение фишинга.",
+        }
+
+    def get_domain_reputation(domain):
+        api_key = (os.environ.get("VIRUSTOTAL_API_KEY") or "").strip()
+        if not api_key:
+            return {
+                "status": "not_configured", "source": "VirusTotal",
+                "message": "Добавьте VIRUSTOTAL_API_KEY в Настройки → API-ключи для проверки репутации.",
+            }
+        try:
+            vt_response = requests.get(
+                "https://www.virustotal.com/api/v3/domains/" + quote(domain, safe=""),
+                headers={"x-apikey": api_key, "Accept": "application/json"},
+                timeout=(4, 8), allow_redirects=False,
+            )
+            if vt_response.status_code == 200:
+                attributes = (vt_response.json().get("data") or {}).get("attributes") or {}
+                stats = attributes.get("last_analysis_stats") or {}
+                malicious = int(stats.get("malicious") or 0)
+                suspicious = int(stats.get("suspicious") or 0)
+                harmless = int(stats.get("harmless") or 0)
+                undetected = int(stats.get("undetected") or 0)
+                return {
+                    "status": "reported" if malicious or suspicious else "no_detections",
+                    "source": "VirusTotal",
+                    "malicious": malicious, "suspicious": suspicious,
+                    "harmless": harmless, "undetected": undetected,
+                    "reputation": attributes.get("reputation"),
+                    "message": "Показатели последнего анализа VirusTotal; отсутствие обнаружений не гарантирует безопасность.",
+                }
+            if vt_response.status_code == 404:
+                return {"status": "not_found", "source": "VirusTotal", "message": "VirusTotal пока не содержит отчёт для этого домена."}
+            if vt_response.status_code in (401, 403):
+                return {"status": "key_error", "source": "VirusTotal", "message": "VirusTotal отклонил API-ключ или не разрешил запрос."}
+            if vt_response.status_code == 429:
+                return {"status": "rate_limited", "source": "VirusTotal", "message": "Достигнут лимит запросов VirusTotal. Повторите позже."}
+            return {"status": "unavailable", "source": "VirusTotal", "message": "Сервис репутации временно недоступен."}
+        except (requests.RequestException, ValueError, TypeError):
+            return {"status": "unavailable", "source": "VirusTotal", "message": "Не удалось получить отчёт VirusTotal."}
+
     current = raw_url if "://" in raw_url else "https://" + raw_url
     chain = []
     session = requests.Session()
@@ -5166,24 +5264,16 @@ def api_url_redirect_inspector():
         for step in range(10):
             parsed, safe_host = validate_public_target(current)
             response = session.get(
-                current,
-                allow_redirects=False,
-                stream=True,
-                timeout=(5, 8),
-                verify=True,
+                current, allow_redirects=False, stream=True, timeout=(5, 8), verify=True,
                 headers={
                     "User-Agent": "OSINT-Panel-Link-Inspector/1.0",
-                    "Accept": "*/*",
-                    "Range": "bytes=0-0",
-                    "Connection": "close",
+                    "Accept": "*/*", "Range": "bytes=0-0", "Connection": "close",
                 },
             )
             status_code = int(response.status_code)
             location = response.headers.get("Location", "")
             chain.append({
-                "url": current,
-                "domain": safe_host,
-                "status": status_code,
+                "url": current, "domain": safe_host, "status": status_code,
                 "status_text": str(response.reason or ""),
                 "location": urljoin(current, location) if location else "",
             })
@@ -5193,19 +5283,22 @@ def api_url_redirect_inspector():
             next_url = urljoin(current, location)
             validate_public_target(next_url)
             current = next_url
+
+        final_domain = chain[-1]["domain"] if chain else ""
         return jsonify({
-            "success": True,
-            "chain": chain,
+            "success": True, "chain": chain,
             "redirects": max(0, len(chain) - 1),
             "final_url": chain[-1]["url"] if chain else current,
-            "final_domain": chain[-1]["domain"] if chain else "",
+            "final_domain": final_domain,
+            "lookalike_analysis": inspect_lookalikes(final_domain) if final_domain else {},
+            "reputation": get_domain_reputation(final_domain) if final_domain else {},
             "observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "notice": "Запросы выполняются сервером только к публичным адресам; тело страницы не загружается.",
         })
     except ValueError as exc:
-        return jsonify({"success": False, "error": str(exc)}), 400
-    except requests.RequestException as exc:
-        return jsonify({"success": False, "error": "Ошибка HTTP при проверке: " + str(exc)[:240], "chain": chain}), 502
+        return jsonify({"success": False, "error": str(exc), "chain": chain}), 400
+    except requests.RequestException:
+        return jsonify({"success": False, "error": "Ошибка HTTP при проверке URL.", "chain": chain}), 502
     finally:
         session.close()
 
