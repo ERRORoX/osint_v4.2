@@ -1030,8 +1030,12 @@ function graphRender(){
   const x1=a.x+ux*sourceRadius,y1=a.y+uy*sourceRadius;
   const x2=b.x-ux*targetRadius,y2=b.y-uy*targetRadius;
   const reverseExists=graphData.edges.some(other=>other!==edge&&other.source===edge.target&&other.target===edge.source);
-  const curvature=reverseExists?(String(edge.source).localeCompare(String(edge.target))<0?0.15:-0.15):0;
-  const controlX=(x1+x2)/2-uy*curvature*length,controlY=(y1+y2)/2+ux*curvature*length;
+  const forwardCanonical=String(edge.source).localeCompare(String(edge.target))<0;
+  const curvature=reverseExists?(forwardCanonical?0.15:-0.15):0;
+  const canonicalFrom=forwardCanonical?a:b,canonicalTo=forwardCanonical?b:a;
+  const canonicalLength=Math.max(1,Math.hypot(canonicalTo.x-canonicalFrom.x,canonicalTo.y-canonicalFrom.y));
+  const canonicalUx=(canonicalTo.x-canonicalFrom.x)/canonicalLength,canonicalUy=(canonicalTo.y-canonicalFrom.y)/canonicalLength;
+  const controlX=(x1+x2)/2-canonicalUy*curvature*length,controlY=(y1+y2)/2+canonicalUx*curvature*length;
   const hasArrow=edge.directed!==false&&length>sourceRadius+targetRadius+8;
   const lineAttrs={d:curvature?("M "+x1+" "+y1+" Q "+controlX+" "+controlY+" "+x2+" "+y2):("M "+x1+" "+y1+" L "+x2+" "+y2),fill:"none",class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":""),"aria-label":"От "+a.label+" к "+b.label+": "+edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined};
   if(hasArrow)lineAttrs["marker-end"]="url(#graph-edge-arrowhead)";
