@@ -1611,8 +1611,8 @@ async function graphWire(){
    }else{
     nodes.forEach(node=>{
      const provenance=node.provenance&&typeof node.provenance==="object"?node.provenance:{};
-     const raw=grouping==="type"?GRAPH_TYPE_LABELS[node.type]:grouping==="tool"?provenance.tool_id:provenance.source;
-     const key=String(raw||"Не указано").trim().slice(0,80)||"Не указано";
+     const raw=grouping==="type"?GRAPH_TYPE_LABELS[node.type]:[provenance.source,provenance.tool_id].filter(value=>String(value||"").trim()).join(" · ");
+     const key=String(raw||"Не указано").trim().slice(0,120)||"Не указано";
      if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(node);
     });
    }
