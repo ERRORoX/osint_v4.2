@@ -5120,6 +5120,8 @@ def api_spiderfoot_scan_export(scan_id):
 @app.route("/api/url-redirect-inspector", methods=["POST"])
 def api_url_redirect_inspector():
     """Inspect a public HTTP redirect chain without navigating the user's browser."""
+    if not _spiderfoot_local_request():
+        return jsonify({"success": False, "error": "Инструмент доступен только с локального компьютера."}), 403
     payload = request.get_json(silent=True) or {}
     raw_url = str(payload.get("url") or "").strip()
     if not raw_url or len(raw_url) > 2048:
