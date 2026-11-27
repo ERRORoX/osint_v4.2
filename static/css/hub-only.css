@@ -1730,3 +1730,49 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 
 /* Graph node metadata line: same palette, separate third label tier. */
 .graph-node-meta{fill:#829bb9;font:8px Arial,sans-serif;letter-spacing:.1px;paint-order:stroke;stroke:#07101e;stroke-width:3px;stroke-linejoin:round}
+
+
+/* Grouped graph layouts: translucent frames sit below edges and nodes. */
+.graph-group-frame{fill:rgba(30,41,59,.25);stroke:rgba(148,163,184,.2);stroke-width:1;stroke-dasharray:5 5;pointer-events:none}
+.graph-group-title-bg{fill:rgba(7,16,30,.82);stroke:rgba(148,163,184,.18);stroke-width:1;pointer-events:none}
+.graph-group-title{fill:#9fb5ce;font:700 10px Arial,sans-serif;letter-spacing:.02em;pointer-events:none}
+
+/* Compact export menu, visually aligned with the existing layout selector. */
+.graph-export-menu{position:relative;flex:0 0 auto;z-index:12}
+.graph-export-menu>summary{display:flex;align-items:center;min-height:27px;padding:4px 9px;border:1px solid rgba(88,132,183,.3);border-radius:6px;background:#0a1a2e;color:#cfe1f8;font-size:9px;cursor:pointer;list-style:none;white-space:nowrap}
+.graph-export-menu>summary::-webkit-details-marker{display:none}
+.graph-export-options{position:absolute;right:0;top:calc(100% + 5px);display:grid;gap:4px;min-width:130px;padding:6px;border:1px solid rgba(88,132,183,.3);border-radius:8px;background:#091426;box-shadow:0 12px 28px rgba(0,0,0,.4)}
+.graph-export-options button{min-height:27px;padding:5px 9px;border:1px solid rgba(77,137,204,.25);border-radius:5px;background:rgba(15,48,83,.38);color:#a9c8ed;font-size:9px;text-align:left;cursor:pointer}
+.graph-export-options button:hover{border-color:#438bd0;color:#e1efff}
+
+/* Conflict and anomaly review. */
+.graph-conflict-summary{display:grid;gap:6px;max-height:190px;overflow:auto;margin:8px 0;padding:9px;border:1px solid rgba(245,158,11,.32);border-radius:8px;background:rgba(30,25,15,.48)}
+.graph-conflict-summary[hidden]{display:none}
+.graph-conflict-heading{display:flex;align-items:center;gap:10px;color:#fbbf24;font-size:10px}
+.graph-conflict-heading span{color:#d6a34b}
+.graph-conflict-heading button{margin-left:auto;border:0;background:transparent;color:#d8b36a;font-size:17px;cursor:pointer}
+.graph-conflict-summary>p{margin:0;color:#b8c6d8;font-size:10px}
+.graph-conflict-item{padding:7px 9px;border:1px solid rgba(245,158,11,.2);border-radius:6px;background:rgba(245,158,11,.06);color:#e8d5ad;font-size:9px;text-align:left;line-height:1.4;cursor:pointer}
+.graph-conflict-item:hover{border-color:rgba(245,158,11,.65);background:rgba(245,158,11,.12)}
+.graph-node.is-conflict .graph-node-core{stroke:#F59E0B;stroke-width:2.8;filter:drop-shadow(0 0 8px rgba(245,158,11,.55))}
+.graph-node.is-conflict .graph-node-halo{stroke:rgba(245,158,11,.85);fill:rgba(245,158,11,.12)}
+.graph-edge-line.is-conflict{stroke:#F59E0B;stroke-width:2.8;stroke-dasharray:5 3;opacity:1}
+.graph-edge-label.is-conflict{fill:#F59E0B;stroke:#07101e;stroke-width:4px}
+
+/* Keep the complete graph control strip on one line on desktop widths. */
+@media(min-width:1280px){
+ .graph-toolbar{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:4px;min-width:0}
+ .graph-toolbar>.graph-investigation-controls{display:none!important}
+ .graph-toolbar>#graph-save-investigation{flex:0 0 auto;min-height:27px;padding:4px 7px;font-size:8px;white-space:nowrap}
+ .graph-zoom-controls{display:flex;flex:1 1 auto;flex-wrap:nowrap;align-items:center;gap:3px;min-width:0}
+ .graph-zoom-controls>*{flex:0 0 auto;min-width:0}
+ .graph-zoom-controls input{width:clamp(105px,10vw,145px);min-width:90px;padding:5px 7px;font-size:9px}
+ .graph-zoom-controls button{min-height:26px;padding:4px 6px;font-size:8px;white-space:nowrap}
+ .graph-layout-select{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:8px}
+ .graph-layout-select select{max-width:150px;min-width:112px;padding:5px 6px;font-size:8px}
+ .graph-export-menu>summary{min-height:26px;padding:4px 7px;font-size:8px}
+}
+@media(max-width:1279px){
+ .graph-toolbar{flex-wrap:wrap}
+ .graph-zoom-controls{flex-wrap:wrap}
+}
