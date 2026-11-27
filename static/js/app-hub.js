@@ -932,14 +932,30 @@ function graphRender(){
  const visible=graphVisibleNodes(),visibleIds=new Set(visible.map(node=>node.id));
  const clusteredNodeIds=new Set(graphLayoutClusters.flatMap(cluster=>cluster.ids));
  if(clusteredNodeIds.size===graphData.nodes.length&&graphData.nodes.every(node=>clusteredNodeIds.has(node.id)))graphLayoutClusters.forEach(cluster=>{const count=cluster.ids.reduce((total,id)=>total+(visibleIds.has(id)?1:0),0);if(!count)return;const label=cluster.label+" · "+count,width=Math.max(150,Math.min(300,label.length*7+24));const rect=graphSvg("rect",{x:cluster.x,y:cluster.y,width,height:30,rx:8,class:"graph-cluster-label-bg"},edgesLayer);const title=graphSvg("title",{},rect);title.textContent=label;const text=graphSvg("text",{x:cluster.x+12,y:cluster.y+20,class:"graph-cluster-label"},edgesLayer);text.textContent=label;});
- graphVisibleEdges().forEach(edge=>{if(!visibleIds.has(edge.source)||!visibleIds.has(edge.target))return;const a=graphData.nodes.find(node=>node.id===edge.source),b=graphData.nodes.find(node=>node.id===edge.target);if(!a||!b)return;
+ graphVisibleEdges().forEach((edge,edgeIndex)=>{if(!visibleIds.has(edge.source)||!visibleIds.has(edge.target))return;const a=graphData.nodes.find(node=>node.id===edge.source),b=graphData.nodes.find(node=>node.id===edge.target);if(!a||!b)return;
   const related=graphSelected&&(edge.source===graphSelected||edge.target===graphSelected);
   const edgeKey=JSON.stringify([edge.source,edge.target,String(edge.label||"").toLocaleLowerCase("ru")]);
   const onPath=graphPathEdgeIds.has(edgeKey),confidence=graphEdgeConfidence(edge);
   const line=graphSvg("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":""),"aria-label":edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined},edgesLayer);
+  const fullEdgeLabel=String(edge.label||"Связь");
   const tooltip=graphSvg("title",{},line);
-  tooltip.textContent=edge.label+" · "+confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%")+(edge.provenance?.source?" · "+edge.provenance.source:"");
-  if((graphData.edges.length<=35||related||onPath)&&(!graphPathEdgeIds.size||onPath)){const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;const label=graphSvg("text",{x:mx,y:my-7,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle"},edgesLayer);label.textContent=edge.label;}
+  tooltip.textContent=fullEdgeLabel+" · "+confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%")+(edge.provenance?.source?" · "+edge.provenance.source:"");
+  if((graphData.edges.length<=35||related||onPath)&&(!graphPathEdgeIds.size||onPath)){
+   // Move the relationship caption away from the connector and put it on an opaque label plate.
+   const dx=b.x-a.x,dy=b.y-a.y,length=Math.max(1,Math.hypot(dx,dy));
+   const normalX=-dy/length,normalY=dx/length;
+   const side=edgeIndex%2===0?-1:1;
+   const offset=side*(17+(Math.floor(edgeIndex/2)%2)*7);
+   const labelX=(a.x+b.x)/2+normalX*offset,labelY=(a.y+b.y)/2+normalY*offset;
+   const shownEdgeLabel=fullEdgeLabel.length>38?fullEdgeLabel.slice(0,37)+"…":fullEdgeLabel;
+   const labelWidth=Math.min(224,Math.max(54,shownEdgeLabel.length*5.8+16));
+   const labelGroup=graphSvg("g",{class:"graph-edge-label-group"},edgesLayer);
+   const plate=graphSvg("rect",{x:labelX-labelWidth/2,y:labelY-10,width:labelWidth,height:20,rx:6,class:"graph-edge-label-bg"},labelGroup);
+   const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":""),"text-anchor":"middle"},labelGroup);
+   label.textContent=shownEdgeLabel;
+   const labelTooltip=graphSvg("title",{},labelGroup);
+   labelTooltip.textContent=fullEdgeLabel;
+  }
  });
  visible.forEach(node=>{
   const onPath=graphPathNodeIds.has(node.id);
@@ -948,7 +964,10 @@ function graphRender(){
   graphSvg("circle",{r:node.type==="person"?17:13,class:"graph-node-core type-"+node.type},group);
   const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎"};const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=nodeIcons[node.type]||"◈";
   const short=GRAPH_TYPE_LABELS[node.type].toUpperCase();const type=graphSvg("text",{x:0,y:42,class:"graph-node-type","text-anchor":"middle"},group);type.textContent=short;
-  const label=graphSvg("text",{x:0,y:56,class:"graph-node-label","text-anchor":"middle"},group);label.textContent=node.label.length>23?node.label.slice(0,21)+"…":node.label;
+  const fullNodeLabel=String(node.label||"");
+  const visibleNodeLabel=fullNodeLabel.length>31?fullNodeLabel.slice(0,30)+"…":fullNodeLabel;
+  const label=graphSvg("text",{x:0,y:56,class:"graph-node-label","text-anchor":"middle"},group);label.textContent=visibleNodeLabel;
+  const nodeTooltip=graphSvg("title",{},group);nodeTooltip.textContent=GRAPH_TYPE_LABELS[node.type]+": "+fullNodeLabel;
   if(graphSelectedIds.has(node.id))group.classList.add("is-group-selected");
   group.addEventListener("click",event=>{
    if(event.shiftKey||event.ctrlKey||event.metaKey){
