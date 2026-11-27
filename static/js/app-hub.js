@@ -1055,13 +1055,10 @@ function graphRender(){
   tooltip.textContent=(hasArrow?"Направление: "+a.label+" → "+b.label+" · ":"")+edge.label+" · "+confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%")+(edge.provenance?.source?" · "+edge.provenance.source:"");
   if((graphData.edges.length<=35||related||onPath)&&(!graphPathEdgeIds.size||onPath)){
    const textValue=String(edge.label||"Связь");
-   // Keep edge badges compact so they cannot cover the central node on short links.
-   const shown=textValue
-    .replace(/ссылка\s+WhatsApp\s+указывает\s+на\s+номер/i,"WhatsApp → номер")
-    .replace(/публичный\s+профиль\s*\/\s*ссылка/i,"публичный профиль")
-    .replace(/подтверждённый\s+аккаунт/i,"подтвержд. аккаунт");
-   const compact=shown.length>25?shown.slice(0,24)+"…":shown;
-   const width=Math.min(150,Math.max(56,compact.length*5.3+14));
+   // Preserve the complete relationship label; wider layout spacing and obstacle routing
+   // provide room instead of hiding meaningful text behind ellipses.
+   const compact=textValue;
+   const width=Math.min(220,Math.max(56,compact.length*5.3+14));
    // Exact midpoint of a quadratic Bezier at t = 0.5; for a line this is its midpoint.
    // A compact badge leaves clearance around both endpoint icons, including the person node.
    const labelX=isCurved?0.25*x1+0.5*controlX+0.25*x2:(x1+x2)/2;
