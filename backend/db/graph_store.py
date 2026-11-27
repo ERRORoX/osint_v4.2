@@ -641,7 +641,7 @@ def _ensure_edge_history(provenance):
 
 
 def _promote_profile_url_nodes(raw_nodes, raw_edges):
-    """Upgrade legacy ok.ru/wa.me hostname nodes when details contain one exact account URL."""
+    """Split legacy platform-host nodes into one account node per exact profile URL."""
     nodes = [dict(node) for node in raw_nodes]
     edges = [dict(edge) for edge in raw_edges]
     additions = []
@@ -652,7 +652,7 @@ def _promote_profile_url_nodes(raw_nodes, raw_edges):
         host = str(node.get("label") or "").strip().lower().rstrip(".")
         if host not in {"ok.ru", "wa.me"}:
             continue
-        details = str(node.get("details") or "")
+        details = str(node.get("details") or "").replace(chr(92) + "n", chr(10))
         provenance = node.get("provenance") if isinstance(node.get("provenance"), dict) else {}
         source_url = str(provenance.get("source_url") or "")
         candidates = re.findall(r"https?://[^\s]+", details + " " + source_url, flags=re.IGNORECASE)
@@ -664,47 +664,104 @@ def _promote_profile_url_nodes(raw_nodes, raw_edges):
             if host == "ok.ru" and parsed_host == "ok.ru":
                 match = re.match(r"^/profile/(\d+)(?:/|$)", parsed.path, flags=re.IGNORECASE)
                 if match:
-                    recognized.append(("ok", match.group(1), parsed.scheme + "://" + parsed.netloc + parsed.path))
+                    identifier = match.group(1)
+                    profile_url = parsed.scheme + "://" + parsed.netloc + parsed.path
+                    recognized.append(("ok", identifier, profile_url))
             elif host == "wa.me" and parsed_host == "wa.me":
                 match = re.match(r"^/(\+?\d{7,15})/?$", parsed.path)
                 if match:
-                    digits = re.sub(r"\D", "", match.group(1))
-                    recognized.append(("wa", digits, "https://wa.me/" + digits))
+                    identifier = re.sub(r"\D", "", match.group(1))
+                    recognized.append(("wa", identifier, "https://wa.me/" + identifier))
         unique = list(dict.fromkeys(recognized))
-        if len(unique) != 1:
+        if not unique:
             continue
-        platform, identifier, profile_url = unique[0]
-        if platform == "ok":
-            node["type"] = "account"
-            node["label"] = "Одноклассники · ID " + identifier
-            node["identity_key"] = "ok.ru:profile:" + identifier
-            node["details"] = _merge_node_details(
-                details, chr(10).join(["Платформа: Одноклассники", "Идентификатор: " + identifier, "URL профиля: " + profile_url])
-            )
-        else:
-            phone_label = "+" + identifier
-            node["type"] = "account"
-            node["label"] = "WhatsApp · " + phone_label
-            node["identity_key"] = "wa.me:" + identifier
-            node["details"] = _merge_node_details(
-                details, chr(10).join(["Платформа: WhatsApp", "Идентификатор: " + phone_label, "URL профиля: " + profile_url])
-            )
-            phone_id = "phone-wa-" + hashlib.sha256(identifier.encode("ascii")).hexdigest()[:20]
-            additions.append({
-                "id": phone_id, "type": "phone", "label": phone_label,
-                "details": "Номер телефона извлечён из персональной ссылки WhatsApp: " + profile_url,
-                "provenance": {"source": "Graph normalization", "evidence": "Номер указан в URL wa.me."},
-                "x": (node.get("x") or 0) + 210, "y": node.get("y") or 0,
-            })
-            added_edges.append({
-                "source": node["id"], "target": phone_id,
-                "label": "ссылка WhatsApp указывает на номер", "directed": True,
-                "provenance": {"source": "Graph normalization", "evidence": "Номер извлечён из URL wa.me."},
-            })
+
+        original_id = str(node.get("id") or "")
+        original_edges = [
+            dict(edge) for edge in edges
+            if edge.get("source") == original_id or edge.get("target") == original_id
+        ]
+        # Keep explanatory text, but remove lines containing any of the
+        # profile URLs so each newly split account receives only its own URL.
+        url_values = [item[2] for item in unique]
+        common_lines = [
+            line.strip() for line in details.splitlines()
+            if line.strip() and not any(url in line for url in url_values)
+        ]
+        common_details = chr(10).join(common_lines)
+
+        for index, (platform, identifier, profile_url) in enumerate(unique):
+            identity_key = ("ok.ru:profile:" if platform == "ok" else "wa.me:") + identifier
+            if platform == "ok":
+                account_label = "Одноклассники · ID " + identifier
+                platform_name = "Одноклассники"
+                phone_label = None
+            else:
+                phone_label = "+" + identifier
+                account_label = "WhatsApp · " + phone_label
+                platform_name = "WhatsApp"
+
+            if index == 0:
+                account = node
+            else:
+                account_id = "account-" + hashlib.sha256(identity_key.encode("utf-8")).hexdigest()[:20]
+                account = {
+                    "id": account_id,
+                    "type": "account",
+                    "label": account_label,
+                    "details": "",
+                    "provenance": dict(provenance),
+                    "x": (node.get("x") or 0) + index * 210,
+                    "y": node.get("y") or 0,
+                }
+                additions.append(account)
+                # The legacy host node may have represented several account
+                # URLs; preserve its old relationships for each split account.
+                for old_edge in original_edges:
+                    cloned = dict(old_edge)
+                    if cloned.get("source") == original_id:
+                        cloned["source"] = account_id
+                    if cloned.get("target") == original_id:
+                        cloned["target"] = account_id
+                    added_edges.append(cloned)
+
+            account["type"] = "account"
+            account["label"] = account_label
+            account["identity_key"] = identity_key
+            account_details = chr(10).join([
+                "Платформа: " + platform_name,
+                "Идентификатор: " + (identifier if platform == "ok" else phone_label),
+                "URL профиля: " + profile_url,
+            ])
+            account["details"] = _merge_node_details(common_details, account_details)
+
+            if phone_label:
+                phone_id = "phone-wa-" + hashlib.sha256(identifier.encode("ascii")).hexdigest()[:20]
+                additions.append({
+                    "id": phone_id,
+                    "type": "phone",
+                    "label": phone_label,
+                    "details": "Номер телефона извлечён из персональной ссылки WhatsApp: " + profile_url,
+                    "provenance": {
+                        "source": "Graph normalization",
+                        "evidence": "Номер указан в персональном URL wa.me.",
+                    },
+                    "x": (account.get("x") or 0) + 210,
+                    "y": account.get("y") or 0,
+                })
+                added_edges.append({
+                    "source": account["id"],
+                    "target": phone_id,
+                    "label": "ссылка WhatsApp указывает на номер",
+                    "directed": True,
+                    "provenance": {
+                        "source": "Graph normalization",
+                        "evidence": "Номер извлечён из URL wa.me.",
+                    },
+                })
     nodes.extend(additions)
     edges.extend(added_edges)
     return nodes, edges
-
 
 def merge_graph_data(payload, investigation_id=None):
     incoming = validate_graph_payload(payload)
