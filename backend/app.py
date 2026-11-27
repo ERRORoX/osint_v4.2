@@ -5116,6 +5116,98 @@ def api_spiderfoot_scan_export(scan_id):
         return jsonify({"success": False, "error": str(exc)}), 400
 
 
+
+@app.route("/api/url-redirect-inspector", methods=["POST"])
+def api_url_redirect_inspector():
+    """Inspect a public HTTP redirect chain without navigating the user's browser."""
+    payload = request.get_json(silent=True) or {}
+    raw_url = str(payload.get("url") or "").strip()
+    if not raw_url or len(raw_url) > 2048:
+        return jsonify({"success": False, "error": "Укажите URL длиной не более 2048 символов."}), 400
+
+    def validate_public_target(candidate):
+        parsed = urlparse(candidate)
+        if parsed.scheme.lower() not in ("http", "https"):
+            raise ValueError("Разрешены только HTTP и HTTPS ссылки.")
+        if parsed.username or parsed.password or not parsed.hostname:
+            raise ValueError("URL содержит недопустимые учётные данные или не содержит домен.")
+        try:
+            port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+        except ValueError:
+            raise ValueError("Некорректный порт URL.")
+        if port not in (80, 443):
+            raise ValueError("Проверка разрешена только для стандартных портов 80 и 443.")
+        host = parsed.hostname.rstrip(".").encode("idna").decode("ascii")
+        try:
+            literal = ipaddress.ip_address(host)
+            addresses = [literal]
+        except ValueError:
+            try:
+                records = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+            except OSError:
+                raise ValueError("Не удалось разрешить DNS-имя домена.")
+            addresses = []
+            for record in records:
+                try:
+                    addresses.append(ipaddress.ip_address(record[4][0].split("%", 1)[0]))
+                except ValueError:
+                    continue
+        if not addresses or any(not address.is_global for address in addresses):
+            raise ValueError("Локальные, приватные и специальные IP-адреса запрещены.")
+        return parsed, host
+
+    current = raw_url if "://" in raw_url else "https://" + raw_url
+    chain = []
+    session = requests.Session()
+    session.trust_env = False
+    try:
+        for step in range(10):
+            parsed, safe_host = validate_public_target(current)
+            response = session.get(
+                current,
+                allow_redirects=False,
+                stream=True,
+                timeout=(5, 8),
+                verify=True,
+                headers={
+                    "User-Agent": "OSINT-Panel-Link-Inspector/1.0",
+                    "Accept": "*/*",
+                    "Range": "bytes=0-0",
+                    "Connection": "close",
+                },
+            )
+            status_code = int(response.status_code)
+            location = response.headers.get("Location", "")
+            chain.append({
+                "url": current,
+                "domain": safe_host,
+                "status": status_code,
+                "status_text": str(response.reason or ""),
+                "location": urljoin(current, location) if location else "",
+            })
+            response.close()
+            if status_code not in (301, 302, 303, 307, 308) or not location:
+                break
+            next_url = urljoin(current, location)
+            validate_public_target(next_url)
+            current = next_url
+        return jsonify({
+            "success": True,
+            "chain": chain,
+            "redirects": max(0, len(chain) - 1),
+            "final_url": chain[-1]["url"] if chain else current,
+            "final_domain": chain[-1]["domain"] if chain else "",
+            "observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "notice": "Запросы выполняются сервером только к публичным адресам; тело страницы не загружается.",
+        })
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except requests.RequestException as exc:
+        return jsonify({"success": False, "error": "Ошибка HTTP при проверке: " + str(exc)[:240], "chain": chain}), 502
+    finally:
+        session.close()
+
+
 @app.route("/<path:path>")
 def static_files(path):
     """Статика из static/ — только после всех /api и прочих явных маршрутов."""
