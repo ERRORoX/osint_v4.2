@@ -68,7 +68,7 @@ class PhoneInfogaTests(unittest.TestCase):
         self.assertEqual(kwargs["timeout"], 45)
         self.assertNotIn("BRAVE_SEARCH_API_KEY", kwargs["env"])
         self.assertNotIn("TWILIO_AUTH_TOKEN", kwargs["env"])
-        self.assertTrue(Path(kwargs["cwd"]).is_dir())
+        self.assertTrue(Path(kwargs["cwd"]).name.startswith("osint-phoneinfoga-"))
 
 
 class PhoneInputValidationTests(unittest.TestCase):
