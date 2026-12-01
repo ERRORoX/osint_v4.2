@@ -4,6 +4,10 @@ from __future__ import annotations
 from typing import Any
 from datetime import datetime, timezone
 from urllib.parse import quote
+import os
+import shutil
+import subprocess
+import tempfile
 
 from tools.base import ToolBase
 
@@ -79,6 +83,63 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
         "platform_results": {"ok_ru": []},
         "privacy_note": "Запрос выполняется только после открытия ссылки пользователем в выбранной поисковой системе. Закрытые профили и приватные данные не проверяются.",
     }
+
+
+def _run_phoneinfoga(e164: str) -> dict[str, Any]:
+    """Run the optional open-source scanner only after explicit user opt-in.
+
+    The scanner receives a minimal environment and an empty temporary working
+    directory so it cannot load the OSINT Panel .env or paid API credentials.
+    """
+    executable = shutil.which("phoneinfoga")
+    if not executable:
+        return {
+            "status": "not_installed",
+            "provider": "PhoneInfoga",
+            "message": "PhoneInfoga не установлен. Установите бесплатный CLI отдельно; автоматическая установка не выполняется.",
+            "install_url": "https://github.com/sundowndev/phoneinfoga",
+        }
+    safe_env = {
+        "PATH": os.environ.get("PATH", ""),
+        "NO_COLOR": "1",
+        "TERM": "dumb",
+    }
+    try:
+        with tempfile.TemporaryDirectory(prefix="osint-phoneinfoga-") as workdir:
+            completed = subprocess.run(
+                [executable, "scan", "-n", e164],
+                cwd=workdir,
+                env=safe_env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=45,
+                check=False,
+            )
+        output = ((completed.stdout or "") + (completed.stderr or "")).strip()
+        output = output[:12000]
+        return {
+            "status": "completed" if completed.returncode == 0 else "error",
+            "provider": "PhoneInfoga",
+            "return_code": completed.returncode,
+            "output": output,
+            "message": "Сканирование завершено. Вывод содержит только результаты доступных сканеров и требует ручной проверки."
+            if completed.returncode == 0 else "PhoneInfoga завершился с ошибкой. Проверьте вывод и установку инструмента.",
+            "privacy_note": "Номер передан внешним публичным сканерам. API-ключи и .env OSINT Panel не передавались.",
+        }
+    except subprocess.TimeoutExpired:
+        return {
+            "status": "timeout",
+            "provider": "PhoneInfoga",
+            "message": "PhoneInfoga не завершил проверку за 45 секунд. Запрос остановлен.",
+        }
+    except OSError as exc:
+        return {
+            "status": "error",
+            "provider": "PhoneInfoga",
+            "message": "Не удалось запустить PhoneInfoga: " + type(exc).__name__,
+        }
 
 
 class ToolPhoneLookup(ToolBase):
@@ -211,7 +272,13 @@ class ToolPhoneLookup(ToolBase):
             "Данные оператора и географии относятся к плану нумерации и не доказывают фактическое использование номера.",
             "Источник: локальная база метаданных libphonenumber.",
         ]
-        report = {"success": True, "output": "\n".join(lines), "metadata": metadata}
+        phoneinfoga = _run_phoneinfoga(e164) if params.get("phoneinfoga") is True else {
+            "status": "not_requested",
+            "provider": "PhoneInfoga",
+            "message": "Внешнее сканирование PhoneInfoga не запрашивалось.",
+        }
+        report = {"success": True, "output": "\n".join(lines), "metadata": metadata,
+                  "phoneinfoga": phoneinfoga}
         return report
 
 
