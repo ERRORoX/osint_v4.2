@@ -81,8 +81,8 @@ def create_assistant_import(package):
         conn.execute("""
             INSERT INTO assistant_imports
             (id, source, title, format, record_count, payload_json, payload_sha256, created_at)
-            VALUES (?, ?, ?, 'json', ?, ?, ?, ?)
-        """, (import_id, source, title, len(records), payload, digest, now))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (import_id, source, title, source_format, len(records), payload, digest, now))
     return {"id": import_id, "source": source, "title": title, "format": source_format,
             "record_count": len(records), "created_at": now, "duplicate": False}
 
