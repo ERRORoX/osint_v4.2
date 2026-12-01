@@ -74,7 +74,7 @@ class ToolManagerTests(unittest.TestCase):
     def test_core_dependency_inventory_detects_missing_tesseract_languages(self):
         with patch.object(tool_manager, "_package_manager", return_value=("apt-get", "/usr/bin/apt-get", ["install", "-y"])), \
              patch.object(tool_manager.shutil, "which", return_value="/usr/bin/tesseract"), \
-             patch.object(tool_manager.subprocess, "run", return_value=type("Proc", (), {"stdout": "List of available languages in /usr/share/tessdata/ (2):\\neng\\n"})()):
+             patch.object(tool_manager.subprocess, "run", return_value=type("Proc", (), {"stdout": "List of available languages in /usr/share/tessdata/ (2):" + chr(10) + "eng" + chr(10)})()):
             row = tool_manager._inspect_project_requirements()
         self.assertEqual(row["missing_binaries"], ["tesseract-lang-rus"])
         self.assertEqual(row["missing_system_packages"], ["tesseract-ocr-rus"])
