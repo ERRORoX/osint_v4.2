@@ -135,9 +135,11 @@
           <button class="dc-btn primary" id="dc-assistant-import-submit" type="button">Импортировать JSON</button>
           <button class="dc-btn secondary" id="dc-assistant-import-example" type="button">Скачать шаблон</button>
         </div>
-        <div class="dc-status" id="dc-assistant-import-status" role="status">Ожидается JSON-пакет формата osint-assistant-import v1.</div>
+        <div class="dc-toolbar"><input class="dc-search" id="dc-assistant-import-pdf-file" type="file" accept="application/pdf,.pdf"><button class="dc-btn primary" id="dc-assistant-import-pdf-submit" type="button">Импортировать PDF</button></div>
+        <p class="dc-muted">PDF: до 10 МБ и 300 страниц. Извлекается выделяемый текст с привязкой к страницам. Сканированные страницы без текстового слоя пока не распознаются — для них потребуется OCR.</p>
+        <div class="dc-status" id="dc-assistant-import-status" role="status">Можно загрузить JSON-пакет или PDF-документ.</div>
         <div class="dc-list" id="dc-assistant-import-list"><div class="dc-empty">Импортов пока нет.</div></div>
-        <div class="dc-notice">Ограничения: до 2 МБ и 5000 записей на пакет. Пароли, токены, PIN/CVV и платёжные реквизиты блокируются. Импорт доступен только локально с этого компьютера. Проверь данные перед загрузкой.</div>
+        <div class="dc-notice">JSON: до 2 МБ и 5000 записей. PDF: до 10 МБ и 300 страниц. Пароли, токены, PIN/CVV и платёжные реквизиты блокируются. Импорт доступен только локально с этого компьютера. Проверь данные перед загрузкой.</div>
       </div>
     </section>
 
