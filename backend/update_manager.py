@@ -289,9 +289,13 @@ def _install_git(report: Callable[[int, str], None]) -> dict:
     try:
         report(12, "Получение изменений Git")
         # Единственный fetch непосредственно в процессе установки.
-        _git("fetch", "--prune", "--quiet", REMOTE, BRANCH)
+        repository_url = "https://github.com/{}/{}.git".format(OWNER, REPOSITORY)
+        remote_ref = "refs/remotes/{}/{}".format(REMOTE, BRANCH)
+        _git(
+            "fetch", "--prune", "--quiet", repository_url,
+            "+refs/heads/{}:{}".format(BRANCH, remote_ref),
+        )
         current = _git("rev-parse", "HEAD")
-        remote_ref = "{}/{}".format(REMOTE, BRANCH)
         latest = _git("rev-parse", remote_ref)
         if current == latest:
             return {"updated": False, "message": "Установлена последняя версия.", "latest": latest}
