@@ -573,6 +573,33 @@
     } finally { button.disabled = false; }
   }
 
+  async function importAssistantPdf() {
+    const input = $("dc-assistant-import-pdf-file");
+    const status = $("dc-assistant-import-status");
+    const button = $("dc-assistant-import-pdf-submit");
+    const file = input.files && input.files[0];
+    if (!file) { status.textContent = "Сначала выбери PDF-файл."; return; }
+    if (file.size > 10 * 1024 * 1024) { status.textContent = "PDF превышает ограничение 10 МБ."; return; }
+    if (!file.name.toLowerCase().endsWith(".pdf")) { status.textContent = "Выбери файл с расширением .pdf."; return; }
+    button.disabled = true;
+    status.textContent = "Извлекаю текст PDF и сохраняю его в локальную базу…";
+    try {
+      const form = new FormData();
+      form.append("file", file, file.name);
+      const result = await api("/api/assistant-imports/pdf", { method: "POST", body: form });
+      input.value = "";
+      await loadAssistantImports();
+      const imported = result.import || {};
+      status.textContent = imported.duplicate
+        ? "Этот PDF уже импортирован. Повторная запись не создана."
+        : "PDF импортирован: " + formatNumber(imported.record_count) + " текстовых фрагментов, " +
+          formatNumber(result.pages_with_text) + " страниц с текстом из " + formatNumber(result.pages_total) +
+          ". Сохранено в data/osint_panel.db.";
+    } catch (error) {
+      status.textContent = error.message || "Не удалось импортировать PDF.";
+    } finally { button.disabled = false; }
+  }
+
   function downloadAssistantImportExample() {
     const example = { format: "osint-assistant-import", version: 1, source: "ChatGPT", title: "Пример импорта", records: [{ category: "note", data: { title: "Пример записи", text: "Здесь будут структурированные данные" }, source: "Пользовательский файл" }] };
     const blob = new Blob([JSON.stringify(example, null, 2)], { type: "application/json" });
@@ -744,6 +771,7 @@
   });
   $("dc-add-floeintel").addEventListener("click", addFloeIntelReport);
   $("dc-assistant-import-submit").addEventListener("click", importAssistantPackage);
+  $("dc-assistant-import-pdf-submit").addEventListener("click", importAssistantPdf);
   $("dc-assistant-import-example").addEventListener("click", downloadAssistantImportExample);
   $("dc-export").addEventListener("click", () => {
     const payload = {
