@@ -51,6 +51,7 @@ from db import init_db, save_run, get_run_history, get_last_successful_run, dele
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes, get_graph_timeline, get_graph_replay, get_cross_investigation_entities)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
 from db.source_report_store import create_source_report, list_source_reports
+from db.assistant_import_store import create_assistant_import, list_assistant_imports, get_assistant_import
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person, find_people_by_phone
 from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
@@ -1354,6 +1355,36 @@ def api_source_reports():
         return jsonify({"report": report}), 201
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
+
+
+@app.route("/api/assistant-imports", methods=["GET", "POST"])
+def api_assistant_imports():
+    """Local-only inbox for JSON packages prepared in ChatGPT."""
+    if request.remote_addr not in {"127.0.0.1", "::1"}:
+        return jsonify({"error": "Импорт доступен только с этого компьютера."}), 403
+    try:
+        if request.method == "GET":
+            return jsonify(list_assistant_imports(request.args.get("limit", 100)))
+        if request.content_length and request.content_length > 2_100_000:
+            return jsonify({"error": "Размер пакета превышает 2 МБ."}), 413
+        package = request.get_json(silent=True)
+        imported = create_assistant_import(package)
+        return jsonify({"success": True, "import": imported}), 200 if imported.get("duplicate") else 201
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Assistant import failed")
+        return jsonify({"error": "Не удалось сохранить пакет импорта."}), 500
+
+
+@app.route("/api/assistant-imports/<import_id>", methods=["GET"])
+def api_assistant_import_detail(import_id):
+    if request.remote_addr not in {"127.0.0.1", "::1"}:
+        return jsonify({"error": "Локальный доступ запрещён."}), 403
+    item = get_assistant_import(import_id)
+    if not item:
+        return jsonify({"error": "Пакет импорта не найден."}), 404
+    return jsonify(item)
 
 
 @app.route("/api/data-center/reindex", methods=["POST"])
