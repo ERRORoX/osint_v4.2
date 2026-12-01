@@ -20,24 +20,6 @@ export function initPanel(container) {
       <button type="submit" class="btn btn-primary btn-save">Сохранить</button>
     </form>
     <div id="settings-message" class="settings-message" role="status"></div>
-    <section class="settings-key-row" id="okru-connection-panel" style="margin-top:24px">
-      <h3>Подключение Одноклассников (OK.ru)</h3>
-      <p class="description">Проверяет сохранённые Public Key, Access Token и Session Secret Key через официальный метод users.getCurrentUser. Секретные значения не показываются.</p>
-      <div class="key-input-wrap" style="gap:10px;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary" id="btn-test-okru">Проверить подключение OK.ru</button>
-      </div>
-      <div id="okru-connection-status" class="settings-message" role="status" aria-live="polite"></div>
-    </section>
-    <section class="settings-key-row" id="okru-user-lookup-panel" style="margin-top:24px">
-      <h3>Поиск профиля OK.ru по UID</h3>
-      <p class="description">Запрашивает только доступные приложению поля официального API OK.ru. Приватные данные не извлекаются.</p>
-      <div class="key-input-wrap" style="gap:10px;flex-wrap:wrap">
-        <input id="okru-user-uid" type="text" inputmode="numeric" maxlength="24" placeholder="UID пользователя OK.ru" aria-label="UID пользователя OK.ru" style="flex:1;min-width:220px">
-        <button type="button" class="btn btn-primary" id="btn-okru-user-lookup">Найти профиль</button>
-      </div>
-      <div id="okru-user-lookup-status" class="settings-message" role="status" aria-live="polite"></div>
-      <div id="okru-user-lookup-result" style="display:grid;gap:10px;margin-top:12px"></div>
-    </section>
     <section class="settings-key-row" id="tool-dependencies-panel" style="margin-top:24px">
       <h3>Инструменты и зависимости</h3>
       <p class="description">Проверяет все зависимости панели, включая Tesseract OCR и языки rus/eng. Python-пакеты устанавливаются в окружение панели, системные компоненты — через пакетный менеджер ОС (Kali/Debian, Fedora, Arch и другие) с системным подтверждением прав администратора.</p>
