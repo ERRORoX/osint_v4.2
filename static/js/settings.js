@@ -40,7 +40,7 @@ export function initPanel(container) {
     </section>
     <section class="settings-key-row" id="tool-dependencies-panel" style="margin-top:24px">
       <h3>Инструменты и зависимости</h3>
-      <p class="description">Проверяет инструменты, устанавливает Python-пакеты в окружение панели, а системные программы — через пакетный менеджер вашей ОС (Kali/Debian, Fedora, Arch и другие). Для системной установки откроется системное окно подтверждения прав администратора.</p>
+      <p class="description">Проверяет все зависимости панели, включая Tesseract OCR и языки rus/eng. Python-пакеты устанавливаются в окружение панели, системные компоненты — через пакетный менеджер ОС (Kali/Debian, Fedora, Arch и другие) с системным подтверждением прав администратора.</p>
       <div class="key-input-wrap" style="gap:10px;flex-wrap:wrap">
         <button type="button" class="btn btn-primary" id="btn-check-tools">⌁ Проверить зависимости</button>
         <button type="button" class="btn btn-primary" id="btn-install-tools">↓ Установить отсутствующие</button>
@@ -207,7 +207,8 @@ export function initPanel(container) {
       const state = ready ? "ГОТОВ" : "ОТСУТСТВУЕТ";
       const details = item.message || (item.missing_packages?.length
         ? "Python-пакеты: " + item.missing_packages.join(", ")
-        : item.missing_binaries?.length ? "Системные программы: " + item.missing_binaries.join(", ") : "");
+        : item.missing_binaries?.length ? "Системные компоненты: " + item.missing_binaries.join(", ") +
+          (item.missing_system_packages?.length ? " · пакеты ОС: " + item.missing_system_packages.join(", ") : "") : "");
       return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:11px 13px;border:1px solid var(--border,rgba(145,170,198,.18));border-radius:9px;background:rgba(8,18,30,.38)">
         <div style="min-width:0"><strong>${escapeHtml(item.name)}</strong>${details ? `<div style="margin-top:4px;color:var(--text-muted,#91a2b6);font-size:12px;overflow-wrap:anywhere">${escapeHtml(details)}</div>` : ""}</div>
         <span style="white-space:nowrap;font-size:11px;color:${ready ? "var(--accent,#59b8f5)" : "#e5ad62"}">${escapeHtml(state)}</span>
@@ -225,7 +226,7 @@ export function initPanel(container) {
     toolCheckStatus.style.display = "block";
     toolCheckStatus.className = "settings-message";
     toolCheckStatus.textContent = install
-      ? "Устанавливаем отсутствующие зависимости в основное окружение проекта. Для системных пакетов может появиться запрос подтверждения администратора."
+      ? "Устанавливаем недостающие Python-пакеты, Tesseract OCR и языковые данные rus/eng. Для системных компонентов появится штатный запрос прав администратора; не закрывайте его до завершения."
       : "Проверяем установленные Python-пакеты и системные программы. Ничего не устанавливается.";
     if (install) toolCheckResults.innerHTML = "";
 
@@ -264,7 +265,7 @@ export function initPanel(container) {
 
   toolCheckBtn.addEventListener("click", () => requestToolDependencies(false));
   toolInstallBtn.addEventListener("click", () => {
-    if (!confirm("Установить отсутствующие зависимости? Python-пакеты будут установлены в окружение текущего Python. Для системных программ может потребоваться подтверждение администратора.")) return;
+    if (!confirm("Установить отсутствующие зависимости? Будут установлены недостающие Python-пакеты, системные программы и языковые данные OCR (русский/английский). Системная установка потребует подтверждения администратора.")) return;
     requestToolDependencies(true);
   });
 
