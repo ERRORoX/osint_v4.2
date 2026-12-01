@@ -129,7 +129,7 @@
     <section data-dc-panel="assistant-imports" hidden>
       <div class="dc-panel">
         <div class="dc-panel-head"><h2>Импорт пакетов из ChatGPT</h2><span class="dc-count">Локальная база SQLite</span></div>
-        <p class="dc-muted">Пришли мне текст или файл в чате — я подготовлю JSON-пакет. Сохрани его на устройство и загрузи здесь. Записи сохраняются в data/osint_panel.db в отдельном архиве импорта; они не публикуются в GitHub и не добавляются автоматически в профили людей.</p>
+        <p class="dc-muted">Загруженные документы анализируются локально. Найденные ФИО и контактные данные автоматически добавляются в Базу людей или дополняют существующий профиль. Исходный файл и извлечённый текст остаются в локальном архиве; в GitHub личные записи не отправляются.</p>
         <div class="dc-toolbar">
           <input class="dc-search" id="dc-assistant-import-file" type="file" accept=".json,application/json">
           <button class="dc-btn primary" id="dc-assistant-import-submit" type="button">Импортировать JSON</button>
@@ -140,7 +140,7 @@
         <div class="dc-status" id="dc-assistant-import-status" role="status">Можно загрузить JSON-пакет или PDF-документ.</div>
         <div class="dc-list" id="dc-assistant-import-list"><div class="dc-empty">Импортов пока нет.</div></div>
         <div class="dc-panel-head"><h3>Содержимое импорта</h3><span class="dc-count">Локальный просмотр</span></div>
-        <p class="dc-muted">Открой пакет, найди ФИО или телефон. Для PDF поиск выполняется по извлечённому тексту; добавление профиля требует проверки ФИО.</p>
+        <p class="dc-muted">Открой пакет, найди ФИО или телефон. Импорт пытается извлечь ФИО, телефон, email, адрес, дату рождения и город. Совпадения по нормализованному ФИО объединяются; телефон, уже связанный с другим ФИО, вызывает конфликт и не склеивается автоматически.</p>
         <div class="dc-list" id="dc-assistant-import-records"><div class="dc-empty">Выбери «Просмотреть записи и искать» у нужного импорта.</div></div>
         <div class="dc-notice">JSON: до 2 МБ и 5000 записей. PDF: до 10 МБ и 300 страниц. Пароли, токены, PIN/CVV и платёжные реквизиты блокируются. Импорт доступен только локально с этого компьютера. Проверь данные перед загрузкой.</div>
       </div>
