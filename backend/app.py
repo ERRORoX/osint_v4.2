@@ -1378,6 +1378,76 @@ def api_assistant_imports():
         return jsonify({"error": "Не удалось сохранить пакет импорта."}), 500
 
 
+@app.route("/api/assistant-imports/pdf", methods=["POST"])
+def api_assistant_import_pdf():
+    """Extract selectable text from a user-supplied PDF into the local import inbox."""
+    origin = request.headers.get("Origin")
+    if request.remote_addr not in {"127.0.0.1", "::1"} or (origin and urlparse(origin).netloc != request.host):
+        return jsonify({"error": "PDF-импорт доступен только из локальной панели."}), 403
+    upload = request.files.get("file")
+    if not upload or not upload.filename:
+        return jsonify({"error": "Выбери PDF-файл."}), 400
+    filename = os.path.basename(upload.filename).replace("\\", "_")[:180]
+    if not filename.lower().endswith(".pdf"):
+        return jsonify({"error": "Ожидается файл с расширением .pdf."}), 400
+    raw = upload.read(10 * 1024 * 1024 + 1)
+    if len(raw) > 10 * 1024 * 1024:
+        return jsonify({"error": "PDF превышает ограничение 10 МБ."}), 413
+    if not raw.startswith(b"%PDF-"):
+        return jsonify({"error": "Файл не похож на корректный PDF."}), 400
+    try:
+        import fitz
+        document = fitz.open(stream=raw, filetype="pdf")
+        if document.page_count < 1 or document.page_count > 300:
+            document.close()
+            return jsonify({"error": "В PDF должно быть от 1 до 300 страниц."}), 400
+        records = []
+        extracted_chars = 0
+        for page_number, page in enumerate(document, start=1):
+            page_text = page.get_text("text", sort=True).strip()
+            if not page_text:
+                continue
+            # Keep chunks small enough for review and preserve their page references.
+            for offset in range(0, len(page_text), 12000):
+                chunk = page_text[offset:offset + 12000]
+                extracted_chars += len(chunk)
+                if extracted_chars > 1_800_000:
+                    document.close()
+                    return jsonify({"error": "Извлечённый текст превышает 1,8 МБ. Раздели PDF на части."}), 413
+                records.append({
+                    "category": "pdf_text",
+                    "page": page_number,
+                    "chunk": offset // 12000 + 1,
+                    "data": {"text": chunk},
+                    "source": filename,
+                })
+        page_count = document.page_count
+        document.close()
+        if not records:
+            return jsonify({"error": "В PDF не найден выделяемый текст. Возможно, это скан: для него нужен OCR."}), 422
+        package = {
+            "format": "osint-assistant-import",
+            "version": 1,
+            "source_format": "pdf",
+            "source": filename,
+            "title": "PDF · " + filename,
+            "records": records,
+        }
+        imported = create_assistant_import(package)
+        return jsonify({
+            "success": True,
+            "import": imported,
+            "pages_total": page_count,
+            "pages_with_text": len({item["page"] for item in records}),
+            "extracted_characters": extracted_chars,
+        }), 200 if imported.get("duplicate") else 201
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Assistant PDF import failed")
+        return jsonify({"error": "Не удалось прочитать PDF. Проверь файл и попробуй ещё раз."}), 500
+
+
 @app.route("/api/assistant-imports/<import_id>", methods=["GET"])
 def api_assistant_import_detail(import_id):
     origin = request.headers.get("Origin")
