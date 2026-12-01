@@ -1448,7 +1448,66 @@ def api_assistant_import_pdf():
         return jsonify({"error": "Не удалось прочитать PDF. Проверь файл и попробуй ещё раз."}), 500
 
 
-@app.route("/api/assistant-imports/<import_id>", methods=["GET"])
+@app.route("/api/assistant-imports/<import_id>", methods=["GET", "POST"])
+def api_assistant_import_detail(import_id):
+    origin = request.headers.get("Origin")
+    if request.remote_addr not in {"127.0.0.1", "::1"} or (origin and urlparse(origin).netloc != request.host):
+        return jsonify({"error": "Локальный доступ запрещён."}), 403
+    item = get_assistant_import(import_id)
+    if not item:
+        return jsonify({"error": "Пакет импорта не найден."}), 404
+    if request.method == "GET":
+        return jsonify(item)
+    try:
+        payload = request.get_json(silent=True) or {}
+        try:
+            record_index = int(payload.get("record_index"))
+        except (TypeError, ValueError):
+            return jsonify({"error": "Не указан номер записи импорта."}), 400
+        records = item.get("records") or []
+        if record_index < 0 or record_index >= len(records):
+            return jsonify({"error": "Запись импорта не найдена."}), 404
+        record = records[record_index]
+        data = record.get("data") if isinstance(record, dict) else {}
+        data = data if isinstance(data, dict) else {}
+        full_name = str(data.get("full_name") or data.get("fio") or data.get("person_name") or data.get("name") or "").strip()
+        if not full_name:
+            full_name = str(payload.get("full_name") or "").strip()
+        if len(full_name) < 2:
+            return jsonify({"error": "Для создания профиля укажи ФИО. Текст PDF сам по себе не считается подтверждённым ФИО."}), 400
+        identifiers = data.get("identifiers") if isinstance(data.get("identifiers"), list) else []
+        phone = data.get("phone") or data.get("mobile") or data.get("telephone") or ""
+        email = data.get("email") or ""
+        if phone and not any(isinstance(x, dict) and x.get("kind") == "phone" for x in identifiers):
+            identifiers.append({"kind": "phone", "value": str(phone)})
+        if email and not any(isinstance(x, dict) and x.get("kind") == "email" for x in identifiers):
+            identifiers.append({"kind": "email", "value": str(email)})
+        source_note = "Импорт из локального архива ChatGPT: " + str(item.get("title") or item.get("source") or "пакет")
+        person_data = {
+            "full_name": full_name,
+            "birth_date": data.get("birth_date") or data.get("dob") or "",
+            "city": data.get("city") or "",
+            "country": data.get("country") or "",
+            "phone": str(phone or ""),
+            "email": str(email or ""),
+            "address": data.get("address") or "",
+            "region": data.get("region") or "",
+            "citizenship": data.get("citizenship") or "",
+            "notes": str(data.get("notes") or data.get("text") or record.get("text") or "")[:4500],
+            "identifiers": identifiers[:30],
+            "source_note": source_note + ((" · страница " + str(record.get("page"))) if record.get("page") else ""),
+            "confidence": "unverified",
+        }
+        person_id = create_person(person_data)
+        return jsonify({"success": True, "person_id": person_id, "full_name": full_name}), 201
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Could not create person from assistant import")
+        return jsonify({"error": "Не удалось добавить запись в Базу людей."}), 500
+
+
+@app.route("/api/data-center/reindex", methods=["POST"])
 def api_assistant_import_detail(import_id):
     origin = request.headers.get("Origin")
     if request.remote_addr not in {"127.0.0.1", "::1"} or (origin and urlparse(origin).netloc != request.host):
