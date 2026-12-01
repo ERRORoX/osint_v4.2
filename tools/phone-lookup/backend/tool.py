@@ -3,12 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 from datetime import datetime, timezone
-from urllib.parse import urlencode, urlparse, quote
-from base64 import b64encode
-import json
-import os
-import time
-from urllib.request import Request, urlopen
+from urllib.parse import quote
 
 from tools.base import ToolBase
 
@@ -36,147 +31,52 @@ def _person_name_variants(name: str) -> list[str]:
 
 
 def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
-    """Search only indexed public pages. Name matches are leads, never identity proof."""
-    brave_key = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
-    google_key = os.environ.get("GOOGLE_CSE_API_KEY", "").strip()
-    engine_id = os.environ.get("GOOGLE_CSE_CX", "").strip()
+    """Prepare free public-web search links; never calls paid search APIs."""
     variants = _person_name_variants(name)
-    if brave_key:
-        provider, provider_key = "Brave Search", brave_key
-    elif google_key and engine_id:
-        provider, provider_key = "Google Custom Search", google_key
-    else:
-        return {"configured": False, "status": "not_configured", "provider": None,
-                "message": "Локальный поиск работает. Для автоматического поиска публичных страниц OK.ru и других сайтов настройте BRAVE_SEARCH_API_KEY либо GOOGLE_CSE_API_KEY вместе с GOOGLE_CSE_CX.",
-                "services": [], "results": [], "variants": variants,
-                "platform_results": {"ok_ru": []},
-                "privacy_note": "Без подключённого поискового провайдера выдача внешних сайтов недоступна; закрытые профили не проверяются."}
-
-    # Используем только введённые пользователем имя/ФИО и, если указано, город/страну.
-    quoted = lambda value: '"' + value.replace('"', " ").strip() + '"'
-    base_name = quoted(variants[0])
+    quoted = lambda value: '"' + value.replace('"', ' ').strip() + '"'
     location_term = f" {quoted(location)}" if location else ""
-    primary_query = base_name + location_term
-    alternative_name = quoted(variants[1]) if len(variants) > 1 else base_name
-    queries = [
-        ("Весь публичный веб · точное совпадение", primary_query),
-        ("Весь публичный веб · альтернативное написание", alternative_name + location_term),
-        ("Одноклассники · публичные страницы", f"site:ok.ru {primary_query}"),
-        ("ВКонтакте · публичные страницы", f"site:vk.com {primary_query}"),
-        ("Telegram · публичные страницы", f"site:t.me {primary_query}"),
-        ("Facebook · публичные страницы", f"site:facebook.com {primary_query}"),
-        ("Instagram · публичные страницы", f"site:instagram.com {primary_query}"),
-        ("LinkedIn · публичные страницы", f"site:linkedin.com {primary_query}"),
-        ("TikTok · публичные страницы", f"site:tiktok.com {primary_query}"),
-        ("YouTube · публичные страницы", f"site:youtube.com {primary_query}"),
-        ("GitHub · публичные страницы", f"site:github.com {primary_query}"),
-        ("Публичные документы · точное имя", f"{primary_query} filetype:pdf"),
+    query = quoted(variants[0]) + location_term
+    engines = [
+        ("Google", "https://www.google.com/search?q="),
+        ("Bing", "https://www.bing.com/search?q="),
+        ("DuckDuckGo", "https://duckduckgo.com/?q="),
+        ("Yandex", "https://yandex.com/search/?text="),
     ]
-    for variant in variants[1:]:
-        queries.append(("Одноклассники · альтернативное написание", f"site:ok.ru {quoted(variant)}{location_term}"))
-    for variant in variants[2:4]:
-        queries.append(("Дополнительное написание · публичный веб", quoted(variant) + location_term))
-
-    services, results, seen = [], [], set()
-    service_results = {}
-    interval, last_request = 1.0, 0.0
-    retrieved_at = datetime.now(timezone.utc).isoformat()
-    for label, query in queries:
-        service_start = len(results)
-        try:
-            if provider == "Brave Search":
-                now = time.monotonic()
-                if last_request:
-                    time.sleep(max(0.0, interval - (now - last_request)))
-                last_request = time.monotonic()
-                request = Request(
-                    "https://api.search.brave.com/res/v1/web/search?" + urlencode({"q": query, "count": 20, "safesearch": "moderate"}),
-                    headers={"Accept": "application/json", "X-Subscription-Token": provider_key,
-                             "User-Agent": "OSINT-Panel-PersonSearch/3.0"},
-                )
-                with urlopen(request, timeout=15) as response:
-                    payload = json.loads(response.read(1_000_000).decode("utf-8"))
-                items = (payload.get("web") or {}).get("results") or []
-            else:
-                request = Request(
-                    "https://www.googleapis.com/customsearch/v1?" + urlencode({"key": provider_key, "cx": engine_id, "q": query, "num": 10}),
-                    headers={"Accept": "application/json", "User-Agent": "OSINT-Panel-PersonSearch/3.0"},
-                )
-                with urlopen(request, timeout=15) as response:
-                    payload = json.loads(response.read(1_000_000).decode("utf-8"))
-                items = payload.get("items") or []
-            count = 0
-            for item in items[:20]:
-                link = str(item.get("url") or item.get("link") or "").strip()
-                if not link.startswith(("https://", "http://")) or link in seen:
-                    continue
-                seen.add(link)
-                results.append({
-                    "title": str(item.get("title") or "Публичная страница")[:240],
-                    "url": link[:2000], "domain": (urlparse(link).hostname or "").lower()[:180],
-                    "snippet": str(item.get("description") or item.get("snippet") or "")[:600],
-                    "source": label, "query": query[:500], "retrieved_at": retrieved_at,
-                    "match_type": "совпадение по ФИО; личность не подтверждена",
-                    "confidence": "низкая",
-                    "confidence_reason": "Поисковое совпадение по имени не подтверждает принадлежность страницы искомому человеку.",
-                })
-                count += 1
-            services.append({"name": label, "status": "found" if count else "no_public_results", "count": count})
-            service_results[label] = results[service_start:]
-        except Exception as exc:
-            code = getattr(exc, "code", None)
-            services.append({"name": label, "status": "error", "count": 0,
-                             "message": f"HTTP {code}" if isinstance(code, int) else type(exc).__name__})
-            service_results[label] = []
-    successful = sum(item["status"] != "error" for item in services)
+    search_links = [
+        {"name": engine, "url": base + quote(query), "query": query}
+        for engine, base in engines
+    ]
+    platform_queries = [
+        ("Одноклассники · OK.ru", f"site:ok.ru {query}"),
+        ("ВКонтакте", f"site:vk.com {query}"),
+        ("Telegram", f"site:t.me {query}"),
+        ("Facebook", f"site:facebook.com {query}"),
+        ("Instagram", f"site:instagram.com {query}"),
+        ("LinkedIn", f"site:linkedin.com {query}"),
+        ("TikTok", f"site:tiktok.com {query}"),
+        ("YouTube", f"site:youtube.com {query}"),
+        ("GitHub", f"site:github.com {query}"),
+        ("Публичные документы", f"{query} filetype:pdf"),
+    ]
+    for label, platform_query in platform_queries:
+        search_links.append({
+            "name": label,
+            "url": "https://www.google.com/search?q=" + quote(platform_query),
+            "query": platform_query,
+        })
     return {
-        "configured": True, "status": "completed" if successful else "provider_error",
-        "provider": provider, "provider_label": provider, "retrieved_at": retrieved_at,
-        "message": f"Поиск завершён: {len(results)} уникальных публичных страниц по {len(queries)} направлениям. Совпадения требуют ручной проверки.",
-        "variants": variants, "services": services, "results": results[:500],
-        "platform_results": {"ok_ru": service_results.get("Одноклассники · публичные страницы", [])},
-        "privacy_note": "Проверяются только публично индексируемые страницы. Закрытые профили, приватные контакты и сырые дампы утечек не проверяются.",
+        "configured": True,
+        "status": "manual_search_ready",
+        "provider": "Бесплатные поисковые системы · ручной переход",
+        "provider_label": "Бесплатный публичный поиск",
+        "message": "Подготовлены бесплатные ссылки на публичные поисковые системы. Результаты открываются в браузере; автоматический сбор и платные API не используются.",
+        "variants": variants,
+        "services": [{"name": item["name"], "status": "ready", "count": 0} for item in search_links],
+        "search_links": search_links,
+        "results": [],
+        "platform_results": {"ok_ru": []},
+        "privacy_note": "Запрос выполняется только после открытия ссылки пользователем в выбранной поисковой системе. Закрытые профили и приватные данные не проверяются.",
     }
-
-def _twilio_lookup(e164: str) -> dict[str, Any]:
-    """Optional, explicit opt-in lookup via the official Twilio Lookup API."""
-    account_sid = os.environ.get("TWILIO_ACCOUNT_SID", "").strip()
-    auth_token = os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
-    if not account_sid or not auth_token:
-        return {
-            "status": "not_configured",
-            "provider": "Twilio Lookup",
-            "message": "Twilio API не настроен. Добавьте TWILIO_ACCOUNT_SID и TWILIO_AUTH_TOKEN в локальный .env.",
-        }
-    url = "https://lookups.twilio.com/v2/PhoneNumbers/" + quote(e164, safe="") + "?" + urlencode({"Fields": "line_type_intelligence"})
-    credentials = b64encode(f"{account_sid}:{auth_token}".encode("utf-8")).decode("ascii")
-    request = Request(url, headers={
-        "Accept": "application/json",
-        "Authorization": "Basic " + credentials,
-        "User-Agent": "OSINT-Panel-Phone/2.9",
-    })
-    try:
-        with urlopen(request, timeout=15) as response:
-            payload = json.loads(response.read(250_000).decode("utf-8"))
-        intelligence = payload.get("line_type_intelligence") or {}
-        return {
-            "status": "completed",
-            "provider": "Twilio Lookup",
-            "retrieved_at": datetime.now(timezone.utc).isoformat(),
-            "line_type": intelligence.get("type") or "Не определён",
-            "carrier": intelligence.get("carrier_name") or "Нет сведений",
-            "mobile_country_code": intelligence.get("mobile_country_code"),
-            "mobile_network_code": intelligence.get("mobile_network_code"),
-            "message": "Получены технические метаданные линии. Они не устанавливают личность владельца.",
-            "privacy_note": "Номер был передан Twilio по вашему явному выбору.",
-        }
-    except Exception as exc:
-        code = getattr(exc, "code", None)
-        return {
-            "status": "error",
-            "provider": "Twilio Lookup",
-            "message": f"Запрос Twilio не выполнен (HTTP {code})." if isinstance(code, int) else f"Запрос Twilio не выполнен: {type(exc).__name__}.",
-        }
 
 
 class ToolPhoneLookup(ToolBase):
@@ -309,13 +209,7 @@ class ToolPhoneLookup(ToolBase):
             "Данные оператора и географии относятся к плану нумерации и не доказывают фактическое использование номера.",
             "Источник: локальная база метаданных libphonenumber.",
         ]
-        external_lookup = _twilio_lookup(e164) if params.get("external_lookup") is True else {
-            "status": "not_requested",
-            "provider": "Twilio Lookup",
-            "message": "Внешний запрос не выполнялся. Для передачи номера включите соответствующий флажок.",
-        }
-        report = {"success": True, "output": "\n".join(lines), "metadata": metadata,
-                  "external_lookup": external_lookup}
+        report = {"success": True, "output": "\n".join(lines), "metadata": metadata}
         return report
 
 
