@@ -284,6 +284,10 @@
         results.append(el("p","public-search-note",summary));
       }
       const items=Array.isArray(data.results)?data.results:[];
+      const variants=Array.isArray(data.variants)?data.variants:[];
+      if(variants.length){
+        results.append(el("p","public-search-note","Варианты написания: "+variants.join(" · ")));
+      }
       const searchLinks=Array.isArray(data.search_links)?data.search_links:[];
       if(searchLinks.length){
         const linksHeading=el("h3","public-search-heading","Бесплатные поисковые системы и публичные площадки");
