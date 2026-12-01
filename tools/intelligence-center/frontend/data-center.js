@@ -8,6 +8,7 @@
     runOffset: 0,
     hasMoreRuns: false,
     findings: [],
+    sourceReports: [],
     attachments: [],
     cases: [],
     activeTab: "overview",
@@ -448,6 +449,82 @@
     }
   }
 
+  function renderSourceReports() {
+    const host = $("dc-source-reports");
+    if (!host) return;
+    host.replaceChildren();
+    if (!state.sourceReports.length) {
+      const empty = document.createElement("div");
+      empty.className = "dc-empty";
+      empty.textContent = "Пока нет сохранённых метаданных источников.";
+      host.append(empty);
+      return;
+    }
+    state.sourceReports.forEach((item) => {
+      const card = document.createElement("article");
+      card.className = "dc-record";
+      const title = document.createElement("strong");
+      title.textContent = item.report_title + " · " + item.source_name;
+      const meta = document.createElement("div");
+      meta.className = "dc-record-meta";
+      meta.textContent = "Статус: " + (item.status === "unverified" ? "Не проверено" : item.status) +
+        " · Записей по отчёту: " + formatNumber(item.reported_record_count) +
+        " · Наборов: " + formatNumber(item.reported_dataset_count) +
+        " · " + formatDate(item.created_at);
+      const datasets = document.createElement("p");
+      datasets.textContent = (item.datasets || []).map((x) => x.name + (x.year ? " (" + x.year + ")" : "")).join(" · ");
+      const types = document.createElement("p");
+      types.className = "dc-muted";
+      types.textContent = "Типы идентификаторов в отчёте: " + (item.identifier_types || []).join(", ");
+      const privacy = document.createElement("p");
+      privacy.className = "dc-muted";
+      privacy.textContent = item.privacy_note || "Сохранены только метаданные.";
+      card.append(title, meta, datasets, types, privacy);
+      host.append(card);
+    });
+  }
+
+  async function addFloeIntelReport() {
+    const button = $("dc-add-floeintel");
+    if (state.sourceReports.some((item) => item.source_name === "FloeIntel" && item.report_title === "Breach export · 29.11.2026")) {
+      setStatus("Метаданные этого отчёта FloeIntel уже добавлены.");
+      return;
+    }
+    button.disabled = true;
+    try {
+      await api("/api/source-reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source_name: "FloeIntel",
+          report_title: "Breach export · 29.11.2026",
+          reported_record_count: 4,
+          reported_dataset_count: 4,
+          datasets: [
+            { name: "Ok.ru", year: "2024" },
+            { name: "SberSpasibo", year: "2023" },
+            { name: "Vk Parsing", year: "2021" },
+            { name: "MoscowCOVID", year: "2020" }
+          ],
+          identifier_types: ["email", "phone", "username", "name", "location"]
+        })
+      });
+      await loadSourceReports();
+      setTab("sources");
+      setStatus("Метаданные FloeIntel сохранены. Персональные значения не импортировались.");
+    } catch (error) {
+      setStatus(error.message || "Не удалось сохранить метаданные источника.", true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function loadSourceReports() {
+    const data = await api("/api/source-reports?limit=200");
+    state.sourceReports = Array.isArray(data.items) ? data.items : [];
+    renderSourceReports();
+  }
+
   async function load() {
     if (state.loading) return;
     state.loading = true;
@@ -471,6 +548,7 @@
         state.findings = [];
         if (!String(error.message).includes("404")) throw error;
       }
+      await loadSourceReports();
       renderStats();
       renderOverview();
       await renderAttachments();
@@ -604,6 +682,7 @@
     const button = event.target.closest("[data-activate-case]");
     if (button) activateCase(button.dataset.activateCase);
   });
+  $("dc-add-floeintel").addEventListener("click", addFloeIntelReport);
   $("dc-export").addEventListener("click", () => {
     const payload = {
       exported_at: new Date().toISOString(),
