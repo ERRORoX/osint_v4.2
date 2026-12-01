@@ -825,7 +825,8 @@ def upsert_imported_person(data, source_note="Автоматический им�
         if phone_owner and int(phone_owner["id"]) not in matched_ids:
             raise ValueError("Конфликт: номер уже привязан к другому ФИО (профиль ID " + str(phone_owner["id"]) + "). Запись не объединена.")
         if same_name:
-            person_id = int(same_name[0]["id"])
+            same_name_ids = {int(row["id"]) for row in same_name}
+            person_id = int(phone_owner["id"]) if phone_owner and int(phone_owner["id"]) in same_name_ids else int(same_name[0]["id"])
             existing = conn.execute("SELECT * FROM people WHERE id=?", (person_id,)).fetchone()
             updates = {}
             for key in ("phone", "email", "address", "birth_date", "city", "country", "region", "citizenship"):
