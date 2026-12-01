@@ -72,6 +72,7 @@
         <button class="dc-tab is-active" data-dc-tab="overview" type="button">Обзор</button>
         <button class="dc-tab" data-dc-tab="runs" type="button">История поисков</button>
         <button class="dc-tab" data-dc-tab="findings" type="button">Найденные данные</button>
+        <button class="dc-tab" data-dc-tab="sources" type="button">Источники</button>
         <button class="dc-tab" data-dc-tab="cases" type="button">Расследования</button>
         <button class="dc-tab" data-dc-tab="attachments" type="button">Файлы и фото</button>
         <button class="dc-tab" data-dc-tab="storage" type="button">Хранилище</button>
@@ -114,6 +115,14 @@
 
     <section data-dc-panel="findings" hidden>
       <div class="dc-panel"><div class="dc-panel-head"><h2>Нормализованные находки</h2><span class="dc-count" id="dc-finding-count">—</span></div><div class="dc-list" id="dc-findings"><div class="dc-empty">Загрузка находок…</div></div></div>
+    </section>
+
+    <section data-dc-panel="sources" hidden>
+      <div class="dc-panel">
+        <div class="dc-panel-head"><h2>Реестры источников и отчётов</h2><button class="dc-btn primary" id="dc-add-floeintel" type="button">＋ Добавить FloeIntel</button></div>
+        <p class="dc-muted">Здесь хранятся только метаданные источников и наборов данных. Содержимое утечек, значения телефонов, email, ФИО, паспортные и медицинские сведения не импортируются.</p>
+        <div class="dc-list" id="dc-source-reports"><div class="dc-empty">Загрузка источников…</div></div>
+      </div>
     </section>
 
     <section data-dc-panel="cases" hidden>
