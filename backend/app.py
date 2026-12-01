@@ -1486,51 +1486,56 @@ def api_assistant_import_detail(import_id):
         return jsonify(item)
     try:
         payload = request.get_json(silent=True) or {}
+        records = item.get("records") or []
+        if payload.get("action") == "process_all":
+            candidates = []
+            for record_index, record in enumerate(records):
+                data = record.get("data") if isinstance(record, dict) else {}
+                candidate = extract_structured_contact(data)
+                if not candidate:
+                    text_value = data.get("text") if isinstance(data, dict) else ""
+                    candidate = next(iter(extract_contact_candidates(text_value)), None)
+                if candidate:
+                    candidates.append((record_index, record, candidate))
+            result = {"created": 0, "merged": 0, "conflicts": [], "skipped": max(0, len(records) - len(candidates))}
+            for record_index, record, candidate in candidates:
+                page = record.get("page") if isinstance(record, dict) else None
+                note = "Архив ChatGPT · " + str(item.get("title") or item.get("source") or "пакет") + " · запись " + str(record_index + 1)
+                if page:
+                    note += " · страница " + str(page)
+                try:
+                    saved = upsert_imported_person(candidate, note)
+                    result["created" if saved["created"] else "merged"] += 1
+                except ValueError as exc:
+                    result["conflicts"].append({"record": record_index + 1, "name": candidate.get("full_name"), "reason": str(exc)})
+            return jsonify({"success": True, "auto_import": result}), 200
         try:
             record_index = int(payload.get("record_index"))
         except (TypeError, ValueError):
             return jsonify({"error": "Не указан номер записи импорта."}), 400
-        records = item.get("records") or []
         if record_index < 0 or record_index >= len(records):
             return jsonify({"error": "Запись импорта не найдена."}), 404
         record = records[record_index]
         data = record.get("data") if isinstance(record, dict) else {}
-        data = data if isinstance(data, dict) else {}
-        full_name = str(data.get("full_name") or data.get("fio") or data.get("person_name") or data.get("name") or "").strip()
-        if not full_name:
-            full_name = str(payload.get("full_name") or "").strip()
-        if len(full_name) < 2:
-            return jsonify({"error": "Для создания профиля укажи ФИО. Текст PDF сам по себе не считается подтверждённым ФИО."}), 400
-        identifiers = data.get("identifiers") if isinstance(data.get("identifiers"), list) else []
-        phone = data.get("phone") or data.get("mobile") or data.get("telephone") or ""
-        email = data.get("email") or ""
-        if phone and not any(isinstance(x, dict) and x.get("kind") == "phone" for x in identifiers):
-            identifiers.append({"kind": "phone", "value": str(phone)})
-        if email and not any(isinstance(x, dict) and x.get("kind") == "email" for x in identifiers):
-            identifiers.append({"kind": "email", "value": str(email)})
-        source_note = "Импорт из локального архива ChatGPT: " + str(item.get("title") or item.get("source") or "пакет")
-        person_data = {
-            "full_name": full_name,
-            "birth_date": data.get("birth_date") or data.get("dob") or "",
-            "city": data.get("city") or "",
-            "country": data.get("country") or "",
-            "phone": str(phone or ""),
-            "email": str(email or ""),
-            "address": data.get("address") or "",
-            "region": data.get("region") or "",
-            "citizenship": data.get("citizenship") or "",
-            "notes": str(data.get("notes") or data.get("text") or record.get("text") or "")[:4500],
-            "identifiers": identifiers[:30],
-            "source_note": source_note + ((" · страница " + str(record.get("page"))) if record.get("page") else ""),
-            "confidence": "unverified",
-        }
-        person_id = create_person(person_data)
-        return jsonify({"success": True, "person_id": person_id, "full_name": full_name}), 201
+        candidate = extract_structured_contact(data if isinstance(data, dict) else {})
+        if not candidate:
+            text_value = data.get("text") if isinstance(data, dict) else ""
+            candidate = next(iter(extract_contact_candidates(text_value)), None)
+        if not candidate:
+            return jsonify({"error": "Не удалось автоматически извлечь контакт. У записи должны быть ФИО и хотя бы телефон, email, адрес или дата рождения."}), 400
+        if payload.get("full_name"):
+            candidate["full_name"] = str(payload.get("full_name")).strip()[:180]
+        page = record.get("page") if isinstance(record, dict) else None
+        note = "Архив ChatGPT · " + str(item.get("title") or item.get("source") or "пакет")
+        if page:
+            note += " · страница " + str(page)
+        saved = upsert_imported_person(candidate, note)
+        return jsonify({"success": True, **saved}), 200 if saved["merged"] else 201
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except Exception:
-        app.logger.exception("Could not create person from assistant import")
-        return jsonify({"error": "Не удалось добавить запись в Базу людей."}), 500
+        app.logger.exception("Could not process assistant import")
+        return jsonify({"error": "Не удалось обработать импорт."}), 500
 
 
 @app.route("/api/data-center/reindex", methods=["POST"])
