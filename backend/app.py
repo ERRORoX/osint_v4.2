@@ -1451,7 +1451,11 @@ def api_assistant_import_pdf():
             "records": records,
         }
         imported = create_assistant_import(package)
-        auto = {"created": 0, "merged": 0, "conflicts": [], "skipped": 0}
+        auto = {
+            "created": 0, "merged": 0, "conflicts": [], "skipped": 0,
+            "candidates_found": len(auto_candidates),
+            "pages_with_candidates": len({item.get("_page") for item in auto_candidates}),
+        }
         for candidate in auto_candidates:
             page = candidate.pop("_page", None)
             try:
@@ -1498,7 +1502,11 @@ def api_assistant_import_detail(import_id):
                         candidates.append((record_index, record, extracted))
                 else:
                     candidates.append((record_index, record, candidate))
-            result = {"created": 0, "merged": 0, "conflicts": [], "skipped": max(0, len(records) - len(candidates))}
+            result = {
+                "created": 0, "merged": 0, "conflicts": [],
+                "skipped": max(0, len(records) - len(candidates)),
+                "candidates_found": len(candidates),
+            }
             for record_index, record, candidate in candidates:
                 page = record.get("page") if isinstance(record, dict) else None
                 note = "Архив ChatGPT · " + str(item.get("title") or item.get("source") or "пакет") + " · запись " + str(record_index + 1)
