@@ -1508,17 +1508,6 @@ def api_assistant_import_detail(import_id):
 
 
 @app.route("/api/data-center/reindex", methods=["POST"])
-def api_assistant_import_detail(import_id):
-    origin = request.headers.get("Origin")
-    if request.remote_addr not in {"127.0.0.1", "::1"} or (origin and urlparse(origin).netloc != request.host):
-        return jsonify({"error": "Локальный доступ запрещён."}), 403
-    item = get_assistant_import(import_id)
-    if not item:
-        return jsonify({"error": "Пакет импорта не найден."}), 404
-    return jsonify(item)
-
-
-@app.route("/api/data-center/reindex", methods=["POST"])
 def api_data_center_reindex():
     if request.remote_addr not in {"127.0.0.1", "::1"}:
         return jsonify({"error": "Локальный доступ запрещён."}), 403
