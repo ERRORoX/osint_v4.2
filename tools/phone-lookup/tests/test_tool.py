@@ -128,6 +128,33 @@ class PhoneLookupSearchTests(unittest.TestCase):
         self.assertIn("имя или ФИО", result["error"])
 
 
+class TwilioLookupTests(unittest.TestCase):
+    def _response(self, payload):
+        return io.BytesIO(json.dumps(payload).encode("utf-8"))
+
+    def test_twilio_lookup_is_not_configured_without_credentials(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(PHONE_MODULE, "urlopen") as urlopen:
+            result = PHONE_MODULE._twilio_lookup("+992900000000")
+        self.assertEqual(result["status"], "not_configured")
+        urlopen.assert_not_called()
+
+    def test_twilio_lookup_uses_official_endpoint_and_line_type_field(self):
+        payload = {"line_type_intelligence": {
+            "type": "mobile", "carrier_name": "Example Carrier",
+            "mobile_country_code": "436", "mobile_network_code": "02"
+        }}
+        env = {"TWILIO_ACCOUNT_SID": "AC-test", "TWILIO_AUTH_TOKEN": "test-secret"}
+        with patch.dict(os.environ, env, clear=True):
+            with patch.object(PHONE_MODULE, "urlopen", return_value=self._response(payload)) as urlopen:
+                result = PHONE_MODULE._twilio_lookup("+992900000000")
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["line_type"], "mobile")
+        self.assertEqual(result["carrier"], "Example Carrier")
+        request = urlopen.call_args.args[0]
+        self.assertIn("lookups.twilio.com/v2/PhoneNumbers/%2B992900000000", request.full_url)
+        self.assertEqual(request.get_header("Authorization").split()[0], "Basic")
+
+
 class PhoneInputValidationTests(unittest.TestCase):
     def setUp(self):
         self.tool = PHONE_MODULE.ToolPhoneLookup()
