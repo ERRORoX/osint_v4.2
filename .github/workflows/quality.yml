@@ -113,6 +113,12 @@ jobs:
       - name: Test automatic PDF and JSON contact extraction
         run: python -m unittest discover -s backend/tests -p "test_people_auto_import.py" -v
 
+      - name: Compile PDF OCR extractor
+        run: python -m py_compile backend/db/pdf_text_extractor.py backend/app.py
+
+      - name: Test PDF OCR fallback
+        run: python -m unittest discover -s backend/tests -p "test_pdf_ocr.py" -v
+
       - name: Test exact People Database phone search
         run: python -m unittest discover -s backend/tests -p "test_people_phone_search.py" -v
 
