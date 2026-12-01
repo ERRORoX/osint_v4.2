@@ -321,9 +321,7 @@
         });
       };
       if(okItems.length) appendCards(okItems);
-      else results.append(el("div","public-search-empty",data.configured===false
-        ?"Публичный поиск не настроен."
-        :"Автоматический сбор отключён. Откройте бесплатную поисковую ссылку ниже и проверьте совпадение вручную."));
+      else results.append(el("div","public-search-empty","Поисковые ссылки подготовлены выше. Откройте нужную поисковую систему и проверьте совпадение вручную."));
       const otherItems=items.filter(item=>!okItems.includes(item));
       if(otherItems.length){
         results.append(el("h3","public-search-heading","Другие публичные источники"));
