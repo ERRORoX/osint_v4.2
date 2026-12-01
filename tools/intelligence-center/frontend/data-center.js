@@ -9,6 +9,7 @@
     hasMoreRuns: false,
     findings: [],
     sourceReports: [],
+    assistantImports: [],
     attachments: [],
     cases: [],
     activeTab: "overview",
@@ -519,6 +520,65 @@
     }
   }
 
+  function renderAssistantImports() {
+    const host = $("dc-assistant-import-list");
+    if (!host) return;
+    host.replaceChildren();
+    if (!state.assistantImports.length) {
+      const empty = document.createElement("div");
+      empty.className = "dc-empty";
+      empty.textContent = "Импортов пока нет.";
+      host.append(empty);
+      return;
+    }
+    state.assistantImports.forEach((item) => {
+      const card = document.createElement("article");
+      card.className = "dc-record";
+      const title = document.createElement("strong");
+      title.textContent = item.title || "Импорт из ChatGPT";
+      const meta = document.createElement("div");
+      meta.className = "dc-record-meta";
+      meta.textContent = (item.source || "ChatGPT") + " · " + formatNumber(item.record_count) + " записей · " + formatDate(item.created_at);
+      const hash = document.createElement("div");
+      hash.className = "dc-muted";
+      hash.textContent = "SHA-256: " + (item.payload_sha256 || "");
+      card.append(title, meta, hash);
+      host.append(card);
+    });
+  }
+
+  async function loadAssistantImports() {
+    const data = await api("/api/assistant-imports?limit=100");
+    state.assistantImports = Array.isArray(data.items) ? data.items : [];
+    renderAssistantImports();
+  }
+
+  async function importAssistantPackage() {
+    const input = $("dc-assistant-import-file");
+    const status = $("dc-assistant-import-status");
+    const button = $("dc-assistant-import-submit");
+    const file = input.files && input.files[0];
+    if (!file) { status.textContent = "Сначала выбери JSON-файл, подготовленный ChatGPT."; return; }
+    if (file.size > 2000000) { status.textContent = "Файл превышает ограничение 2 МБ."; return; }
+    button.disabled = true;
+    status.textContent = "Проверяю и сохраняю пакет в локальную базу…";
+    try {
+      const packageData = JSON.parse(await file.text());
+      const result = await api("/api/assistant-imports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(packageData) });
+      input.value = "";
+      await loadAssistantImports();
+      status.textContent = result.import && result.import.duplicate ? "Такой пакет уже импортирован. Повторная запись не создана." : "Импорт завершён: " + formatNumber(result.import && result.import.record_count) + " записей сохранено в data/osint_panel.db.";
+    } catch (error) {
+      status.textContent = error instanceof SyntaxError ? "Файл не является корректным JSON." : (error.message || "Не удалось импортировать пакет.");
+    } finally { button.disabled = false; }
+  }
+
+  function downloadAssistantImportExample() {
+    const example = { format: "osint-assistant-import", version: 1, source: "ChatGPT", title: "Пример импорта", records: [{ category: "note", data: { title: "Пример записи", text: "Здесь будут структурированные данные" }, source: "Пользовательский файл" }] };
+    const blob = new Blob([JSON.stringify(example, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url; link.download = "osint-assistant-import-template.json"; link.click(); URL.revokeObjectURL(url);
+  }
   async function loadSourceReports() {
     const data = await api("/api/source-reports?limit=200");
     state.sourceReports = Array.isArray(data.items) ? data.items : [];
@@ -683,6 +743,8 @@
     if (button) activateCase(button.dataset.activateCase);
   });
   $("dc-add-floeintel").addEventListener("click", addFloeIntelReport);
+  $("dc-assistant-import-submit").addEventListener("click", importAssistantPackage);
+  $("dc-assistant-import-example").addEventListener("click", downloadAssistantImportExample);
   $("dc-export").addEventListener("click", () => {
     const payload = {
       exported_at: new Date().toISOString(),
@@ -704,4 +766,5 @@
 
   setTab("overview");
   load();
+  loadAssistantImports().catch((error) => { const node = $("dc-assistant-import-status"); if (node) node.textContent = error.message || "Не удалось загрузить историю импортов."; });
 })();
