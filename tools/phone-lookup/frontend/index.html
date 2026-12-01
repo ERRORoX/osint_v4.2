@@ -69,6 +69,7 @@
 </form>
 <div class="ph-quick"><button class="ph-chip" type="button" data-example="+992" aria-label="Вставить международный код Таджикистана +992">Код Таджикистана +992</button><button class="ph-chip" type="button" data-example="+7" aria-label="Вставить международный код России и Казахстана +7">Код России / Казахстана +7</button><button class="ph-chip" type="button" data-example="+1" aria-label="Вставить код североамериканской зоны нумерации +1">Код +1 · Северная Америка</button><button class="ph-chip" type="button" id="phone-clear">Очистить</button></div>
 <div class="ph-status" id="phone-status" role="status" aria-live="polite" data-state="idle">Ожидание номера · укажите международный код страны</div>
+<div class="ph-external-consent"><label><input id="phoneinfoga-consent" type="checkbox"> Запустить бесплатный PhoneInfoga для дополнительной публичной проверки</label><small>По умолчанию выключено. При включении номер отправляется внешним публичным сканерам; платные API-ключи панели не передаются.</small></div>
 </section>
 
 <div class="ph-grid">
@@ -93,6 +94,7 @@
 <section class="ph-card ph-external-card" aria-labelledby="ph-external-title">
   <div class="ph-card-head"><div><div class="ph-eyebrow">EXTERNAL INTELLIGENCE</div><strong id="ph-external-title">ВНЕШНИЕ СЕРВИСЫ</strong></div></div>
   <p class="ph-external-note">Getcontact и Truecaller открываются отдельно для ручной проверки. Вставьте номер в самом сервисе. Автоматическое извлечение тегов и чужих телефонных книг не выполняется.</p>
+<div id="ph-phoneinfoga-result" class="ph-provider-result" role="status" aria-live="polite">PhoneInfoga: сканирование не запрашивалось.</div><pre id="ph-phoneinfoga-output" hidden style="white-space:pre-wrap;overflow:auto;max-height:360px;margin:10px 0 0;padding:12px;border:1px solid var(--ph-line);border-radius:9px;color:var(--ph-text);font-size:.78rem"></pre>
   <div class="ph-external-grid">
     <a class="ph-btn secondary" href="https://getcontact.com/" target="_blank" rel="noopener noreferrer">Открыть Getcontact ↗</a>
     <a class="ph-btn secondary" href="https://www.truecaller.com/" target="_blank" rel="noopener noreferrer">Открыть Truecaller ↗</a>
