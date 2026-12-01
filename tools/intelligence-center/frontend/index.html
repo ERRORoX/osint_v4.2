@@ -73,6 +73,7 @@
         <button class="dc-tab" data-dc-tab="runs" type="button">История поисков</button>
         <button class="dc-tab" data-dc-tab="findings" type="button">Найденные данные</button>
         <button class="dc-tab" data-dc-tab="sources" type="button">Источники</button>
+        <button class="dc-tab" data-dc-tab="assistant-imports" type="button">Импорт ChatGPT</button>
         <button class="dc-tab" data-dc-tab="cases" type="button">Расследования</button>
         <button class="dc-tab" data-dc-tab="attachments" type="button">Файлы и фото</button>
         <button class="dc-tab" data-dc-tab="storage" type="button">Хранилище</button>
@@ -122,6 +123,21 @@
         <div class="dc-panel-head"><h2>Реестры источников и отчётов</h2><button class="dc-btn primary" id="dc-add-floeintel" type="button">＋ Добавить FloeIntel</button></div>
         <p class="dc-muted">Здесь хранятся только метаданные источников и наборов данных. Содержимое утечек, значения телефонов, email, ФИО, паспортные и медицинские сведения не импортируются.</p>
         <div class="dc-list" id="dc-source-reports"><div class="dc-empty">Загрузка источников…</div></div>
+      </div>
+    </section>
+
+    <section data-dc-panel="assistant-imports" hidden>
+      <div class="dc-panel">
+        <div class="dc-panel-head"><h2>Импорт пакетов из ChatGPT</h2><span class="dc-count">Локальная база SQLite</span></div>
+        <p class="dc-muted">Пришли мне текст или файл в чате — я подготовлю JSON-пакет. Сохрани его на устройство и загрузи здесь. Записи сохраняются в data/osint_panel.db в отдельном архиве импорта; они не публикуются в GitHub и не добавляются автоматически в профили людей.</p>
+        <div class="dc-toolbar">
+          <input class="dc-search" id="dc-assistant-import-file" type="file" accept=".json,application/json">
+          <button class="dc-btn primary" id="dc-assistant-import-submit" type="button">Импортировать JSON</button>
+          <button class="dc-btn secondary" id="dc-assistant-import-example" type="button">Скачать шаблон</button>
+        </div>
+        <div class="dc-status" id="dc-assistant-import-status" role="status">Ожидается JSON-пакет формата osint-assistant-import v1.</div>
+        <div class="dc-list" id="dc-assistant-import-list"><div class="dc-empty">Импортов пока нет.</div></div>
+        <div class="dc-notice">Ограничения: до 2 МБ и 5000 записей на пакет. Пароли, токены, PIN/CVV и платёжные реквизиты блокируются. Импорт доступен только локально с этого компьютера. Проверь данные перед загрузкой.</div>
       </div>
     </section>
 
