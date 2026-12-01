@@ -901,9 +901,11 @@
           method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "process_all"})
         });
         const auto = result.auto_import || {};
-        setStatus("Обработка завершена · создано: " + formatNumber(auto.created) + " · дополнено: " + formatNumber(auto.merged) +
+        setStatus("Обработка завершена · найдено кандидатов: " + formatNumber(auto.candidates_found) +
+          " · создано: " + formatNumber(auto.created) + " · дополнено: " + formatNumber(auto.merged) +
           " · пропущено: " + formatNumber(auto.skipped) + " · конфликтов: " + formatNumber((auto.conflicts || []).length) +
-          ((auto.conflicts || []).length ? " · " + auto.conflicts[0].reason : ""));
+          ((auto.conflicts || []).length ? " · " + auto.conflicts[0].reason : "") +
+          (!auto.candidates_found ? " · В архивном тексте не обнаружены надёжные сочетания ФИО и контактов." : ""));
       } catch (error) {
         setStatus(error.message || "Не удалось обработать архив.", true);
       } finally { processButton.disabled = false; }
