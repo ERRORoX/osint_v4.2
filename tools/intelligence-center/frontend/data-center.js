@@ -698,14 +698,16 @@
       const imported = result.import || {};
       const auto = result.auto_import || {};
       status.textContent = "PDF обработан: " + formatNumber(imported.record_count) +
-        " текстовых фрагментов · профилей создано: " + formatNumber(auto.created) +
+        " текстовых фрагментов · найдено кандидатов: " + formatNumber(auto.candidates_found) +
+        " · профилей создано: " + formatNumber(auto.created) +
         " · существующих дополнено: " + formatNumber(auto.merged) +
         " · пропущено: " + formatNumber(auto.skipped) +
         " · конфликтов телефонов: " + formatNumber((auto.conflicts || []).length) +
         " · страниц с текстом: " + formatNumber(result.pages_with_text) + "/" + formatNumber(result.pages_total) +
-        (imported.duplicate ? " · PDF уже был в архиве, извлечённые контакты перепроверены." : ".");
+        (imported.duplicate ? " · PDF уже был в архиве, контакты перепроверены." : ".");
       if (auto.conflicts && auto.conflicts.length) status.textContent += " Первый конфликт: " + auto.conflicts[0].reason;
-      if (!auto.created && !auto.merged) status.textContent += " Проверь формат документа: ФИО должно быть подписано «ФИО:», а телефон — «Телефон:» или присутствовать в тексте.";
+      if (!auto.candidates_found) status.textContent += " Текст PDF извлечён, но распознаватель не нашёл надёжных сочетаний ФИО и контактных данных. Возможно, документ оформлен таблицей, содержит нестандартные подписи или требует OCR.";
+      else if (!auto.created && !auto.merged) status.textContent += " Кандидаты найдены, но не сохранены. Проверь конфликты телефонов и совпадения с существующими профилями.";
 
     } catch (error) {
       status.textContent = error.message || "Не удалось импортировать PDF.";
