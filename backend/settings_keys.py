@@ -37,6 +37,18 @@ KEYS_CONFIG = [
         "helpUrl": "https://api-dashboard.search.brave.com/app/documentation/web-search",
     },
     {
+        "id": "TWILIO_ACCOUNT_SID",
+        "label": "Phone: Twilio Account SID",
+        "helpText": "Account SID из Twilio Console. Используется только для дополнительной проверки типа телефонной линии после явного согласия пользователя в модуле Phone. Хранится локально в .env и не передаётся браузеру.",
+        "helpUrl": "https://console.twilio.com/",
+    },
+    {
+        "id": "TWILIO_AUTH_TOKEN",
+        "label": "Phone: Twilio Auth Token",
+        "helpText": "Секретный Auth Token из Twilio Console. Хранится только в локальном .env. Не публикуйте и не отправляйте его в чат. Расширенная Line Type Intelligence проверка может тарифицироваться Twilio.",
+        "helpUrl": "https://console.twilio.com/",
+    },
+    {
         "id": "SHODAN_API_KEY",
         "label": "Shodan API",
         "helpText": (
