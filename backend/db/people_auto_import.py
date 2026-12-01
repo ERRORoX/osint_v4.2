@@ -65,22 +65,41 @@ def _phones_in_text(text):
     return found
 
 
+def _trim_name(value):
+    value = _clean(value)
+    # A PDF may place several fields on one visual line. Keep the name part.
+    value = re.split(
+        r"(?i)\s+(?:тел(?:ефон)?|мобильный|номер\s+телефона|phone|mobile|"
+        r"адрес|address|email|e-mail|дата\s+рождения)\s*[:：=\-–—]?\s*",
+        value, maxsplit=1,
+    )[0]
+    value = re.sub(r"[|;,\t]+$", "", value).strip()
+    # Drop a phone/email accidentally appended without a field label.
+    value = re.sub(r"\s+\+?\d[\d\s()./\-]{5,24}\d\s*$", "", value)
+    value = re.sub(r"\s+[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\s*$", "", value, flags=re.I)
+    return _clean(value)
+
+
 def _name_candidates(lines):
     candidates = []
     for index, raw in enumerate(lines):
         line = _clean(raw)
         labelled = LABELS["name"].match(raw or "")
         if labelled:
-            value = _clean(labelled.group(1))
+            value = _trim_name(labelled.group(1))
             if value and value.lower() not in _NAME_NOISE:
                 candidates.append((index, value, True))
             continue
         if line.lower() in _NAME_NOISE:
             continue
-        # Unlabelled names are accepted only when the line looks like a
-        # standalone 2-3 token personal name, not arbitrary prose.
-        if _NAME_LINE.fullmatch(line):
-            candidates.append((index, line, False))
+        # Handle PDF table rows where columns are separated by pipes,
+        # tabs, repeated spaces or a comma before the phone.
+        fragments = re.split(r"\s*\|\s*|\t+|\s{2,}|\s*,\s*(?=\+?\d)", line)
+        for fragment in fragments:
+            fragment = _trim_name(fragment)
+            if _NAME_LINE.fullmatch(fragment) and fragment.lower() not in _NAME_NOISE:
+                candidates.append((index, fragment, False))
+                break
     # Combine separately labelled surname / first / middle name fields.
     if not any(explicit for _, _, explicit in candidates):
         parts = [_first(LABELS[key], "\n".join(lines))
