@@ -42,6 +42,35 @@ class FreePublicSearchTests(unittest.TestCase):
         self.assertEqual(result["person_search"]["status"], "manual_search_ready")
 
 
+class PhoneInfogaTests(unittest.TestCase):
+    def test_not_installed_is_reported_without_running_a_process(self):
+        with patch.object(PHONE_MODULE.shutil, "which", return_value=None):
+            with patch.object(PHONE_MODULE.subprocess, "run") as run:
+                result = PHONE_MODULE._run_phoneinfoga("+992900000000")
+        self.assertEqual(result["status"], "not_installed")
+        run.assert_not_called()
+
+    def test_scan_uses_isolated_cwd_and_does_not_forward_api_keys(self):
+        from types import SimpleNamespace
+
+        completed = SimpleNamespace(returncode=0, stdout="scan output", stderr="")
+        with patch.dict(os.environ, {
+            "PATH": "/usr/bin",
+            "BRAVE_SEARCH_API_KEY": "must-not-forward",
+            "TWILIO_AUTH_TOKEN": "must-not-forward",
+        }, clear=True):
+            with patch.object(PHONE_MODULE.shutil, "which", return_value="/usr/bin/phoneinfoga"):
+                with patch.object(PHONE_MODULE.subprocess, "run", return_value=completed) as run:
+                    result = PHONE_MODULE._run_phoneinfoga("+992900000000")
+        self.assertEqual(result["status"], "completed")
+        args, kwargs = run.call_args
+        self.assertEqual(args[0], ["/usr/bin/phoneinfoga", "scan", "-n", "+992900000000"])
+        self.assertEqual(kwargs["timeout"], 45)
+        self.assertNotIn("BRAVE_SEARCH_API_KEY", kwargs["env"])
+        self.assertNotIn("TWILIO_AUTH_TOKEN", kwargs["env"])
+        self.assertTrue(Path(kwargs["cwd"]).is_dir())
+
+
 class PhoneInputValidationTests(unittest.TestCase):
     def setUp(self):
         self.tool = PHONE_MODULE.ToolPhoneLookup()
