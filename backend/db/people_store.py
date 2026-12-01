@@ -790,3 +790,76 @@ def delete_person(person_id, investigation_id=None):
         else:
             conn.execute("DELETE FROM people WHERE id=?", (pid,))
         return True
+
+
+def upsert_imported_person(data, source_note="Автоматический импорт"):
+    """Insert or enrich a person by normalized full name; never merge different names by phone."""
+    data = data if isinstance(data, dict) else {}
+    name = _clean(data.get("full_name"), 180)
+    if len(name) < 2:
+        raise ValueError("Не найдено ФИО.")
+    name_key = re.sub(r"[^0-9a-zа-я]+", " ", name.casefold().replace("ё", "е")).strip()
+    phone = _clean(data.get("phone"), 80)
+    phone_digits = re.sub(r"\D", "", phone)
+    if phone and not 7 <= len(phone_digits) <= 15:
+        phone = ""
+        phone_digits = ""
+    with get_db() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        same_name = [
+            row for row in conn.execute("SELECT id, full_name FROM people").fetchall()
+            if re.sub(r"[^0-9a-zа-я]+", " ", str(row["full_name"] or "").casefold().replace("ё", "е")).strip() == name_key
+        ]
+        phone_owner = None
+        if phone_digits:
+            phone_rows = conn.execute(
+                """SELECT p.id, p.full_name, p.phone AS value FROM people p WHERE COALESCE(p.phone,'')<>''
+                   UNION ALL SELECT p.id, p.full_name, i.value FROM person_identifiers i JOIN people p ON p.id=i.person_id WHERE lower(i.kind)='phone'
+                   UNION ALL SELECT p.id, p.full_name, ep.phone FROM person_extra_phones ep JOIN people p ON p.id=ep.person_id"""
+            ).fetchall()
+            for row in phone_rows:
+                if re.sub(r"\D", "", str(row["value"] or "")) == phone_digits:
+                    phone_owner = row
+                    break
+        matched_ids = {int(row["id"]) for row in same_name}
+        if phone_owner and int(phone_owner["id"]) not in matched_ids:
+            raise ValueError("Конфликт: номер уже привязан к другому ФИО (профиль ID " + str(phone_owner["id"]) + "). Запись не объединена.")
+        if same_name:
+            person_id = int(same_name[0]["id"])
+            existing = conn.execute("SELECT * FROM people WHERE id=?", (person_id,)).fetchone()
+            updates = {}
+            for key in ("phone", "email", "address", "birth_date", "city", "country", "region", "citizenship"):
+                incoming = _clean(data.get(key), 500)
+                if incoming and not _clean(existing[key] if key in existing.keys() else ""):
+                    updates[key] = incoming
+            if updates:
+                assignments = ", ".join(f"{key}=?" for key in updates)
+                conn.execute(f"UPDATE people SET {assignments}, updated_at=datetime('now') WHERE id=?",
+                             [*updates.values(), person_id])
+        else:
+            cur = conn.execute(
+                """INSERT INTO people (full_name, birth_date, city, country, notes, phone, email, address, region, citizenship)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (name, _clean(data.get("birth_date"),20), _clean(data.get("city"),120),
+                 _clean(data.get("country"),120), _clean(data.get("notes"),4500), phone,
+                 _clean(data.get("email"),180), _clean(data.get("address"),500),
+                 _clean(data.get("region"),120), _clean(data.get("citizenship"),120))
+            )
+            person_id = int(cur.lastrowid)
+        for kind, value in (("phone", phone), ("email", _clean(data.get("email"),180))):
+            if value:
+                conn.execute(
+                    """INSERT OR IGNORE INTO person_identifiers (person_id, kind, value, normalized_value, confidence)
+                       VALUES (?, ?, ?, ?, 'unverified')""",
+                    (person_id, kind, value, _normalize(kind, value))
+                )
+        note = _clean(source_note, 3000)
+        if note and not conn.execute(
+            "SELECT 1 FROM person_sources WHERE person_id=? AND source_type='document_import' AND source_note=?",
+            (person_id, note)
+        ).fetchone():
+            conn.execute(
+                """INSERT INTO person_sources (person_id, source_type, source_note, confidence, observed_at)
+                   VALUES (?, 'document_import', ?, 'unverified', datetime('now'))""", (person_id, note)
+            )
+        return {"person_id": person_id, "created": not bool(same_name), "merged": bool(same_name), "full_name": name}
