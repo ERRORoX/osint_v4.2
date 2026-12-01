@@ -704,9 +704,13 @@
         " · пропущено: " + formatNumber(auto.skipped) +
         " · конфликтов телефонов: " + formatNumber((auto.conflicts || []).length) +
         " · страниц с текстом: " + formatNumber(result.pages_with_text) + "/" + formatNumber(result.pages_total) +
+        " · распознано OCR: " + formatNumber(result.pages_with_ocr || 0) +
+        (result.ocr_failed_pages ? " · ошибок OCR: " + formatNumber(result.ocr_failed_pages) : "") +
+        (result.ocr_skipped_pages ? " · пропущено OCR по лимиту: " + formatNumber(result.ocr_skipped_pages) : "") +
         (imported.duplicate ? " · PDF уже был в архиве, контакты перепроверены." : ".");
       if (auto.conflicts && auto.conflicts.length) status.textContent += " Первый конфликт: " + auto.conflicts[0].reason;
-      if (!auto.candidates_found) status.textContent += " Текст PDF извлечён, но распознаватель не нашёл надёжных сочетаний ФИО и контактных данных. Возможно, документ оформлен таблицей, содержит нестандартные подписи или требует OCR.";
+      if (result.ocr_error) status.textContent += " OCR: " + result.ocr_error;
+      if (!auto.candidates_found) status.textContent += " Текст PDF извлечён, но распознаватель не нашёл надёжных сочетаний ФИО и контактных данных. Проверь таблицы, качество скана и распознанный текст в архиве.";
       else if (!auto.created && !auto.merged) status.textContent += " Кандидаты найдены, но не сохранены. Проверь конфликты телефонов и совпадения с существующими профилями.";
 
     } catch (error) {
