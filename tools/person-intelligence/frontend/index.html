@@ -331,7 +331,7 @@
         results.append(el("h3","public-search-heading","Другие публичные источники"));
         appendCards(otherItems);
       }
-      if(!items.length&&data.configured!==false){
+      if(!items.length&&!searchLinks.length&&data.configured!==false){
         results.append(el("div","public-search-empty","В других подключённых публичных источниках совпадений не найдено."));
       }
       return items.length;
