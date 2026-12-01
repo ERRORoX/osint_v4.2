@@ -25,29 +25,9 @@ KEYS_CONFIG = [
         ),
         "helpUrl": "https://textbelt.com/create-key",
     },
-    {
-        "id": "BRAVE_SEARCH_API_KEY",
-        "label": "Phone Intelligence: Brave Search API",
-        "helpText": (
-            "Ключ Brave Search API для автоматического поиска публичных упоминаний телефонного номера. "
-            "Получение ключа: откройте Brave Search API Dashboard по ссылке ниже, создайте Search API subscription token "
-            "и вставьте его сюда. Один анализ номера выполняет до 7 поисковых запросов; проверьте актуальные лимиты и тарифы "
-            "в личном кабинете. Ключ сохраняется локально в .env и не передаётся браузеру."
-        ),
-        "helpUrl": "https://api-dashboard.search.brave.com/app/documentation/web-search",
-    },
-    {
-        "id": "TWILIO_ACCOUNT_SID",
-        "label": "Phone: Twilio Account SID",
-        "helpText": "Account SID из Twilio Console. Используется только для дополнительной проверки типа телефонной линии после явного согласия пользователя в модуле Phone. Хранится локально в .env и не передаётся браузеру.",
-        "helpUrl": "https://console.twilio.com/",
-    },
-    {
-        "id": "TWILIO_AUTH_TOKEN",
-        "label": "Phone: Twilio Auth Token",
-        "helpText": "Секретный Auth Token из Twilio Console. Хранится только в локальном .env. Не публикуйте и не отправляйте его в чат. Расширенная Line Type Intelligence проверка может тарифицироваться Twilio.",
-        "helpUrl": "https://console.twilio.com/",
-    },
+
+
+
     {
         "id": "SHODAN_API_KEY",
         "label": "Shodan API",
