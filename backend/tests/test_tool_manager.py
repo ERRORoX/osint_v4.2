@@ -55,6 +55,38 @@ class ToolManagerTests(unittest.TestCase):
             self.assertEqual(photo["missing_binaries"], ["libzbar"])
             self.assertEqual(photo["missing_system_packages"], ["tesseract-ocr", "libzbar0"])
 
+
+    def test_tesseract_language_packages_are_mapped_for_kali_and_common_linux(self):
+        expected = {
+            "apt": ("tesseract-ocr-rus", "tesseract-ocr-eng"),
+            "dnf": ("tesseract-langpack-rus", "tesseract-langpack-eng"),
+            "pacman": ("tesseract-data-rus", "tesseract-data-eng"),
+        }
+        for manager, packages in expected.items():
+            with self.subTest(manager=manager):
+                with patch.object(tool_manager, "_package_manager", return_value=(manager, "/usr/bin/" + manager, [])):
+                    mapped = tool_manager._system_packages(
+                        {"dependencies": {"system": ["tesseract-lang-rus", "tesseract-lang-eng"]}},
+                        "example",
+                    )
+                self.assertEqual(mapped, list(packages))
+
+    def test_core_dependency_inventory_detects_missing_tesseract_languages(self):
+        with patch.object(tool_manager, "_package_manager", return_value=("apt-get", "/usr/bin/apt-get", ["install", "-y"])), \
+             patch.object(tool_manager.shutil, "which", return_value="/usr/bin/tesseract"), \
+             patch.object(tool_manager.subprocess, "run", return_value=type("Proc", (), {"stdout": "List of available languages in /usr/share/tessdata/ (2):\\neng\\n"})()):
+            row = tool_manager._inspect_project_requirements()
+        self.assertEqual(row["missing_binaries"], ["tesseract-lang-rus"])
+        self.assertEqual(row["missing_system_packages"], ["tesseract-ocr-rus"])
+        self.assertEqual(row["status"], "missing")
+
+    def test_core_dependency_inventory_detects_missing_tesseract_binary(self):
+        with patch.object(tool_manager, "_package_manager", return_value=("apt-get", "/usr/bin/apt-get", ["install", "-y"])), \
+             patch.object(tool_manager.shutil, "which", return_value=None):
+            row = tool_manager._inspect_project_requirements()
+        self.assertEqual(row["missing_binaries"], ["tesseract"])
+        self.assertEqual(row["missing_system_packages"], ["tesseract-ocr"])
+
     def test_settings_api_exposes_managed_install(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[2]
