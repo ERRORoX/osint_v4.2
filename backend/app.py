@@ -1360,8 +1360,9 @@ def api_source_reports():
 @app.route("/api/assistant-imports", methods=["GET", "POST"])
 def api_assistant_imports():
     """Local-only inbox for JSON packages prepared in ChatGPT."""
-    if request.remote_addr not in {"127.0.0.1", "::1"}:
-        return jsonify({"error": "Импорт доступен только с этого компьютера."}), 403
+    origin = request.headers.get("Origin")
+    if request.remote_addr not in {"127.0.0.1", "::1"} or (origin and urlparse(origin).netloc != request.host):
+        return jsonify({"error": "Импорт доступен только из локальной панели на этом компьютере."}), 403
     try:
         if request.method == "GET":
             return jsonify(list_assistant_imports(request.args.get("limit", 100)))
@@ -1379,7 +1380,8 @@ def api_assistant_imports():
 
 @app.route("/api/assistant-imports/<import_id>", methods=["GET"])
 def api_assistant_import_detail(import_id):
-    if request.remote_addr not in {"127.0.0.1", "::1"}:
+    origin = request.headers.get("Origin")
+    if request.remote_addr not in {"127.0.0.1", "::1"} or (origin and urlparse(origin).netloc != request.host):
         return jsonify({"error": "Локальный доступ запрещён."}), 403
     item = get_assistant_import(import_id)
     if not item:
