@@ -2,9 +2,9 @@
   "schema_version": 1,
   "id": "phone-lookup",
   "name": "Phone",
-  "version": "2.10.0",
+  "version": "2.11.0",
   "category": "identity",
-  "description": "Бесплатный локальный анализ номера, поиск в People Database и ручной публичный поиск через бесплатные поисковые системы.",
+  "description": "Бесплатный локальный анализ номера, поиск в People Database, ручной публичный поиск и опциональный PhoneInfoga.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
@@ -19,7 +19,9 @@
       "phonenumbers"
     ],
     "system": [],
-    "optional": []
+    "optional": [
+      "PhoneInfoga CLI v2 (optional, separately installed)"
+    ]
   },
   "capabilities": [
     "international-phone-number-parse",
@@ -39,7 +41,8 @@
     "people-database-create-profile",
     "session-history",
     "copy-report",
-    "manual-external-service-launch"
+    "manual-external-service-launch",
+    "optional-phoneinfoga-public-scan"
   ],
   "notes": [
     "Страница Phone выполняет локальный технический анализ международного номера с помощью libphonenumber.",
@@ -51,6 +54,8 @@
     "Публичный веб-поиск по введённому номеру открывается вручную в браузере; приложение не собирает результаты автоматически.",
     "Страница Phone не устанавливает личность владельца, не проверяет закрытые аккаунты и не содержит автоматического поиска по чужим телефонным книгам.",
     "Внешний поиск выполняется вручную через бесплатные поисковые системы по ссылкам с подготовленным запросом; платные API не используются.",
-    "Getcontact и Truecaller доступны только для ручного открытия; автоматическое извлечение их закрытых данных не выполняется."
+    "Getcontact и Truecaller доступны только для ручного открытия; автоматическое извлечение их закрытых данных не выполняется.",
+    "PhoneInfoga CLI запускается только после явного согласия пользователя. Вызов выполняется в изолированном временном каталоге с минимальным окружением без .env и API-ключей OSINT Panel.",
+    "PhoneInfoga — сторонний open-source инструмент; его публичные сканеры могут отправлять номер внешним сервисам. Сканирование не запускается автоматически."
   ]
 }
