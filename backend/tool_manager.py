@@ -84,17 +84,12 @@ def _inspect_project_requirements():
     try:
         from packaging.requirements import Requirement
         from packaging.utils import canonicalize_name
-    except Exception as exc:
-        return {
-            "id": "osint-panel-core",
-            "name": "Основное окружение OSINT Panel",
-            "status": "missing",
-            "missing_packages": [],
-            "missing_binaries": [],
-            "missing_system_packages": [],
-            "package_manager": None,
-            "message": "Не удалось проверить requirements.txt: " + str(exc)[:240],
-        }
+    except Exception:
+        # Keep the installer self-healing even before the optional parser
+        # dependency itself has been installed.
+        Requirement = None
+        canonicalize_name = lambda value: re.sub(r"[-_.]+", "-", value).lower()
+        missing.append("packaging>=23.0")
 
     if not requirements_file.is_file():
         return {
@@ -113,11 +108,21 @@ def _inspect_project_requirements():
         if not line or line.startswith("#") or line.startswith(("-e ", "--", "-r ")):
             continue
         try:
-            requirement = Requirement(line)
-            if requirement.marker and not requirement.marker.evaluate():
-                continue
-            installed_version = importlib.metadata.version(canonicalize_name(requirement.name))
-            if requirement.specifier and not requirement.specifier.contains(installed_version, prereleases=True):
+            if Requirement is not None:
+                requirement = Requirement(line)
+                if requirement.marker and not requirement.marker.evaluate():
+                    continue
+                package_name = requirement.name
+                specifier = requirement.specifier
+            else:
+                match = re.match(r"^([A-Za-z0-9_.-]+)", line)
+                if not match:
+                    errors.append(f"{line}: не удалось разобрать имя пакета")
+                    continue
+                package_name = match.group(1)
+                specifier = None
+            installed_version = importlib.metadata.version(canonicalize_name(package_name))
+            if specifier and not specifier.contains(installed_version, prereleases=True):
                 missing.append(line)
         except importlib.metadata.PackageNotFoundError:
             missing.append(line)
