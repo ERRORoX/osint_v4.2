@@ -542,15 +542,114 @@
       const hash = document.createElement("div");
       hash.className = "dc-muted";
       hash.textContent = "SHA-256: " + (item.payload_sha256 || "");
-      card.append(title, meta, hash);
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "dc-btn secondary";
+      open.dataset.openAssistantImport = item.id;
+      open.textContent = "Просмотреть записи и искать";
+      card.append(title, meta, hash, open);
       host.append(card);
     });
+  }
+
+  async function openAssistantImport(importId) {
+    const host = $("dc-assistant-import-records");
+    if (!host) return;
+    host.textContent = "Загружаю записи пакета…";
+    try {
+      const item = await api("/api/assistant-imports/" + encodeURIComponent(importId));
+      const records = Array.isArray(item.records) ? item.records : [];
+      host.dataset.importId = importId;
+      host._records = records;
+      host.innerHTML = '<div class="dc-toolbar"><input class="dc-search" id="dc-assistant-record-query" type="search" placeholder="Поиск по ФИО, телефону или тексту внутри импорта"><span class="dc-count">' + formatNumber(records.length) + ' записей</span></div><div class="dc-list" id="dc-assistant-record-results"></div>';
+      renderAssistantImportRecords("");
+    } catch (error) {
+      host.textContent = error.message || "Не удалось открыть импорт.";
+    }
+  }
+
+  function renderAssistantImportRecords(query) {
+    const host = $("dc-assistant-import-records");
+    const results = $("dc-assistant-record-results");
+    if (!host || !results) return;
+    const records = host._records || [];
+    const needle = String(query || "").trim().toLocaleLowerCase();
+    const matched = records.map((record, index) => ({record, index}))
+      .filter(({record}) => !needle || JSON.stringify(record).toLocaleLowerCase().includes(needle));
+    results.replaceChildren();
+    if (!matched.length) {
+      const empty = document.createElement("div");
+      empty.className = "dc-empty";
+      empty.textContent = "Совпадений нет. Попробуй изменить ФИО или номер.";
+      results.append(empty);
+      return;
+    }
+    matched.slice(0, 300).forEach(({record, index}) => {
+      const data = record && record.data && typeof record.data === "object" ? record.data : {};
+      const name = data.full_name || data.fio || data.person_name || data.name || "";
+      const phone = data.phone || data.mobile || data.telephone || "";
+      const preview = data.text || record.text || JSON.stringify(data);
+      const card = document.createElement("article");
+      card.className = "dc-record";
+      const heading = document.createElement("strong");
+      heading.textContent = name || ("Запись #" + (index + 1) + (record.page ? " · страница " + record.page : ""));
+      const meta = document.createElement("div");
+      meta.className = "dc-record-meta";
+      meta.textContent = [record.category || "Данные", phone ? "Телефон: " + phone : "", record.source || itemSource(host)].filter(Boolean).join(" · ");
+      const body = document.createElement("p");
+      body.className = "dc-muted";
+      body.textContent = String(preview || "").slice(0, 1400);
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "dc-btn secondary";
+      action.dataset.addImportRecord = String(index);
+      action.textContent = "Добавить в Базу людей";
+      card.append(heading, meta, body, action);
+      results.append(card);
+    });
+    if (matched.length > 300) {
+      const note = document.createElement("div");
+      note.className = "dc-muted";
+      note.textContent = "Показаны первые 300 совпадений. Уточни запрос для сужения списка.";
+      results.append(note);
+    }
+  }
+
+  function itemSource(host) {
+    return host.dataset.importSource || "Импорт";
+  }
+
+  async function addAssistantImportRecord(importId, recordIndex, button) {
+    const host = $("dc-assistant-import-records");
+    const record = (host && host._records || [])[recordIndex] || {};
+    const data = record.data && typeof record.data === "object" ? record.data : {};
+    let fullName = data.full_name || data.fio || data.person_name || data.name || "";
+    if (!fullName) {
+      fullName = window.prompt("Введи ФИО для нового профиля (проверь его по исходному документу):") || "";
+    }
+    if (!fullName.trim()) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/assistant-imports/" + encodeURIComponent(importId), {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({record_index: recordIndex, full_name: fullName.trim()})
+      });
+      button.textContent = "Добавлено · ID " + result.person_id;
+      button.disabled = true;
+      setStatus("Профиль «" + result.full_name + "» добавлен в Базу людей. Поиск по ФИО теперь должен его находить.");
+    } catch (error) {
+      button.disabled = false;
+      setStatus(error.message || "Не удалось добавить профиль.", true);
+    }
   }
 
   async function loadAssistantImports() {
     const data = await api("/api/assistant-imports?limit=100");
     state.assistantImports = Array.isArray(data.items) ? data.items : [];
     renderAssistantImports();
+    const recordsHost = $("dc-assistant-import-records");
+    if (recordsHost) recordsHost.replaceChildren();
   }
 
   async function importAssistantPackage() {
@@ -770,6 +869,17 @@
     if (button) activateCase(button.dataset.activateCase);
   });
   $("dc-add-floeintel").addEventListener("click", addFloeIntelReport);
+  $("dc-assistant-import-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-open-assistant-import]");
+    if (button) openAssistantImport(button.dataset.openAssistantImport);
+  });
+  $("dc-assistant-import-records").addEventListener("input", (event) => {
+    if (event.target.id === "dc-assistant-record-query") renderAssistantImportRecords(event.target.value);
+  });
+  $("dc-assistant-import-records").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-add-import-record]");
+    if (button) addAssistantImportRecord($("dc-assistant-import-records").dataset.importId, Number(button.dataset.addImportRecord), button);
+  });
   $("dc-assistant-import-submit").addEventListener("click", importAssistantPackage);
   $("dc-assistant-import-pdf-submit").addEventListener("click", importAssistantPdf);
   $("dc-assistant-import-example").addEventListener("click", downloadAssistantImportExample);
