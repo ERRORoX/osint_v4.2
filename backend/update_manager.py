@@ -16,7 +16,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 OWNER = "ERRORoX"
-REPOSITORY = "OSINT"
+REPOSITORY = "osint_v4.2"
 BRANCH = "feature/panel-4.2-osint-expansion"
 REMOTE = "origin"
 VERSION_FILE = ROOT / ".osint-update.json"
