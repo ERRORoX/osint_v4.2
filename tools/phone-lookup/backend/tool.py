@@ -73,7 +73,7 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
         "provider_label": "Бесплатный публичный поиск",
         "message": "Подготовлены бесплатные ссылки на публичные поисковые системы. Результаты открываются в браузере; автоматический сбор и платные API не используются.",
         "variants": variants,
-        "services": [{"name": item["name"], "status": "ready", "count": 0} for item in search_links],
+        "services": [],
         "search_links": search_links,
         "results": [],
         "platform_results": {"ok_ru": []},
