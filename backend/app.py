@@ -1494,8 +1494,9 @@ def api_assistant_import_detail(import_id):
                 candidate = extract_structured_contact(data)
                 if not candidate:
                     text_value = data.get("text") if isinstance(data, dict) else ""
-                    candidate = next(iter(extract_contact_candidates(text_value)), None)
-                if candidate:
+                    for extracted in extract_contact_candidates(text_value):
+                        candidates.append((record_index, record, extracted))
+                else:
                     candidates.append((record_index, record, candidate))
             result = {"created": 0, "merged": 0, "conflicts": [], "skipped": max(0, len(records) - len(candidates))}
             for record_index, record, candidate in candidates:
