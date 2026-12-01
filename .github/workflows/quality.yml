@@ -116,6 +116,12 @@ jobs:
       - name: Compile PDF OCR extractor
         run: python -m py_compile backend/db/pdf_text_extractor.py backend/app.py
 
+      - name: Compile managed dependency installer
+        run: python -m py_compile backend/tool_manager.py
+
+      - name: Test managed dependency installer
+        run: python -m unittest discover -s backend/tests -p "test_tool_manager.py" -v
+
       - name: Test PDF OCR fallback
         run: python -m unittest discover -s backend/tests -p "test_pdf_ocr.py" -v
 
