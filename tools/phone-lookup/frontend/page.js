@@ -199,7 +199,9 @@
     const current=++requestId;submit.disabled=true;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;lastReport=null;peopleLookupId++;peopleMatchSection.list.replaceChildren();peopleMatchSection.message.textContent="Поиск будет выполнен после анализа номера.";
     setStatus("Шаг 1/2 · анализ номера и технических метаданных…","loading");empty.style.display="block";result.classList.remove("is-visible");
     try{
-      const response=await fetchWithTimeout("/api/tools/phone-lookup/run",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({phone,phoneinfoga:$("phoneinfoga-consent")?.checked===true})},25000);
+      const phoneInfogaOptIn=$("phoneinfoga-consent")?.checked===true;
+      if($("phoneinfoga-consent"))$("phoneinfoga-consent").checked=false;
+      const response=await fetchWithTimeout("/api/tools/phone-lookup/run",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({phone,phoneinfoga:phoneInfogaOptIn})},25000);
       const data=await response.json().catch(()=>({}));
       if(!response.ok||!data.success)throw new Error(data.error||"Не удалось проверить номер.");
       if(current!==requestId)return;
