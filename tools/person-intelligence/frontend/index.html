@@ -276,7 +276,7 @@
       const heading=el("h2","public-search-heading","Публичный интернет и социальные сети");
       results.append(heading);
       const note=el("p","public-search-note",
-        data.message||"Проверяются только публично индексируемые страницы. Совпадение имени не подтверждает личность.");
+        data.message||"Открываются бесплатные поисковые системы. Совпадение имени не подтверждает личность.");
       results.append(note);
       const services=Array.isArray(data.services)?data.services:[];
       if(services.length){
@@ -284,6 +284,23 @@
         results.append(el("p","public-search-note",summary));
       }
       const items=Array.isArray(data.results)?data.results:[];
+      const searchLinks=Array.isArray(data.search_links)?data.search_links:[];
+      if(searchLinks.length){
+        const linksHeading=el("h3","public-search-heading","Бесплатные поисковые системы и публичные площадки");
+        linksHeading.style.marginTop="14px";
+        results.append(linksHeading);
+        const linksGrid=el("div","public-search-links");
+        linksGrid.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px";
+        searchLinks.forEach(item=>{
+          const link=el("a","people-result-open",item.name||"Открыть поиск");
+          link.href=String(item.url||"#");
+          link.target="_blank";
+          link.rel="noopener noreferrer";
+          link.style.textDecoration="none";
+          linksGrid.append(link);
+        });
+        results.append(linksGrid);
+      }
       const okItems=data.platform_results&&Array.isArray(data.platform_results.ok_ru)
         ?data.platform_results.ok_ru
         :items.filter(item=>/Одноклассники|ok\.ru/i.test(String(item.source||"")+" "+String(item.domain||"")));
@@ -305,8 +322,8 @@
       };
       if(okItems.length) appendCards(okItems);
       else results.append(el("div","public-search-empty",data.configured===false
-        ?"Автоматический поиск OK.ru не подключён: локальная база проверена, но для поиска по публичному индексу нужен Brave Search API или Google Custom Search API."
-        :"В подключённом поисковом индексе не найдено публичных страниц OK.ru по этому запросу. Это не означает, что профиль не существует."));
+        ?"Публичный поиск не настроен."
+        :"Автоматический сбор отключён. Откройте бесплатную поисковую ссылку ниже и проверьте совпадение вручную."));
       const otherItems=items.filter(item=>!okItems.includes(item));
       if(otherItems.length){
         results.append(el("h3","public-search-heading","Другие публичные источники"));
