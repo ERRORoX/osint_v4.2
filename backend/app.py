@@ -4043,6 +4043,49 @@ def _local_update_request():
     return True
 
 
+@app.route("/api/tools/admin-check", methods=["POST"])
+def api_tools_admin_check():
+    """Проверяет возможность интерактивной авторизации Polkit без постоянных root-прав."""
+    if not _local_update_request():
+        return jsonify({"success": False, "error": "Доступ разрешён только с этого компьютера."}), 403
+    if os.name != "posix" or not sys.platform.startswith("linux"):
+        return jsonify({"success": False, "error": "Интерактивная проверка Polkit поддерживается в Linux."}), 400
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        return jsonify({"success": True, "status": "already-root", "message": "Панель уже запущена с правами root. Для повседневной работы это не рекомендуется."})
+    pkexec = shutil.which("pkexec")
+    if not pkexec:
+        return jsonify({"success": False, "status": "missing-pkexec", "error": "Команда pkexec не найдена. Установи policykit-1 и polkit-kde-agent-1, затем перезапусти панель."}), 503
+    try:
+        proc = subprocess.run(
+            [pkexec, "/usr/bin/true"],
+            cwd=_PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+            env=os.environ.copy(),
+        )
+    except subprocess.TimeoutExpired:
+        return jsonify({"success": False, "status": "timeout", "error": "Окно авторизации не завершилось за 3 минуты. Проверь, появилось ли системное окно Polkit."}), 504
+    except Exception as exc:
+        app.logger.exception("Polkit authorization check failed")
+        return jsonify({"success": False, "status": "error", "error": str(exc)[:500]}), 500
+    if proc.returncode == 0:
+        return jsonify({"success": True, "status": "authorized", "message": "Системная авторизация прошла успешно. Теперь можно устанавливать недостающие системные зависимости."})
+    detail = (proc.stderr or proc.stdout or "").strip().lower()
+    if any(term in detail for term in ("cancel", "dismiss", "not authorized", "authentication")):
+        message = "Авторизация отменена или не пройдена. Повтори проверку и введи пароль в системном окне."
+        status = "denied"
+    elif "no authentication agent" in detail or "cannot open display" in detail:
+        message = "Не найден графический агент Polkit. Запусти панель из рабочего стола KDE и проверь polkit-kde-agent."
+        status = "no-agent"
+    else:
+        message = "Polkit не смог выполнить проверку. " + ((proc.stderr or proc.stdout or "").strip()[-700:] or "Проверь настройки системной авторизации.")
+        status = "error"
+    return jsonify({"success": False, "status": status, "error": message}), 403
+
+
 @app.route("/api/tools/dependencies", methods=["GET", "POST"])
 def api_tools_dependencies():
     """Проверка и установка Python-зависимостей инструментов; только локальный интерфейс."""
