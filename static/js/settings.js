@@ -205,10 +205,11 @@ export function initPanel(container) {
     toolCheckResults.innerHTML = rows.map((item) => {
       const ready = item.status === "ready";
       const state = ready ? "ГОТОВ" : "ОТСУТСТВУЕТ";
-      const details = item.message || (item.missing_packages?.length
-        ? "Python-пакеты: " + item.missing_packages.join(", ")
-        : item.missing_binaries?.length ? "Системные компоненты: " + item.missing_binaries.join(", ") +
-          (item.missing_system_packages?.length ? " · пакеты ОС: " + item.missing_system_packages.join(", ") : "") : "");
+      const detailParts = [];
+      if (item.missing_packages?.length) detailParts.push("Python-пакеты: " + item.missing_packages.join(", "));
+      if (item.missing_binaries?.length) detailParts.push("Системные компоненты: " + item.missing_binaries.join(", "));
+      if (item.missing_system_packages?.length) detailParts.push("пакеты ОС: " + item.missing_system_packages.join(", "));
+      const details = detailParts.join(" · ") || item.message || "";
       return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:11px 13px;border:1px solid var(--border,rgba(145,170,198,.18));border-radius:9px;background:rgba(8,18,30,.38)">
         <div style="min-width:0"><strong>${escapeHtml(item.name)}</strong>${details ? `<div style="margin-top:4px;color:var(--text-muted,#91a2b6);font-size:12px;overflow-wrap:anywhere">${escapeHtml(details)}</div>` : ""}</div>
         <span style="white-space:nowrap;font-size:11px;color:${ready ? "var(--accent,#59b8f5)" : "#e5ad62"}">${escapeHtml(state)}</span>
