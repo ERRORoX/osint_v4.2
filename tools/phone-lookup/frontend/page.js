@@ -50,7 +50,8 @@
     rows.forEach(([label,val])=>{if(val===undefined||val===null||val===""||(Array.isArray(val)&&!val.length))return;const row=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");row.className="ph-detail";name.textContent=label;data.textContent=Array.isArray(val)?val.join(", "):String(val);row.append(name,data);host.append(row);});
   };
   const updatePublicSearchLinks=phone=>{
-    const query='"'+String(phone||"").trim()+'"';
+    const raw=String(phone||"").trim();
+    const query=raw?encodeURIComponent('"'+raw+'"'):"";
     const targets={
       google:"https://www.google.com/search?q=",
       bing:"https://www.bing.com/search?q=",
@@ -59,7 +60,7 @@
     };
     document.querySelectorAll("[data-phone-search]").forEach(link=>{
       const engine=link.getAttribute("data-phone-search");
-      if(targets[engine])link.href=targets[engine]+encodeURIComponent(query);
+      if(targets[engine])link.href=targets[engine]+query;
     });
   };
   const render=report=>{
