@@ -52,7 +52,8 @@ from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
 from db.source_report_store import create_source_report, list_source_reports
 from db.assistant_import_store import create_assistant_import, list_assistant_imports, get_assistant_import
-from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person, find_people_by_phone
+from db.people_auto_import import extract_contact_candidates, extract_structured_contact
+from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person, find_people_by_phone, upsert_imported_person
 from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
 from db.database import get_db, DB_PATH
@@ -1370,7 +1371,19 @@ def api_assistant_imports():
             return jsonify({"error": "Размер пакета превышает 2 МБ."}), 413
         package = request.get_json(silent=True)
         imported = create_assistant_import(package)
-        return jsonify({"success": True, "import": imported}), 200 if imported.get("duplicate") else 201
+        auto = {"created": 0, "merged": 0, "conflicts": [], "skipped": 0}
+        for index, record in enumerate(package.get("records") or []):
+            data = record.get("data") if isinstance(record, dict) else {}
+            candidate = extract_structured_contact(data)
+            if not candidate:
+                auto["skipped"] += 1
+                continue
+            try:
+                result = upsert_imported_person(candidate, "JSON · " + str(package.get("title") or "ChatGPT") + " · запись " + str(index + 1))
+                auto["created" if result["created"] else "merged"] += 1
+            except ValueError as exc:
+                auto["conflicts"].append({"record": index + 1, "name": candidate.get("full_name"), "reason": str(exc)})
+        return jsonify({"success": True, "import": imported, "auto_import": auto}), 200 if imported.get("duplicate") else 201
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except Exception:
@@ -1402,11 +1415,15 @@ def api_assistant_import_pdf():
             document.close()
             return jsonify({"error": "В PDF должно быть от 1 до 300 страниц."}), 400
         records = []
+        auto_candidates = []
         extracted_chars = 0
         for page_number, page in enumerate(document, start=1):
             page_text = page.get_text("text", sort=True).strip()
             if not page_text:
                 continue
+            for candidate in extract_contact_candidates(page_text):
+                candidate["_page"] = page_number
+                auto_candidates.append(candidate)
             # Keep chunks small enough for review and preserve their page references.
             for offset in range(0, len(page_text), 12000):
                 chunk = page_text[offset:offset + 12000]
@@ -1434,9 +1451,18 @@ def api_assistant_import_pdf():
             "records": records,
         }
         imported = create_assistant_import(package)
+        auto = {"created": 0, "merged": 0, "conflicts": [], "skipped": 0}
+        for candidate in auto_candidates:
+            page = candidate.pop("_page", None)
+            try:
+                result = upsert_imported_person(candidate, "PDF · " + filename + ((" · страница " + str(page)) if page else ""))
+                auto["created" if result["created"] else "merged"] += 1
+            except ValueError as exc:
+                auto["conflicts"].append({"name": candidate.get("full_name"), "page": page, "reason": str(exc)})
         return jsonify({
             "success": True,
             "import": imported,
+            "auto_import": auto,
             "pages_total": page_count,
             "pages_with_text": len({item["page"] for item in records}),
             "extracted_characters": extracted_chars,
