@@ -4,25 +4,25 @@ from __future__ import annotations
 import re
 import unicodedata
 
-PHONE_RE = re.compile(r"(?<!\\w)(?:\\+?\\d[\\d\\s()./-]{5,22}\\d)(?!\\w)")
-EMAIL_RE = re.compile(r"(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b")
+PHONE_RE = re.compile(r"(?<!\w)(?:\+?\d[\d\s()./-]{5,22}\d)(?!\w)")
+EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
 LABELS = {
-    "name": re.compile(r"(?im)^\\s*(?:Ф\\.?И\\.?О\\.?|фио|полное имя|фамилия и имя|name|full name)\\s*[:：—-]\\s*(.{3,180})$"),
-    "phone": re.compile(r"(?im)^\\s*(?:телефон|мобильный|номер телефона|phone|mobile|контактный телефон)\\s*[:：—-]\\s*(.{5,80})$"),
-    "address": re.compile(r"(?im)^\\s*(?:адрес|место проживания|зарегистрирован по адресу|address|residence)\\s*[:：—-]\\s*(.{5,400})$"),
-    "birth_date": re.compile(r"(?im)^\\s*(?:дата рождения|родился|родилась|birth date|dob)\\s*[:：—-]\\s*(.{6,40})$"),
-    "city": re.compile(r"(?im)^\\s*(?:город|населённый пункт|населенный пункт|city)\\s*[:：—-]\\s*(.{2,100})$"),
-    "country": re.compile(r"(?im)^\\s*(?:страна|country)\\s*[:：—-]\\s*(.{2,100})$"),
+    "name": re.compile(r"(?im)^\s*(?:Ф\.?И\.?О\.?|фио|полное имя|фамилия и имя|name|full name)\s*[:：—-]\s*(.{3,180})$"),
+    "phone": re.compile(r"(?im)^\s*(?:телефон|мобильный|номер телефона|phone|mobile|контактный телефон)\s*[:：—-]\s*(.{5,80})$"),
+    "address": re.compile(r"(?im)^\s*(?:адрес|место проживания|зарегистрирован по адресу|address|residence)\s*[:：—-]\s*(.{5,400})$"),
+    "birth_date": re.compile(r"(?im)^\s*(?:дата рождения|родился|родилась|birth date|dob)\s*[:：—-]\s*(.{6,40})$"),
+    "city": re.compile(r"(?im)^\s*(?:город|населённый пункт|населенный пункт|city)\s*[:：—-]\s*(.{2,100})$"),
+    "country": re.compile(r"(?im)^\s*(?:страна|country)\s*[:：—-]\s*(.{2,100})$"),
 }
 
 
 def _first(pattern, text):
     match = pattern.search(text or "")
-    return re.sub(r"\\s+", " ", match.group(1)).strip(" ;,") if match else ""
+    return re.sub(r"\s+", " ", match.group(1)).strip(" ;,") if match else ""
 
 
 def _valid_phone(value):
-    digits = re.sub(r"\\D", "", value or "")
+    digits = re.sub(r"\D", "", value or "")
     return value.strip() if 7 <= len(digits) <= 15 else ""
 
 
