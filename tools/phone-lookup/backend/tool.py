@@ -42,28 +42,30 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
         ("DuckDuckGo", "https://duckduckgo.com/?q="),
         ("Yandex", "https://yandex.com/search/?text="),
     ]
-    search_links = [
-        {"name": engine, "url": base + quote(query), "query": query}
-        for engine, base in engines
-    ]
+    search_links = []
+    for variant in variants:
+        variant_query = quoted(variant) + location_term
+        for engine, base in engines:
+            search_links.append({
+                "name": engine + " · " + variant,
+                "url": base + quote(variant_query),
+                "query": variant_query,
+            })
     platform_queries = [
-        ("Одноклассники · OK.ru", f"site:ok.ru {query}"),
-        ("ВКонтакте", f"site:vk.com {query}"),
-        ("Telegram", f"site:t.me {query}"),
-        ("Facebook", f"site:facebook.com {query}"),
-        ("Instagram", f"site:instagram.com {query}"),
-        ("LinkedIn", f"site:linkedin.com {query}"),
-        ("TikTok", f"site:tiktok.com {query}"),
-        ("YouTube", f"site:youtube.com {query}"),
-        ("GitHub", f"site:github.com {query}"),
-        ("Публичные документы", f"{query} filetype:pdf"),
+        ("Одноклассники · OK.ru", "site:ok.ru"),
+        ("ВКонтакте", "site:vk.com"),
+        ("Telegram", "site:t.me"),
+        ("Instagram", "site:instagram.com"),
+        ("Публичные документы", "filetype:pdf"),
     ]
-    for label, platform_query in platform_queries:
-        search_links.append({
-            "name": label,
-            "url": "https://www.google.com/search?q=" + quote(platform_query),
-            "query": platform_query,
-        })
+    for label, operator in platform_queries:
+        for variant in variants[:4]:
+            platform_query = f"{operator} {quoted(variant)}{location_term}"
+            search_links.append({
+                "name": label + " · " + variant,
+                "url": "https://www.google.com/search?q=" + quote(platform_query),
+                "query": platform_query,
+            })
     return {
         "configured": True,
         "status": "manual_search_ready",
