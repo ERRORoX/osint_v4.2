@@ -8,6 +8,9 @@ PHONE_RE = re.compile(r"(?<!\w)(?:\+?\d[\d\s()./-]{5,22}\d)(?!\w)")
 EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
 LABELS = {
     "name": re.compile(r"(?im)^\s*(?:Ф\.?И\.?О\.?|фио|полное имя|фамилия и имя|name|full name)\s*[:：—-]\s*(.{3,180})$"),
+    "surname": re.compile(r"(?im)^\s*(?:фамилия|surname|last name)\s*[:：—-]\s*(.{2,80})$"),
+    "given_name": re.compile(r"(?im)^\s*(?:имя|first name|given name)\s*[:：—-]\s*(.{2,80})$"),
+    "middle_name": re.compile(r"(?im)^\s*(?:отчество|middle name)\s*[:：—-]\s*(.{2,80})$"),
     "phone": re.compile(r"(?im)^\s*(?:телефон|мобильный|номер телефона|phone|mobile|контактный телефон)\s*[:：—-]\s*(.{5,80})$"),
     "address": re.compile(r"(?im)^\s*(?:адрес|место проживания|зарегистрирован по адресу|address|residence)\s*[:：—-]\s*(.{5,400})$"),
     "birth_date": re.compile(r"(?im)^\s*(?:дата рождения|родился|родилась|birth date|dob)\s*[:：—-]\s*(.{6,40})$"),
@@ -31,6 +34,9 @@ def extract_contact_candidates(text):
     text = unicodedata.normalize("NFKC", str(text or ""))[:1_800_000]
     name = _first(LABELS["name"], text)
     if not name:
+        parts = [_first(LABELS[key], text) for key in ("surname", "given_name", "middle_name")]
+        name = " ".join(part for part in parts if part)
+    if len(name) < 2:
         return []
     phone = _valid_phone(_first(LABELS["phone"], text))
     if not phone:
