@@ -477,3 +477,18 @@ header.osint-header.app-header .osint-profile-copy small{display:none!important}
 @media(prefers-reduced-motion:reduce){
   .dashboard-page *{scroll-behavior:auto!important;transition:none!important}
 }
+
+
+/* Keep Domain, Username and Photo workspaces available in the tool catalog,
+   but remove their shortcut links from the shared module header. */
+header a[href="/domain/"],
+header a[href^="/modules/domain-workspace/"],
+header a[href="/username/"],
+header a[href^="/modules/username-workspace/"],
+header a[href="/photo/"],
+header a[href^="/modules/photo-workspace/"],
+header a[href^="/p/domain"],
+header a[href^="/p/username"],
+header a[href^="/p/photo"]{
+  display:none!important;
+}
