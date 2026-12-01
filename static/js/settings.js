@@ -42,9 +42,11 @@ export function initPanel(container) {
       <h3>Инструменты и зависимости</h3>
       <p class="description">Проверяет все зависимости панели, включая Tesseract OCR и языки rus/eng. Python-пакеты устанавливаются в окружение панели, системные компоненты — через пакетный менеджер ОС (Kali/Debian, Fedora, Arch и другие) с системным подтверждением прав администратора.</p>
       <div class="key-input-wrap" style="gap:10px;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" id="btn-check-admin">♙ Проверить права администратора</button>
         <button type="button" class="btn btn-primary" id="btn-check-tools">⌁ Проверить зависимости</button>
         <button type="button" class="btn btn-primary" id="btn-install-tools">↓ Установить отсутствующие</button>
       </div>
+      <div id="admin-permission-status" class="settings-message" role="status" aria-live="polite"></div>
       <div id="tool-dependencies-status" class="settings-message" role="status" aria-live="polite"></div>
       <div id="tool-dependencies-results" style="display:grid;gap:8px;margin-top:12px"></div>
       <p class="description" style="margin-top:10px">Системные пакеты устанавливаются через системное окно подтверждения (Polkit). Подтвердите действие в появившемся окне; пароль вводится только в системном диалоге и не передаётся панели.</p>
@@ -194,6 +196,34 @@ export function initPanel(container) {
   });
   okruLookupInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") okruLookupBtn.click();
+  });
+
+  const adminCheckBtn = container.querySelector("#btn-check-admin");
+  const adminCheckStatus = container.querySelector("#admin-permission-status");
+  adminCheckBtn.addEventListener("click", async () => {
+    adminCheckBtn.disabled = true;
+    adminCheckBtn.textContent = "Ожидаем авторизацию…";
+    adminCheckStatus.style.display = "block";
+    adminCheckStatus.className = "settings-message";
+    adminCheckStatus.textContent = "Сейчас появится системное окно Kali Linux. Введи пароль в этом окне; пароль не передаётся OSINT Panel и нигде не сохраняется.";
+    try {
+      const response = await fetch(`${API}/tools/admin-check`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" },
+        body: "{}",
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.error || "Проверка прав администратора не пройдена.");
+      adminCheckStatus.textContent = data.message || "Права администратора подтверждены.";
+      adminCheckStatus.className = "settings-message success";
+    } catch (err) {
+      adminCheckStatus.textContent = err.message;
+      adminCheckStatus.className = "settings-message error";
+    } finally {
+      adminCheckBtn.disabled = false;
+      adminCheckBtn.textContent = "♙ Проверить права администратора";
+    }
   });
 
   const toolCheckBtn = container.querySelector("#btn-check-tools");
