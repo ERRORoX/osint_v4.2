@@ -53,6 +53,7 @@ from db.intelligence_store import list_findings, list_all_findings, save_finding
 from db.source_report_store import create_source_report, list_source_reports
 from db.assistant_import_store import create_assistant_import, list_assistant_imports, get_assistant_import
 from db.people_auto_import import extract_contact_candidates, extract_structured_contact
+from db.pdf_text_extractor import extract_pdf_pages
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person, find_people_by_phone, upsert_imported_person
 from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
@@ -1417,8 +1418,10 @@ def api_assistant_import_pdf():
         records = []
         auto_candidates = []
         extracted_chars = 0
-        for page_number, page in enumerate(document, start=1):
-            page_text = page.get_text("text", sort=True).strip()
+        page_results = extract_pdf_pages(document, fitz)
+        for page_result in page_results["pages"]:
+            page_number = page_result["page"]
+            page_text = page_result["text"]
             if not page_text:
                 continue
             for candidate in extract_contact_candidates(page_text):
@@ -1435,13 +1438,18 @@ def api_assistant_import_pdf():
                     "category": "pdf_text",
                     "page": page_number,
                     "chunk": offset // 12000 + 1,
-                    "data": {"text": chunk},
+                    "data": {"text": chunk, "extraction": "ocr" if page_result["ocr"] else "text"},
                     "source": filename,
                 })
         page_count = document.page_count
         document.close()
         if not records:
-            return jsonify({"error": "В PDF не найден выделяемый текст. Возможно, это скан: для него нужен OCR."}), 422
+            detail = page_results.get("ocr_error") or "В PDF не удалось извлечь текст."
+            if page_results.get("ocr_skipped_limit"):
+                detail += " Достигнут лимит OCR: не более 40 сканированных страниц за один импорт."
+            return jsonify({"error": detail, "ocr_attempted_pages": page_results["ocr_attempted"],
+                            "ocr_failed_pages": page_results["ocr_failed"],
+                            "ocr_skipped_pages": page_results["ocr_skipped_limit"]}), 422
         package = {
             "format": "osint-assistant-import",
             "version": 1,
@@ -1469,6 +1477,11 @@ def api_assistant_import_pdf():
             "auto_import": auto,
             "pages_total": page_count,
             "pages_with_text": len({item["page"] for item in records}),
+            "pages_with_ocr": page_results["ocr_pages"],
+            "ocr_attempted_pages": page_results["ocr_attempted"],
+            "ocr_failed_pages": page_results["ocr_failed"],
+            "ocr_skipped_pages": page_results["ocr_skipped_limit"],
+            "ocr_error": page_results.get("ocr_error"),
             "extracted_characters": extracted_chars,
         }), 200 if imported.get("duplicate") else 201
     except ValueError as exc:
