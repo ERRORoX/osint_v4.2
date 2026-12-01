@@ -666,7 +666,14 @@
       const result = await api("/api/assistant-imports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(packageData) });
       input.value = "";
       await loadAssistantImports();
-      status.textContent = result.import && result.import.duplicate ? "Такой пакет уже импортирован. Повторная запись не создана." : "Импорт завершён: " + formatNumber(result.import && result.import.record_count) + " записей сохранено в data/osint_panel.db.";
+      const auto = result.auto_import || {};
+      status.textContent = "Импорт: " + formatNumber(result.import && result.import.record_count) +
+        " записей · в Базу людей добавлено: " + formatNumber(auto.created) +
+        " · дополнено существующих: " + formatNumber(auto.merged) +
+        " · пропущено без достаточных полей: " + formatNumber(auto.skipped) +
+        " · конфликтов телефонов: " + formatNumber((auto.conflicts || []).length) +
+        (result.import && result.import.duplicate ? " · пакет уже был в архиве, записи проверены повторно." : ".");
+      if (auto.conflicts && auto.conflicts.length) status.textContent += " Первый конфликт: " + auto.conflicts[0].reason;
     } catch (error) {
       status.textContent = error instanceof SyntaxError ? "Файл не является корректным JSON." : (error.message || "Не удалось импортировать пакет.");
     } finally { button.disabled = false; }
@@ -689,11 +696,17 @@
       input.value = "";
       await loadAssistantImports();
       const imported = result.import || {};
-      status.textContent = imported.duplicate
-        ? "Этот PDF уже импортирован. Повторная запись не создана."
-        : "PDF импортирован: " + formatNumber(imported.record_count) + " текстовых фрагментов, " +
-          formatNumber(result.pages_with_text) + " страниц с текстом из " + formatNumber(result.pages_total) +
-          ". Сохранено в data/osint_panel.db.";
+      const auto = result.auto_import || {};
+      status.textContent = "PDF обработан: " + formatNumber(imported.record_count) +
+        " текстовых фрагментов · профилей создано: " + formatNumber(auto.created) +
+        " · существующих дополнено: " + formatNumber(auto.merged) +
+        " · пропущено: " + formatNumber(auto.skipped) +
+        " · конфликтов телефонов: " + formatNumber((auto.conflicts || []).length) +
+        " · страниц с текстом: " + formatNumber(result.pages_with_text) + "/" + formatNumber(result.pages_total) +
+        (imported.duplicate ? " · PDF уже был в архиве, извлечённые контакты перепроверены." : ".");
+      if (auto.conflicts && auto.conflicts.length) status.textContent += " Первый конфликт: " + auto.conflicts[0].reason;
+      if (!auto.created && !auto.merged) status.textContent += " Проверь формат документа: ФИО должно быть подписано «ФИО:», а телефон — «Телефон:» или присутствовать в тексте.";
+
     } catch (error) {
       status.textContent = error.message || "Не удалось импортировать PDF.";
     } finally { button.disabled = false; }
