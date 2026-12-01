@@ -12,64 +12,57 @@ from typing import Any, Generator, Optional
 from .storage_paths import BASE_DIR, DATA_DIR
 
 
-def _database_file_exists(path: str) -> bool:
-    """True only for an existing, non-empty SQLite file."""
-    try:
-        return os.path.isfile(path) and os.path.getsize(path) > 0
-    except OSError:
-        return False
+def _migrate_legacy_database(source_path: str, target_path: str) -> None:
+    """Copy a legacy SQLite database into the canonical location using SQLite backup.
 
+    The source is never deleted or modified. SQLite's backup API includes committed
+    WAL content and is safer than copying a live .db file byte-for-byte.
+    """
+    import tempfile
 
-def _database_people_count(path: str) -> int | None:
-    """Read the profile count without modifying the candidate database."""
-    if not _database_file_exists(path):
-        return None
+    target_dir = os.path.dirname(target_path)
+    os.makedirs(target_dir, exist_ok=True)
+    fd, temporary_path = tempfile.mkstemp(
+        prefix=".osint_panel_migration_", suffix=".sqlite", dir=target_dir
+    )
+    os.close(fd)
     try:
-        uri = "file:" + path.replace("\\", "/") + "?mode=ro"
-        import sqlite3
-        with sqlite3.connect(uri, uri=True, timeout=1) as conn:
-            row = conn.execute(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='people'"
-            ).fetchone()
-            if not row or not row[0]:
-                return 0
-            return int(conn.execute("SELECT COUNT(*) FROM people").fetchone()[0])
-    except (OSError, ValueError, ImportError):
-        return None
-    except Exception:
-        # A corrupt, locked, or incompatible candidate must not be modified here.
-        return None
+        source_uri = "file:" + os.path.abspath(source_path).replace("\\", "/") + "?mode=ro"
+        with sqlite3.connect(source_uri, uri=True, timeout=10) as source:
+            with sqlite3.connect(temporary_path, timeout=10) as target:
+                source.backup(target)
+                check = target.execute("PRAGMA integrity_check").fetchone()
+                if not check or check[0] != "ok":
+                    raise RuntimeError("Проверка целостности старой базы не пройдена.")
+        os.replace(temporary_path, target_path)
+    except Exception as exc:
+        try:
+            if os.path.exists(temporary_path):
+                os.remove(temporary_path)
+        except OSError:
+            pass
+        raise RuntimeError(
+            "Не удалось безопасно перенести старую базу в data/osint_panel.db. "
+            "Исходная база сохранена без изменений."
+        ) from exc
 
 
 def _resolve_db_path() -> str:
-    """Choose the existing user database; never replace it with a new empty file.
+    """Always use <project>/data/osint_panel.db as the single canonical database.
 
-    OSINT_DB_PATH explicitly overrides discovery. If data/ contains only an empty
-    People table while backend/ contains saved profiles, use the latter. If both
-    contain profiles, keep the canonical data/ database to avoid guessing which
-    newer records the user intends to keep.
+    On first startup only, if the canonical file is absent and the old
+    backend/osint_panel.db exists, make a verified SQLite backup-copy into data/.
+    Never overwrite an existing canonical DB and never delete the legacy source.
     """
-    override = os.environ.get("OSINT_DB_PATH", "").strip()
-    if override:
-        return os.path.abspath(os.path.expanduser(override))
-
     data_path = os.path.join(BASE_DIR, "data", "osint_panel.db")
-    backend_path = os.path.join(BASE_DIR, "backend", "osint_panel.db")
-    data_exists = _database_file_exists(data_path)
-    backend_exists = _database_file_exists(backend_path)
+    legacy_path = os.path.join(BASE_DIR, "backend", "osint_panel.db")
+    os.makedirs(os.path.dirname(data_path), exist_ok=True)
 
-    if data_exists and backend_exists:
-        data_people = _database_people_count(data_path)
-        backend_people = _database_people_count(backend_path)
-        if data_people == 0 and backend_people is not None and backend_people > 0:
-            return backend_path
-        return data_path
-    if data_exists:
-        return data_path
-    if backend_exists:
-        return backend_path
-    return data_path
+    if not os.path.exists(data_path) and os.path.isfile(legacy_path):
+        if os.path.getsize(legacy_path) > 0:
+            _migrate_legacy_database(legacy_path, data_path)
 
+    return os.path.abspath(data_path)
 
 DB_PATH = _resolve_db_path()
 
