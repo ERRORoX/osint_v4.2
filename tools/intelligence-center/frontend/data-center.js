@@ -561,7 +561,7 @@
       const records = Array.isArray(item.records) ? item.records : [];
       host.dataset.importId = importId;
       host._records = records;
-      host.innerHTML = '<div class="dc-toolbar"><input class="dc-search" id="dc-assistant-record-query" type="search" placeholder="Поиск по ФИО, телефону или тексту внутри импорта"><span class="dc-count">' + formatNumber(records.length) + ' записей</span></div><div class="dc-list" id="dc-assistant-record-results"></div>';
+      host.innerHTML = '<div class="dc-toolbar"><input class="dc-search" id="dc-assistant-record-query" type="search" placeholder="Поиск по ФИО, телефону или тексту внутри импорта"><button class="dc-btn primary" type="button" data-process-assistant-import>Автоматически разобрать весь файл</button><span class="dc-count">' + formatNumber(records.length) + ' записей</span></div><div class="dc-list" id="dc-assistant-record-results"></div>';
       renderAssistantImportRecords("");
     } catch (error) {
       host.textContent = error.message || "Не удалось открыть импорт.";
@@ -889,7 +889,24 @@
   $("dc-assistant-import-records").addEventListener("input", (event) => {
     if (event.target.id === "dc-assistant-record-query") renderAssistantImportRecords(event.target.value);
   });
-  $("dc-assistant-import-records").addEventListener("click", (event) => {
+  $("dc-assistant-import-records").addEventListener("click", async (event) => {
+    const processButton = event.target.closest("[data-process-assistant-import]");
+    if (processButton) {
+      processButton.disabled = true;
+      setStatus("Анализирую архив и проверяю совпадения по ФИО и телефону…");
+      try {
+        const result = await api("/api/assistant-imports/" + encodeURIComponent($("dc-assistant-import-records").dataset.importId), {
+          method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "process_all"})
+        });
+        const auto = result.auto_import || {};
+        setStatus("Обработка завершена · создано: " + formatNumber(auto.created) + " · дополнено: " + formatNumber(auto.merged) +
+          " · пропущено: " + formatNumber(auto.skipped) + " · конфликтов: " + formatNumber((auto.conflicts || []).length) +
+          ((auto.conflicts || []).length ? " · " + auto.conflicts[0].reason : ""));
+      } catch (error) {
+        setStatus(error.message || "Не удалось обработать архив.", true);
+      } finally { processButton.disabled = false; }
+      return;
+    }
     const button = event.target.closest("[data-add-import-record]");
     if (button) addAssistantImportRecord($("dc-assistant-import-records").dataset.importId, Number(button.dataset.addImportRecord), button);
   });
