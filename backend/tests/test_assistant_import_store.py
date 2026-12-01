@@ -55,6 +55,17 @@ class AssistantImportStoreTests(unittest.TestCase):
                 self.assertTrue(second["duplicate"])
                 self.assertEqual(assistant_import_store.list_assistant_imports()["count"], 1)
 
+    def test_preserves_pdf_source_format(self):
+        with tempfile.TemporaryDirectory() as directory:
+            factory = lambda: temporary_connection(str(Path(directory) / "db.sqlite"))
+            package = {"format": "osint-assistant-import", "version": 1,
+                       "source_format": "pdf", "source": "report.pdf", "title": "PDF report",
+                       "records": [{"category": "pdf_text", "page": 1, "data": {"text": "Extracted text"}}]}
+            with patch.object(assistant_import_store, "get_db", factory):
+                created = assistant_import_store.create_assistant_import(package)
+                self.assertEqual(created["format"], "pdf")
+                self.assertEqual(assistant_import_store.list_assistant_imports()["items"][0]["format"], "pdf")
+
     def test_rejects_credential_fields(self):
         with self.assertRaisesRegex(ValueError, "паролем"):
             assistant_import_store.create_assistant_import({
