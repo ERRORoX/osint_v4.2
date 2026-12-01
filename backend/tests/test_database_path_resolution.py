@@ -1,4 +1,4 @@
-"""Regression tests for safe SQLite database path discovery."""
+"""Regression tests for the single canonical SQLite database path."""
 import os
 import sqlite3
 import sys
@@ -22,44 +22,63 @@ def _make_db(path, people=0):
         )
 
 
+def _people_count(path):
+    with sqlite3.connect(path) as conn:
+        return conn.execute("SELECT COUNT(*) FROM people").fetchone()[0]
+
+
 class DatabasePathResolutionTests(unittest.TestCase):
-    def test_uses_backend_database_when_data_database_is_missing(self):
+    def test_migrates_legacy_backend_database_when_canonical_file_is_missing(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "backend").mkdir()
-            _make_db(root / "backend" / "osint_panel.db", people=2)
-            with patch.object(database, "BASE_DIR", str(root)), patch.dict(os.environ, {}, clear=False):
-                os.environ.pop("OSINT_DB_PATH", None)
-                self.assertEqual(database._resolve_db_path(), str(root / "backend" / "osint_panel.db"))
+            legacy = root / "backend" / "osint_panel.db"
+            canonical = root / "data" / "osint_panel.db"
+            _make_db(legacy, people=2)
+            with patch.object(database, "BASE_DIR", str(root)):
+                self.assertEqual(database._resolve_db_path(), str(canonical))
+            self.assertTrue(canonical.is_file())
+            self.assertEqual(_people_count(canonical), 2)
+            # Migration is a copy: legacy source remains intact.
+            self.assertTrue(legacy.is_file())
+            self.assertEqual(_people_count(legacy), 2)
 
-    def test_uses_backend_database_when_data_people_table_is_empty(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "data").mkdir()
-            (root / "backend").mkdir()
-            _make_db(root / "data" / "osint_panel.db", people=0)
-            _make_db(root / "backend" / "osint_panel.db", people=2)
-            with patch.object(database, "BASE_DIR", str(root)), patch.dict(os.environ, {}, clear=False):
-                os.environ.pop("OSINT_DB_PATH", None)
-                self.assertEqual(database._resolve_db_path(), str(root / "backend" / "osint_panel.db"))
-
-    def test_prefers_populated_canonical_data_database(self):
+    def test_existing_canonical_database_is_never_overwritten(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "data").mkdir()
             (root / "backend").mkdir()
-            _make_db(root / "data" / "osint_panel.db", people=3)
-            _make_db(root / "backend" / "osint_panel.db", people=2)
-            with patch.object(database, "BASE_DIR", str(root)), patch.dict(os.environ, {}, clear=False):
-                os.environ.pop("OSINT_DB_PATH", None)
-                self.assertEqual(database._resolve_db_path(), str(root / "data" / "osint_panel.db"))
+            canonical = root / "data" / "osint_panel.db"
+            legacy = root / "backend" / "osint_panel.db"
+            _make_db(canonical, people=0)
+            _make_db(legacy, people=2)
+            with patch.object(database, "BASE_DIR", str(root)):
+                self.assertEqual(database._resolve_db_path(), str(canonical))
+            self.assertEqual(_people_count(canonical), 0)
+            self.assertEqual(_people_count(legacy), 2)
 
-    def test_explicit_environment_path_has_priority(self):
+    def test_uses_canonical_path_when_no_database_exists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(database, "BASE_DIR", str(root)):
+                self.assertEqual(
+                    database._resolve_db_path(),
+                    str(root / "data" / "osint_panel.db"),
+                )
+            self.assertTrue((root / "data").is_dir())
+
+    def test_environment_override_cannot_split_application_storage(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             custom = root / "custom.sqlite"
-            with patch.object(database, "BASE_DIR", str(root)), patch.dict(os.environ, {"OSINT_DB_PATH": str(custom)}):
-                self.assertEqual(database._resolve_db_path(), str(custom))
+            with patch.object(database, "BASE_DIR", str(root)), patch.dict(
+                os.environ, {"OSINT_DB_PATH": str(custom)}
+            ):
+                self.assertEqual(
+                    database._resolve_db_path(),
+                    str(root / "data" / "osint_panel.db"),
+                )
+            self.assertFalse(custom.exists())
 
 
 if __name__ == "__main__":
