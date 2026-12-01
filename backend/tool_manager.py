@@ -35,6 +35,8 @@ PACKAGE_NAMES = {
     "nmap": {"apt": "nmap", "dnf": "nmap", "pacman": "nmap", "zypper": "nmap", "apk": "nmap"},
     "exiftool": {"apt": "libimage-exiftool-perl", "dnf": "perl-Image-ExifTool", "pacman": "perl-image-exiftool", "zypper": "perl-Image-ExifTool", "apk": "perl-image-exiftool"},
     "tesseract": {"apt": "tesseract-ocr", "dnf": "tesseract", "pacman": "tesseract", "zypper": "tesseract-ocr", "apk": "tesseract-ocr"},
+    "tesseract-lang-rus": {"apt": "tesseract-ocr-rus", "dnf": "tesseract-langpack-rus", "pacman": "tesseract-data-rus", "zypper": "tesseract-ocr-traineddata-rus", "apk": "tesseract-ocr-data-rus"},
+    "tesseract-lang-eng": {"apt": "tesseract-ocr-eng", "dnf": "tesseract-langpack-eng", "pacman": "tesseract-data-eng", "zypper": "tesseract-ocr-traineddata-eng", "apk": "tesseract-ocr-data-eng"},
     "libzbar": {"apt": "libzbar0", "dnf": "zbar", "pacman": "zbar", "zypper": "libzbar0", "apk": "zbar"},
     "ffmpeg": {"apt": "ffmpeg", "dnf": "ffmpeg", "pacman": "ffmpeg", "zypper": "ffmpeg", "apk": "ffmpeg"},
     "git": {"apt": "git", "dnf": "git", "pacman": "git", "zypper": "git", "apk": "git"},
@@ -122,14 +124,36 @@ def _inspect_project_requirements():
         except Exception as exc:
             errors.append(f"{line}: {str(exc)[:120]}")
 
+    missing_binaries = []
+    missing_system_packages = []
+    manager, _, _ = _package_manager()
+    tesseract = shutil.which("tesseract")
+    if not tesseract:
+        missing_binaries.append("tesseract")
+    else:
+        try:
+            proc = subprocess.run([tesseract, "--list-langs"], capture_output=True,
+                text=True, encoding="utf-8", errors="replace", timeout=8)
+            available_languages = set((proc.stdout or "").splitlines()[1:])
+            for language in ("rus", "eng"):
+                if language not in available_languages:
+                    missing_binaries.append("tesseract-lang-" + language)
+        except Exception:
+            missing_binaries.extend(["tesseract-lang-rus", "tesseract-lang-eng"])
+    if missing_binaries:
+        manager_key = "apt" if manager == "apt-get" else manager
+        missing_system_packages = [
+            PACKAGE_NAMES.get(name, {}).get(manager_key, name)
+            for name in missing_binaries
+        ]
     row = {
         "id": "osint-panel-core",
         "name": "Основное окружение OSINT Panel",
-        "status": "missing" if missing or errors else "ready",
+        "status": "missing" if missing or errors or missing_binaries else "ready",
         "missing_packages": missing,
-        "missing_binaries": [],
-        "missing_system_packages": [],
-        "package_manager": None,
+        "missing_binaries": missing_binaries,
+        "missing_system_packages": missing_system_packages,
+        "package_manager": manager,
     }
     if errors:
         row["message"] = "Не удалось проверить часть требований: " + "; ".join(errors[:5])
