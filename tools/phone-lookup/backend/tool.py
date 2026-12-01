@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 from datetime import datetime, timezone
-from urllib.parse import urlencode, urlparse
+from urllib.parse import urlencode, urlparse, quote
+from base64 import b64encode
 import json
 import os
 import time
@@ -137,6 +138,47 @@ def _search_public_person(name: str, location: str = "") -> dict[str, Any]:
         "privacy_note": "Проверяются только публично индексируемые страницы. Закрытые профили, приватные контакты и сырые дампы утечек не проверяются.",
     }
 
+def _twilio_lookup(e164: str) -> dict[str, Any]:
+    """Optional, explicit opt-in lookup via the official Twilio Lookup API."""
+    account_sid = os.environ.get("TWILIO_ACCOUNT_SID", "").strip()
+    auth_token = os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
+    if not account_sid or not auth_token:
+        return {
+            "status": "not_configured",
+            "provider": "Twilio Lookup",
+            "message": "Twilio API не настроен. Добавьте TWILIO_ACCOUNT_SID и TWILIO_AUTH_TOKEN в локальный .env.",
+        }
+    url = "https://lookups.twilio.com/v2/PhoneNumbers/" + quote(e164, safe="") + "?" + urlencode({"Fields": "line_type_intelligence"})
+    credentials = b64encode(f"{account_sid}:{auth_token}".encode("utf-8")).decode("ascii")
+    request = Request(url, headers={
+        "Accept": "application/json",
+        "Authorization": "Basic " + credentials,
+        "User-Agent": "OSINT-Panel-Phone/2.9",
+    })
+    try:
+        with urlopen(request, timeout=15) as response:
+            payload = json.loads(response.read(250_000).decode("utf-8"))
+        intelligence = payload.get("line_type_intelligence") or {}
+        return {
+            "status": "completed",
+            "provider": "Twilio Lookup",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "line_type": intelligence.get("type") or "Не определён",
+            "carrier": intelligence.get("carrier_name") or "Нет сведений",
+            "mobile_country_code": intelligence.get("mobile_country_code"),
+            "mobile_network_code": intelligence.get("mobile_network_code"),
+            "message": "Получены технические метаданные линии. Они не устанавливают личность владельца.",
+            "privacy_note": "Номер был передан Twilio по вашему явному выбору.",
+        }
+    except Exception as exc:
+        code = getattr(exc, "code", None)
+        return {
+            "status": "error",
+            "provider": "Twilio Lookup",
+            "message": f"Запрос Twilio не выполнен (HTTP {code})." if isinstance(code, int) else f"Запрос Twilio не выполнен: {type(exc).__name__}.",
+        }
+
+
 class ToolPhoneLookup(ToolBase):
     @property
     def tool_id(self) -> str:
@@ -267,7 +309,13 @@ class ToolPhoneLookup(ToolBase):
             "Данные оператора и географии относятся к плану нумерации и не доказывают фактическое использование номера.",
             "Источник: локальная база метаданных libphonenumber.",
         ]
-        report = {"success": True, "output": "\n".join(lines), "metadata": metadata}
+        external_lookup = _twilio_lookup(e164) if params.get("external_lookup") is True else {
+            "status": "not_requested",
+            "provider": "Twilio Lookup",
+            "message": "Внешний запрос не выполнялся. Для передачи номера включите соответствующий флажок.",
+        }
+        report = {"success": True, "output": "\n".join(lines), "metadata": metadata,
+                  "external_lookup": external_lookup}
         return report
 
 
