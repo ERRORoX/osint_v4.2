@@ -42,7 +42,7 @@ def extract_contact_candidates(text):
     birth_date = _first(LABELS["birth_date"], text)
     city = _first(LABELS["city"], text)
     country = _first(LABELS["country"], text)
-    if not (phone or email):
+    if not (phone or email or address or birth_date):
         return []
     return [{
         "full_name": name[:180], "phone": phone, "email": email[:180],
@@ -66,7 +66,7 @@ def extract_structured_contact(data):
     if not email:
         email = next((str(x.get("value") or "").strip() for x in identifiers
                       if isinstance(x, dict) and str(x.get("kind") or "").lower() == "email"), "")
-    if len(name) < 2 or not (phone or email):
+    if len(name) < 2 or not (phone or email or str(data.get("address") or "").strip() or str(data.get("birth_date") or data.get("dob") or "").strip()):
         return None
     return {
         "full_name": name[:180], "phone": phone[:80], "email": email[:180],
