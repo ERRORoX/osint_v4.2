@@ -534,7 +534,7 @@
             results.append(el("div","public-search-note","Не удалось обновить граф связей: "+(graphError.message||"ошибка")));
           }
           status.textContent = "Локальная база: "+(localResult.status==="fulfilled"?localCount+" профилей":"ошибка")
-            +" · публичные источники: "+(publicResult.status==="fulfilled"?publicCount+" результатов":"ошибка")
+            +" · публичный поиск: "+(publicResult.status==="fulfilled"?(publicCount?publicCount+" результатов":(Array.isArray(publicData?.search_links)?publicData.search_links.length:0)+" ссылок готово"):"ошибка")
             +(publicData&&publicData.saved_to_people_database?" · в People Database сохранено: "+publicData.saved_to_people_database:"")
             +graphSummary;
         }else{
