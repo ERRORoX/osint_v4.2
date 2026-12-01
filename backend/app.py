@@ -50,6 +50,7 @@ from datetime import datetime, timezone, timedelta
 from db import init_db, save_run, get_run_history, get_last_successful_run, delete_run, clear_runs
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes, get_graph_timeline, get_graph_replay, get_cross_investigation_entities)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
+from db.source_report_store import create_source_report, list_source_reports
 from db.people_store import init_people_schema, list_people, get_person, create_person, update_person, add_person_relationship, delete_person, find_people_by_phone
 from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
@@ -1341,6 +1342,18 @@ def api_intelligence_finding_item(finding_id):
         return jsonify(delete_finding(finding_id, active_id))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 404
+
+
+@app.route("/api/source-reports", methods=["GET", "POST"])
+def api_source_reports():
+    """Privacy-minimised source report metadata, independent of investigations."""
+    try:
+        if request.method == "GET":
+            return jsonify(list_source_reports(request.args.get("limit", 100)))
+        report = create_source_report(request.get_json(silent=True) or {})
+        return jsonify({"report": report}), 201
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
 
 @app.route("/api/data-center/reindex", methods=["POST"])
