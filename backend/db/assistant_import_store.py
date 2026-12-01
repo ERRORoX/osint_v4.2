@@ -55,6 +55,9 @@ def create_assistant_import(package):
         raise ValueError("Неизвестный формат. Ожидается osint-assistant-import версии 1.")
     source = str(package.get("source") or "ChatGPT").strip()[:120]
     title = str(package.get("title") or "Импорт из ChatGPT").strip()[:200]
+    source_format = str(package.get("source_format") or "json").lower()
+    if source_format not in {"json", "pdf"}:
+        raise ValueError("Поддерживаются только JSON и PDF.")
     records = package.get("records")
     if not isinstance(records, list) or not records or len(records) > MAX_RECORDS:
         raise ValueError("В пакете должно быть от 1 до 5000 записей.")
@@ -80,7 +83,7 @@ def create_assistant_import(package):
             (id, source, title, format, record_count, payload_json, payload_sha256, created_at)
             VALUES (?, ?, ?, 'json', ?, ?, ?, ?)
         """, (import_id, source, title, len(records), payload, digest, now))
-    return {"id": import_id, "source": source, "title": title, "format": "json",
+    return {"id": import_id, "source": source, "title": title, "format": source_format,
             "record_count": len(records), "created_at": now, "duplicate": False}
 
 
