@@ -4,7 +4,7 @@
   "name": "Phone",
   "version": "2.9.0",
   "category": "identity",
-  "description": "Анализ международного номера по локальной базе libphonenumber, поиск точных совпадений в People Database и сохранение технического узла в графе.",
+  "description": "Комбинированный анализ номера: локальная база, People Database, ручные внешние сервисы и опциональный официальный Twilio Lookup API.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
