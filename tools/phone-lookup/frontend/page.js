@@ -4,7 +4,7 @@
   const form=$("phone-form"),input=$("phone-input"),submit=$("phone-submit"),status=$("phone-status");
   const copy=$("phone-copy"),exportBtn=$("phone-export"),addPersonBtn=$("phone-add-person"),empty=$("phone-empty"),result=$("phone-result");
   if(!form||!input||!submit||!status)return;
-  let requestId=0,lastReport=null,sessionHistory=[],peopleLookupId=0;
+  let requestId=0,lastReport=null,sessionHistory=[],peopleLookupId=0,phoneInfogaRequested=false;
   const setStatus=(message,state="idle")=>{status.textContent=message;status.dataset.state=state;};
   const fetchWithTimeout=async(url,options={},timeoutMs=15000)=>{
     const controller=new AbortController();
@@ -199,8 +199,8 @@
     const current=++requestId;submit.disabled=true;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;lastReport=null;peopleLookupId++;peopleMatchSection.list.replaceChildren();peopleMatchSection.message.textContent="Поиск будет выполнен после анализа номера.";
     setStatus("Шаг 1/2 · анализ номера и технических метаданных…","loading");empty.style.display="block";result.classList.remove("is-visible");
     try{
-      const phoneInfogaOptIn=$("phoneinfoga-consent")?.checked===true;
-      if($("phoneinfoga-consent"))$("phoneinfoga-consent").checked=false;
+      const phoneInfogaOptIn=phoneInfogaRequested;
+      phoneInfogaRequested=false;
       const response=await fetchWithTimeout("/api/tools/phone-lookup/run",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({phone,phoneinfoga:phoneInfogaOptIn})},25000);
       const data=await response.json().catch(()=>({}));
       if(!response.ok||!data.success)throw new Error(data.error||"Не удалось проверить номер.");
@@ -225,7 +225,8 @@
   copy?.addEventListener("click",async()=>{if(!lastReport)return;const m=lastReport.metadata;const text=lastReport.output||JSON.stringify(m,null,2);try{await navigator.clipboard.writeText(text);copy.textContent="Скопировано";setTimeout(()=>copy.textContent="Копировать",1400);}catch(_){setStatus("Копирование недоступно в этом браузере.","error");}});
   exportBtn?.addEventListener("click",()=>{if(!lastReport)return;const blob=new Blob([JSON.stringify({schema_version:1,tool:"phone",exported_at:new Date().toISOString(),analyzed_at:lastReport.analyzed_at||null,input:lastReport.input||"",metadata:lastReport.metadata||{},output:lastReport.output||"",phoneinfoga:lastReport.phoneinfoga||{},limitations:["Технические метаданные не подтверждают владельца или активность номера.","Оператор и географическое описание могут относиться к исходному диапазону номера."]},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="phone-"+(lastReport.metadata.e164||"report").replace(/[^+0-9a-z-]/gi,"")+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   document.querySelectorAll("[data-example]").forEach(btn=>btn.addEventListener("click",()=>{input.value=normalizePhoneInput(btn.dataset.example);updatePhoneStatus();input.focus();}));
-  $("phone-clear")?.addEventListener("click",()=>{requestId++;peopleLookupId++;if($("phoneinfoga-consent"))$("phoneinfoga-consent").checked=false;renderPhoneInfoga({phoneinfoga:{message:"Сканирование не запрашивалось."}});updatePublicSearchLinks("");peopleMatchSection.list.replaceChildren();peopleMatchSection.message.textContent="Поиск будет выполнен после анализа номера.";input.value="";updatePhoneStatus();lastReport=null;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;submit.disabled=false;result.classList.remove("is-visible");empty.style.display="block";empty.textContent="После анализа здесь появятся доступные характеристики номера.";setStatus("Форма очищена");input.focus();});
+  $("phoneinfoga-run")?.addEventListener("click",()=>{if(!input.value.trim()){setStatus("Сначала введите номер телефона.","error");input.focus();return;}phoneInfogaRequested=true;form.requestSubmit();});
+  $("phone-clear")?.addEventListener("click",()=>{requestId++;peopleLookupId++;phoneInfogaRequested=false;renderPhoneInfoga({phoneinfoga:{message:"Сканирование не запрашивалось."}});updatePublicSearchLinks("");peopleMatchSection.list.replaceChildren();peopleMatchSection.message.textContent="Поиск будет выполнен после анализа номера.";input.value="";updatePhoneStatus();lastReport=null;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;submit.disabled=false;result.classList.remove("is-visible");empty.style.display="block";empty.textContent="После анализа здесь появятся доступные характеристики номера.";setStatus("Форма очищена");input.focus();});
   $("phone-history-clear")?.addEventListener("click",()=>{sessionHistory=[];renderHistory();setStatus("История текущей сессии очищена");});
 
   const helpModal=$("phone-help-modal"),personModal=$("phone-person-modal");
