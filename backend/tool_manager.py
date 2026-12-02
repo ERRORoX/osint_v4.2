@@ -238,7 +238,7 @@ def install_public_tunnel():
                 terminal = shutil.which("konsole") or shutil.which("x-terminal-emulator") or shutil.which("xterm")
                 if terminal:
                     if terminal.endswith("konsole"):
-                        auth_command = [terminal, "-e", "sudo", "-v"]
+                        auth_command = [terminal, "--nofork", "-e", "sudo", "-v"]
                     elif terminal.endswith("xterm"):
                         auth_command = [terminal, "-e", "sudo", "-v"]
                     else:
