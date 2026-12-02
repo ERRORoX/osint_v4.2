@@ -102,6 +102,8 @@
     ["settings", "Настройки", "/p/settings/"]
   ];
   function ensureUnifiedNav() {
+    // Settings page intentionally keeps only the main header and Admin menu.
+    if (location.pathname.indexOf("/p/settings") === 0) return;
     // Domain workspace intentionally has no secondary section strip.
     if (document.body && document.body.classList.contains("domain-standalone")) return;
     var header = document.querySelector(".app-header");
