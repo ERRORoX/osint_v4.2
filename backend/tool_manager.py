@@ -177,98 +177,58 @@ def inspect_public_tunnel():
     }
 
 
-def install_public_tunnel():
-    """Install cloudflared from Cloudflare's official apt repository or Homebrew."""
+def install_public_tunnel(admin_password=None):
+    """Install cloudflared; sudo credentials are supplied transiently by the local UI."""
     existing = inspect_public_tunnel()
     if existing["status"] == "ready":
         return {**existing, "success": True, "action": "none"}
-
     if sys.platform == "darwin" and shutil.which("brew"):
         try:
-            proc = subprocess.run(
-                ["brew", "install", "cloudflared"],
-                capture_output=True, text=True, encoding="utf-8",
-                errors="replace", timeout=900,
-            )
+            proc = subprocess.run(["brew", "install", "cloudflared"], capture_output=True,
+                text=True, encoding="utf-8", errors="replace", timeout=900)
             if proc.returncode == 0 and shutil.which("cloudflared"):
                 return {**inspect_public_tunnel(), "success": True, "action": "installed",
                         "message": "Cloudflare Tunnel установлен через Homebrew."}
-            detail = (proc.stderr or proc.stdout or "").strip()[-1800:]
             return {**inspect_public_tunnel(), "success": False, "action": "failed",
-                    "error": detail or "Homebrew не смог установить cloudflared."}
+                    "error": (proc.stderr or proc.stdout or "").strip()[-1800:] or "Homebrew не смог установить cloudflared."}
         except Exception as exc:
             return {**inspect_public_tunnel(), "success": False, "action": "failed", "error": str(exc)[:1200]}
-
     if not sys.platform.startswith("linux") or not shutil.which("apt-get"):
         return {**existing, "success": False, "action": "unsupported",
-                "error": "Автоматическая установка через настройки сейчас поддерживается для Kali/Debian/Ubuntu и macOS с Homebrew."}
-
+                "error": "Автоустановка поддерживается для Kali/Debian/Ubuntu и macOS с Homebrew."}
     script = (
-        "set -eu\n"
-        "command -v curl >/dev/null\n"
-        "command -v gpg >/dev/null\n"
+        "set -eu\ncommand -v curl >/dev/null\ncommand -v gpg >/dev/null\n"
         "install -d -m 0755 /usr/share/keyrings\n"
-        "curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg "
-        "| gpg --dearmor --yes -o /usr/share/keyrings/cloudflare-main.gpg\n"
+        "curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | gpg --dearmor --yes -o /usr/share/keyrings/cloudflare-main.gpg\n"
         "chmod 0644 /usr/share/keyrings/cloudflare-main.gpg\n"
-        "printf '%s\\n' 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' "
-        "> /etc/apt/sources.list.d/cloudflared.list\n"
-        "apt-get update\n"
-        "DEBIAN_FRONTEND=noninteractive apt-get install -y cloudflared\n"
+        "printf '%s\\n' 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' > /etc/apt/sources.list.d/cloudflared.list\n"
+        "apt-get update\nDEBIAN_FRONTEND=noninteractive apt-get install -y cloudflared\n"
     )
     try:
+        env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
         if hasattr(os, "geteuid") and os.geteuid() == 0:
-            command = ["/bin/sh", "-c", script]
+            command, input_data = ["/bin/sh", "-c", script], None
         else:
-            pkexec = shutil.which("pkexec")
             sudo = shutil.which("sudo")
-            command = [pkexec, "/bin/sh", "-c", script] if pkexec else None
-            env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
-            proc = None
-            if command:
-                try:
-                    proc = subprocess.run(command, cwd=str(ROOT), capture_output=True, text=True,
-                        encoding="utf-8", errors="replace", timeout=900, env=env)
-                except Exception as exc:
-                    proc = subprocess.CompletedProcess(command, 1, "", str(exc))
-            # Some Kali sessions have no Polkit authentication agent. In that
-            # case, ask for sudo credentials in a real desktop terminal, then
-            # run the installer non-interactively from this process.
-            if (proc is None or proc.returncode != 0) and sudo:
-                terminal = shutil.which("konsole") or shutil.which("x-terminal-emulator") or shutil.which("xterm")
-                if terminal:
-                    if terminal.endswith("konsole"):
-                        auth_command = [terminal, "--nofork", "-e", "sudo", "-v"]
-                    elif terminal.endswith("xterm"):
-                        auth_command = [terminal, "-e", "sudo", "-v"]
-                    else:
-                        auth_command = [terminal, "-e", "sudo", "-v"]
-                    try:
-                        auth = subprocess.run(auth_command, cwd=str(ROOT), timeout=300, env=os.environ.copy())
-                        if auth.returncode == 0:
-                            proc = subprocess.run([sudo, "-n", "/bin/sh", "-c", script],
-                                cwd=str(ROOT), capture_output=True, text=True,
-                                encoding="utf-8", errors="replace", timeout=900, env=env)
-                        else:
-                            detail = "Авторизация sudo отменена или завершилась с ошибкой."
-                    except subprocess.TimeoutExpired:
-                        detail = "Ожидание ввода пароля sudo превысило 5 минут."
-                    except Exception as exc:
-                        detail = str(exc)[:1200]
-                else:
-                    detail = "Polkit недоступен, а графический терминал для запроса пароля sudo не найден."
-            if proc is None:
-                return {**inspect_public_tunnel(), "success": False, "action": "failed",
-                        "error": locals().get("detail", "Не удалось запустить установщик.")}
+            if not sudo:
+                return {**existing, "success": False, "action": "failed",
+                        "error": "Команда sudo не найдена. Установите sudo или запустите панель от администратора."}
+            if not isinstance(admin_password, str) or not admin_password:
+                return {**existing, "success": False, "action": "auth-required",
+                        "error": "Введите пароль администратора Linux в окне OSINT Panel."}
+            command, input_data = [sudo, "-S", "-p", "", "/bin/sh", "-c", script], admin_password + "\n"
+        proc = subprocess.run(command, cwd=str(ROOT), input=input_data, capture_output=True,
+            text=True, encoding="utf-8", errors="replace", timeout=900, env=env)
         if proc.returncode == 0 and shutil.which("cloudflared"):
             return {**inspect_public_tunnel(), "success": True, "action": "installed",
                     "message": "Cloudflare Tunnel установлен из официального репозитория."}
-        detail = (proc.stderr or proc.stdout or "").strip()[-2500:] or locals().get("detail", "")
+        detail = (proc.stderr or proc.stdout or "").strip()[-2200:]
+        if "incorrect password" in detail.lower() or "a password is required" in detail.lower():
+            detail = "Неверный пароль sudo. Проверьте пароль и повторите установку."
         return {**inspect_public_tunnel(), "success": False, "action": "failed",
-                "error": detail or "Установка cloudflared завершилась с ошибкой. Проверьте системные зависимости curl и gpg."}
+                "error": detail or "Установка завершилась с ошибкой. Проверьте наличие curl и gpg."}
     except subprocess.TimeoutExpired:
-        return {**inspect_public_tunnel(), "success": False, "action": "failed",
-                "error": "Установка cloudflared превысила 15 минут."}
+        return {**inspect_public_tunnel(), "success": False, "action": "failed", "error": "Установка cloudflared превысила 15 минут."}
     except Exception as exc:
         return {**inspect_public_tunnel(), "success": False, "action": "failed", "error": str(exc)[:1800]}
 
