@@ -204,33 +204,69 @@ export function initPanel(container) {
   }
 
   checkPublicTunnelBtn.addEventListener("click", checkPublicTunnel);
-  installPublicTunnelBtn.addEventListener("click", async () => {
-    if (!confirm("Установить Cloudflare Tunnel из официального репозитория Cloudflare? В Kali/Debian/Ubuntu появится системное окно подтверждения администратора.")) return;
-    installPublicTunnelBtn.disabled = true;
-    checkPublicTunnelBtn.disabled = true;
-    installPublicTunnelBtn.textContent = "Устанавливаем…";
-    publicTunnelStatus.style.display = "block";
-    publicTunnelStatus.className = "settings-message";
-    publicTunnelStatus.textContent = "Установка выполняется на компьютере, где запущен OSINT Panel. Не закрывайте окно авторизации.";
-    try {
-      const response = await fetch(`${API}/system/public-tunnel`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" },
-        body: "{}",
-        cache: "no-store"
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.success) throw new Error(data.tunnel?.error || data.error || "Не удалось установить Cloudflare Tunnel.");
-      publicTunnelStatus.textContent = "Cloudflare Tunnel установлен. Теперь остановите и снова запустите run.py — публичная ссылка и пароль появятся в терминале.";
-      publicTunnelStatus.className = "settings-message success";
-    } catch (err) {
-      publicTunnelStatus.textContent = "Ошибка установки: " + err.message;
-      publicTunnelStatus.className = "settings-message error";
-    } finally {
-      installPublicTunnelBtn.disabled = false;
-      checkPublicTunnelBtn.disabled = false;
-      installPublicTunnelBtn.textContent = "↓ Установить Cloudflare Tunnel";
-    }
+  installPublicTunnelBtn.addEventListener("click", () => {
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(2,8,18,.78);display:grid;place-items:center;padding:18px";
+    overlay.innerHTML = `
+      <form id="cloudflared-auth-form" style="width:min(440px,100%);background:var(--card-bg,#101b2c);color:var(--text,#e8eef7);border:1px solid var(--border,rgba(145,170,198,.25));border-radius:14px;padding:22px;box-shadow:0 20px 70px #0009">
+        <h3 style="margin:0 0 10px">Подтверждение установки</h3>
+        <p class="description" style="margin:0 0 14px">Для установки Cloudflare Tunnel нужны права администратора Kali Linux. Введите пароль своей учётной записи Linux.</p>
+        <label for="cloudflared-sudo-password" style="display:block;margin-bottom:7px">Пароль Linux (sudo)</label>
+        <input id="cloudflared-sudo-password" type="password" autocomplete="current-password" required
+          style="width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid var(--border,rgba(145,170,198,.3));background:var(--input-bg,#07111f);color:inherit">
+        <p style="font-size:12px;color:var(--text-muted,#91a2b6);margin:9px 0 16px">Пароль используется только для этой установки, не сохраняется в базе и настройках и не выводится в журнал.</p>
+        <div style="display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap">
+          <button type="button" class="btn" id="cloudflared-auth-cancel">Отмена</button>
+          <button type="submit" class="btn btn-primary" id="cloudflared-auth-submit">Установить</button>
+        </div>
+        <div id="cloudflared-auth-status" role="status" aria-live="polite" style="margin-top:12px"></div>
+      </form>`;
+    document.body.appendChild(overlay);
+    const form = overlay.querySelector("#cloudflared-auth-form");
+    const passwordInput = overlay.querySelector("#cloudflared-sudo-password");
+    const submit = overlay.querySelector("#cloudflared-auth-submit");
+    const status = overlay.querySelector("#cloudflared-auth-status");
+    const cancel = () => { passwordInput.value = ""; overlay.remove(); };
+    overlay.querySelector("#cloudflared-auth-cancel").addEventListener("click", cancel);
+    overlay.addEventListener("click", event => { if (event.target === overlay && !submit.disabled) cancel(); });
+    passwordInput.focus();
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const adminPassword = passwordInput.value;
+      if (!adminPassword) return;
+      submit.disabled = true;
+      status.textContent = "Устанавливаем Cloudflare Tunnel… Не закрывайте это окно.";
+      installPublicTunnelBtn.disabled = true;
+      checkPublicTunnelBtn.disabled = true;
+      installPublicTunnelBtn.textContent = "Устанавливаем…";
+      publicTunnelStatus.style.display = "block";
+      publicTunnelStatus.className = "settings-message";
+      publicTunnelStatus.textContent = "Выполняется установка на компьютере, где запущен OSINT Panel.";
+      try {
+        const response = await fetch(`${API}/system/public-tunnel`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" },
+          body: JSON.stringify({ admin_password: adminPassword }),
+          cache: "no-store"
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.success) throw new Error(data.tunnel?.error || data.error || "Не удалось установить Cloudflare Tunnel.");
+        passwordInput.value = "";
+        overlay.remove();
+        publicTunnelStatus.textContent = "Cloudflare Tunnel установлен. Теперь перезапустите run.py — публичная ссылка и пароль появятся в терминале.";
+        publicTunnelStatus.className = "settings-message success";
+      } catch (err) {
+        passwordInput.value = "";
+        status.textContent = err.message;
+        status.style.color = "var(--danger,#ff7373)";
+        submit.disabled = false;
+        passwordInput.focus();
+      } finally {
+        installPublicTunnelBtn.disabled = false;
+        checkPublicTunnelBtn.disabled = false;
+        installPublicTunnelBtn.textContent = "↓ Установить Cloudflare Tunnel";
+      }
+    });
   });
 
   checkPublicTunnel();
