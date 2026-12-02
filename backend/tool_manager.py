@@ -221,23 +221,49 @@ def install_public_tunnel():
             command = ["/bin/sh", "-c", script]
         else:
             pkexec = shutil.which("pkexec")
-            if pkexec:
-                command = [pkexec, "/bin/sh", "-c", script]
-            else:
-                sudo = shutil.which("sudo")
-                if not sudo:
-                    return {**existing, "success": False, "action": "failed",
-                            "error": "Не найден pkexec или sudo. Установите policykit-1 либо sudo."}
-                command = [sudo, "-n", "/bin/sh", "-c", script]
-        env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
-        proc = subprocess.run(
-            command, cwd=str(ROOT), capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=900, env=env,
-        )
+            sudo = shutil.which("sudo")
+            command = [pkexec, "/bin/sh", "-c", script] if pkexec else None
+            env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
+            proc = None
+            if command:
+                try:
+                    proc = subprocess.run(command, cwd=str(ROOT), capture_output=True, text=True,
+                        encoding="utf-8", errors="replace", timeout=900, env=env)
+                except Exception as exc:
+                    proc = subprocess.CompletedProcess(command, 1, "", str(exc))
+            # Some Kali sessions have no Polkit authentication agent. In that
+            # case, ask for sudo credentials in a real desktop terminal, then
+            # run the installer non-interactively from this process.
+            if (proc is None or proc.returncode != 0) and sudo:
+                terminal = shutil.which("konsole") or shutil.which("x-terminal-emulator") or shutil.which("xterm")
+                if terminal:
+                    if terminal.endswith("konsole"):
+                        auth_command = [terminal, "-e", "sudo", "-v"]
+                    elif terminal.endswith("xterm"):
+                        auth_command = [terminal, "-e", "sudo", "-v"]
+                    else:
+                        auth_command = [terminal, "-e", "sudo", "-v"]
+                    try:
+                        auth = subprocess.run(auth_command, cwd=str(ROOT), timeout=300, env=os.environ.copy())
+                        if auth.returncode == 0:
+                            proc = subprocess.run([sudo, "-n", "/bin/sh", "-c", script],
+                                cwd=str(ROOT), capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", timeout=900, env=env)
+                        else:
+                            detail = "Авторизация sudo отменена или завершилась с ошибкой."
+                    except subprocess.TimeoutExpired:
+                        detail = "Ожидание ввода пароля sudo превысило 5 минут."
+                    except Exception as exc:
+                        detail = str(exc)[:1200]
+                else:
+                    detail = "Polkit недоступен, а графический терминал для запроса пароля sudo не найден."
+            if proc is None:
+                return {**inspect_public_tunnel(), "success": False, "action": "failed",
+                        "error": locals().get("detail", "Не удалось запустить установщик.")}
         if proc.returncode == 0 and shutil.which("cloudflared"):
             return {**inspect_public_tunnel(), "success": True, "action": "installed",
                     "message": "Cloudflare Tunnel установлен из официального репозитория."}
-        detail = (proc.stderr or proc.stdout or "").strip()[-2500:]
+        detail = (proc.stderr or proc.stdout or "").strip()[-2500:] or locals().get("detail", "")
         return {**inspect_public_tunnel(), "success": False, "action": "failed",
                 "error": detail or "Установка cloudflared завершилась с ошибкой. Проверьте системные зависимости curl и gpg."}
     except subprocess.TimeoutExpired:
