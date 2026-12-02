@@ -70,7 +70,7 @@ from css_bundle import BUNDLE_TOOL_IDS, build_tool_css_bundle
 from module_registry import discover_modules, get_navigation_modules
 from module_runtime import get_runtime_module_issues
 from update_manager import check_update, install_update, UpdateError
-from tool_manager import inspect_tools, install_missing_tools
+from tool_manager import inspect_tools, install_missing_tools, inspect_public_tunnel, install_public_tunnel
 from spiderfoot_manager import (get_spiderfoot_catalog, create_spiderfoot_scan, list_spiderfoot_scans, get_spiderfoot_scan, stop_spiderfoot_scan, export_spiderfoot_scan)
 from spiderfoot_graph import build_spiderfoot_graph_payload
 from graph_conflicts import detect_finding_conflicts
@@ -4122,6 +4122,18 @@ def api_tools_dependencies():
     except Exception as exc:
         app.logger.exception("Tool dependency manager failed")
         return jsonify({"success": False, "error": str(exc)}), 500
+
+
+
+@app.route("/api/system/public-tunnel", methods=["GET", "POST"])
+def api_system_public_tunnel():
+    """Проверка и установка cloudflared из локальных настроек панели."""
+    if not _local_update_request():
+        return jsonify({"success": False, "error": "Управление установкой разрешено только из локальной панели."}), 403
+    if request.method == "GET":
+        return jsonify({"success": True, "tunnel": inspect_public_tunnel()})
+    result = install_public_tunnel()
+    return jsonify({"success": bool(result.get("success")), "tunnel": result}), (200 if result.get("success") else 500)
 
 
 @app.route("/api/system/health", methods=["GET"])
