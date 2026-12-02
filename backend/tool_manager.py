@@ -165,6 +165,87 @@ def _inspect_project_requirements():
     return row
 
 
+
+def inspect_public_tunnel():
+    binary = shutil.which("cloudflared")
+    return {
+        "id": "cloudflared",
+        "name": "Cloudflare Tunnel — публичная ссылка",
+        "status": "ready" if binary else "missing",
+        "binary": binary,
+        "message": "Готов к запуску публичного туннеля." if binary else "Не установлен. Для Kali/Debian установка выполняется через официальный репозиторий Cloudflare.",
+    }
+
+
+def install_public_tunnel():
+    """Install cloudflared from Cloudflare's official apt repository or Homebrew."""
+    existing = inspect_public_tunnel()
+    if existing["status"] == "ready":
+        return {**existing, "success": True, "action": "none"}
+
+    if sys.platform == "darwin" and shutil.which("brew"):
+        try:
+            proc = subprocess.run(
+                ["brew", "install", "cloudflared"],
+                capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=900,
+            )
+            if proc.returncode == 0 and shutil.which("cloudflared"):
+                return {**inspect_public_tunnel(), "success": True, "action": "installed",
+                        "message": "Cloudflare Tunnel установлен через Homebrew."}
+            detail = (proc.stderr or proc.stdout or "").strip()[-1800:]
+            return {**inspect_public_tunnel(), "success": False, "action": "failed",
+                    "error": detail or "Homebrew не смог установить cloudflared."}
+        except Exception as exc:
+            return {**inspect_public_tunnel(), "success": False, "action": "failed", "error": str(exc)[:1200]}
+
+    if not sys.platform.startswith("linux") or not shutil.which("apt-get"):
+        return {**existing, "success": False, "action": "unsupported",
+                "error": "Автоматическая установка через настройки сейчас поддерживается для Kali/Debian/Ubuntu и macOS с Homebrew."}
+
+    script = (
+        "set -eu\n"
+        "command -v curl >/dev/null\n"
+        "command -v gpg >/dev/null\n"
+        "install -d -m 0755 /usr/share/keyrings\n"
+        "curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg "
+        "| gpg --dearmor --yes -o /usr/share/keyrings/cloudflare-main.gpg\n"
+        "chmod 0644 /usr/share/keyrings/cloudflare-main.gpg\n"
+        "printf '%s\\n' 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' "
+        "> /etc/apt/sources.list.d/cloudflared.list\n"
+        "apt-get update\n"
+        "DEBIAN_FRONTEND=noninteractive apt-get install -y cloudflared\n"
+    )
+    try:
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            command = ["/bin/sh", "-c", script]
+        else:
+            pkexec = shutil.which("pkexec")
+            if pkexec:
+                command = [pkexec, "/bin/sh", "-c", script]
+            else:
+                sudo = shutil.which("sudo")
+                if not sudo:
+                    return {**existing, "success": False, "action": "failed",
+                            "error": "Не найден pkexec или sudo. Установите policykit-1 либо sudo."}
+                command = [sudo, "-n", "/bin/sh", "-c", script]
+        env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
+        proc = subprocess.run(
+            command, cwd=str(ROOT), capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=900, env=env,
+        )
+        if proc.returncode == 0 and shutil.which("cloudflared"):
+            return {**inspect_public_tunnel(), "success": True, "action": "installed",
+                    "message": "Cloudflare Tunnel установлен из официального репозитория."}
+        detail = (proc.stderr or proc.stdout or "").strip()[-2500:]
+        return {**inspect_public_tunnel(), "success": False, "action": "failed",
+                "error": detail or "Установка cloudflared завершилась с ошибкой. Проверьте системные зависимости curl и gpg."}
+    except subprocess.TimeoutExpired:
+        return {**inspect_public_tunnel(), "success": False, "action": "failed",
+                "error": "Установка cloudflared превысила 15 минут."}
+    except Exception as exc:
+        return {**inspect_public_tunnel(), "success": False, "action": "failed", "error": str(exc)[:1800]}
+
 def inspect_tools():
     installed = _installed()
     rows = []
