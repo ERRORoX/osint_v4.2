@@ -4132,7 +4132,11 @@ def api_system_public_tunnel():
         return jsonify({"success": False, "error": "Управление установкой разрешено только из локальной панели."}), 403
     if request.method == "GET":
         return jsonify({"success": True, "tunnel": inspect_public_tunnel()})
-    result = install_public_tunnel()
+    payload = request.get_json(silent=True) or {}
+    admin_password = payload.get("admin_password")
+    if admin_password is not None and (not isinstance(admin_password, str) or len(admin_password) > 512):
+        return jsonify({"success": False, "error": "Некорректный пароль администратора."}), 400
+    result = install_public_tunnel(admin_password=admin_password)
     return jsonify({"success": bool(result.get("success")), "tunnel": result}), (200 if result.get("success") else 500)
 
 
