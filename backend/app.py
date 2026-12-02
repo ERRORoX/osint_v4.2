@@ -123,6 +123,30 @@ from bs4 import BeautifulSoup
 app = Flask(__name__, static_folder="../static", static_url_path="")
 CORS(app)
 
+# Публичный режим: единый пароль защищает ВСЕ маршруты, включая API и статику.
+# Пароль задаётся только процессом run.py и не хранится в репозитории.
+_PUBLIC_ACCESS_PASSWORD = (os.environ.get("OSINT_PUBLIC_ACCESS_PASSWORD") or "").strip()
+
+
+@app.before_request
+def _require_public_access_password():
+    if not _PUBLIC_ACCESS_PASSWORD:
+        return None
+    auth = request.authorization
+    supplied = auth.password if auth and auth.username == "osint" else ""
+    if supplied and secrets.compare_digest(supplied, _PUBLIC_ACCESS_PASSWORD):
+        return None
+    return Response(
+        "OSINT Panel: требуется пароль публичного доступа.",
+        status=401,
+        headers={
+            "WWW-Authenticate": 'Basic realm="OSINT Panel", charset="UTF-8"',
+            "Cache-Control": "no-store",
+        },
+        mimetype="text/plain",
+    )
+
+
 # Создать единые локальные каталоги до инициализации SQLite.
 # Это не перемещает, не объединяет и не очищает существующие пользовательские данные.
 ensure_storage_dirs()
