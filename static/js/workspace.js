@@ -108,7 +108,7 @@
     if (!header) return;
     var nav = document.getElementById("nav-tools");
     if (nav && nav.querySelectorAll("[data-tool-id]").length) {
-      if (!nav.querySelector('[data-tool-id="intelligence-center"]')) {
+      if (location.pathname.indexOf("/p/settings") !== 0 && !nav.querySelector('[data-tool-id="intelligence-center"]')) {
         var dataCenterItem = NAV_ITEMS.filter(function (item) { return item[0] === "intelligence-center"; })[0];
         if (dataCenterItem) {
           var dataCenterLink = document.createElement("a");
