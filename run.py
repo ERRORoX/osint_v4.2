@@ -94,17 +94,20 @@ def main():
         run_worker()
         return
 
-    public_mode = "--public" in sys.argv
+    # По умолчанию пробуем включить публичный Quick Tunnel. Для локального режима: --local.
+    public_mode = "--local" not in sys.argv and os.environ.get("OSINT_PUBLIC_MODE", "1").lower() not in ("0", "false", "no")
     port = int(os.environ.get("OSINT_PANEL_PORT", "5000"))
     tunnel = None
 
     if public_mode:
         if not shutil.which("cloudflared"):
             print(
-                "Не найден cloudflared. Установите его для вашей ОС, затем запустите:\n"
-                "python3 run.py --public"
+                "cloudflared не найден — запускаю только локально. "
+                "Установите cloudflared, чтобы run.py автоматически создавал публичную ссылку.\n"
             )
-            return
+            public_mode = False
+
+    if public_mode:
         password = secrets.token_urlsafe(18)
         os.environ["OSINT_PUBLIC_ACCESS_PASSWORD"] = password
         print("\nПубличный доступ включён.")
