@@ -33,6 +33,16 @@ export function initPanel(container) {
       <div id="tool-dependencies-results" style="display:grid;gap:8px;margin-top:12px"></div>
       <p class="description" style="margin-top:10px">Системные пакеты устанавливаются через системное окно подтверждения (Polkit). Подтвердите действие в появившемся окне; пароль вводится только в системном диалоге и не передаётся панели.</p>
     </section>
+
+    <section class="settings-key-row" id="public-access-panel" style="margin-top:24px">
+      <h3>Публичный доступ через интернет</h3>
+      <p class="description">Установка Cloudflare Tunnel выполняется прямо отсюда. После установки перезапусти run.py: он создаст временную публичную ссылку и сгенерирует общий пароль доступа. Регистрация пользователей не требуется.</p>
+      <div class="key-input-wrap" style="gap:10px;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" id="btn-check-public-tunnel">⌁ Проверить Cloudflare Tunnel</button>
+        <button type="button" class="btn btn-primary" id="btn-install-public-tunnel">↓ Установить Cloudflare Tunnel</button>
+      </div>
+      <div id="public-tunnel-status" class="settings-message" role="status" aria-live="polite"></div>
+    </section>
     <section class="settings-key-row" id="system-update-panel" style="margin-top:24px">
       <h3>Обновление системы</h3>
       <p class="description">Проверка обновлений из официальной ветки GitHub. Перед установкой создаётся локальная резервная ветка.</p>
@@ -160,6 +170,70 @@ export function initPanel(container) {
     if (!confirm("Установить отсутствующие зависимости? Будут установлены недостающие Python-пакеты, системные программы и языковые данные OCR (русский/английский). Системная установка потребует подтверждения администратора.")) return;
     requestToolDependencies(true);
   });
+
+
+  // Cloudflare Tunnel — отдельная установка из локальных настроек.
+  const publicTunnelStatus = container.querySelector("#public-tunnel-status");
+  const checkPublicTunnelBtn = container.querySelector("#btn-check-public-tunnel");
+  const installPublicTunnelBtn = container.querySelector("#btn-install-public-tunnel");
+
+  async function checkPublicTunnel() {
+    checkPublicTunnelBtn.disabled = true;
+    checkPublicTunnelBtn.textContent = "Проверяем…";
+    publicTunnelStatus.style.display = "block";
+    publicTunnelStatus.className = "settings-message";
+    try {
+      const response = await fetch(`${API}/system/public-tunnel`, { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.error || "Не удалось проверить Cloudflare Tunnel.");
+      const tunnel = data.tunnel || {};
+      if (tunnel.status === "ready") {
+        publicTunnelStatus.textContent = "Cloudflare Tunnel установлен. Перезапустите run.py, чтобы получить публичную ссылку.";
+        publicTunnelStatus.className = "settings-message success";
+      } else {
+        publicTunnelStatus.textContent = tunnel.message || "Cloudflare Tunnel пока не установлен.";
+        publicTunnelStatus.className = "settings-message";
+      }
+    } catch (err) {
+      publicTunnelStatus.textContent = err.message;
+      publicTunnelStatus.className = "settings-message error";
+    } finally {
+      checkPublicTunnelBtn.disabled = false;
+      checkPublicTunnelBtn.textContent = "⌁ Проверить Cloudflare Tunnel";
+    }
+  }
+
+  checkPublicTunnelBtn.addEventListener("click", checkPublicTunnel);
+  installPublicTunnelBtn.addEventListener("click", async () => {
+    if (!confirm("Установить Cloudflare Tunnel из официального репозитория Cloudflare? В Kali/Debian/Ubuntu появится системное окно подтверждения администратора.")) return;
+    installPublicTunnelBtn.disabled = true;
+    checkPublicTunnelBtn.disabled = true;
+    installPublicTunnelBtn.textContent = "Устанавливаем…";
+    publicTunnelStatus.style.display = "block";
+    publicTunnelStatus.className = "settings-message";
+    publicTunnelStatus.textContent = "Установка выполняется на компьютере, где запущен OSINT Panel. Не закрывайте окно авторизации.";
+    try {
+      const response = await fetch(`${API}/system/public-tunnel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" },
+        body: "{}",
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.tunnel?.error || data.error || "Не удалось установить Cloudflare Tunnel.");
+      publicTunnelStatus.textContent = "Cloudflare Tunnel установлен. Теперь остановите и снова запустите run.py — публичная ссылка и пароль появятся в терминале.";
+      publicTunnelStatus.className = "settings-message success";
+    } catch (err) {
+      publicTunnelStatus.textContent = "Ошибка установки: " + err.message;
+      publicTunnelStatus.className = "settings-message error";
+    } finally {
+      installPublicTunnelBtn.disabled = false;
+      checkPublicTunnelBtn.disabled = false;
+      installPublicTunnelBtn.textContent = "↓ Установить Cloudflare Tunnel";
+    }
+  });
+
+  checkPublicTunnel();
 
   // При открытии раздела автоматически выполняется только проверка, без установки.
   requestToolDependencies(false);
