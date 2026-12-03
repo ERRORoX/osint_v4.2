@@ -4117,7 +4117,11 @@ def api_tools_dependencies():
         return jsonify({"error": "Доступ разрешён только с этого компьютера."}), 403
     try:
         if request.method == "POST":
-            return jsonify({"success": True, "tools": install_missing_tools()})
+            payload = request.get_json(silent=True) or {}
+            admin_password = payload.get("admin_password")
+            if admin_password is not None and (not isinstance(admin_password, str) or len(admin_password) > 512):
+                return jsonify({"success": False, "error": "Некорректный пароль администратора."}), 400
+            return jsonify({"success": True, "tools": install_missing_tools(admin_password=admin_password)})
         return jsonify({"success": True, "tools": inspect_tools()})
     except Exception as exc:
         app.logger.exception("Tool dependency manager failed")
