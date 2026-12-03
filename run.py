@@ -71,8 +71,11 @@ def start_public_tunnel(port):
                 line = raw_line.rstrip()
                 if not line:
                     continue
+                # Only a generated hostname is a visitor URL. The API host
+                # api.trycloudflare.com may appear in error messages and is NOT
+                # the public address; never announce it as a working tunnel.
                 match = re.search(
-                    r"https://[a-zA-Z0-9-]+\.trycloudflare\.com",
+                    r"https://((?!api(?:\\.|/))[a-zA-Z0-9-]+)\\.trycloudflare\\.com",
                     line,
                     re.IGNORECASE,
                 )
@@ -82,8 +85,7 @@ def start_public_tunnel(port):
                         print("\nПУБЛИЧНАЯ ССЫЛКА: {}".format(url), flush=True)
                         print("Проверяйте ссылку с устройства/сети вне локального компьютера.", flush=True)
                         url_announced = True
-                    continue
-                # Do not hide startup, connection and shutdown diagnostics.
+                # Always print the original log line, including API errors.
                 print("Cloudflare: {}".format(line), flush=True)
         except (OSError, ValueError) as exc:
             print("Cloudflare: ошибка чтения журнала: {}".format(exc), flush=True)
