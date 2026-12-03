@@ -255,7 +255,7 @@ export function initPanel(container) {
           const statusResponse = await fetch(`${API}/system/tunnel-control`, { cache: "no-store" });
           const statusData = await statusResponse.json().catch(() => ({}));
           const state = statusData.tunnel || {};
-          if (state.status === "starting" && state.enabled) await poll();
+          if (["starting", "reconnecting"].includes(state.status) && state.enabled) await poll();
         };
         poll();
       }
