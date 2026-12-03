@@ -2013,10 +2013,47 @@ async function graphWire(){
   const linkButton=document.getElementById("graph-link-nodes");if(linkButton)linkButton.disabled=true;
   graphRender();
  });
- svg.addEventListener("wheel",event=>{event.preventDefault();graphScale=Math.max(.035,Math.min(2.5,graphScale*(event.deltaY<0?1.1:.9)));graphApplyTransform();},{passive:false});
- svg.addEventListener("pointerdown",event=>{if(event.button!==0)return;if(event.target===svg||event.target.id==="graph-viewport"||event.target.id==="graph-edges"){event.preventDefault();const point=graphPointerPosition(svg,event);graphDrag={kind:"pan",x:point.x,y:point.y,moved:false};svg.setPointerCapture(event.pointerId);}});
+ svg.addEventListener("wheel",event=>{
+  event.preventDefault();
+  const point=graphPointerPosition(svg,event),factor=event.deltaY<0?1.1:.9,nextScale=Math.max(.035,Math.min(2.5,graphScale*factor));
+  graphPan={x:point.x-(point.x-graphPan.x)*(nextScale/graphScale),y:point.y-(point.y-graphPan.y)*(nextScale/graphScale)};
+  graphScale=nextScale;graphApplyTransform();
+ },{passive:false});
+ const graphTouchPoints=new Map();
+ svg.addEventListener("pointerdown",event=>{
+  if(event.pointerType!=="touch")return;
+  graphTouchPoints.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if(graphTouchPoints.size>=2){
+   event.preventDefault();event.stopPropagation();
+   const points=[...graphTouchPoints.values()],centerClient={x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2};
+   const center=graphPointerPosition(svg,{clientX:centerClient.x,clientY:centerClient.y});
+   const distance=Math.max(1,Math.hypot(points[1].x-points[0].x,points[1].y-points[0].y));
+   graphDrag={kind:"pinch",startDistance:distance,startScale:graphScale,startPan:{...graphPan},startCenter:center,center};
+   try{svg.setPointerCapture(event.pointerId);}catch(error){}
+  }
+ },{capture:true});
+ svg.addEventListener("pointerdown",event=>{
+  if(event.button!==0||event.pointerType==="touch"&&graphTouchPoints.size>=2)return;
+  if(event.target===svg||event.target.id==="graph-viewport"||event.target.id==="graph-edges"){
+   event.preventDefault();const point=graphPointerPosition(svg,event);
+   graphDrag={kind:"pan",x:point.x,y:point.y,moved:false};
+   svg.setPointerCapture(event.pointerId);
+  }
+ });
  svg.addEventListener("pointermove",event=>{
+  if(event.pointerType==="touch"&&graphTouchPoints.has(event.pointerId))graphTouchPoints.set(event.pointerId,{x:event.clientX,y:event.clientY});
   if(!graphDrag)return;
+  if(graphDrag.kind==="pinch"){
+   const points=[...graphTouchPoints.values()];
+   if(points.length<2)return;
+   const centerClient={x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2};
+   const center=graphPointerPosition(svg,{clientX:centerClient.x,clientY:centerClient.y});
+   const distance=Math.max(1,Math.hypot(points[1].x-points[0].x,points[1].y-points[0].y));
+   const nextScale=Math.max(.035,Math.min(2.5,graphDrag.startScale*distance/graphDrag.startDistance));
+   graphScale=nextScale;
+   graphPan={x:center.x-(graphDrag.startCenter.x-graphDrag.startPan.x)*(nextScale/graphDrag.startScale),y:center.y-(graphDrag.startCenter.y-graphDrag.startPan.y)*(nextScale/graphDrag.startScale)};
+   graphApplyTransform();return;
+  }
   const point=graphPointerPosition(svg,event),dx=point.x-graphDrag.x,dy=point.y-graphDrag.y;
   graphDrag.x=point.x;graphDrag.y=point.y;
   if(Math.abs(dx)+Math.abs(dy)>.5)graphDrag.moved=true;
@@ -2029,8 +2066,13 @@ async function graphWire(){
    graphRender();
   }
  });
- const stop=async()=>{const wasNodeDrag=graphDrag?.kind==="node"&&graphDrag?.moved;graphDrag=null;if(wasNodeDrag){try{await persistCurrent();if(status)status.textContent="Положение объектов сохранено.";}catch(error){if(status)status.textContent="Не удалось сохранить расположение узлов: "+(error.message||"ошибка");}}};
- svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);svg.addEventListener("lostpointercapture",()=>{graphDrag=null;});
+ const stop=async event=>{
+  if(event?.pointerType==="touch")graphTouchPoints.delete(event.pointerId);
+  const wasNodeDrag=graphDrag?.kind==="node"&&graphDrag?.moved;
+  graphDrag=null;
+  if(wasNodeDrag){try{await persistCurrent();if(status)status.textContent="Положение объектов сохранено.";}catch(error){if(status)status.textContent="Не удалось сохранить расположение узлов: "+(error.message||"ошибка");}}
+ };
+ svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);svg.addEventListener("lostpointercapture",event=>{if(event.pointerType==="touch")graphTouchPoints.delete(event.pointerId);graphDrag=null;});
  document.addEventListener("graph:delete-node",async event=>{
   const id=event.detail?.id,node=graphData.nodes.find(item=>item.id===id);
   if(!node)return;
