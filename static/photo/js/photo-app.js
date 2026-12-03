@@ -30,8 +30,8 @@ async function inspectUploadedFile(file) {
   else if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) format = 'PNG';
   else if (ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') format = 'WebP';
   else if (ascii(4, 4) === 'ftyp') format = 'HEIF/HEIC или MP4-контейнер';
-  const latin = new TextDecoder('latin1').decode(bytes);
-  const exifMarker = format === 'JPEG' ? latin.includes('Exif\\0\\0')
+  const latin = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.length, 2 * 1024 * 1024)));
+  const exifMarker = format === 'JPEG' ? latin.includes('Exif' + String.fromCharCode(0, 0))
     : format === 'PNG' ? latin.includes('eXIf')
     : format === 'WebP' ? latin.includes('EXIF') : false;
   let width = null, height = null;
