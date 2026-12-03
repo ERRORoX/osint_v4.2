@@ -130,7 +130,7 @@
         link.rel="noopener noreferrer";
         link.style.cssText="display:block;padding:10px 12px;border:1px solid var(--ph-line);border-radius:9px;color:var(--ph-accent,#62b9f4);text-decoration:none;font-weight:600";
         const detail=document.createElement("small");
-        detail.textContent="Профиль #"+person.id+" · "+(person.investigation_name||"Расследование")+" · Совпавший номер: "+(person.matched_phone||person.phone||"—");
+        detail.textContent="Профиль #"+person.id+" · "+(person.investigation_name||"Общая база")+" · Совпавший номер: "+(person.matched_phone||person.phone||"—");
         detail.style.cssText="display:block;margin-top:3px;color:var(--ph-muted,#9aafc4);font-weight:400";
         link.append(detail);
         peopleMatchSection.list.append(link);
@@ -144,7 +144,6 @@
   };
   const persistGraph=async (metadata,peopleMatches=[])=>{
     const phone=metadata.e164||metadata.international||"";
-    const idHash=Array.from(phone.toLowerCase()).reduce((hash,char)=>Math.imul(hash^char.charCodeAt(0),16777619)>>>0,2166136261);
     const details=[
       "Источник: Phone / libphonenumber",
       "Международный формат: "+(metadata.international||metadata.e164||"—"),
