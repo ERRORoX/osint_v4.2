@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Главный файл запуска OSINT Panel.
-Обычный запуск: python3 run.py
+Обычный запуск: python3 run.py (локально, без туннеля)
 Публичный временный доступ: python3 run.py --public
 Публичный режим использует Serveo SSH reverse tunnel без встроенной авторизации.
 """
@@ -176,16 +176,16 @@ def main():
         run_worker()
         return
 
-    # По умолчанию пробуем Serveo, затем Pinggy SSH-туннель. Для локального режима: --local.
-    public_mode = "--local" not in sys.argv and os.environ.get("OSINT_PUBLIC_MODE", "1").lower() not in ("0", "false", "no")
+    # Туннель по умолчанию выключен. Для автоматического запуска из терминала: --public или OSINT_PUBLIC_MODE=1.
+    public_mode = "--local" not in sys.argv and ("--public" in sys.argv or os.environ.get("OSINT_PUBLIC_MODE", "0").lower() not in ("0", "false", "no"))
     port = int(os.environ.get("OSINT_PANEL_PORT", "5000"))
     tunnel = None
 
     if public_mode:
         if not shutil.which("ssh"):
             print(
-                "cloudflared не найден — запускаю только локально. "
-                "Установите cloudflared, чтобы run.py автоматически создавал публичную ссылку.\n"
+                "SSH-клиент не найден — запускаю только локально. "
+                "Установите openssh-client для Serveo/Pinggy.\n"
             )
             public_mode = False
 
