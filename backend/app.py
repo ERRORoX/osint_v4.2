@@ -3379,7 +3379,7 @@ def api_graph_person_name_search():
                 })
 
         if graph_nodes:
-            merged_graph = merge_graph_data({"nodes": graph_nodes, "edges": graph_edges})
+            merged_graph = _merge_into_available_graph({"nodes": graph_nodes, "edges": graph_edges})
             graph_sync = {
                 "success": True,
                 "nodes": len(graph_nodes),
@@ -3402,6 +3402,13 @@ def api_graph_person_name_search():
     })
 
 
+def _merge_into_available_graph(payload):
+    """Persist graph data even when the user has not created an investigation."""
+    if not list_investigations().get("active_id"):
+        create_investigation("Общий граф")
+    return merge_graph_data(payload)
+
+
 @app.route("/api/graph", methods=["GET", "PUT", "DELETE"])
 def api_relationship_graph():
     """Чтение, замена или очистка постоянного графа расследований."""
@@ -3411,6 +3418,8 @@ def api_relationship_graph():
         return jsonify(clear_graph_data())
     data = request.get_json(silent=True) or {}
     try:
+        if not list_investigations().get("active_id"):
+            create_investigation("Общий граф")
         return jsonify(replace_graph_data(data))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
@@ -3452,7 +3461,7 @@ def api_relationship_graph_merge():
     """Добавить сущности и связи в общий граф, не удаляя предыдущие расследования."""
     data = request.get_json(silent=True) or {}
     try:
-        return jsonify(merge_graph_data(data))
+        return jsonify(_merge_into_available_graph(data))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
