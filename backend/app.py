@@ -4195,6 +4195,57 @@ def api_system_health():
             or row.get("missing_packages")
             or row.get("missing_binaries")
         ]
+        # Сводка по каждому зарегистрированному инструменту. Это безопасная
+        # статическая проверка: инструменты не запускаются и внешние сервисы
+        # не опрашиваются, поэтому побочных действий и расхода API-квот нет.
+        dependency_by_id = {
+            row.get("id"): row for row in tool_rows
+            if row.get("id") and row.get("id") != "osint-panel-core"
+        }
+        try:
+            configured_key_ids = {
+                item.get("id") for item in (get_keys_for_api().get("keys") or [])
+                if item.get("id") and item.get("isSet")
+            }
+        except Exception:
+            configured_key_ids = set()
+        optional_key_groups = {
+            "shodan": ["SHODAN_API_KEY"],
+            "theharvester": ["TH_SHODAN_KEY", "TH_VIRUSTOTAL_KEY", "TH_HUNTER_KEY", "TH_SECURITYTRAILS_KEY", "TH_CENSYS_ID", "TH_CENSYS_SECRET"],
+            "google-osint": ["H8MAIL_HIBP"],
+            "ai-agent": ["AI_OPENAI_API_KEY", "OPENROUTER_API_KEY", "OLLAMA_URL"],
+            "okru-people-import": ["OKRU_APP_ID", "OKRU_PUBLIC_KEY", "OKRU_SECRET_KEY", "OKRU_ACCESS_TOKEN", "OKRU_REFRESH_TOKEN"],
+        }
+        registry_tools = get_all_tools()
+        tool_diagnostics = []
+        for tool in registry_tools:
+            tool_id = tool.get("id")
+            dependency = dependency_by_id.get(tool_id)
+            missing_packages = list((dependency or {}).get("missing_packages") or [])
+            missing_binaries = list((dependency or {}).get("missing_binaries") or [])
+            key_group = optional_key_groups.get(tool_id, [])
+            configured_keys = [key for key in key_group if key in configured_key_ids]
+            dependency_status = (
+                "missing" if missing_packages or missing_binaries
+                else "ready" if dependency else "not_declared"
+            )
+            tool_diagnostics.append({
+                "id": tool_id,
+                "name": tool.get("name") or tool_id,
+                "registered": True,
+                "dependency_status": dependency_status,
+                "missing_packages": missing_packages,
+                "missing_binaries": missing_binaries,
+                "credential_status": (
+                    "configured" if configured_keys
+                    else "optional_not_configured" if key_group
+                    else "not_required_or_not_mapped"
+                ),
+                "configured_credentials": configured_keys,
+                "credential_options": key_group,
+                "execution_tested": False,
+                "operational_status": "blocked_by_dependencies" if dependency_status == "missing" else "not_tested",
+            })
         module_issues = get_runtime_module_issues()
         try:
             module_total = len(get_navigation_modules())
@@ -4217,6 +4268,9 @@ def api_system_health():
                 "total": len(tool_rows),
                 "ready": len(tool_rows) - len(tool_issues),
                 "issues": tool_issues,
+                "registry_total": len(registry_tools),
+                "registry": tool_diagnostics,
+                "execution_tests_performed": False,
             },
             "modules": {
                 "total": module_total,
