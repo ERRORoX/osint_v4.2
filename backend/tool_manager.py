@@ -139,7 +139,14 @@ def _inspect_project_requirements():
         try:
             proc = subprocess.run([tesseract, "--list-langs"], capture_output=True,
                 text=True, encoding="utf-8", errors="replace", timeout=8)
-            available_languages = set((proc.stdout or "").splitlines()[1:])
+            # Parse language identifiers from every output line. Do not assume
+            # that the first line is always the heading: wrappers and distro
+            # builds may prepend diagnostic lines.
+            available_languages = {
+                match.group(1).lower()
+                for line in (proc.stdout or "").splitlines()
+                if (match := re.match(r"^\\s*([a-zA-Z0-9_]+)\\s*$", line))
+            }
             for language in ("rus", "eng"):
                 if language not in available_languages:
                     missing_binaries.append("tesseract-lang-" + language)
@@ -278,7 +285,13 @@ def _run_system_install(packages, timeout=1200, admin_password=None):
     safe_packages = [p for p in packages if re.fullmatch(r"[A-Za-z0-9+_.:-]+", p)]
     if not safe_packages:
         return False, "Нет безопасно распознанных системных пакетов."
-    command = [executable, *suffix, *safe_packages]
+    # Refresh Debian/Kali package indexes before installing language packs.
+    # This avoids a false installation failure when the local apt cache is stale.
+    if manager == "apt-get":
+        command = ["/bin/sh", "-c",
+            "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y " + " ".join(safe_packages)]
+    else:
+        command = [executable, *suffix, *safe_packages]
     env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
     if manager == "brew":
         attempt, input_data = command, None
