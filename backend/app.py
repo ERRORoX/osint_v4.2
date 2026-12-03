@@ -589,26 +589,58 @@ def api_photo_exif():
             "note": gps.get("note") or "",
         }
 
-    # Fallback: если Pillow-EXIF не дал GPS, пробуем взять координаты из ExifTool (tools/exif_inspector)
+    # ExifTool — резервный и более полный источник тегов. Значения могут
+    # приходить как обычные скаляры или как структуры {"id": ..., "val": ...}.
     exiftool_blob = res.get("exiftool") if isinstance(res.get("exiftool"), dict) else None
-    if not gps_out and exiftool_blob and not exiftool_blob.get("skipped") and not exiftool_blob.get("error"):
-        rec = exiftool_blob.get("record") if isinstance(exiftool_blob.get("record"), dict) else {}
+    exiftool_record = (
+        exiftool_blob.get("record")
+        if exiftool_blob and isinstance(exiftool_blob.get("record"), dict)
+        else {}
+    )
+
+    def _et_value(*suffixes):
+        for suffix in suffixes:
+            for tag, raw_value in exiftool_record.items():
+                if str(tag).endswith(":" + suffix) or str(tag) == suffix:
+                    if isinstance(raw_value, dict):
+                        return raw_value.get("val", raw_value.get("value"))
+                    return raw_value
+        return None
+
+    gps_tag_names = ("GPSLatitude", "GPSLongitude", "GPSLatitudeRef", "GPSLongitudeRef",
+                     "GPSPosition", "GPSVersionID")
+    gps_tags_present = any(_et_value(name) is not None for name in gps_tag_names)
+    if not gps_out:
         try:
-            lat2 = rec.get("Composite:GPSLatitude", {}).get("val") if isinstance(rec.get("Composite:GPSLatitude"), dict) else None
-            lon2 = rec.get("Composite:GPSLongitude", {}).get("val") if isinstance(rec.get("Composite:GPSLongitude"), dict) else None
+            lat2 = _et_value("GPSLatitude")
+            lon2 = _et_value("GPSLongitude")
             if lat2 is not None and lon2 is not None:
-                lat2 = float(lat2)
-                lon2 = float(lon2)
-                gps_out = {
-                    "latitude": lat2,
-                    "longitude": lon2,
-                    "openStreetMapUrl": f"https://www.openstreetmap.org/?mlat={lat2}&mlon={lon2}#map=14/{lat2}/{lon2}",
-                    "googleMapsUrl": f"https://www.google.com/maps?q={lat2},{lon2}",
-                    "yandexMapsUrl": f"https://yandex.ru/maps/?pt={lon2},{lat2}&z=14&l=map",
-                    "note": "GPS извлечён из ExifTool (расширенный анализ).",
-                }
-        except Exception:
-            pass
+                lat2, lon2 = float(lat2), float(lon2)
+                if not (lat2 == 0.0 and lon2 == 0.0) and -90 <= lat2 <= 90 and -180 <= lon2 <= 180:
+                    gps_out = {
+                        "present": True, "valid": True,
+                        "latitude": lat2, "longitude": lon2,
+                        "openStreetMapUrl": f"https://www.openstreetmap.org/?mlat={lat2}&mlon={lon2}#map=14/{lat2}/{lon2}",
+                        "googleMapsUrl": f"https://www.google.com/maps?q={lat2},{lon2}",
+                        "yandexMapsUrl": f"https://yandex.ru/maps/?pt={lon2},{lat2}&z=14&l=map",
+                        "note": "GPS извлечён из ExifTool.",
+                    }
+                else:
+                    gps_out = {
+                        "present": True, "valid": False,
+                        "raw_latitude": lat2, "raw_longitude": lon2,
+                        "note": "GPS-теги присутствуют, но координаты равны 0,0 или выходят за допустимый диапазон. Местоположение не определено.",
+                    }
+        except (TypeError, ValueError):
+            if gps_tags_present:
+                gps_out = {"present": True, "valid": False,
+                           "note": "GPS-теги присутствуют, но координаты не удалось корректно разобрать."}
+    if not gps_out:
+        gps_out = {
+            "present": gps_tags_present, "valid": False,
+            "note": "GPS-теги обнаружены, но координаты отсутствуют." if gps_tags_present
+                    else "GPS-теги в файле не обнаружены.",
+        }
 
     # Если есть geocode от ExifTool — добавим адресные поля в gps_out
     if gps_out and exiftool_blob and isinstance(exiftool_blob.get("geocode"), dict):
@@ -637,6 +669,28 @@ def api_photo_exif():
                 gps_out["address"] = fb["address"]
 
     exif_summary = res.get("exif_summary") if isinstance(res.get("exif_summary"), dict) else {}
+
+    # Pillow может не раскрыть часть IFD/GPS/производительских тегов.
+    # Дополним сводку значениями ExifTool, не затирая уже распознанные поля.
+    exiftool_aliases = {
+        "Make": ("Make",), "Model": ("Model",), "LensModel": ("LensModel",),
+        "BodySerialNumber": ("SerialNumber", "BodySerialNumber"),
+        "DateTime": ("ModifyDate", "DateTime"), "DateTimeOriginal": ("DateTimeOriginal",),
+        "DateTimeDigitized": ("CreateDate", "DateTimeDigitized"),
+        "Software": ("Software",), "Artist": ("Artist",), "Copyright": ("Copyright",),
+        "ISOSpeedRatings": ("ISO",), "PhotographicSensitivity": ("ISO",),
+        "ExposureTime": ("ExposureTime",), "FNumber": ("FNumber",),
+        "FocalLength": ("FocalLength",), "FocalLengthIn35mmFilm": ("FocalLengthIn35mmFormat",),
+        "Flash": ("Flash",), "WhiteBalance": ("WhiteBalance",),
+        "MeteringMode": ("MeteringMode",), "ExposureProgram": ("ExposureProgram",),
+        "Orientation": ("Orientation",), "ImageUniqueID": ("ImageUniqueID",),
+    }
+    for target, aliases in exiftool_aliases.items():
+        if exif_summary.get(target) in (None, ""):
+            value = _et_value(*aliases)
+            if value not in (None, ""):
+                exif_summary[target] = value
+
     camera_keys = ("Make", "Model", "LensModel", "BodySerialNumber")
     dates_keys = ("DateTime", "DateTimeOriginal", "DateTimeDigitized")
     soft_keys = ("Software", "Artist", "Copyright")
