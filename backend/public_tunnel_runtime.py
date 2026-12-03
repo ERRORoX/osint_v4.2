@@ -20,13 +20,13 @@ def _providers(port):
     return [
         {"name": "Serveo", "port": 22, "host": "serveo.net",
          "cmd": [ssh, "-T", "-p", "22", *common, "-R", f"80:127.0.0.1:{port}", "serveo.net"],
-         "pattern": r"https?://[a-zA-Z0-9.-]+\\.(?:serveo\\.net|serveousercontent\\.com)"},
+         "pattern": r"https?://[a-zA-Z0-9.-]+\.(?:serveo\.net|serveousercontent\.com)"},
         {"name": "Serveo", "port": 443, "host": "serveo.net",
          "cmd": [ssh, "-T", "-p", "443", *common, "-R", f"80:127.0.0.1:{port}", "serveo.net"],
-         "pattern": r"https?://[a-zA-Z0-9.-]+\\.(?:serveo\\.net|serveousercontent\\.com)"},
+         "pattern": r"https?://[a-zA-Z0-9.-]+\.(?:serveo\.net|serveousercontent\.com)"},
         {"name": "Pinggy", "port": 443, "host": "free.pinggy.io",
          "cmd": [ssh, "-p", "443", *common, "-R", f"0:127.0.0.1:{port}", "free.pinggy.io"],
-         "pattern": r"https?://[a-zA-Z0-9.-]+\\.(?:pinggy\\.link|pinggy-free\\.link)"},
+         "pattern": r"https?://[a-zA-Z0-9.-]+\.(?:pinggy\.link|pinggy-free\.link)"},
     ]
 
 
