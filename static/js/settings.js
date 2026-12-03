@@ -33,11 +33,12 @@ export function initPanel(container) {
     </section>
 
     <section class="settings-key-row" id="public-access-panel" style="margin-top:24px">
-      <h3>Публичный доступ через интернет</h3>
-      <p class="description">Установка Cloudflare Tunnel выполняется прямо отсюда. После установки перезапусти run.py: он создаст временную публичную ссылку и сгенерирует общий пароль доступа. Регистрация пользователей не требуется.</p>
+      <h3>Публичный туннель</h3>
+      <p class="description">Управление временным публичным доступом через Serveo/Pinggy. По умолчанию туннель выключен. Включай его только когда нужен доступ извне; выключение закрывает публичную ссылку. Управление доступно из локальной панели.</p>
       <div class="key-input-wrap" style="gap:10px;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary" id="btn-check-public-tunnel">⌁ Проверить Cloudflare Tunnel</button>
-        <button type="button" class="btn btn-primary" id="btn-install-public-tunnel">↓ Установить Cloudflare Tunnel</button>
+        <button type="button" class="btn btn-primary" id="btn-enable-public-tunnel">Включить туннель</button>
+        <button type="button" class="btn" id="btn-disable-public-tunnel">Выключить туннель</button>
+        <button type="button" class="btn" id="btn-refresh-public-tunnel">Обновить статус</button>
       </div>
       <div id="public-tunnel-status" class="settings-message" role="status" aria-live="polite"></div>
     </section>
@@ -188,104 +189,88 @@ export function initPanel(container) {
   });
 
 
-  // Cloudflare Tunnel — отдельная установка из локальных настроек.
+  // Serveo/Pinggy — ручное управление публичным SSH-туннелем.
   const publicTunnelStatus = container.querySelector("#public-tunnel-status");
-  const checkPublicTunnelBtn = container.querySelector("#btn-check-public-tunnel");
-  const installPublicTunnelBtn = container.querySelector("#btn-install-public-tunnel");
+  const enablePublicTunnelBtn = container.querySelector("#btn-enable-public-tunnel");
+  const disablePublicTunnelBtn = container.querySelector("#btn-disable-public-tunnel");
+  const refreshPublicTunnelBtn = container.querySelector("#btn-refresh-public-tunnel");
 
-  async function checkPublicTunnel() {
-    checkPublicTunnelBtn.disabled = true;
-    checkPublicTunnelBtn.textContent = "Проверяем…";
+  function renderPublicTunnel(state) {
+    publicTunnelStatus.replaceChildren();
     publicTunnelStatus.style.display = "block";
-    publicTunnelStatus.className = "settings-message";
+    const connected = state.status === "connected" && state.url;
+    publicTunnelStatus.className = "settings-message " + (connected ? "success" : state.status === "error" ? "error" : "");
+    const label = document.createElement("div");
+    label.textContent = state.message || "Состояние туннеля неизвестно.";
+    publicTunnelStatus.appendChild(label);
+    if (connected) {
+      const link = document.createElement("a");
+      link.href = state.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = state.url;
+      link.style.cssText = "display:block;margin-top:8px;overflow-wrap:anywhere";
+      publicTunnelStatus.appendChild(link);
+    }
+    enablePublicTunnelBtn.disabled = state.enabled && ["starting", "connected"].includes(state.status);
+    disablePublicTunnelBtn.disabled = !state.enabled && state.status !== "connected";
+  }
+
+  async function refreshPublicTunnel() {
+    refreshPublicTunnelBtn.disabled = true;
     try {
-      const response = await fetch(`${API}/system/public-tunnel`, { cache: "no-store" });
+      const response = await fetch(`${API}/system/tunnel-control`, { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.success) throw new Error(data.error || "Не удалось проверить Cloudflare Tunnel.");
-      const tunnel = data.tunnel || {};
-      if (tunnel.status === "ready") {
-        publicTunnelStatus.textContent = "Cloudflare Tunnel установлен. Перезапустите run.py, чтобы получить публичную ссылку.";
-        publicTunnelStatus.className = "settings-message success";
-      } else {
-        publicTunnelStatus.textContent = tunnel.message || "Cloudflare Tunnel пока не установлен.";
-        publicTunnelStatus.className = "settings-message";
-      }
+      if (!response.ok || !data.success) throw new Error(data.error || "Не удалось получить состояние туннеля.");
+      renderPublicTunnel(data.tunnel || {});
     } catch (err) {
-      publicTunnelStatus.textContent = err.message;
+      publicTunnelStatus.style.display = "block";
       publicTunnelStatus.className = "settings-message error";
+      publicTunnelStatus.textContent = err.message;
     } finally {
-      checkPublicTunnelBtn.disabled = false;
-      checkPublicTunnelBtn.textContent = "⌁ Проверить Cloudflare Tunnel";
+      refreshPublicTunnelBtn.disabled = false;
     }
   }
 
-  checkPublicTunnelBtn.addEventListener("click", checkPublicTunnel);
-  installPublicTunnelBtn.addEventListener("click", () => {
-    const overlay = document.createElement("div");
-    overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(2,8,18,.78);display:grid;place-items:center;padding:18px";
-    overlay.innerHTML = `
-      <form id="cloudflared-auth-form" style="width:min(440px,100%);background:var(--card-bg,#101b2c);color:var(--text,#e8eef7);border:1px solid var(--border,rgba(145,170,198,.25));border-radius:14px;padding:22px;box-shadow:0 20px 70px #0009">
-        <h3 style="margin:0 0 10px">Подтверждение установки</h3>
-        <p class="description" style="margin:0 0 14px">Для установки Cloudflare Tunnel нужны права администратора Kali Linux. Введите пароль своей учётной записи Linux.</p>
-        <label for="cloudflared-sudo-password" style="display:block;margin-bottom:7px">Пароль Linux (sudo)</label>
-        <input id="cloudflared-sudo-password" type="password" autocomplete="current-password" required
-          style="width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid var(--border,rgba(145,170,198,.3));background:var(--input-bg,#07111f);color:inherit">
-        <p style="font-size:12px;color:var(--text-muted,#91a2b6);margin:9px 0 16px">Пароль используется только для этой установки, не сохраняется в базе и настройках и не выводится в журнал.</p>
-        <div style="display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap">
-          <button type="button" class="btn" id="cloudflared-auth-cancel">Отмена</button>
-          <button type="submit" class="btn btn-primary" id="cloudflared-auth-submit">Установить</button>
-        </div>
-        <div id="cloudflared-auth-status" role="status" aria-live="polite" style="margin-top:12px"></div>
-      </form>`;
-    document.body.appendChild(overlay);
-    const form = overlay.querySelector("#cloudflared-auth-form");
-    const passwordInput = overlay.querySelector("#cloudflared-sudo-password");
-    const submit = overlay.querySelector("#cloudflared-auth-submit");
-    const status = overlay.querySelector("#cloudflared-auth-status");
-    const cancel = () => { passwordInput.value = ""; overlay.remove(); };
-    overlay.querySelector("#cloudflared-auth-cancel").addEventListener("click", cancel);
-    overlay.addEventListener("click", event => { if (event.target === overlay && !submit.disabled) cancel(); });
-    passwordInput.focus();
-    form.addEventListener("submit", async event => {
-      event.preventDefault();
-      const adminPassword = passwordInput.value;
-      if (!adminPassword) return;
-      submit.disabled = true;
-      status.textContent = "Устанавливаем Cloudflare Tunnel… Не закрывайте это окно.";
-      installPublicTunnelBtn.disabled = true;
-      checkPublicTunnelBtn.disabled = true;
-      installPublicTunnelBtn.textContent = "Устанавливаем…";
-      publicTunnelStatus.style.display = "block";
-      publicTunnelStatus.className = "settings-message";
-      publicTunnelStatus.textContent = "Выполняется установка на компьютере, где запущен OSINT Panel.";
-      try {
-        const response = await fetch(`${API}/system/public-tunnel`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" },
-          body: JSON.stringify({ admin_password: adminPassword }),
-          cache: "no-store"
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.success) throw new Error(data.tunnel?.error || data.error || "Не удалось установить Cloudflare Tunnel.");
-        passwordInput.value = "";
-        overlay.remove();
-        publicTunnelStatus.textContent = "Cloudflare Tunnel установлен. Теперь перезапустите run.py — публичная ссылка и пароль появятся в терминале.";
-        publicTunnelStatus.className = "settings-message success";
-      } catch (err) {
-        passwordInput.value = "";
-        status.textContent = err.message;
-        status.style.color = "var(--danger,#ff7373)";
-        submit.disabled = false;
-        passwordInput.focus();
-      } finally {
-        installPublicTunnelBtn.disabled = false;
-        checkPublicTunnelBtn.disabled = false;
-        installPublicTunnelBtn.textContent = "↓ Установить Cloudflare Tunnel";
+  async function setPublicTunnel(action) {
+    const button = action === "enable" ? enablePublicTunnelBtn : disablePublicTunnelBtn;
+    button.disabled = true;
+    publicTunnelStatus.style.display = "block";
+    publicTunnelStatus.className = "settings-message";
+    publicTunnelStatus.textContent = action === "enable" ? "Запускаем Serveo/Pinggy…" : "Отключаем публичный туннель…";
+    try {
+      const response = await fetch(`${API}/system/tunnel-control`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" },
+        body: JSON.stringify({ action }),
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.error || "Не удалось изменить состояние туннеля.");
+      renderPublicTunnel(data.tunnel || {});
+      if (action === "enable") {
+        const poll = async () => {
+          await new Promise(resolve => window.setTimeout(resolve, 1200));
+          await refreshPublicTunnel();
+          const statusResponse = await fetch(`${API}/system/tunnel-control`, { cache: "no-store" });
+          const statusData = await statusResponse.json().catch(() => ({}));
+          const state = statusData.tunnel || {};
+          if (state.status === "starting" && state.enabled) await poll();
+        };
+        poll();
       }
-    });
-  });
+    } catch (err) {
+      publicTunnelStatus.className = "settings-message error";
+      publicTunnelStatus.textContent = err.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
 
-  checkPublicTunnel();
+  enablePublicTunnelBtn.addEventListener("click", () => setPublicTunnel("enable"));
+  disablePublicTunnelBtn.addEventListener("click", () => setPublicTunnel("disable"));
+  refreshPublicTunnelBtn.addEventListener("click", refreshPublicTunnel);
+  refreshPublicTunnel();
 
   // При открытии раздела автоматически выполняется только проверка, без установки.
   requestToolDependencies(false);
