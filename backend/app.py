@@ -4212,7 +4212,7 @@ def api_system_health():
         optional_key_groups = {
             "shodan": ["SHODAN_API_KEY"],
             "theharvester": ["TH_SHODAN_KEY", "TH_VIRUSTOTAL_KEY", "TH_HUNTER_KEY", "TH_SECURITYTRAILS_KEY", "TH_CENSYS_ID", "TH_CENSYS_SECRET"],
-            "google-osint": ["H8MAIL_HIBP"],
+            "h8mail": ["H8MAIL_HIBP"],
             "ai-agent": ["AI_OPENAI_API_KEY", "OPENROUTER_API_KEY", "OLLAMA_URL"],
             "okru-people-import": ["OKRU_APP_ID", "OKRU_PUBLIC_KEY", "OKRU_SECRET_KEY", "OKRU_ACCESS_TOKEN", "OKRU_REFRESH_TOKEN"],
         }
@@ -4241,8 +4241,8 @@ def api_system_health():
                     else "optional_not_configured" if key_group
                     else "not_required_or_not_mapped"
                 ),
-                "configured_credentials": configured_keys,
-                "credential_options": key_group,
+                "configured_credentials_count": len(configured_keys),
+                "credential_options_count": len(key_group),
                 "execution_tested": False,
                 "operational_status": "blocked_by_dependencies" if dependency_status == "missing" else "not_tested",
             })
