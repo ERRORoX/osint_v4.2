@@ -157,14 +157,8 @@ def start_public_tunnel(port):
             flush=True,
         )
 
-    # Return a lightweight process-like sentinel to preserve the existing main() lifecycle.
-    sentinel = subprocess.Popen(
-        [sys.executable, "-c", "import time; time.sleep(10**8)"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    _TUNNEL_PROCESSES.append(sentinel)
     threading.Thread(target=supervise, daemon=True).start()
-    return sentinel
+    return True
 
 
 def run_worker():
@@ -182,7 +176,7 @@ def main():
         run_worker()
         return
 
-    # По умолчанию пробуем включить публичный Serveo SSH-туннель. Для локального режима: --local.
+    # По умолчанию пробуем Serveo, затем Pinggy SSH-туннель. Для локального режима: --local.
     public_mode = "--local" not in sys.argv and os.environ.get("OSINT_PUBLIC_MODE", "1").lower() not in ("0", "false", "no")
     port = int(os.environ.get("OSINT_PANEL_PORT", "5000"))
     tunnel = None
