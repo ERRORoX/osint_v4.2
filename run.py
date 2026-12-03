@@ -36,44 +36,77 @@ def ensure_deps():
 
 
 def start_public_tunnel(port):
-    """Запускает временный Cloudflare Quick Tunnel к локальному Flask."""
+    """Start a Quick Tunnel and relay its URL plus actionable diagnostics."""
     binary = shutil.which("cloudflared")
     if not binary:
         print(
             "\nПубличный режим не запущен: cloudflared не найден.\n"
-            "Установите cloudflared для вашей ОС и повторите: python3 run.py --public\n"
-            "Обычный локальный запуск остаётся доступен командой: python3 run.py\n"
+            "Установите cloudflared и повторите запуск: python3 run.py\n"
+            "Локальный режим: python3 run.py --local\n",
+            flush=True,
         )
         return None
 
+    # HTTP/2 uses TCP/7844. It is often more reliable than QUIC/UDP on
+    # restrictive networks; it does not bypass ISP-level Cloudflare blocking.
     command = [
         binary, "tunnel", "--no-autoupdate",
+        "--protocol", "http2",
+        "--loglevel", "info",
         "--url", "http://127.0.0.1:{}".format(port),
     ]
     try:
         process = subprocess.Popen(
             command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, bufsize=1,
+            text=True, encoding="utf-8", errors="replace", bufsize=1,
         )
     except OSError as exc:
-        print("Не удалось запустить Cloudflare Tunnel: {}".format(exc))
+        print("Не удалось запустить Cloudflare Tunnel: {}".format(exc), flush=True)
         return None
 
     def relay_output():
+        url_announced = False
         try:
-            for line in process.stdout:
-                line = line.rstrip()
+            for raw_line in process.stdout:
+                line = raw_line.rstrip()
                 if not line:
                     continue
-                match = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com", line)
+                match = re.search(
+                    r"https://[a-zA-Z0-9-]+\\.trycloudflare\\.com",
+                    line,
+                    re.IGNORECASE,
+                )
                 if match:
-                    print("\nПУБЛИЧНАЯ ССЫЛКА: {}".format(match.group(0)), flush=True)
-                elif "ERR" in line.upper() or "ERROR" in line.upper():
-                    print("Cloudflare: {}".format(line), flush=True)
-        except (OSError, ValueError):
-            pass
+                    url = match.group(0).rstrip(".,;)")
+                    if not url_announced:
+                        print("\nПУБЛИЧНАЯ ССЫЛКА: {}".format(url), flush=True)
+                        print("Проверяйте ссылку с устройства/сети вне локального компьютера.", flush=True)
+                        url_announced = True
+                    continue
+                # Do not hide startup, connection and shutdown diagnostics.
+                print("Cloudflare: {}".format(line), flush=True)
+        except (OSError, ValueError) as exc:
+            print("Cloudflare: ошибка чтения журнала: {}".format(exc), flush=True)
+        finally:
+            code = process.poll()
+            if code not in (None, 0):
+                print(
+                    "Cloudflare Tunnel завершился с кодом {}. "
+                    "Публичная ссылка не работает; проверьте сообщения выше.".format(code),
+                    flush=True,
+                )
+            elif not url_announced:
+                print(
+                    "Cloudflare Tunnel остановился до получения публичной ссылки. "
+                    "Проверьте доступность сети Cloudflare и TCP-порта 7844.",
+                    flush=True,
+                )
 
     threading.Thread(target=relay_output, daemon=True).start()
+    print(
+        "Cloudflare Tunnel запускается; ожидаю подключения и временную ссылку...",
+        flush=True,
+    )
     return process
 
 
