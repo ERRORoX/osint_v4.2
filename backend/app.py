@@ -3311,6 +3311,85 @@ def api_graph_person_name_search():
             app.logger.exception("Could not persist public name-search findings to People Database")
             return jsonify({"success": False, "error": "Результаты найдены, но не удалось сохранить их в базу людей."}), 500
 
+    # Keep People Database search results visible in the relationship graph too.
+    # Public profile links are explicitly marked as unverified evidence.
+    graph_sync = {"success": False, "nodes": 0, "edges": 0}
+    try:
+        graph_nodes = []
+        graph_edges = []
+        graph_people = {}
+        for person in local_items:
+            person_id = int(person.get("id") or 0)
+            if person_id <= 0:
+                continue
+            graph_people[person_id] = person
+        if saved_person_id:
+            saved_person = get_person(saved_person_id, None) or {
+                "id": saved_person_id, "full_name": name
+            }
+            graph_people[int(saved_person_id)] = saved_person
+
+        for person_id, person in graph_people.items():
+            graph_nodes.append({
+                "id": f"person:db:{person_id}",
+                "type": "person",
+                "identity_key": f"person-db:{person_id}",
+                "label": str(person.get("full_name") or f"Профиль #{person_id}")[:180],
+                "details": f"Локальная база людей · профиль #{person_id}",
+                "provenance": {
+                    "source": "People Database",
+                    "tool_id": "people-name-search",
+                    "observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "evidence": "Профиль найден в локальной базе. Связи с публичными страницами требуют проверки.",
+                },
+            })
+
+        if saved_person_id:
+            for item in items:
+                url = str(item.get("url") or "").strip()
+                if not url:
+                    continue
+                account_id = "account:web:" + hashlib.sha256(url.encode("utf-8")).hexdigest()[:20]
+                graph_nodes.append({
+                    "id": account_id,
+                    "type": "account",
+                    "identity_key": "public-url:" + url.casefold(),
+                    "label": str(item.get("title") or item.get("host") or "Публичный профиль")[:180],
+                    "details": (str(item.get("snippet") or "") + "\\n" + url)[:1200],
+                    "provenance": {
+                        "source": "DuckDuckGo · поиск по ФИО",
+                        "tool_id": "people-name-search",
+                        "source_url": url,
+                        "observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                        "evidence": "Поисковый результат по текстовому запросу ФИО; принадлежность аккаунта человеку не подтверждена.",
+                    },
+                })
+                graph_edges.append({
+                    "source": f"person:db:{int(saved_person_id)}",
+                    "target": account_id,
+                    "label": "кандидат публичного профиля · не подтверждено",
+                    "directed": True,
+                    "provenance": {
+                        "source": "DuckDuckGo · поиск по ФИО",
+                        "tool_id": "people-name-search",
+                        "source_url": url,
+                        "observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                        "evidence": "Связь создана по совпадению поискового запроса, не является подтверждением личности.",
+                    },
+                })
+
+        if graph_nodes:
+            merged_graph = merge_graph_data({"nodes": graph_nodes, "edges": graph_edges})
+            graph_sync = {
+                "success": True,
+                "nodes": len(graph_nodes),
+                "edges": len(graph_edges),
+                "investigation_id": merged_graph.get("investigation_id"),
+            }
+    except Exception:
+        app.logger.exception("Could not sync People Database search results to relationship graph")
+        graph_sync = {"success": False, "error": "Не удалось обновить граф; записи People Database сохранены."}
+
     return jsonify({
         "success": True, "query": name,
         "local_items": local_items, "local_count": len(local_items),
@@ -3318,6 +3397,7 @@ def api_graph_person_name_search():
         "saved_count": len(items),
         "notice": "Новые ссылки сохранены в People Database как неподтверждённые. Проверьте их перед использованием.",
         "external_error": external_error,
+        "graph_sync": graph_sync,
         "source": "People Database + DuckDuckGo HTML",
     })
 
