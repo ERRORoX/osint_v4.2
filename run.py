@@ -3,11 +3,10 @@
 Главный файл запуска OSINT Panel.
 Обычный запуск: python3 run.py
 Публичный временный доступ: python3 run.py --public
-Публичный режим использует Cloudflare Quick Tunnel и общий пароль.
+Публичный режим использует Cloudflare Quick Tunnel без встроенной авторизации.
 """
 import os
 import re
-import secrets
 import shutil
 import subprocess
 import sys
@@ -118,8 +117,6 @@ def run_worker():
 
     port = int(os.environ.get("OSINT_PANEL_PORT", "5000"))
     print("OSINT Panel + GeoHunter: http://127.0.0.1:{}".format(port))
-    if os.environ.get("OSINT_PUBLIC_ACCESS_PASSWORD"):
-        print("Публичный режим защищён общим паролем (пользователь: osint).")
     app.run(host="127.0.0.1", port=port, threaded=True, debug=False, use_reloader=False)
 
 
@@ -143,15 +140,11 @@ def main():
             public_mode = False
 
     if public_mode:
-        password = secrets.token_urlsafe(18)
-        os.environ["OSINT_PUBLIC_ACCESS_PASSWORD"] = password
-        print("\nПубличный доступ включён.")
-        print("Пользователь: osint")
-        print("Общий пароль: {}".format(password))
-        print("Не публикуйте пароль в открытом доступе.\n")
+        os.environ.pop("OSINT_PUBLIC_ACCESS_PASSWORD", None)
+        print("\nПубличный доступ включён без авторизации.")
+        print("ВНИМАНИЕ: любой обладатель публичной ссылки получает доступ к панели и общей базе данных.\n")
         tunnel = start_public_tunnel(port)
         if tunnel is None:
-            os.environ.pop("OSINT_PUBLIC_ACCESS_PASSWORD", None)
             return
 
     worker = None
