@@ -580,14 +580,22 @@ def api_photo_exif():
     if gps and "latitude" in gps and "longitude" in gps:
         lat = float(gps["latitude"])
         lon = float(gps["longitude"])
-        gps_out = {
-            "latitude": lat,
-            "longitude": lon,
-            "openStreetMapUrl": f"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=14/{lat}/{lon}",
-            "googleMapsUrl": f"https://www.google.com/maps?q={lat},{lon}",
-            "yandexMapsUrl": f"https://yandex.ru/maps/?pt={lon},{lat}&z=14&l=map",
-            "note": gps.get("note") or "",
-        }
+        if -90 <= lat <= 90 and -180 <= lon <= 180 and not (lat == 0.0 and lon == 0.0):
+            gps_out = {
+                "present": True, "valid": True,
+                "latitude": lat,
+                "longitude": lon,
+                "openStreetMapUrl": f"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=14/{lat}/{lon}",
+                "googleMapsUrl": f"https://www.google.com/maps?q={lat},{lon}",
+                "yandexMapsUrl": f"https://yandex.ru/maps/?pt={lon},{lat}&z=14&l=map",
+                "note": gps.get("note") or "",
+            }
+        else:
+            gps_out = {
+                "present": True, "valid": False,
+                "raw_latitude": lat, "raw_longitude": lon,
+                "note": "GPS-теги присутствуют, но координаты равны 0,0 или выходят за допустимый диапазон. Местоположение не определено.",
+            }
 
     # ExifTool — резервный и более полный источник тегов. Значения могут
     # приходить как обычные скаляры или как структуры {"id": ..., "val": ...}.
