@@ -17,7 +17,7 @@ export const state = {
 
 
   exifAdvanced: true,
-  exifShowAllTags: false,
+  exifShowAllTags: true,
   exiftoolFull: null,
   exiftoolFullLoading: false,
   exiftoolFullErr: '',
