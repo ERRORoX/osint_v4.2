@@ -145,7 +145,7 @@ def _inspect_project_requirements():
             available_languages = {
                 match.group(1).lower()
                 for line in (proc.stdout or "").splitlines()
-                if (match := re.match(r"^\\s*([a-zA-Z0-9_]+)\\s*$", line))
+                if (match := re.match(r"^\s*([a-zA-Z0-9_]+)\s*$", line))
             }
             for language in ("rus", "eng"):
                 if language not in available_languages:
