@@ -3355,7 +3355,7 @@ def api_graph_person_name_search():
                     "type": "account",
                     "identity_key": "public-url:" + url.casefold(),
                     "label": str(item.get("title") or item.get("host") or "Публичный профиль")[:180],
-                    "details": (str(item.get("snippet") or "") + "\\n" + url)[:1200],
+                    "details": (str(item.get("snippet") or "") + "\n" + url)[:1200],
                     "provenance": {
                         "source": "DuckDuckGo · поиск по ФИО",
                         "tool_id": "people-name-search",
@@ -4927,7 +4927,7 @@ def api_people_social_import(person_id):
             summary_lines.append(f"Город: {city}")
         if country:
             summary_lines.append(f"Страна: {country}")
-        summary = "\\n".join(summary_lines)
+        summary = "\n".join(summary_lines)
         raw_marker = f"ok.ru:uid:{uid}"
         existing_record = conn.execute(
             """SELECT id FROM person_records
