@@ -24,14 +24,12 @@ export function initPanel(container) {
       <h3>Инструменты и зависимости</h3>
       <p class="description">Проверяет все зависимости панели, включая Tesseract OCR и языки rus/eng. Python-пакеты устанавливаются в окружение панели, системные компоненты — через пакетный менеджер ОС (Kali/Debian, Fedora, Arch и другие) с системным подтверждением прав администратора.</p>
       <div class="key-input-wrap" style="gap:10px;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary" id="btn-check-admin">♙ Проверить права администратора</button>
         <button type="button" class="btn btn-primary" id="btn-check-tools">⌁ Проверить зависимости</button>
         <button type="button" class="btn btn-primary" id="btn-install-tools">↓ Установить отсутствующие</button>
       </div>
-      <div id="admin-permission-status" class="settings-message" role="status" aria-live="polite"></div>
       <div id="tool-dependencies-status" class="settings-message" role="status" aria-live="polite"></div>
       <div id="tool-dependencies-results" style="display:grid;gap:8px;margin-top:12px"></div>
-      <p class="description" style="margin-top:10px">Системные пакеты устанавливаются через системное окно подтверждения (Polkit). Подтвердите действие в появившемся окне; пароль вводится только в системном диалоге и не передаётся панели.</p>
+      <p class="description" style="margin-top:10px">Если нужны системные пакеты, пароль администратора будет запрошен во встроенном окне OSINT Panel. Проверка зависимостей не требует пароля.</p>
     </section>
 
     <section class="settings-key-row" id="public-access-panel" style="margin-top:24px">
@@ -69,34 +67,6 @@ export function initPanel(container) {
   const listEl = container.querySelector("#settings-keys-list");
   const form = container.querySelector("#form-settings-keys");
   const messageEl = container.querySelector("#settings-message");
-  const adminCheckBtn = container.querySelector("#btn-check-admin");
-  const adminCheckStatus = container.querySelector("#admin-permission-status");
-  adminCheckBtn.addEventListener("click", async () => {
-    adminCheckBtn.disabled = true;
-    adminCheckBtn.textContent = "Ожидаем авторизацию…";
-    adminCheckStatus.style.display = "block";
-    adminCheckStatus.className = "settings-message";
-    adminCheckStatus.textContent = "Сейчас появится системное окно Kali Linux. Введи пароль в этом окне; пароль не передаётся OSINT Panel и нигде не сохраняется.";
-    try {
-      const response = await fetch(`${API}/tools/admin-check`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" },
-        body: "{}",
-        cache: "no-store"
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.success) throw new Error(data.error || "Проверка прав администратора не пройдена.");
-      adminCheckStatus.textContent = data.message || "Права администратора подтверждены.";
-      adminCheckStatus.className = "settings-message success";
-    } catch (err) {
-      adminCheckStatus.textContent = err.message;
-      adminCheckStatus.className = "settings-message error";
-    } finally {
-      adminCheckBtn.disabled = false;
-      adminCheckBtn.textContent = "♙ Проверить права администратора";
-    }
-  });
-
   const toolCheckBtn = container.querySelector("#btn-check-tools");
   const toolInstallBtn = container.querySelector("#btn-install-tools");
   const toolCheckStatus = container.querySelector("#tool-dependencies-status");
@@ -118,7 +88,7 @@ export function initPanel(container) {
     }).join("");
   }
 
-  async function requestToolDependencies(install = false) {
+  async function requestToolDependencies(install = false, adminPassword = null) {
     const activeButton = install ? toolInstallBtn : toolCheckBtn;
     const idleLabel = install ? "↓ Установить отсутствующие" : "⌁ Проверить зависимости";
     activeButton.disabled = true;
@@ -136,7 +106,7 @@ export function initPanel(container) {
       const response = await fetch(`${API}/tools/dependencies`, {
         method: install ? "POST" : "GET",
         headers: install ? { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" } : {},
-        body: install ? "{}" : undefined,
+        body: install ? JSON.stringify({ admin_password: adminPassword }) : undefined,
         cache: "no-store"
       });
       const data = await response.json().catch(() => ({}));
@@ -166,9 +136,55 @@ export function initPanel(container) {
   }
 
   toolCheckBtn.addEventListener("click", () => requestToolDependencies(false));
-  toolInstallBtn.addEventListener("click", () => {
-    if (!confirm("Установить отсутствующие зависимости? Будут установлены недостающие Python-пакеты, системные программы и языковые данные OCR (русский/английский). Системная установка потребует подтверждения администратора.")) return;
-    requestToolDependencies(true);
+  function askAdminPassword() {
+    return new Promise(resolve => {
+      const overlay = document.createElement("div");
+      overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(2,8,18,.78);display:grid;place-items:center;padding:18px";
+      overlay.innerHTML = `
+        <form id="dependencies-auth-form" style="width:min(440px,100%);background:var(--card-bg,#101b2c);color:var(--text,#e8eef7);border:1px solid var(--border,rgba(145,170,198,.25));border-radius:14px;padding:22px;box-shadow:0 20px 70px #0009">
+          <h3 style="margin:0 0 10px">Права администратора</h3>
+          <p class="description">Для установки системных зависимостей Kali Linux введите пароль своей учётной записи.</p>
+          <label for="dependencies-sudo-password" style="display:block;margin:12px 0 7px">Пароль Linux (sudo)</label>
+          <input id="dependencies-sudo-password" type="password" autocomplete="current-password" required style="width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid var(--border,rgba(145,170,198,.3));background:var(--input-bg,#07111f);color:inherit">
+          <p style="font-size:12px;color:var(--text-muted,#91a2b6)">Используется только на время установки. Не сохраняется в базе, настройках или логах.</p>
+          <div style="display:flex;justify-content:flex-end;gap:9px;margin-top:16px">
+            <button type="button" class="btn" id="dependencies-auth-cancel">Отмена</button>
+            <button type="submit" class="btn btn-primary">Продолжить</button>
+          </div>
+        </form>`;
+      document.body.appendChild(overlay);
+      const input = overlay.querySelector("#dependencies-sudo-password");
+      const finish = value => { input.value = ""; overlay.remove(); resolve(value); };
+      overlay.querySelector("#dependencies-auth-cancel").addEventListener("click", () => finish(null));
+      overlay.addEventListener("click", event => { if (event.target === overlay) finish(null); });
+      overlay.querySelector("form").addEventListener("submit", event => {
+        event.preventDefault();
+        if (input.value) finish(input.value);
+      });
+      input.focus();
+    });
+  }
+
+  toolInstallBtn.addEventListener("click", async () => {
+    if (!confirm("Установить отсутствующие зависимости? Будут установлены недостающие Python-пакеты, системные программы и языковые данные OCR (русский/английский).")) return;
+    let adminPassword = null;
+    try {
+      const check = await fetch(`${API}/tools/dependencies`, { cache: "no-store" });
+      const state = await check.json().catch(() => ({}));
+      if (!check.ok || !state.success) throw new Error(state.error || "Не удалось проверить зависимости.");
+      const needsAdmin = (state.tools || []).some(row => (row.missing_system_packages || []).length);
+      if (needsAdmin) {
+        adminPassword = await askAdminPassword();
+        if (adminPassword === null) return;
+      }
+      await requestToolDependencies(true, adminPassword);
+    } catch (err) {
+      toolCheckStatus.style.display = "block";
+      toolCheckStatus.className = "settings-message error";
+      toolCheckStatus.textContent = "Ошибка подготовки установки: " + err.message;
+    } finally {
+      if (adminPassword) adminPassword = null;
+    }
   });
 
 
