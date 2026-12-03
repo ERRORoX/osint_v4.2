@@ -1337,7 +1337,7 @@ function graphSelect(id){
  const remove=document.createElement("button");remove.type="button";remove.className="graph-delete-node";remove.textContent="Удалить объект";
  remove.addEventListener("click",()=>document.dispatchEvent(new CustomEvent("graph:delete-node",{detail:{id}})));
  actions.append(copy,remove);
- const groupInfo=document.createElement("small");groupInfo.className="graph-group-hint";groupInfo.textContent="Shift + щелчок — выбрать несколько узлов. Перетаскивайте выбранные узлы вместе. Правый клик — действия.";
+ const groupInfo=document.createElement("small");groupInfo.className="graph-group-hint";groupInfo.textContent="Телефон: два пальца — увеличить или уменьшить, один палец по фону — переместить граф. Shift + щелчок — выбрать несколько узлов. Правый клик — действия.";
  panel.append(type,title,identity,description,evidence,related,neighbors,actions,groupInfo);
  const linkButton=document.getElementById("graph-link-nodes");if(linkButton)linkButton.disabled=graphSelectedIds.size<2;
  graphRender();
