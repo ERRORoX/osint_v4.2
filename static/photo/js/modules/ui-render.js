@@ -96,6 +96,24 @@ export function renderUpload() {
         <p class="preview-title">${state.urlMode ? 'Изображение по URL' : 'Изображение загружено'}</p>
         <p class="preview-status">${anyRunning ? `${state.running.size} инструментов…` : state.doneSet.size ? `${state.doneSet.size} из ${TOOLS.length} готово` : 'Запуск…'}</p>
         ${state.imgUrl ? `<p class="exif-file-note" style="margin-top:4px">${esc(state.imgUrl)}</p>` : ''}
+        ${!state.urlMode && state.uploadDiagnostics ? (() => {
+          const d = state.uploadDiagnostics;
+          const dim = d.width && d.height ? `${d.width} × ${d.height}` : 'не определено';
+          const marker = d.exifMarker === true ? 'EXIF-сигнатура найдена' : d.exifMarker === false ? 'EXIF-сигнатура не найдена' : 'проверяется';
+          return `<details class="upload-diagnostics" open style="margin-top:10px;padding:10px;border:1px solid rgba(100,140,180,.25);border-radius:10px;text-align:left">
+            <summary style="cursor:pointer;font-size:12px;font-weight:600">Диагностика исходного файла</summary>
+            <div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:5px 8px;margin-top:9px;font-size:11px;overflow-wrap:anywhere">
+              <span style="opacity:.65">Имя</span><span>${esc(d.name)}</span>
+              <span style="opacity:.65">MIME браузера</span><span>${esc(d.declaredMime)}</span>
+              <span style="opacity:.65">Формат по сигнатуре</span><span>${esc(d.detectedFormat)}</span>
+              <span style="opacity:.65">Размер</span><span>${esc(d.sizeLabel)}</span>
+              <span style="opacity:.65">Разрешение</span><span>${dim}</span>
+              <span style="opacity:.65">EXIF в байтах</span><span>${marker}</span>
+              <span style="opacity:.65">Изменён</span><span>${esc(d.lastModified || 'не указано')}</span>
+            </div>
+            <p style="font-size:10px;opacity:.65;margin:8px 0 0">${esc(d.exifMarkerLabel || '')}. Это предварительная проверка исходного файла; окончательный список тегов формирует серверный ExifTool.</p>
+          </details>`;
+        })() : ''}
       </div>
       <div class="preview-actions">
         <button type="button" class="btn" data-gh="clear">Сброс</button>
