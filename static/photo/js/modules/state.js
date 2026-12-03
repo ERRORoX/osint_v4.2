@@ -5,6 +5,7 @@ export const state = {
   imgUrl: '',
   urlMode: false,
   uploadFileName: null,
+  uploadDiagnostics: null,
 
   running: new Set(),
   doneSet: new Set(),
