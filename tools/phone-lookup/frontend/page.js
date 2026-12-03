@@ -161,9 +161,10 @@
       "Статус плана нумерации: "+(metadata.is_valid?"Номер соответствует известному диапазону":"Не подтверждён"),
       "Владелец и текущее местоположение абонента не определяются."
     ].join("\n");
-    const phoneNodeId="phone:"+idHash.toString(16);
+    const phoneDigits=String(phone).replace(/\\D/g,"");
+    const phoneNodeId="phone:"+phoneDigits;
     const observedAt=new Date().toISOString();
-    const nodes=[{id:phoneNodeId,type:"phone",label:String(phone).slice(0,180),details,provenance:{source:"Phone / libphonenumber",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Технические метаданные номера; не подтверждают личность абонента."}}];
+    const nodes=[{id:phoneNodeId,type:"phone",identity_key:"phone:"+phoneDigits,label:String(phone).slice(0,180),details,provenance:{source:"Phone / libphonenumber",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Технические метаданные номера; не подтверждают личность абонента."}}];
     const edges=[];
     (Array.isArray(peopleMatches)?peopleMatches:[]).forEach(person=>{
       const personId=Number(person?.id);
