@@ -71,6 +71,7 @@ from module_registry import discover_modules, get_navigation_modules
 from module_runtime import get_runtime_module_issues
 from update_manager import check_update, install_update, UpdateError
 from tool_manager import inspect_tools, install_missing_tools, inspect_public_tunnel, install_public_tunnel
+from public_tunnel_runtime import enable as enable_public_tunnel, disable as disable_public_tunnel, status as public_tunnel_status
 from spiderfoot_manager import (get_spiderfoot_catalog, create_spiderfoot_scan, list_spiderfoot_scans, get_spiderfoot_scan, stop_spiderfoot_scan, export_spiderfoot_scan)
 from spiderfoot_graph import build_spiderfoot_graph_payload
 from graph_conflicts import detect_finding_conflicts
@@ -4182,6 +4183,25 @@ def api_system_public_tunnel():
         return jsonify({"success": False, "error": "Некорректный пароль администратора."}), 400
     result = install_public_tunnel(admin_password=admin_password)
     return jsonify({"success": bool(result.get("success")), "tunnel": result}), (200 if result.get("success") else 500)
+
+
+@app.route("/api/system/tunnel-control", methods=["GET", "POST"])
+def api_system_tunnel_control():
+    """Включение/выключение Serveo/Pinggy из локальных настроек."""
+    if not _local_update_request():
+        return jsonify({"success": False, "error": "Управление туннелем разрешено только из локальной панели."}), 403
+    if request.method == "GET":
+        return jsonify({"success": True, "tunnel": public_tunnel_status()})
+    payload = request.get_json(silent=True) or {}
+    action = str(payload.get("action") or "").lower()
+    if action == "enable":
+        port = int(os.environ.get("OSINT_PANEL_PORT", "5000"))
+        state = enable_public_tunnel(port)
+    elif action == "disable":
+        state = disable_public_tunnel()
+    else:
+        return jsonify({"success": False, "error": "Действие должно быть enable или disable."}), 400
+    return jsonify({"success": True, "tunnel": state})
 
 
 @app.route("/api/system/health", methods=["GET"])
