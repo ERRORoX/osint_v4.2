@@ -75,7 +75,7 @@ def start_public_tunnel(port):
                 # api.trycloudflare.com may appear in error messages and is NOT
                 # the public address; never announce it as a working tunnel.
                 match = re.search(
-                    r"https://((?!api(?:\\.|/))[a-zA-Z0-9-]+)\\.trycloudflare\\.com",
+                    r"https://((?!api(?:\.|/))[a-zA-Z0-9-]+)\.trycloudflare\.com",
                     line,
                     re.IGNORECASE,
                 )
