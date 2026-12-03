@@ -422,7 +422,7 @@
           person.notes?"Заметки: "+String(person.notes).slice(0,350):"",
           ...(person.records||[]).slice(0,4).map(item=>"Запись: "+String(item.text||item.raw_text||"").slice(0,180))
         ].filter(Boolean);
-        addNode({id:personNodeId,type:"person",label:(name+" · БД #"+id).slice(0,180),details:info.join("\n").slice(0,1200),provenance});
+        addNode({id:personNodeId,type:"person",identity_key:"person-db:"+id,label:(name+" · БД #"+id).slice(0,180),details:info.join("\n").slice(0,1200),provenance});
         const contacts=[
           ...(person.phone?[{value:person.phone,label:"основной телефон"}]:[]),
           ...(person.extra_phones||[]).map(item=>({value:item.phone,label:item.label||"дополнительный телефон"})),
@@ -432,7 +432,7 @@
           const value=String(contact.value||"").trim(),digits=value.replace(/\D/g,"");
           if(digits.length<7)return;
           const nodeId="people-phone-"+id+"-"+graphKey(digits);
-          addNode({id:nodeId,type:"phone",label:value.slice(0,180),details:contact.label+" · профиль People Database #"+id,provenance:{...provenance,evidence:"Номер сохранён в локальном профиле человека."}});
+          addNode({id:nodeId,type:"phone",identity_key:"phone:"+digits,label:value.slice(0,180),details:contact.label+" · профиль People Database #"+id,provenance:{...provenance,evidence:"Номер сохранён в локальном профиле человека."}});
           addEdge(personNodeId,nodeId,contact.label,{...provenance,evidence:"Связь взята из локального профиля."});
         });
         const emails=[
@@ -466,7 +466,7 @@
       if(publicItems.length){
         const candidateId=Number(publicData.people_database_person_id||0);
         const queryNodeId=candidateId>0?"people-db-"+candidateId:"people-search-"+graphKey(query.toLowerCase().replace(/\s+/g," "));
-        addNode({id:queryNodeId,type:"person",label:(query+(candidateId>0?" · кандидат БД #"+candidateId:" · поиск")).slice(0,180),details:"Профиль-кандидат создан по результатам People Search. Найденные публичные страницы не подтверждают личность и требуют ручной проверки.",provenance:{source:"People Search / People Database",tool_id:"public-person-search",person_id:candidateId||undefined,observed_at:observedAt,confidence:0.2,evidence:"Публичные страницы найдены по совпадению ФИО; принадлежность человеку не подтверждена."}});
+        addNode({id:queryNodeId,type:"person",identity_key:candidateId>0?"person-db:"+candidateId:undefined,label:(query+(candidateId>0?" · кандидат БД #"+candidateId:" · поиск")).slice(0,180),details:"Профиль-кандидат создан по результатам People Search. Найденные публичные страницы не подтверждают личность и требуют ручной проверки.",provenance:{source:"People Search / People Database",tool_id:"public-person-search",person_id:candidateId||undefined,observed_at:observedAt,confidence:0.2,evidence:"Публичные страницы найдены по совпадению ФИО; принадлежность аккаунта человеку не подтверждена."}});
         publicItems.forEach(item=>{
           let host="",url=String(item.url||"");
           try{const parsed=new URL(url);if(!["http:","https:"].includes(parsed.protocol))return;host=parsed.hostname.toLowerCase().replace(/^www\./,"");}catch(_){return;}
