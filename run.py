@@ -53,7 +53,7 @@ def _serveo_command(port, ssh_port):
 
 
 def start_public_tunnel(port):
-    """Start Serveo; retry SSH on port 443 if port 22 is blocked."""
+    """Try Serveo first, then Pinggy over SSH/443."""
     ssh = shutil.which("ssh")
     if not ssh:
         print(
@@ -63,52 +63,108 @@ def start_public_tunnel(port):
         )
         return None
 
-    print("Serveo Tunnel запускается через SSH (порт 22); если он недоступен, будет проверен порт 443...", flush=True)
+    providers = [
+        {
+            "name": "Serveo",
+            "port": 22,
+            "command": [
+                ssh, "-T", "-p", "22",
+                "-o", "StrictHostKeyChecking=accept-new",
+                "-o", "ExitOnForwardFailure=yes",
+                "-o", "ConnectTimeout=12",
+                "-o", "ServerAliveInterval=30",
+                "-o", "ServerAliveCountMax=3",
+                "-R", "80:127.0.0.1:{}".format(port), "serveo.net",
+            ],
+            "pattern": r"https?://[a-zA-Z0-9.-]+\.(?:serveo\.net|serveousercontent\.com)",
+        },
+        {
+            "name": "Serveo",
+            "port": 443,
+            "command": [
+                ssh, "-T", "-p", "443",
+                "-o", "StrictHostKeyChecking=accept-new",
+                "-o", "ExitOnForwardFailure=yes",
+                "-o", "ConnectTimeout=12",
+                "-o", "ServerAliveInterval=30",
+                "-o", "ServerAliveCountMax=3",
+                "-R", "80:127.0.0.1:{}".format(port), "serveo.net",
+            ],
+            "pattern": r"https?://[a-zA-Z0-9.-]+\.(?:serveo\.net|serveousercontent\.com)",
+        },
+        {
+            "name": "Pinggy",
+            "port": 443,
+            "command": [
+                ssh, "-p", "443",
+                "-o", "StrictHostKeyChecking=accept-new",
+                "-o", "ExitOnForwardFailure=yes",
+                "-o", "ConnectTimeout=15",
+                "-o", "ServerAliveInterval=30",
+                "-o", "ServerAliveCountMax=3",
+                "-R", "0:127.0.0.1:{}".format(port), "free.pinggy.io",
+            ],
+            "pattern": r"https?://[a-zA-Z0-9.-]+\.(?:pinggy\.link|pinggy-free\.link)",
+        },
+    ]
 
-    # Запускаем первый SSH-процесс сразу, чтобы его можно было корректно завершить вместе с приложением.
-    first = subprocess.Popen(
-        _serveo_command(port, 22), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        text=True, encoding="utf-8", errors="replace", bufsize=1,
-    )
-    _TUNNEL_PROCESSES.append(first)
+    print("Публичный туннель: проверяю Serveo, затем Pinggy через SSH/443...", flush=True)
 
-    def relay_and_retry():
-        def consume(proc, ssh_port):
-            url_announced = False
-            try:
-                for raw_line in proc.stdout:
-                    line = raw_line.rstrip()
-                    if not line:
-                        continue
-                    match = re.search(
-                        r"https?://[a-zA-Z0-9.-]+\.(?:serveo\.net|serveousercontent\.com)",
-                        line, re.IGNORECASE,
-                    )
-                    if match and not url_announced:
-                        print("\nПУБЛИЧНАЯ ССЫЛКА: {}".format(match.group(0).rstrip(".,;)")), flush=True)
-                        print("Serveo может показывать посетителям промежуточную страницу-предупреждение.", flush=True)
-                        print("Проверяйте ссылку с устройства/сети вне локального компьютера.", flush=True)
-                        url_announced = True
-                    print("Serveo: {}".format(line), flush=True)
-            except (OSError, ValueError) as exc:
-                print("Serveo: ошибка чтения журнала: {}".format(exc), flush=True)
-            return proc.wait(), url_announced
+    def relay_provider(provider):
+        name = provider["name"]
+        port_num = provider["port"]
+        print("{}: подключение через SSH-порт {}...".format(name, port_num), flush=True)
+        try:
+            proc = subprocess.Popen(
+                provider["command"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, encoding="utf-8", errors="replace", bufsize=1,
+            )
+        except OSError as exc:
+            print("{}: не удалось запустить SSH: {}".format(name, exc), flush=True)
+            return None, False
 
-        code, announced = consume(first, 22)
-        if code == 0 and announced:
-            return
-        print("Serveo: порт 22 не создал рабочую ссылку; проверяю порт 443...", flush=True)
-        second = subprocess.Popen(
-            _serveo_command(port, 443), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace", bufsize=1,
+        _TUNNEL_PROCESSES.append(proc)
+        announced = False
+        try:
+            for raw_line in proc.stdout:
+                line = raw_line.rstrip()
+                if not line:
+                    continue
+                match = re.search(provider["pattern"], line, re.IGNORECASE)
+                if match and not announced:
+                    url = match.group(0).rstrip(".,;)")
+                    print("\nПУБЛИЧНАЯ ССЫЛКА: {}".format(url), flush=True)
+                    print("Проверяйте ссылку с другого устройства или через мобильную сеть.", flush=True)
+                    announced = True
+                print("{}: {}".format(name, line), flush=True)
+        except (OSError, ValueError) as exc:
+            print("{}: ошибка чтения журнала: {}".format(name, exc), flush=True)
+        code = proc.wait()
+        if code != 0:
+            print("{}: SSH-подключение через порт {} завершилось с кодом {}.".format(name, port_num, code), flush=True)
+        return code, announced
+
+    def supervise():
+        for provider in providers:
+            code, announced = relay_provider(provider)
+            if code == 0 and announced:
+                return
+            if provider is not providers[-1]:
+                print("Туннель не создан; переключаюсь на следующий способ...", flush=True)
+        print(
+            "Не удалось создать публичный туннель через Serveo и Pinggy. "
+            "Локальная панель продолжает работать; проверьте ограничения сети или используйте VPS.",
+            flush=True,
         )
-        _TUNNEL_PROCESSES.append(second)
-        code, announced = consume(second, 443)
-        if code != 0 or not announced:
-            print("Serveo недоступен через порты 22 и 443. Публичный туннель не создан.", flush=True)
 
-    threading.Thread(target=relay_and_retry, daemon=True).start()
-    return first
+    # Return a lightweight process-like sentinel to preserve the existing main() lifecycle.
+    sentinel = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(10**8)"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    _TUNNEL_PROCESSES.append(sentinel)
+    threading.Thread(target=supervise, daemon=True).start()
+    return sentinel
 
 
 def run_worker():
