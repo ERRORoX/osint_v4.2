@@ -65,56 +65,6 @@ def start_public_tunnel(port):
 
     print("Serveo Tunnel запускается через SSH (порт 22); если он недоступен, будет проверен порт 443...", flush=True)
 
-    def launch(ssh_port):
-        command = _serveo_command(port, ssh_port)
-        print("Serveo: подключение к serveo.net через SSH-порт {}...".format(ssh_port), flush=True)
-        try:
-            proc = subprocess.Popen(
-                command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace", bufsize=1,
-            )
-        except OSError as exc:
-            print("Serveo: не удалось запустить SSH: {}".format(exc), flush=True)
-            return None
-        _TUNNEL_PROCESSES.append(proc)
-        url_announced = False
-        try:
-            for raw_line in proc.stdout:
-                line = raw_line.rstrip()
-                if not line:
-                    continue
-                match = re.search(
-                    r"https?://[a-zA-Z0-9.-]+\\.(?:serveo\\.net|serveousercontent\\.com)",
-                    line, re.IGNORECASE,
-                )
-                if match and not url_announced:
-                    url = match.group(0).rstrip(".,;)")
-                    print("\nПУБЛИЧНАЯ ССЫЛКА: {}".format(url), flush=True)
-                    print("Serveo может показывать посетителям промежуточную страницу-предупреждение.", flush=True)
-                    print("Проверяйте ссылку с устройства/сети вне локального компьютера.", flush=True)
-                    url_announced = True
-                print("Serveo: {}".format(line), flush=True)
-        except (OSError, ValueError) as exc:
-            print("Serveo: ошибка чтения журнала: {}".format(exc), flush=True)
-        code = proc.wait()
-        if code != 0:
-            print("Serveo: SSH-подключение через порт {} завершилось с кодом {}.".format(ssh_port, code), flush=True)
-        elif not url_announced:
-            print("Serveo: соединение завершилось до получения публичной ссылки.", flush=True)
-        return code
-
-    def supervise():
-        code = launch(22)
-        if code not in (None, 0):
-            print("Serveo: пробую SSH over HTTPS на порту 443...", flush=True)
-            code = launch(443)
-        if code not in (None, 0):
-            print(
-                "Serveo не смог создать туннель ни через порт 22, ни через 443. "
-                "Проверьте доступность serveo.net из этой сети.",
-                flush=True,
-            )
-
     # Запускаем первый SSH-процесс сразу, чтобы его можно было корректно завершить вместе с приложением.
     first = subprocess.Popen(
         _serveo_command(port, 22), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -131,7 +81,7 @@ def start_public_tunnel(port):
                     if not line:
                         continue
                     match = re.search(
-                        r"https?://[a-zA-Z0-9.-]+\\.(?:serveo\\.net|serveousercontent\\.com)",
+                        r"https?://[a-zA-Z0-9.-]+\.(?:serveo\.net|serveousercontent\.com)",
                         line, re.IGNORECASE,
                     )
                     if match and not url_announced:
@@ -176,7 +126,7 @@ def main():
         run_worker()
         return
 
-    # По умолчанию пробуем включить публичный Quick Tunnel. Для локального режима: --local.
+    # По умолчанию пробуем включить публичный Serveo SSH-туннель. Для локального режима: --local.
     public_mode = "--local" not in sys.argv and os.environ.get("OSINT_PUBLIC_MODE", "1").lower() not in ("0", "false", "no")
     port = int(os.environ.get("OSINT_PANEL_PORT", "5000"))
     tunnel = None
