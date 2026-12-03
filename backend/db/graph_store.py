@@ -560,9 +560,17 @@ def _node_identity(node):
     if kind == "account" and identity_key:
         # Account identity is platform + platform-specific identifier, never hostname alone.
         return kind, identity_key
-    if kind == "person" and identity_key.startswith("person-db:"):
-        # A database profile is identified by its immutable row ID, not its display name.
-        return kind, identity_key
+    if kind == "person":
+        if identity_key.startswith("person-db:"):
+            # A database profile is identified by its immutable row ID, not its display name.
+            return kind, identity_key
+        provenance = node.get("provenance") if isinstance(node.get("provenance"), dict) else {}
+        person_id = provenance.get("person_id")
+        if not person_id:
+            match = re.search(r"(?:person:db:|people-db-)([0-9]+)$", str(node.get("id") or ""))
+            person_id = match.group(1) if match else None
+        if person_id:
+            return kind, "person-db:" + str(person_id)
     if kind == "phone" and identity_key.startswith("phone:"):
         # A phone entity is identified by normalized digits, independent of formatting/source.
         return kind, re.sub(r"\\D", "", identity_key.split(":", 1)[1])
