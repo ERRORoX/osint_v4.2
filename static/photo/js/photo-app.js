@@ -21,9 +21,59 @@ import { isHttpUrl } from './modules/utils.js';
 
 setRender(scheduleRender);
 
+async function inspectUploadedFile(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const starts = (...values) => values.every((v, i) => bytes[i] === v);
+  const ascii = (start, length) => String.fromCharCode(...bytes.slice(start, start + length));
+  let format = 'Не определён';
+  if (starts(0xff, 0xd8, 0xff)) format = 'JPEG';
+  else if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) format = 'PNG';
+  else if (ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') format = 'WebP';
+  else if (ascii(4, 4) === 'ftyp') format = 'HEIF/HEIC или MP4-контейнер';
+  const latin = new TextDecoder('latin1').decode(bytes);
+  const exifMarker = format === 'JPEG' ? latin.includes('Exif\\0\\0')
+    : format === 'PNG' ? latin.includes('eXIf')
+    : format === 'WebP' ? latin.includes('EXIF') : false;
+  let width = null, height = null;
+  try {
+    const bitmap = await createImageBitmap(file);
+    width = bitmap.width;
+    height = bitmap.height;
+    bitmap.close?.();
+  } catch (_) {}
+  return {
+    name: file.name || 'Без имени',
+    declaredMime: file.type || 'не указан браузером',
+    detectedFormat: format,
+    sizeBytes: file.size,
+    sizeLabel: file.size >= 1048576
+      ? (file.size / 1048576).toFixed(2) + ' МБ'
+      : (file.size / 1024).toFixed(1) + ' КБ',
+    lastModified: file.lastModified ? new Date(file.lastModified).toLocaleString() : 'не указано',
+    width, height, exifMarker,
+    exifMarkerLabel: exifMarker ? 'сигнатура EXIF найдена в исходных байтах' : 'сигнатура EXIF не найдена быстрым сканированием',
+  };
+}
+
 function onFile(file) {
   if (!file) return;
   state.uploadFileName = file.name;
+  state.uploadDiagnostics = {
+    name: file.name || 'Без имени',
+    declaredMime: file.type || 'не указан браузером',
+    detectedFormat: 'Проверка…',
+    sizeBytes: file.size,
+    sizeLabel: (file.size / 1024).toFixed(1) + ' КБ',
+    width: null, height: null, exifMarker: null,
+    exifMarkerLabel: 'Проверка исходного файла…',
+  };
+  void inspectUploadedFile(file).then((info) => {
+    state.uploadDiagnostics = info;
+    renderAll();
+  }).catch((error) => {
+    state.uploadDiagnostics.exifMarkerLabel = 'Не удалось прочитать файл: ' + (error.message || error);
+    renderAll();
+  });
   const reader = new FileReader();
   reader.onload = (e) => {
     state.imgSrc = e.target.result;
@@ -33,9 +83,12 @@ function onFile(file) {
     resetAnalysis();
     renderAll();
 
-    // Start the complete photo-analysis pipeline automatically after the image
-    // has been read. This covers file picker and drag-and-drop uploads.
+    // Отправляем на сервер исходные байты выбранного файла без Canvas/сжатия.
     void runAllTools();
+  };
+  reader.onerror = () => {
+    state.uploadDiagnostics.exifMarkerLabel = 'Ошибка чтения исходного файла браузером';
+    renderAll();
   };
   reader.readAsDataURL(file);
 }
