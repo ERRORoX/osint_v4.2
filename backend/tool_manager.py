@@ -271,7 +271,7 @@ def inspect_tools():
     return rows
 
 
-def _run_system_install(packages, timeout=1200):
+def _run_system_install(packages, timeout=1200, admin_password=None):
     manager, executable, suffix = _package_manager()
     if not manager:
         return False, "Не найден поддерживаемый пакетный менеджер ОС."
@@ -279,54 +279,41 @@ def _run_system_install(packages, timeout=1200):
     if not safe_packages:
         return False, "Нет безопасно распознанных системных пакетов."
     command = [executable, *suffix, *safe_packages]
+    env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
     if manager == "brew":
-        # Homebrew normally installs into the current user's prefix; never use sudo.
-        attempts = [("brew", command)]
+        attempt, input_data = command, None
     elif hasattr(os, "geteuid") and os.geteuid() == 0:
-        attempts = [("root", command)]
+        attempt, input_data = command, None
     else:
-        attempts = []
-        # Prefer desktop Polkit so KDE/GNOME can display a native
-        # administrator-authentication dialog.
-        pkexec = shutil.which("pkexec")
         sudo = shutil.which("sudo")
-        if pkexec:
-            attempts.append(("pkexec", [pkexec, *command]))
-        if sudo:
-            attempts.append(("sudo", [sudo, "-n", *command]))
-        if not attempts:
-            return False, "Не найден pkexec или sudo. Для системной установки нужны права администратора."
-    last_output = ""
-    for auth_method, attempt in attempts:
-        try:
-            # Keep the desktop session environment so the Polkit agent can
-            # display its native confirmation dialog.
-            child_env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
-            proc = subprocess.run(attempt, cwd=str(ROOT), capture_output=True, text=True,
-                encoding="utf-8", errors="replace", timeout=timeout, env=child_env)
-            last_output = (proc.stderr or proc.stdout or "").strip()[-3500:]
-            if proc.returncode == 0:
-                return True, "Установлено через " + manager + " с подтверждением " + auth_method + ": " + ", ".join(safe_packages)
-            auth_error = any(s in last_output.lower() for s in ("a password is required", "authentication is required", "not authorized", "authorization required", "no authentication agent"))
-            if auth_method == "pkexec" and auth_error and sudo:
-                continue
-            if not auth_error:
-                break
-        except subprocess.TimeoutExpired:
-            return False, "Установка системных пакетов превысила 20 минут."
-        except Exception as exc:
-            last_output = str(exc)
-    return False, last_output or "Пакетный менеджер завершился с ошибкой."
+        if not sudo:
+            return False, "Команда sudo не найдена. Установите sudo или запустите панель с правами администратора."
+        if not isinstance(admin_password, str) or not admin_password:
+            return False, "Для установки системных пакетов откройте встроенное окно и введите пароль Linux (sudo)."
+        attempt, input_data = [sudo, "-S", "-p", "", *command], admin_password + "\\n"
+    try:
+        proc = subprocess.run(attempt, cwd=str(ROOT), input=input_data, capture_output=True,
+            text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
+        output = (proc.stderr or proc.stdout or "").strip()[-3500:]
+        if proc.returncode == 0:
+            return True, "Системные пакеты установлены: " + ", ".join(safe_packages)
+        if "incorrect password" in output.lower() or "sorry, try again" in output.lower():
+            return False, "Неверный пароль sudo. Проверьте пароль и повторите установку."
+        return False, output or "Пакетный менеджер завершился с ошибкой."
+    except subprocess.TimeoutExpired:
+        return False, "Установка системных пакетов превысила 20 минут."
+    except Exception as exc:
+        return False, str(exc)[:1800]
 
 
-def install_missing_tools():
+def install_missing_tools(admin_password=None):
     initial = inspect_tools()
     # Install all missing OS packages in one privileged transaction so the
     # desktop authentication dialog appears only once per user action.
     all_system_packages = sorted({p for row in initial for p in row.get("missing_system_packages", [])})
     system_install_ok, system_install_message = (True, "")
     if all_system_packages:
-        system_install_ok, system_install_message = _run_system_install(all_system_packages)
+        system_install_ok, system_install_message = _run_system_install(all_system_packages, admin_password=admin_password)
     results = []
     for row in initial:
         messages = []
