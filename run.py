@@ -3,7 +3,7 @@
 Главный файл запуска OSINT Panel.
 Обычный запуск: python3 run.py
 Публичный временный доступ: python3 run.py --public
-Публичный режим использует Cloudflare Quick Tunnel без встроенной авторизации.
+Публичный режим использует Serveo SSH reverse tunnel без встроенной авторизации.
 """
 import os
 import re
@@ -34,81 +34,131 @@ def ensure_deps():
         subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"])
 
 
+_TUNNEL_PROCESSES = []
+
+
+def _serveo_command(port, ssh_port):
+    return [
+        shutil.which("ssh") or "ssh",
+        "-T",
+        "-p", str(ssh_port),
+        "-o", "StrictHostKeyChecking=accept-new",
+        "-o", "ExitOnForwardFailure=yes",
+        "-o", "ConnectTimeout=12",
+        "-o", "ServerAliveInterval=30",
+        "-o", "ServerAliveCountMax=3",
+        "-R", "80:127.0.0.1:{}".format(port),
+        "serveo.net",
+    ]
+
+
 def start_public_tunnel(port):
-    """Start a Quick Tunnel and relay its URL plus actionable diagnostics."""
-    binary = shutil.which("cloudflared")
-    if not binary:
+    """Start Serveo; retry SSH on port 443 if port 22 is blocked."""
+    ssh = shutil.which("ssh")
+    if not ssh:
         print(
-            "\nПубличный режим не запущен: cloudflared не найден.\n"
-            "Установите cloudflared и повторите запуск: python3 run.py\n"
-            "Локальный режим: python3 run.py --local\n",
+            "\nПубличный режим не запущен: SSH-клиент не найден. "
+            "Установите его: sudo apt install openssh-client\n",
             flush=True,
         )
         return None
 
-    # Let cloudflared choose QUIC/UDP or HTTP/2/TCP automatically.
-    # Forcing HTTP/2 can break networks where TCP/7844 is blocked but UDP/7844 works.
-    command = [
-        binary, "tunnel", "--no-autoupdate",
-        "--protocol", "auto",
-        "--loglevel", "info",
-        "--url", "http://127.0.0.1:{}".format(port),
-    ]
-    try:
-        process = subprocess.Popen(
-            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace", bufsize=1,
-        )
-    except OSError as exc:
-        print("Не удалось запустить Cloudflare Tunnel: {}".format(exc), flush=True)
-        return None
+    print("Serveo Tunnel запускается через SSH (порт 22); если он недоступен, будет проверен порт 443...", flush=True)
 
-    def relay_output():
+    def launch(ssh_port):
+        command = _serveo_command(port, ssh_port)
+        print("Serveo: подключение к serveo.net через SSH-порт {}...".format(ssh_port), flush=True)
+        try:
+            proc = subprocess.Popen(
+                command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, encoding="utf-8", errors="replace", bufsize=1,
+            )
+        except OSError as exc:
+            print("Serveo: не удалось запустить SSH: {}".format(exc), flush=True)
+            return None
+        _TUNNEL_PROCESSES.append(proc)
         url_announced = False
         try:
-            for raw_line in process.stdout:
+            for raw_line in proc.stdout:
                 line = raw_line.rstrip()
                 if not line:
                     continue
-                # Only a generated hostname is a visitor URL. The API host
-                # api.trycloudflare.com may appear in error messages and is NOT
-                # the public address; never announce it as a working tunnel.
                 match = re.search(
-                    r"https://((?!api(?:\.|/))[a-zA-Z0-9-]+)\.trycloudflare\.com",
-                    line,
-                    re.IGNORECASE,
+                    r"https?://[a-zA-Z0-9.-]+\\.(?:serveo\\.net|serveousercontent\\.com)",
+                    line, re.IGNORECASE,
                 )
-                if match:
+                if match and not url_announced:
                     url = match.group(0).rstrip(".,;)")
-                    if not url_announced:
-                        print("\nПУБЛИЧНАЯ ССЫЛКА: {}".format(url), flush=True)
+                    print("\nПУБЛИЧНАЯ ССЫЛКА: {}".format(url), flush=True)
+                    print("Serveo может показывать посетителям промежуточную страницу-предупреждение.", flush=True)
+                    print("Проверяйте ссылку с устройства/сети вне локального компьютера.", flush=True)
+                    url_announced = True
+                print("Serveo: {}".format(line), flush=True)
+        except (OSError, ValueError) as exc:
+            print("Serveo: ошибка чтения журнала: {}".format(exc), flush=True)
+        code = proc.wait()
+        if code != 0:
+            print("Serveo: SSH-подключение через порт {} завершилось с кодом {}.".format(ssh_port, code), flush=True)
+        elif not url_announced:
+            print("Serveo: соединение завершилось до получения публичной ссылки.", flush=True)
+        return code
+
+    def supervise():
+        code = launch(22)
+        if code not in (None, 0):
+            print("Serveo: пробую SSH over HTTPS на порту 443...", flush=True)
+            code = launch(443)
+        if code not in (None, 0):
+            print(
+                "Serveo не смог создать туннель ни через порт 22, ни через 443. "
+                "Проверьте доступность serveo.net из этой сети.",
+                flush=True,
+            )
+
+    # Запускаем первый SSH-процесс сразу, чтобы его можно было корректно завершить вместе с приложением.
+    first = subprocess.Popen(
+        _serveo_command(port, 22), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace", bufsize=1,
+    )
+    _TUNNEL_PROCESSES.append(first)
+
+    def relay_and_retry():
+        def consume(proc, ssh_port):
+            url_announced = False
+            try:
+                for raw_line in proc.stdout:
+                    line = raw_line.rstrip()
+                    if not line:
+                        continue
+                    match = re.search(
+                        r"https?://[a-zA-Z0-9.-]+\\.(?:serveo\\.net|serveousercontent\\.com)",
+                        line, re.IGNORECASE,
+                    )
+                    if match and not url_announced:
+                        print("\nПУБЛИЧНАЯ ССЫЛКА: {}".format(match.group(0).rstrip(".,;)")), flush=True)
+                        print("Serveo может показывать посетителям промежуточную страницу-предупреждение.", flush=True)
                         print("Проверяйте ссылку с устройства/сети вне локального компьютера.", flush=True)
                         url_announced = True
-                # Always print the original log line, including API errors.
-                print("Cloudflare: {}".format(line), flush=True)
-        except (OSError, ValueError) as exc:
-            print("Cloudflare: ошибка чтения журнала: {}".format(exc), flush=True)
-        finally:
-            code = process.poll()
-            if code not in (None, 0):
-                print(
-                    "Cloudflare Tunnel завершился с кодом {}. "
-                    "Публичная ссылка не работает; проверьте сообщения выше.".format(code),
-                    flush=True,
-                )
-            elif not url_announced:
-                print(
-                    "Cloudflare Tunnel остановился до получения публичной ссылки. "
-                    "Проверьте доступность сети Cloudflare и TCP-порта 7844.",
-                    flush=True,
-                )
+                    print("Serveo: {}".format(line), flush=True)
+            except (OSError, ValueError) as exc:
+                print("Serveo: ошибка чтения журнала: {}".format(exc), flush=True)
+            return proc.wait(), url_announced
 
-    threading.Thread(target=relay_output, daemon=True).start()
-    print(
-        "Cloudflare Tunnel запускается; ожидаю подключения и временную ссылку...",
-        flush=True,
-    )
-    return process
+        code, announced = consume(first, 22)
+        if code == 0 and announced:
+            return
+        print("Serveo: порт 22 не создал рабочую ссылку; проверяю порт 443...", flush=True)
+        second = subprocess.Popen(
+            _serveo_command(port, 443), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace", bufsize=1,
+        )
+        _TUNNEL_PROCESSES.append(second)
+        code, announced = consume(second, 443)
+        if code != 0 or not announced:
+            print("Serveo недоступен через порты 22 и 443. Публичный туннель не создан.", flush=True)
+
+    threading.Thread(target=relay_and_retry, daemon=True).start()
+    return first
 
 
 def run_worker():
@@ -132,7 +182,7 @@ def main():
     tunnel = None
 
     if public_mode:
-        if not shutil.which("cloudflared"):
+        if not shutil.which("ssh"):
             print(
                 "cloudflared не найден — запускаю только локально. "
                 "Установите cloudflared, чтобы run.py автоматически создавал публичную ссылку.\n"
@@ -169,12 +219,13 @@ def main():
                 worker.kill()
                 worker.wait()
     finally:
-        if tunnel is not None and tunnel.poll() is None:
-            tunnel.terminate()
-            try:
-                tunnel.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                tunnel.kill()
+        for tunnel_process in _TUNNEL_PROCESSES:
+            if tunnel_process.poll() is None:
+                tunnel_process.terminate()
+                try:
+                    tunnel_process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    tunnel_process.kill()
 
 
 if __name__ == "__main__":
