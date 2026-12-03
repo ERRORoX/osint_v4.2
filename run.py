@@ -47,11 +47,11 @@ def start_public_tunnel(port):
         )
         return None
 
-    # HTTP/2 uses TCP/7844. It is often more reliable than QUIC/UDP on
-    # restrictive networks; it does not bypass ISP-level Cloudflare blocking.
+    # Let cloudflared choose QUIC/UDP or HTTP/2/TCP automatically.
+    # Forcing HTTP/2 can break networks where TCP/7844 is blocked but UDP/7844 works.
     command = [
         binary, "tunnel", "--no-autoupdate",
-        "--protocol", "http2",
+        "--protocol", "auto",
         "--loglevel", "info",
         "--url", "http://127.0.0.1:{}".format(port),
     ]
@@ -154,6 +154,7 @@ def main():
             os.environ.pop("OSINT_PUBLIC_ACCESS_PASSWORD", None)
             return
 
+    worker = None
     try:
         # Supervisor перезапускает Flask после обновления; туннель остаётся активным.
         while True:
@@ -165,6 +166,15 @@ def main():
                 break
             print("Обновление установлено. Перезапускаю OSINT Panel...")
             time.sleep(0.8)
+    except KeyboardInterrupt:
+        print("\nОстановка OSINT Panel...", flush=True)
+        if worker is not None and worker.poll() is None:
+            worker.terminate()
+            try:
+                worker.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                worker.kill()
+                worker.wait()
     finally:
         if tunnel is not None and tunnel.poll() is None:
             tunnel.terminate()
