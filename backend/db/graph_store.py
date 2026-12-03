@@ -573,7 +573,7 @@ def _node_identity(node):
             return kind, "person-db:" + str(person_id)
     if kind == "phone" and identity_key.startswith("phone:"):
         # A phone entity is identified by normalized digits, independent of formatting/source.
-        return kind, re.sub(r"\\D", "", identity_key.split(":", 1)[1])
+        return kind, re.sub(r"\D", "", identity_key.split(":", 1)[1])
     if kind == "domain":
         # A www host is a distinct DNS name; do not collapse it into its parent.
         label = label.rstrip(".")
