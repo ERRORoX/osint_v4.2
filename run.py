@@ -72,7 +72,7 @@ def start_public_tunnel(port):
                 if not line:
                     continue
                 match = re.search(
-                    r"https://[a-zA-Z0-9-]+\\.trycloudflare\\.com",
+                    r"https://[a-zA-Z0-9-]+\.trycloudflare\.com",
                     line,
                     re.IGNORECASE,
                 )
