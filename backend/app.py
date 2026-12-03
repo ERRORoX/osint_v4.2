@@ -1,3 +1,4 @@
+import atexit
 """
 Точка входа backend: API для панели. Не содержит логики инструментов — только маршруты и вызовы.
 """
@@ -72,6 +73,7 @@ from module_runtime import get_runtime_module_issues
 from update_manager import check_update, install_update, UpdateError
 from tool_manager import inspect_tools, install_missing_tools, inspect_public_tunnel, install_public_tunnel
 from public_tunnel_runtime import enable as enable_public_tunnel, disable as disable_public_tunnel, status as public_tunnel_status
+atexit.register(disable_public_tunnel)
 from spiderfoot_manager import (get_spiderfoot_catalog, create_spiderfoot_scan, list_spiderfoot_scans, get_spiderfoot_scan, stop_spiderfoot_scan, export_spiderfoot_scan)
 from spiderfoot_graph import build_spiderfoot_graph_payload
 from graph_conflicts import detect_finding_conflicts
