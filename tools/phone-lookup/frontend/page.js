@@ -173,6 +173,7 @@
       nodes.push({
         id:personNodeId,
         type:"person",
+        identity_key:"person-db:"+personId,
         label:fullName,
         details:["Источник: локальная база людей","ID профиля: "+personId,"Совпавший номер: "+String(person.matched_phone||person.phone||phone),"Основной номер профиля: "+String(person.phone||"не указан"),"Совпадение означает, что этот номер сохранён в карточке; это не независимое подтверждение личности."].join("\n"),
         provenance:{source:"Phone / локальная база людей",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Точное совпадение нормализованного номера с номером, сохранённым в профиле."}
