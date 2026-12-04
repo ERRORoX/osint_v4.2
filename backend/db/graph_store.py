@@ -497,7 +497,17 @@ def get_graph_data(investigation_id=None):
         and bool(re.search(r"https?://", str(node.get("details") or "") + " " + str((node.get("provenance") or {}).get("source_url") or ""), re.IGNORECASE))
         for node in graph.get("nodes", [])
     )
-    if needs_promotion:
+    identities = [_node_identity(node) for node in graph.get("nodes", []) if isinstance(node, dict)]
+    has_duplicate_nodes = len(identities) != len(set(identities))
+    edge_keys = [
+        (edge.get("source"), edge.get("target"), str(edge.get("label") or "").casefold(),
+         edge.get("directed", True) is not False)
+        for edge in graph.get("edges", []) if isinstance(edge, dict)
+    ]
+    has_duplicate_edges = len(edge_keys) != len(set(edge_keys))
+    if needs_promotion or has_duplicate_nodes or has_duplicate_edges:
+        # Repair legacy duplicate nodes/edges on read; merge_graph_data remaps
+        # edge endpoints and preserves accumulated provenance before writing.
         return merge_graph_data({"nodes": [], "edges": []}, investigation_id)
     return graph
 
