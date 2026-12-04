@@ -40,6 +40,10 @@ class ToolAnonsms(ToolBase):
         message = (params.get("message") or "").strip()
         if not message:
             return {"success": False, "error": "Укажите текст сообщения."}
+        if len(message) > 1600:
+            return {"success": False, "error": "Максимальная длина сообщения — 1600 символов."}
+        if params.get("authorized") is not True:
+            return {"success": False, "error": "Перед отправкой подтвердите согласие адресата получать сообщения."}
 
         country_code = "+" + (params.get("country_code") or "").strip().lstrip("+")
         phone_number = (params.get("phone_number") or "").strip().replace(" ", "").replace("-", "")
