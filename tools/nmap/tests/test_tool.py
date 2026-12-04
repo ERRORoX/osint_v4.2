@@ -51,8 +51,8 @@ class NmapDiagnosticsTests(unittest.TestCase):
         nmap_result = CompletedProcess(
             args=["nmap"], returncode=0, stdout=EMPTY_XML, stderr="",
         )
-        with patch("nmap_adapter.shutil.which", return_value="/usr/bin/nmap"), \
-             patch("nmap_adapter.subprocess.run", return_value=nmap_result):
+        with patch.object(nmap_adapter.shutil, "which", return_value="/usr/bin/nmap"), \
+             patch.object(nmap_adapter.subprocess, "run", return_value=nmap_result):
             result = self.tool.run({
                 "authorized": True, "target": "192.0.2.10", "discovery": "no_ping",
             })
