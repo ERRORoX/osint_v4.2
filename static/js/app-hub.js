@@ -1242,7 +1242,7 @@ async function graphExpandDossier(personId,focusId,depth=2,expansionVisited=null
   const places=[profile.city,profile.region,profile.country].map(value=>String(value||"").trim()).filter(Boolean);
   if(places.length){const key="location:"+places.join("|").toLowerCase(),id="location:"+graphStableId(key);addNode({id,type:"location",identity_key:key,label:[...new Set(places)].join(", ").slice(0,180),details:"Обобщённая география из досье #"+profile.id+"; точный адрес не включён.",provenance:{source:"People Database",tool_id:"graph-expand",person_id:profile.id,observed_at:now,evidence:"Город, регион и страна указаны в локальном профиле."}});addEdge(id,"география указана в досье","Добавлены только город, регион и страна; точный адрес исключён.");}
   (Array.isArray(profile.relationships)?profile.relationships.slice(0,20):[]).forEach(relation=>{
-   const relatedId=Number(relation.related_person_id||relation.person_id||0);if(!Number.isSafeInteger(relatedId)||relatedId<=0||relatedId===Number(profile.id))return;
+   const relatedId=Number(relation.direction==="outgoing"?(relation.related_person_id||relation.person_id||0):(relation.person_id||relation.related_person_id||0));if(!Number.isSafeInteger(relatedId)||relatedId<=0||relatedId===Number(profile.id))return;
    const id="person:db:"+relatedId;
    addNode({id,type:"person",identity_key:"person-db:"+relatedId,label:String(relation.related_name||relation.name||("Профиль #"+relatedId)).slice(0,180),details:"Связанный профиль общей Базы людей · ID "+relatedId,provenance:{source:"People Database",tool_id:"graph-expand",person_id:relatedId,observed_at:now,evidence:"Указан в связях локального досье; характер связи не подтверждён независимо."}});
    addEdge(id,String(relation.relationship_type||relation.type||"связанный профиль").slice(0,100),"Связь взята из локального досье; независимо не подтверждена.");
@@ -1252,7 +1252,7 @@ async function graphExpandDossier(personId,focusId,depth=2,expansionVisited=null
   graphData=graphValidate(saved);graphAutoLayoutSignature="";graphRender();
   const target=focusId&&graphData.nodes.some(item=>item.id===focusId)?focusId:personNodeId;
   graphSelectedIds.clear();graphSelectedIds.add(target);graphSelect(target);graphFocusNode(target);
-  const relatedIds=remainingDepth>1?[...new Set((Array.isArray(profile.relationships)?profile.relationships:[]).map(relation=>Number(relation.related_person_id||relation.person_id||0)).filter(value=>Number.isSafeInteger(value)&&value>0&&value!==Number(profile.id)&&!visited.has(value)))].slice(0,7):[];
+  const relatedIds=remainingDepth>1?[...new Set((Array.isArray(profile.relationships)?profile.relationships:[]).map(relation=>Number(relation.direction==="outgoing"?(relation.related_person_id||relation.person_id||0):(relation.person_id||relation.related_person_id||0))).filter(value=>Number.isSafeInteger(value)&&value>0&&value!==Number(profile.id)&&!visited.has(value)))].slice(0,7):[];
   for(const relatedId of relatedIds){if(visited.size>=8)break;await graphExpandDossier(relatedId,null,remainingDepth-1,visited);}
   if(!expansionVisited&&typeof window.graphAutoLayoutNow==="function"){try{await window.graphAutoLayoutNow();}catch(layoutError){if(status)status.textContent="Данные добавлены, но не удалось сохранить радиальную раскладку: "+(layoutError.message||"ошибка");}}
   const finalTarget=focusId&&graphData.nodes.some(item=>item.id===focusId)?focusId:personNodeId;
