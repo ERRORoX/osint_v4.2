@@ -142,9 +142,28 @@
       return {ok:false,error:error.message};
     }
   };
+  const graphHash=value=>{
+    let hash=2166136261;
+    for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    return (hash>>>0).toString(16);
+  };
   const persistGraph=async (metadata,peopleMatches=[])=>{
     const phone=metadata.e164||metadata.international||"";
-    const details=[
+    const phoneDigits=normalizePhoneDigits(phone);
+    if(phoneDigits.length<7)return;
+    const observedAt=new Date().toISOString();
+    const nodes=[],edges=[],nodeIds=new Set(),edgeKeys=new Set();
+    const addNode=node=>{if(!node||!node.id||nodeIds.has(node.id))return;nodeIds.add(node.id);nodes.push(node);};
+    const addEdge=(source,target,label,evidence,confidence)=>{
+      if(!source||!target||source===target)return;
+      const key=[source,target,label].join("|");
+      if(edgeKeys.has(key))return;
+      edgeKeys.add(key);
+      const provenance={source:"People Database / Phone",tool_id:"phone-lookup",observed_at:observedAt,evidence};
+      if(typeof confidence==="number")provenance.confidence=confidence;
+      edges.push({source,target,label,provenance});
+    };
+    const phoneDetails=[
       "Источник: Phone / libphonenumber",
       "Международный формат: "+(metadata.international||metadata.e164||"—"),
       "Национальный формат: "+(metadata.national||"—"),
@@ -153,41 +172,94 @@
       "Регион плана нумерации: "+(metadata.region||"—"),
       "Географическое описание: "+(metadata.geographic_description||"Нет справочных данных"),
       "Тип номера: "+(metadata.number_type||"—")+" ("+(metadata.number_type_code||"—")+")",
-      "Значащая часть номера: "+(metadata.national_significant_number||"—"),
       "Оператор исходного диапазона: "+(metadata.carrier||"—"),
-      "Примечание об операторе: "+(metadata.carrier_note||"Перенос номера может изменить фактического оператора."),
+      "Примечание: перенос номера может изменить фактического оператора.",
       "Часовые пояса: "+((metadata.time_zones||[]).join(", ")||"—"),
-      "Статус плана нумерации: "+(metadata.is_valid?"Номер соответствует известному диапазону":"Не подтверждён"),
+      "Статус плана нумерации: "+(metadata.is_valid?"Соответствует известному диапазону":"Не подтверждён"),
       "Владелец и текущее местоположение абонента не определяются."
     ].join("\n");
-    const phoneDigits=String(phone).replace(/\D/g,"");
     const phoneNodeId="phone:"+phoneDigits;
-    const observedAt=new Date().toISOString();
-    const nodes=[{id:phoneNodeId,type:"phone",identity_key:"phone:"+phoneDigits,label:String(phone).slice(0,180),details,provenance:{source:"Phone / libphonenumber",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Технические метаданные номера; не подтверждают личность абонента."}}];
-    const edges=[];
-    (Array.isArray(peopleMatches)?peopleMatches:[]).forEach(person=>{
+    addNode({id:phoneNodeId,type:"phone",identity_key:"phone:"+phoneDigits,label:String(phone).slice(0,180),details:phoneDetails,provenance:{source:"Phone / libphonenumber",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Технические метаданные номера; не подтверждают личность абонента."}});
+    const profiles=Array.isArray(peopleMatches)?peopleMatches:[];
+    profiles.forEach(person=>{
       const personId=Number(person?.id);
       if(!Number.isSafeInteger(personId)||personId<=0)return;
       const personNodeId="person:db:"+personId;
-      const fullName=String(person.full_name||("Профиль #"+personId)).trim().slice(0,180);
-      nodes.push({
-        id:personNodeId,
-        type:"person",
-        identity_key:"person-db:"+personId,
-        label:fullName,
-        details:["Источник: локальная база людей","ID профиля: "+personId,"Совпавший номер: "+String(person.matched_phone||person.phone||phone),"Основной номер профиля: "+String(person.phone||"не указан"),"Совпадение означает, что этот номер сохранён в карточке; это не независимое подтверждение личности."].join("\n"),
-        provenance:{source:"Phone / локальная база людей",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Точное совпадение нормализованного номера с номером, сохранённым в профиле."}
+      const profile=person.graph_profile&&typeof person.graph_profile==="object"?person.graph_profile:{};
+      const aliases=Array.isArray(profile.aliases)?profile.aliases.filter(Boolean):[];
+      const personDetails=[
+        "Источник: локальная база людей",
+        "ID профиля: "+personId,
+        "Совпавший номер: "+String(person.matched_phone||person.phone||phone),
+        "Основной номер профиля: "+String(person.phone||"не указан"),
+        profile.email?"Email: "+profile.email:"",
+        profile.city||profile.region||profile.country?"География: "+[profile.city,profile.region,profile.country].filter(Boolean).join(", "):"",
+        profile.operator?"Оператор из досье: "+profile.operator:"",
+        aliases.length?"Псевдонимы: "+aliases.join(", "):"",
+        "Источников в досье: "+Number(profile.source_count||0),
+        "Записей в досье: "+Number(profile.record_count||0),
+        "Совпадение означает, что номер сохранён в карточке; это не независимое подтверждение личности."
+      ].filter(Boolean).join("\n").slice(0,1200);
+      addNode({id:personNodeId,type:"person",identity_key:"person-db:"+personId,label:String(person.full_name||("Профиль #"+personId)).slice(0,180),details:personDetails,provenance:{source:"People Database",tool_id:"phone-lookup",person_id:personId,observed_at:observedAt,evidence:"Номер найден среди сохранённых идентификаторов профиля. Принадлежность номера человеку отдельно не подтверждена."}});
+      addEdge(phoneNodeId,personNodeId,"номер сохранён в профиле","Точное совпадение нормализованного номера с записью в общей базе. Это не независимая проверка владельца.");
+      const addPhone=(raw,label,relation)=>{
+        const value=String(raw||"").trim(),digits=normalizePhoneDigits(value);
+        if(digits.length<7)return;
+        const id="phone:"+digits;
+        addNode({id,type:"phone",identity_key:"phone:"+digits,label:(value.startsWith("+")?value:"+"+digits).slice(0,180),details:"Номер из досье профиля #"+personId+(label?" · "+label:"")+"\nИсточник: People Database\nНаличие номера в досье не доказывает текущего владельца.",provenance:{source:"People Database",tool_id:"phone-lookup",person_id:personId,observed_at:observedAt,evidence:"Номер сохранён в локальной карточке человека; независимая принадлежность не установлена."}});
+        addEdge(personNodeId,id,relation||"номер указан в досье","Номер присутствует в локальном профиле; это не подтверждает его текущего владельца.");
+      };
+      (Array.isArray(profile.extra_phones)?profile.extra_phones:[]).forEach(item=>addPhone(item.phone,item.label,"дополнительный номер"));
+      (Array.isArray(profile.identifiers)?profile.identifiers:[]).forEach(item=>{
+        const kind=String(item.kind||"").toLowerCase(),value=String(item.value||"").trim();
+        if(kind==="phone")addPhone(value,"идентификатор","номер указан в досье");
+        if(kind==="email"&&value.includes("@"))addEmail(value);
+        if(kind==="username"&&value){
+          const key="username:"+personId+":"+value.toLocaleLowerCase("ru");
+          const id="account:db:"+personId+":u:"+graphHash(key);
+          addNode({id,type:"account",identity_key:key,label:value.slice(0,180),details:"Username из идентификаторов профиля #"+personId+"\nПлатформа не указана; автоматическая привязка к конкретной соцсети не выполняется.",provenance:{source:"People Database",tool_id:"phone-lookup",person_id:personId,observed_at:observedAt,evidence:"Username сохранён в локальном досье; принадлежность аккаунта не подтверждена."}});
+          addEdge(personNodeId,id,"username указан в досье","Платформа и принадлежность username не подтверждены.");
+        }
       });
-      edges.push({
-        source:phoneNodeId,
-        target:personNodeId,
-        label:"номер сохранён в профиле",
-        provenance:{source:"Phone / локальная база людей",tool_id:"phone-lookup",observed_at:observedAt,evidence:"Точное совпадение номера с записью в базе людей; связь отражает данные базы, а не независимое подтверждение владельца."}
+      const emailValues=new Set();
+      const addEmail=value=>{
+        const email=String(value||"").trim().toLowerCase();
+        if(!email||!email.includes("@")||emailValues.has(email))return;
+        emailValues.add(email);
+        const key="email:"+email,id="email:"+graphHash(key);
+        addNode({id,type:"email",identity_key:key,label:email.slice(0,180),details:"Email сохранён в профиле #"+personId+"\nИсточник: People Database",provenance:{source:"People Database",tool_id:"phone-lookup",person_id:personId,observed_at:observedAt,evidence:"Адрес электронной почты указан в локальном профиле; контроль над почтовым ящиком не проверен."}});
+        addEdge(personNodeId,id,"email указан в досье","Email записан в локальном профиле; владение адресом не подтверждено.");
+      };
+      addEmail(profile.email);
+      const socialProfiles=Array.isArray(profile.social_profiles)?profile.social_profiles:[];
+      socialProfiles.forEach(item=>{
+        const platform=String(item.platform||"Аккаунт").trim().slice(0,40),url=String(item.url||"").trim(),title=String(item.title||"").trim();
+        let safeUrl="";
+        try{const parsed=new URL(url);if(parsed.protocol==="http:"||parsed.protocol==="https:")safeUrl=parsed.href;}catch(_){}
+        if(!safeUrl&&!title)return;
+        const identity="social:"+platform.toLowerCase()+":"+(safeUrl||title.toLowerCase());
+        const id="account:db:"+personId+":s:"+String(item.id||graphHash(identity));
+        addNode({id,type:"account",identity_key:identity,label:(title||platform).slice(0,180),details:["Платформа: "+platform,title?"Имя профиля: "+title:"",safeUrl?"URL профиля: "+safeUrl:"","Источник: People Database · профиль сохранён в досье #"+personId].filter(Boolean).join("\n"),provenance:{source:"People Database",tool_id:"phone-lookup",person_id:personId,observed_at:observedAt,evidence:"Ссылка или имя аккаунта сохранены в локальном досье. Владение аккаунтом не подтверждено.",source_url:safeUrl||undefined}});
+        addEdge(personNodeId,id,"аккаунт сохранён в досье","Сведения об аккаунте взяты из локального профиля; связь с человеком требует независимой проверки.");
+      });
+      const locationParts=[profile.city,profile.region,profile.country].map(value=>String(value||"").trim()).filter(Boolean);
+      if(locationParts.length){
+        const label=[...new Set(locationParts)].join(", ").slice(0,180),identity="location:"+locationParts.join("|").toLocaleLowerCase("ru"),id="location:"+graphHash(identity);
+        addNode({id,type:"location",identity_key:identity,label,details:"География, указанная в локальном досье #"+personId+"\nТочный адрес не отображается.",provenance:{source:"People Database",tool_id:"phone-lookup",person_id:personId,observed_at:observedAt,evidence:"Город, регион или страна из локальной карточки; актуальность не проверена."}});
+        addEdge(personNodeId,id,"география указана в досье","В граф добавлены только город, регион и страна; точный адрес исключён.");
+      }
+      (Array.isArray(profile.relationships)?profile.relationships:[]).forEach(relation=>{
+        const relatedId=Number(relation.person_id);
+        if(!Number.isSafeInteger(relatedId)||relatedId<=0||relatedId===personId)return;
+        const relatedNodeId="person:db:"+relatedId;
+        addNode({id:relatedNodeId,type:"person",identity_key:"person-db:"+relatedId,label:String(relation.name||("Профиль #"+relatedId)).slice(0,180),details:"Связанный профиль общей базы #"+relatedId+"\nДетали откройте в Базе людей.",provenance:{source:"People Database",tool_id:"phone-lookup",person_id:relatedId,observed_at:observedAt,evidence:"Профиль указан как связанный в локальной базе; характер связи не проверен независимо."}});
+        addEdge(personNodeId,relatedNodeId,String(relation.type||"связанный профиль").slice(0,100),"Тип связи и её основание взяты из локального досье; независимо не подтверждены.");
       });
     });
-    const response=await fetchWithTimeout("/api/graph/merge",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({nodes,edges})},12000);
+    const response=await fetchWithTimeout("/api/graph/merge",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({nodes,edges})},15000);
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||"Не удалось сохранить телефонный узел.");
+    if(!response.ok)throw new Error(data.error||"Не удалось сохранить данные профиля в граф.");
+    return {nodes:nodes.length,edges:edges.length};
   };
   const renderHistory=()=>{
     const host=$("phone-history");host.replaceChildren();
