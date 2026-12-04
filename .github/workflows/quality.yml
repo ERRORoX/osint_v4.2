@@ -184,6 +184,12 @@ jobs:
       - name: Test IP/RDAP module
         run: python tools/ip-rdap/tests/test_tool.py -v
 
+      - name: Compile Nmap backend
+        run: python -m py_compile tools/nmap/backend/tool.py
+
+      - name: Test Nmap adapter and route diagnostics
+        run: python tools/nmap/tests/test_tool.py -v
+
       - name: Test dnsx module
         run: python tools/dnsx/tests/test_tool.py -v
 
