@@ -413,12 +413,41 @@ def list_people(investigation_id=None, query="", limit=200, sort="updated"):
         else:
             sql += " ORDER BY p.updated_at DESC, p.id DESC"
         rows = [dict(row) for row in conn.execute(sql, params).fetchall()]
+        # Keep a phone-only index for punctuation-insensitive number searches.
+        # This avoids matching a phone query against unrelated numeric notes/IDs.
+        phone_values_by_person = {}
+        if rows:
+            person_ids = [int(row["id"]) for row in rows]
+            placeholders = ",".join("?" for _ in person_ids)
+            phone_rows = conn.execute(
+                f"SELECT id AS person_id, phone AS value FROM people WHERE id IN ({placeholders}) AND trim(COALESCE(phone,''))<>''",
+                person_ids,
+            ).fetchall()
+            for item in phone_rows:
+                phone_values_by_person.setdefault(int(item["person_id"]), []).append(str(item["value"] or ""))
+            available_tables = {item["name"] for item in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "person_identifiers" in available_tables:
+                phone_rows = conn.execute(
+                    f"SELECT person_id, value FROM person_identifiers WHERE lower(kind)='phone' AND person_id IN ({placeholders})",
+                    person_ids,
+                ).fetchall()
+                for item in phone_rows:
+                    phone_values_by_person.setdefault(int(item["person_id"]), []).append(str(item["value"] or ""))
+            if "person_extra_phones" in available_tables:
+                phone_rows = conn.execute(
+                    f"SELECT person_id, phone AS value FROM person_extra_phones WHERE person_id IN ({placeholders})",
+                    person_ids,
+                ).fetchall()
+                for item in phone_rows:
+                    phone_values_by_person.setdefault(int(item["person_id"]), []).append(str(item["value"] or ""))
         if not query:
             return rows[:limit]
 
         normalize = lambda value: " ".join(str(value or "").casefold().replace("ё", "е").split())
         needle = normalize(query)
         tokens = [part for part in needle.split() if part]
+        phone_digits_query = re.sub(r"\\D", "", query)
+        phone_query_valid = 7 <= len(phone_digits_query) <= 15
         if not tokens:
             return []
 
@@ -462,7 +491,8 @@ def list_people(investigation_id=None, query="", limit=200, sort="updated"):
                 "place_of_birth", "citizenship"
             ))
             haystack = normalize(base + " " + " ".join(searchable.get(person["id"], [])))
-            if needle in haystack or all(token in haystack for token in tokens):
+            phone_match = phone_query_valid and any(phone_digits_query in re.sub(r"\\D", "", value) for value in phone_values_by_person.get(int(person["id"]), []))
+            if needle in haystack or all(token in haystack for token in tokens) or phone_match:
                 matched.append(person)
                 if len(matched) >= limit:
                     break
