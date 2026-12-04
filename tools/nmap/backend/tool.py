@@ -198,7 +198,7 @@ class ToolNmap(ToolBase):
         output_formats = [x for x in output_formats if x in ("xml", "normal", "grepable")]
         if "xml" not in output_formats:
             output_formats.insert(0, "xml")
-        args.extend(["-oX", "-", "--", target])
+        args.extend(["-oX", "-"])
 
         timeout_seconds = max(60, min(int(params.get("timeout", 600)), 1800))
         started = time.monotonic()
@@ -212,6 +212,7 @@ class ToolNmap(ToolBase):
                     args.extend(["-oN", str(Path(temp_dir) / "report.nmap")])
                 if "grepable" in output_formats:
                     args.extend(["-oG", str(Path(temp_dir) / "report.gnmap")])
+                args.extend(["--", target])
                 proc = subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
                                       errors="replace", timeout=timeout_seconds, check=False, env=safe_env)
                 normal_path = Path(temp_dir) / "report.nmap"
