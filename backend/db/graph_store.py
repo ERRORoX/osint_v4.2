@@ -634,7 +634,7 @@ def _provenance_snapshot(value):
     """Create a compact, timestamped record of one evidence observation."""
     if not isinstance(value, dict):
         return None
-    keys = ("source", "tool_id", "evidence", "source_url", "confidence")
+    keys = ("source", "tool_id", "evidence", "source_url", "confidence", "platform", "person_id")
     if not any(value.get(key) not in (None, "") for key in keys):
         return None
     snapshot = {key: value[key] for key in keys if key in value}
@@ -658,7 +658,7 @@ def _merge_provenance(existing, incoming):
                     values.append(clean)
         if values:
             merged[key] = " | ".join(values)[:1000]
-    for key in ("source_url", "observed_at", "confidence"):
+    for key in ("source_url", "observed_at", "confidence", "platform", "person_id"):
         if key in new:
             merged[key] = new[key]
 
