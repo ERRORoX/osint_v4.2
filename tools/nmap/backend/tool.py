@@ -5,6 +5,7 @@ import ipaddress
 import os
 import re
 import shutil
+import shlex
 import subprocess
 import tempfile
 import time
@@ -177,7 +178,7 @@ class ToolNmap(ToolBase):
             args.append("--reason")
         if params.get("verbose"):
             args.append("-v")
-        args.extend(["-oX", "-", target])
+        args.extend(["-oX", "-", "--", target])
 
         timeout_seconds = max(60, min(int(params.get("timeout", 600)), 1800))
         started = time.monotonic()
@@ -232,4 +233,4 @@ class ToolNmap(ToolBase):
         return {"success": True, "target": target, "scan_type": scan_type, "ports": ports,
                 "discovery": discovery, "timing": timing, "scripts": scripts, "duration_ms": elapsed_ms,
                 **parsed, "output": proc.stderr or "", "xml": xml_output,
-                "command": args[1:], "return_code": proc.returncode}
+                "command": args[1:], "command_line": shlex.join(args), "stderr": proc.stderr or "", "return_code": proc.returncode}
