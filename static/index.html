@@ -20,6 +20,21 @@
         <div class="topbar-actions">
           <div class="topbar-update-wrap"><button class="topbar-update" type="button" id="btn-check-updates"><span aria-hidden="true">⟳</span> Обновить</button><span id="update-status" class="update-status" role="status" aria-live="polite"></span></div>
           <span class="topbar-indicator" title="Локальная панель"><i></i><span>LOCAL</span></span>
+          <button class="user-button" type="button" id="btn-user-menu" aria-expanded="false" aria-haspopup="true">
+            <span class="user-avatar">A</span><span class="user-meta"><strong>Admin</strong><small>Локальный профиль</small></span><span class="user-chevron">⌄</span>
+          </button>
+          <div class="user-menu" id="user-menu" hidden>
+            <a href="/p/settings/" class="app-header-user-menu-item admin-settings-link" data-tool-id="settings" aria-label="Открыть настройки и API">
+              <span class="admin-settings-icon" aria-hidden="true">⚙</span>
+              <span><strong>Настройки</strong><small>API-ключи и параметры панели</small></span>
+              <span class="admin-settings-arrow" aria-hidden="true">→</span>
+            </a>
+            <a href="/p/ai-agent/" class="admin-assistant-link">
+              <span class="admin-assistant-icon" aria-hidden="true">✳</span>
+              <span><strong>ИИ-помощник</strong><small>Помощь в анализе и проверке данных</small></span>
+              <b aria-hidden="true">→</b>
+            </a>
+          </div>
         </div>
       </header>
 
