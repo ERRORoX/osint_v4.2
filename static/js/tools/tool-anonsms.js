@@ -22,6 +22,7 @@ export function initPanel(root){
  <section class="tool-view-section tool-view-section--results"><h2 class="tool-view-section__title">RESULT</h2><div id="result-anonsms" class="result-box tool-results-card" role="status"></div></section>
  <section class="tool-view-section anonsms-history-section"><div class="anonsms-history-heading"><h2 class="tool-view-section__title">ИСТОРИЯ ОТПРАВКИ</h2><button type="button" class="btn btn-secondary" id="clear-history-anonsms">Очистить</button></div><div id="history-anonsms" class="anonsms-history-list"></div><p class="anonsms-hint">История хранится в этом браузере; полный номер и текст сообщения не сохраняются.</p></section></div>`;
  const $=s=>root.querySelector(s),form=$("#form-anonsms"),country=$("#country-anonsms"),phone=$("#phone-anonsms"),message=$("#message-anonsms"),consent=$("#consent-anonsms"),submit=$("#submit-anonsms"),countdown=$("#countdown-anonsms"),result=$("#result-anonsms");
+ const localeRegion=(navigator.language||"").split("-")[1]?.toUpperCase();const localeCountry=COUNTRIES.find(([id])=>id===localeRegion);if(localeCountry)country.value=localeCountry[2];
  let statusReady=false,canSend=false,busy=false,timer=null;
  function updateButton(){submit.disabled=busy||!statusReady||!canSend||!phone.value.trim()||!message.value.trim()||!consent.checked}
  function showError(s){$("#form-error-anonsms").textContent=s||""}
