@@ -3737,6 +3737,21 @@ def api_tool_run(tool_id):
     if not result.get("started"):
         history_result = result if result.get("success") else None
         history_params = data
+        if tool_id == "anonsms":
+            raw_phone = "+" + str(data.get("country_code") or "").lstrip("+") + str(data.get("phone_number") or "")
+            digits = re.sub(r"\D", "", raw_phone)
+            history_params = {
+                "recipient": ("+" + "*" * max(0, len(digits) - 4) + digits[-4:]) if digits else "",
+                "authorized": data.get("authorized") is True,
+            }
+            if isinstance(history_result, dict):
+                provider_data = history_result.get("response") if isinstance(history_result.get("response"), dict) else {}
+                history_result = {
+                    "success": True,
+                    "provider_id": provider_data.get("textId") or provider_data.get("id"),
+                    "quota_remaining": provider_data.get("quotaRemaining"),
+                    "delivery_status": "unconfirmed",
+                }
         if tool_id == "google-osint" and result.get("success"):
             source_results = result.get("results") if isinstance(result.get("results"), dict) else {}
             history_result = {
@@ -3947,7 +3962,9 @@ def api_history_clear():
 
 @app.route("/api/tools/anonsms/status", methods=["GET"])
 def api_anonsms_status():
-    """Можно ли отправить бесплатное SMS (24 ч после последней успешной отправки)."""
+    """Проверка локального лимита бесплатного ключа Textbelt."""
+    if (os.environ.get("TEXTBELT_API_KEY") or "").strip():
+        return jsonify({"canSend": True, "nextSmsAt": None})
     last = get_last_successful_run("anonsms")
     if not last:
         return jsonify({"canSend": True, "nextSmsAt": None})
