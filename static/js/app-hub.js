@@ -138,7 +138,7 @@ function renderHubCards(){
  const query=(document.getElementById("hub-search")?.value||"").trim().toLocaleLowerCase("ru");
  const favorites=getFavorites();
  const categoryLabels={recon:"РАЗВЕДКА",identity:"ИДЕНТИФИКАТОРЫ",media:"МЕДИА",analysis:"АНАЛИЗ",workspace:"РАБОЧЕЕ МЕСТО",laboratory:"ЛАБОРАТОРИЯ"};
- const catalogIds=new Set(["domain-tools","ip-rdap","spiderfoot","username-tools","google-osint","phone-lookup","person-intelligence","photo-workspace","grabcam","link-inspector"]);
+ const catalogIds=new Set(["domain-tools","ip-rdap","nmap","spiderfoot","username-tools","google-osint","phone-lookup","person-intelligence","photo-workspace","grabcam","link-inspector"]);
  const catalog=HUB_CARDS.filter(card=>catalogIds.has(card.id));
  const matches=card=>{
   const text=[card.title,card.desc,card.id,card.category,categoryLabels[card.category]||"",card.badge||""].join(" ").toLocaleLowerCase("ru");
