@@ -61,7 +61,7 @@ for _tool in _INTEGRATED_TOOLS:
 _TOOL_ORDER = [
     "anonsms", "instagram-bruter", "grabcam", "photo-search", "google-osint",
     "theharvester", "domain-search", "sherlock", "maigret", "subfinder",
-    "dnsx", "social-analyzer", "blackbird", "spiderfoot", "shodan", "ip-rdap", "phone-lookup",
+    "dnsx", "social-analyzer", "blackbird", "spiderfoot", "shodan", "ip-rdap", "nmap", "phone-lookup",
     "photo-ocr", "photo-qr",
 ]
 TOOLS: list[ToolBase] = [_TOOL_BY_ID[tool_id] for tool_id in _TOOL_ORDER if tool_id in _TOOL_BY_ID]
