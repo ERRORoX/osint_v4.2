@@ -3991,14 +3991,16 @@ def api_anonsms_status():
     """Проверка локального лимита бесплатного ключа Textbelt."""
     if (os.environ.get("TEXTBELT_API_KEY") or "").strip():
         return jsonify({"canSend": True, "nextSmsAt": None})
+    created = _ANONSMS_LAST_SUCCESS_AT
     last = get_last_successful_run("anonsms")
-    if not last:
+    if last:
+        try:
+            stored_at = datetime.strptime(last["created_at"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            created = max(created, stored_at) if created else stored_at
+        except (ValueError, TypeError):
+            pass
+    if not created:
         return jsonify({"canSend": True, "nextSmsAt": None})
-    # SQLite: created_at как 'YYYY-MM-DD HH:MM:SS'
-    try:
-        created = datetime.strptime(last["created_at"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-    except (ValueError, TypeError):
-        created = datetime.now(timezone.utc)
     next_at = created + timedelta(hours=24)
     now = datetime.now(timezone.utc)
     if now >= next_at:
