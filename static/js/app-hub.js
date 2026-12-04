@@ -1495,20 +1495,36 @@ async function graphWire(){
   graphRender();
   requestAnimationFrame(()=>{graphFitView();graphRender();});
  };
+ let graphRefreshInFlight=false;
  const refreshServerGraph=async()=>{
+  if(graphRefreshInFlight)return;
+  graphRefreshInFlight=true;
   try{
+   // Resolve the active workspace before reading its graph. This avoids
+   // racing a workspace switch against a focus/pageshow refresh after restart.
+   const list=await loadInvestigationList();
+   const requestedInvestigationId=list.active_id||activeInvestigationId||null;
    const loaded=await requestGraph("GET");
-   serverGraph=graphValidate(loaded);serverUpdatedAt=loaded.updated_at||null;
-   graphData=serverGraph;
-   const layoutSignature=graphData.nodes.map(node=>node.id).sort().join("|");
-   if(layoutSignature!==graphAutoLayoutSignature){
-    if(graphData.nodes.length){autoLayout();await persistCurrent();}
-    graphAutoLayoutSignature=layoutSignature;
+   const nextGraph=graphValidate(loaded);
+   // A concurrent tab/action may have switched the active workspace while
+   // the request was in flight. Never paint that other workspace over this one.
+   const latestList=await loadInvestigationList();
+   const latestInvestigationId=latestList.active_id||activeInvestigationId||null;
+   if(requestedInvestigationId&&latestInvestigationId&&requestedInvestigationId!==latestInvestigationId)return;
+   // A transient empty response must not erase a populated graph in the UI.
+   if(!nextGraph.nodes.length&&graphData.nodes.length){
+    if(status)status.textContent="Сервер вернул пустую карту; текущие данные оставлены на экране без перезаписи.";
+    return;
    }
+   serverGraph=nextGraph;serverUpdatedAt=loaded.updated_at||null;
+   graphData=serverGraph;
+   // Refresh is read-only: do not auto-layout or PUT the graph here.
+   // Stored coordinates and graph contents must remain untouched.
+   graphAutoLayoutSignature=graphData.nodes.map(node=>node.id).sort().join("|");
    if(badge)badge.textContent=serverGraph.nodes.length?"СОХРАНЕНО":"КАРТА ПУСТА";
    graphFitView();graphRender();
-   await loadInvestigationList();
   }catch(error){if(status)status.textContent="Не удалось обновить карту связей: "+(error.message||"ошибка");}
+  finally{graphRefreshInFlight=false;}
  };
  try{
   const list=await loadInvestigationList();
