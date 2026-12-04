@@ -1254,6 +1254,7 @@ async function graphExpandDossier(personId,focusId,depth=2,expansionVisited=null
   graphSelectedIds.clear();graphSelectedIds.add(target);graphSelect(target);graphFocusNode(target);
   const relatedIds=remainingDepth>1?[...new Set((Array.isArray(profile.relationships)?profile.relationships:[]).map(relation=>Number(relation.related_person_id||relation.person_id||0)).filter(value=>Number.isSafeInteger(value)&&value>0&&value!==Number(profile.id)&&!visited.has(value)))].slice(0,12):[];
   for(const relatedId of relatedIds){if(visited.size>=20)break;await graphExpandDossier(relatedId,null,remainingDepth-1,visited);}
+  if(!expansionVisited&&typeof window.graphAutoLayoutNow==="function"){try{await window.graphAutoLayoutNow();}catch(layoutError){if(status)status.textContent="Данные добавлены, но не удалось сохранить радиальную раскладку: "+(layoutError.message||"ошибка");}}
   const finalTarget=focusId&&graphData.nodes.some(item=>item.id===focusId)?focusId:personNodeId;
   graphSelectedIds.clear();graphSelectedIds.add(finalTarget);graphSelect(finalTarget);graphFocusNode(finalTarget);
   if(status)status.textContent="Раскрытие завершено · уровней: "+(3-remainingDepth+1)+" · профилей обработано: "+visited.size+" · дубликаты по точным идентификаторам объединены.";
@@ -1875,6 +1876,7 @@ async function graphWire(){
   if(badge)badge.textContent="СОХРАНЕНО";
   await loadInvestigationList();
  };
+ window.graphAutoLayoutNow=async()=>{autoLayout();await persistCurrent();};
 
  datasetSelect?.addEventListener("change",async()=>{
   const target=datasetSelect.value;if(!target||target===activeInvestigationId)return;
