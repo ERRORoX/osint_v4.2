@@ -22,6 +22,7 @@ const USERNAME_TOOLS_IDS=["sherlock","maigret","social-analyzer","blackbird"];
 const HUB_CARDS=[
  {id:"domain-tools",href:"/domain/",title:"Анализ доменов",desc:"WHOIS, DNS, поддомены и открытая инфраструктура.",category:"recon",icon:"◎"},
  {id:"ip-rdap",href:"/p/ip-rdap/",title:"IP / RDAP",desc:"Пассивная информация о публичном IP: сеть, организация-владелец, страна и даты регистрации.",category:"recon",icon:"⌁"},
+ {id:"nmap",href:"/modules/nmap/",title:"Nmap / Network Intelligence",desc:"Проверка портов и служб одного собственного или разрешённого узла.",category:"recon",icon:"⌖"},
  {id:"spiderfoot",href:"/modules/spiderfoot/",title:"SpiderFoot",desc:"Автоматизированная OSINT-разведка по доменам, IP, email и другим публичным идентификаторам.",category:"recon",icon:"◉"},
  {id:"username-tools",href:"/username/",title:"Поиск username",desc:"Проверка публичных профилей по имени пользователя.",category:"recon",icon:"＠"},
  {id:"google-osint",href:"/p/google-osint/",title:"Email OSINT",desc:"Публичные сигналы и проверка доступных источников по email.",category:"identity",icon:"✉"},
@@ -96,7 +97,7 @@ function renderNav(tools){
  const pageById=new Map(loadedNavigation.map(item=>[item.id,item.href]));
  const groups=[
   {label:"ОБЗОР",ids:[],cards:[]},
-  {label:"РАЗВЕДКА",ids:["domain-tools","ip-rdap","spiderfoot"],cards:["domain-tools","ip-rdap","spiderfoot"]},
+  {label:"РАЗВЕДКА",ids:["domain-tools","ip-rdap","nmap","spiderfoot"],cards:["domain-tools","ip-rdap","nmap","spiderfoot"]},
   {label:"ИДЕНТИФИКАТОРЫ",ids:["username-tools","google-osint","phone-lookup","person-intelligence"],cards:["username-tools","google-osint","phone-lookup","person-intelligence"]},
   {label:"МЕДИА",ids:["photo-workspace"],cards:["photo-workspace"]},
   {label:"ЛАБОРАТОРИЯ",ids:["grabcam","link-inspector"],cards:["grabcam","link-inspector"]},
