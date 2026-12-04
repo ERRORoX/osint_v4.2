@@ -206,28 +206,62 @@ class ToolNmap(ToolBase):
                     "LANG": "C", "LC_ALL": "C"}
         normal_output = ""
         grepable_output = ""
+        # Build report options once; keep each attempt's files isolated so Nmap
+        # never collides with output from the automatic host-discovery retry.
+        report_args: list[str] = []
         try:
-            with tempfile.TemporaryDirectory(prefix="osint-nmap-") as temp_dir:
+            with tempfile.TemporaryDirectory(prefix="osint-nmap-") as temp_root:
+                attempt_dirs = [Path(temp_root) / "first", Path(temp_root) / "retry"]
+                for directory in attempt_dirs:
+                    directory.mkdir()
                 if "normal" in output_formats:
-                    args.extend(["-oN", str(Path(temp_dir) / "report.nmap")])
+                    report_args.extend(["-oN", str(attempt_dirs[0] / "report.nmap")])
                 if "grepable" in output_formats:
-                    args.extend(["-oG", str(Path(temp_dir) / "report.gnmap")])
-                args.extend(["--", target])
-                proc = subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
+                    report_args.extend(["-oG", str(attempt_dirs[0] / "report.gnmap")])
+                base_args = [*args, *report_args]
+                run_args = [*base_args, "--", target]
+                proc = subprocess.run(run_args, capture_output=True, text=True, encoding="utf-8",
                                       errors="replace", timeout=timeout_seconds, check=False, env=safe_env)
-                normal_path = Path(temp_dir) / "report.nmap"
-                grepable_path = Path(temp_dir) / "report.gnmap"
+                xml_output = proc.stdout or ""
+                discovery_fallback = False
+
+                # A frequent false-negative is a host that blocks Nmap's default
+                # ping probes. For a single explicitly supplied host, retry once
+                # with -Pn; never expand or retry network ranges/lists.
+                single_host = not any(ch in target for ch in ",/-")
+                if discovery == "ports" and single_host and proc.returncode in (0, 1) and xml_output.strip():
+                    try:
+                        first_root = ET.fromstring(xml_output)
+                        first_hosts = first_root.findall("host")
+                        first_up = any((h.find("status") is not None and h.find("status").get("state") == "up")
+                                       for h in first_hosts)
+                    except ET.ParseError:
+                        first_up = True
+                    if not first_up:
+                        retry_args = [executable, "-Pn", *base_args[1:], "--", target]
+                        if "normal" in output_formats:
+                            retry_args[retry_args.index("-oN") + 1] = str(attempt_dirs[1] / "report.nmap")
+                        if "grepable" in output_formats:
+                            retry_args[retry_args.index("-oG") + 1] = str(attempt_dirs[1] / "report.gnmap")
+                        proc = subprocess.run(retry_args, capture_output=True, text=True, encoding="utf-8",
+                                              errors="replace", timeout=timeout_seconds, check=False, env=safe_env)
+                        run_args = retry_args
+                        xml_output = proc.stdout or ""
+                        discovery_fallback = True
+
+                normal_path = (attempt_dirs[1] if discovery_fallback else attempt_dirs[0]) / "report.nmap"
+                grepable_path = (attempt_dirs[1] if discovery_fallback else attempt_dirs[0]) / "report.gnmap"
                 if normal_path.exists():
                     normal_output = normal_path.read_text(encoding="utf-8", errors="replace")
                 if grepable_path.exists():
                     grepable_output = grepable_path.read_text(encoding="utf-8", errors="replace")
+                args = run_args
         except subprocess.TimeoutExpired:
             return {"success": False, "error": f"Превышено ограничение времени ({timeout_seconds} сек.)."}
         except OSError as exc:
             return {"success": False, "error": f"Не удалось запустить Nmap: {str(exc)[:300]}"}
 
         elapsed_ms = int((time.monotonic() - started) * 1000)
-        xml_output = proc.stdout or ""
         if proc.returncode not in (0, 1) or not xml_output.strip():
             detail = (proc.stderr or xml_output or "Nmap не вернул XML-отчёт.").strip()[-3000:]
             return {"success": False, "error": f"Nmap завершился с кодом {proc.returncode}: {detail}",
@@ -269,4 +303,8 @@ class ToolNmap(ToolBase):
                 **parsed, "output": proc.stderr or "", "xml": xml_output,
                 "command": args[1:], "command_line": shlex.join(args), "stderr": proc.stderr or "",
                 "normal_output": normal_output, "grepable_output": grepable_output,
-                "output_formats": output_formats, "return_code": proc.returncode}
+                "output_formats": output_formats, "return_code": proc.returncode,
+                "discovery_fallback": discovery_fallback,
+                "diagnostic": ("Первичная проверка не обнаружила узел; повторно выполнена проверка с -Pn, чтобы исключить блокировку ping-проб." if discovery_fallback else
+                    ("Узел не обнаружен. Проверьте адрес, маршрутизацию, VPN/Firewall и доступность цели." if not hosts else
+                     ("Узел доступен, но открытые порты не обнаружены; они могут быть закрыты или фильтроваться." if totals["open"] == 0 else "")))}
