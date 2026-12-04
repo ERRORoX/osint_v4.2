@@ -1160,7 +1160,7 @@ function graphRender(){
   const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":"")+(onPath?" is-path":"")+(graphConflictNodeIds.has(node.id)?" is-conflict":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id,opacity:graphPathNodeIds.size&&!onPath?"0.24":"1"},nodesLayer);
   graphSvg("circle",{r:node.type==="person"?24:19,class:"graph-node-halo"},group);
   graphSvg("circle",{r:node.type==="person"?17:13,class:"graph-node-core type-"+node.type},group);
-  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@",location:"⌖"};const brand=node.type==="account"?graphPlatformMeta(node):null;const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon"+(brand?" graph-brand-icon":""),"text-anchor":"middle",fill:brand?brand.color:undefined},group);icon.textContent=brand?brand.mark:(nodeIcons[node.type]||"◈");
+  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@",location:"⌖"};const brand=node.type==="account"?graphPlatformMeta(node):null;const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon"+(brand?" graph-brand-icon":""),"text-anchor":"middle",style:brand?"fill:"+brand.color+";font-size:"+(brand.mark.length>1?10:14)+"px;font-weight:800":undefined},group);icon.textContent=brand?brand.mark:(nodeIcons[node.type]||"◈");
   const short=GRAPH_TYPE_LABELS[node.type].toUpperCase();const type=graphSvg("text",{x:0,y:42,class:"graph-node-type","text-anchor":"middle"},group);type.textContent=short;
   const fullNodeLabel=String(node.label||"");
   const splitAt=fullNodeLabel.indexOf(" · ");
