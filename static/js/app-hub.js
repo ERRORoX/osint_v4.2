@@ -1160,9 +1160,11 @@ function graphRender(){
   const controlY=(y1+y2)/2+canonicalUx*curvature*length+(blockingNode?220:0);
   const isCurved=!!curvature||!!blockingNode;
   const hasArrow=edge.directed!==false&&length>sourceRadius+targetRadius+8;
-  const lineAttrs={d:isCurved?("M "+x1+" "+y1+" Q "+controlX+" "+controlY+" "+x2+" "+y2):("M "+x1+" "+y1+" L "+x2+" "+y2),fill:"none",class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":"")+(blockingNode?" is-obstacle-bypass":"")+(isConflict?" is-conflict":""),"aria-label":"От "+a.label+" к "+b.label+": "+edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.12":"1","stroke-width":onPath?"4":undefined};
+  const lineAttrs={d:isCurved?("M "+x1+" "+y1+" Q "+controlX+" "+controlY+" "+x2+" "+y2):("M "+x1+" "+y1+" L "+x2+" "+y2),fill:"none",class:"graph-edge-line is-"+confidence.key+(related?" is-related":"")+(onPath?" is-path":"")+(blockingNode?" is-obstacle-bypass":"")+(isConflict?" is-conflict":""),"aria-label":"От "+a.label+" к "+b.label+": "+edge.label+" · "+confidence.label,opacity:graphPathEdgeIds.size&&!onPath?"0.10":(graphSelected&&!related?"0.14":"1"),"stroke-width":onPath?"4":undefined};
   if(hasArrow)lineAttrs["marker-end"]="url(#graph-edge-arrowhead)";
   const line=graphSvg("path",lineAttrs,edgesLayer);
+  line.addEventListener("pointerenter",()=>{const badge=badgesLayer.querySelector('[data-edge-index="'+edgeIndex+'"]');if(badge)badge.classList.add("is-hover");});
+  line.addEventListener("pointerleave",()=>{const badge=badgesLayer.querySelector('[data-edge-index="'+edgeIndex+'"]');if(badge)badge.classList.remove("is-hover");});
   const tooltip=graphSvg("title",{},line);
   tooltip.textContent=(hasArrow?"Направление: "+a.label+" → "+b.label+" · ":"")+edge.label+" · "+confidence.label+(confidence.percent===null?"":" · "+confidence.percent+"%")+(edge.provenance?.source?" · "+edge.provenance.source:"");
   if((graphData.edges.length<=35||related||onPath)&&(!graphPathEdgeIds.size||onPath)){
@@ -1175,7 +1177,7 @@ function graphRender(){
    // A compact badge leaves clearance around both endpoint icons, including the person node.
    const labelX=isCurved?0.25*x1+0.5*controlX+0.25*x2:(x1+x2)/2;
    const labelY=isCurved?0.25*y1+0.5*controlY+0.25*y2:(y1+y2)/2;
-   const group=graphSvg("g",{class:"graph-edge-label-group"},badgesLayer);
+   const group=graphSvg("g",{class:"graph-edge-label-group"+(related||onPath?" is-visible":""),"data-edge-index":String(edgeIndex)},badgesLayer);
    graphSvg("rect",{x:labelX-width/2,y:labelY-10,width,height:20,rx:6,class:"graph-edge-label-bg"},group);
    const label=graphSvg("text",{x:labelX,y:labelY+3,class:"graph-edge-label is-"+confidence.key+(onPath?" is-path":"")+(isConflict?" is-conflict":""),"text-anchor":"middle","paint-order":"stroke","stroke":"#070e1a","stroke-width":"4","stroke-linejoin":"round"},group);
    label.textContent=compact;
@@ -1184,10 +1186,12 @@ function graphRender(){
  });
  visible.forEach(node=>{
   const onPath=graphPathNodeIds.has(node.id);
-  const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":"")+(onPath?" is-path":"")+(graphConflictNodeIds.has(node.id)?" is-conflict":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id,opacity:graphPathNodeIds.size&&!onPath?"0.24":"1"},nodesLayer);
+  const isNeighbor=!!graphSelected&&graphData.edges.some(edge=>(edge.source===graphSelected&&edge.target===node.id)||(edge.target===graphSelected&&edge.source===node.id));
+  const focusDim=!!graphSelected&&graphSelected!==node.id&&!isNeighbor;
+  const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":"")+(isNeighbor?" is-neighbor":"")+(onPath?" is-path":"")+(graphConflictNodeIds.has(node.id)?" is-conflict":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id,opacity:graphPathNodeIds.size&&!onPath?"0.20":(focusDim?"0.18":"1")},nodesLayer);
   graphSvg("circle",{r:node.type==="person"?24:19,class:"graph-node-halo"},group);
   graphSvg("circle",{r:node.type==="person"?17:13,class:"graph-node-core type-"+node.type},group);
-  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@",location:"⌖"};const brand=node.type==="account"?graphPlatformMeta(node):null;if(brand&&brand.asset){graphSvg("image",{x:-11,y:-11,width:22,height:22,href:brand.asset,preserveAspectRatio:"xMidYMid meet",class:"graph-brand-logo"},group);}else{const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=node.type==="account"?"?":(nodeIcons[node.type]||"◈");}
+  const nodeIcons={person:"●",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"＠",location:"⌖"};const brand=node.type==="account"?graphPlatformMeta(node):null;if(brand&&brand.asset){graphSvg("image",{x:-12,y:-12,width:24,height:24,href:brand.asset,preserveAspectRatio:"xMidYMid meet",class:"graph-brand-logo"},group);}else{const icon=graphSvg("text",{x:0,y:5,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=nodeIcons[node.type]||"◈";}
   const short=GRAPH_TYPE_LABELS[node.type].toUpperCase();const type=graphSvg("text",{x:0,y:42,class:"graph-node-type","text-anchor":"middle"},group);type.textContent=short;
   const fullNodeLabel=String(node.label||"");
   const splitAt=fullNodeLabel.indexOf(" · ");
@@ -1210,6 +1214,7 @@ function graphRender(){
    }
   });
   group.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();graphSelectedIds.clear();graphSelectedIds.add(node.id);graphSelect(node.id);}});
+  group.addEventListener("dblclick",event=>{event.preventDefault();graphSelectedIds.clear();graphSelectedIds.add(node.id);graphSelect(node.id);graphFocusNodeSmooth(node.id);graphRender();});
   group.addEventListener("contextmenu",event=>graphShowContextMenu(node,event));
   group.addEventListener("pointerdown",event=>{
    if(event.button!==0)return;
