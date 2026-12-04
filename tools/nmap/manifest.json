@@ -1,9 +1,33 @@
 {
- "schema_version":1,"id":"nmap","name":"Nmap / Network Intelligence","version":"1.0.0","category":"network",
- "description":"Сканирование TCP-портов и определение сетевых служб одного собственного или разрешённого узла.",
- "status":"integrated","enabled":true,"show_in_navigation":true,
- "entrypoints":{"frontend":"tools/nmap/frontend/index.html","page_url":"/modules/nmap/","backend_adapter":"tools/nmap/backend/tool.py","tool_class":"ToolNmap","manifest_readme":"tools/nmap/README.md"},
- "dependencies":{"python":[],"system":["nmap"],"optional":[]},
- "capabilities":["single-host-tcp-port-scan","light-service-version-detection","xml-report-parsing","json-report-export","csv-report-export"],
- "notes":["Перед запуском пользователь обязан самостоятельно убедиться, что цель принадлежит ему или проверяется с разрешения владельца; отдельный checkbox не требуется.","Принимается один IP или домен, разрешающийся ровно в один IP; CIDR и списки целей запрещены.","Используется TCP connect scan, top-100 по умолчанию или top-1000, T3 и лёгкое определение версий.","NSE, OS detection, UDP, stealth/evasion options и произвольные параметры Nmap недоступны.","Не проверяйте системы и сети без разрешения владельца."]
+  "schema_version": 1,
+  "id": "nmap",
+  "name": "Nmap / Network Intelligence",
+  "version": "2.0.0",
+  "category": "network",
+  "description": "Интерфейс к оригинальному Nmap: TCP/UDP, обнаружение узлов, порты, версии служб, ОС, NSE safe/discovery, traceroute и XML-отчёты.",
+  "status": "integrated",
+  "enabled": true,
+  "show_in_navigation": true,
+  "entrypoints": {
+    "frontend": "tools/nmap/frontend/index.html",
+    "page_url": "/modules/nmap/",
+    "backend_adapter": "tools/nmap/backend/tool.py",
+    "tool_class": "ToolNmap",
+    "manifest_readme": "tools/nmap/README.md"
+  },
+  "dependencies": {"python": [], "system": ["nmap"], "optional": []},
+  "capabilities": [
+    "tcp-connect-scan", "tcp-syn-scan", "udp-scan", "tcp-udp-scan",
+    "host-discovery", "no-ping-mode", "custom-port-ranges", "all-tcp-udp-ports",
+    "service-version-detection", "os-detection", "nse-safe-category",
+    "nse-discovery-category", "dns-resolution-control", "traceroute",
+    "timing-profiles", "multi-host-target-expressions", "xml-report",
+    "json-report", "csv-report", "run-history"
+  ],
+  "notes": [
+    "Запускается установленный системный Nmap; панель не реализует собственный сканер.",
+    "Перед запуском пользователь обязан иметь разрешение на проверку выбранных систем.",
+    "Для SYN, UDP и определения ОС могут потребоваться повышенные системные привилегии.",
+    "NSE доступен в категориях safe и discovery; произвольные shell-команды не принимаются."
+  ]
 }
