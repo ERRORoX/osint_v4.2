@@ -30,6 +30,7 @@ _PROJECT_ROOT = os.path.dirname(_BACKEND_DIR)
 _GRABCAM_PANEL_DIR = os.path.join(_PROJECT_ROOT, "tools", "grabcam", "panel")
 _GRABCAM_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "grabcam", "frontend")
 _IP_RDAP_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ip-rdap", "frontend")
+_NMAP_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "nmap", "frontend")
 _PHONE_LOOKUP_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "phone-lookup", "frontend")
 _PERSON_INTELLIGENCE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "person-intelligence", "frontend")
 _PEOPLE_DATABASE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "people-database", "frontend")
@@ -1328,6 +1329,20 @@ def ip_rdap_module_assets(filename):
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
+    return response
+
+
+@app.route("/modules/nmap/", methods=["GET"])
+def nmap_module_page():
+    response = send_from_directory(_NMAP_FRONTEND_DIR, "index.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+@app.route("/modules/nmap/<path:filename>", methods=["GET"])
+def nmap_module_assets(filename):
+    response = send_from_directory(_NMAP_FRONTEND_DIR, filename)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
 
 
