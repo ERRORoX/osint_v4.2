@@ -1221,6 +1221,15 @@ function graphSelect(id){
    }
   }catch(_){}
  }
+ if(node.type==="person"){
+  const profileMatch=String(node.identity_key||"").match(/^person-db:(\\d+)$/)||String(node.id||"").match(/^(?:person:db:|people-db-)(\\d+)$/);
+  const personId=Number(provenance.person_id||profileMatch?.[1]||0);
+  if(Number.isSafeInteger(personId)&&personId>0){
+   const openDossier=document.createElement("button");openDossier.type="button";openDossier.className="graph-create-link";openDossier.textContent="Открыть досье в Базе людей";
+   openDossier.addEventListener("click",()=>window.location.href="/modules/people-database/profile/?id="+encodeURIComponent(personId));
+   panel.append(openDossier);
+  }
+ }
  if(graphSelectedIds.size>1){
   const createLink=document.createElement("button");createLink.type="button";createLink.className="graph-create-link";
   createLink.textContent="Создать связь между выбранными ("+graphSelectedIds.size+")";
