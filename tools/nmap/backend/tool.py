@@ -9,21 +9,28 @@ _HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z
 
 def _resolve_single_target(raw: str) -> tuple[str, str]:
     value = raw.strip()
-    if not value or len(value) > 253 or any(ch in value for ch in "/\\@?#: "):
+    if not value or len(value) > 253 or any(ch in value for ch in "/\\\\@?#: "):
         raise ValueError("Укажите один IP-адрес или доменное имя без URL, порта и CIDR.")
+
+    # Parse literal IPs separately so validation errors cannot fall through
+    # and be misinterpreted as DNS hostnames.
     try:
         address = ipaddress.ip_address(value)
-        # Permit an explicit loopback IP for a local self-test. Hostnames that
-        # resolve to loopback remain blocked below to avoid ambiguous redirects.
+    except ValueError:
+        address = None
+
+    if address is not None:
         if address.is_loopback:
+            # Explicit loopback IPs are useful for a local self-test.
             return address.compressed, address.compressed
         if address.is_link_local or address.is_multicast or address.is_unspecified or address.is_reserved:
             raise ValueError("Link-local, multicast и зарезервированные адреса не принимаются.")
         return address.compressed, address.compressed
-    except ValueError as exc:
-        if str(exc).startswith("Loopback"):
-            raise
-    hostname = value.rstrip(".").encode("idna").decode("ascii").lower()
+
+    try:
+        hostname = value.rstrip(".").encode("idna").decode("ascii").lower()
+    except UnicodeError:
+        raise ValueError("Некорректное доменное имя.")
     if not _HOST_RE.fullmatch(hostname):
         raise ValueError("Некорректное доменное имя.")
     try:
@@ -35,7 +42,7 @@ def _resolve_single_target(raw: str) -> tuple[str, str]:
         raise ValueError("Домен должен разрешаться ровно в один IP. Укажите конкретный IP-адрес.")
     address = ipaddress.ip_address(addresses[0])
     if address.is_loopback or address.is_link_local or address.is_multicast or address.is_unspecified or address.is_reserved:
-        raise ValueError("Loopback, link-local, multicast и зарезервированные адреса не принимаются.")
+        raise ValueError("Loopback, link-local, multicast и зарезервированные адреса через доменное имя не принимаются.")
     return hostname, address.compressed
 
 def _parse_xml(raw: str) -> dict[str, Any]:
