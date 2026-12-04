@@ -2313,6 +2313,44 @@ def api_people_by_phone():
             scope_all=scope_all,
             limit=100,
         )
+        # Attach a deliberately limited graph projection from the existing
+        # People Database dossier. Do not expose documents, exact addresses,
+        # reminders, media, or other sensitive dossier fields to the graph.
+        for item in matches:
+            profile = get_person(int(item["id"]), None) or {}
+            identifiers = profile.get("identifiers") or []
+            item["graph_profile"] = {
+                "city": str(profile.get("city") or "")[:120],
+                "region": str(profile.get("region") or "")[:120],
+                "country": str(profile.get("country") or "")[:120],
+                "email": str(profile.get("email") or "")[:180],
+                "operator": str(profile.get("operator") or "")[:120],
+                "extra_phones": [
+                    {"phone": str(row.get("phone") or "")[:80], "label": str(row.get("label") or "")[:80]}
+                    for row in (profile.get("extra_phones") or [])[:30]
+                ],
+                "identifiers": [
+                    {"kind": str(row.get("kind") or "")[:40], "value": str(row.get("value") or "")[:180]}
+                    for row in identifiers
+                    if str(row.get("kind") or "").lower() in {"phone", "email", "username"}
+                ][:50],
+                "social_profiles": [
+                    {"id": int(row.get("id") or 0), "platform": str(row.get("platform") or "")[:40],
+                     "title": str(row.get("title") or "")[:180], "url": str(row.get("url") or "")[:1000]}
+                    for row in (profile.get("social_profiles") or [])[:50]
+                ],
+                "aliases": [str(row.get("alias") or "")[:180] for row in (profile.get("aliases") or [])[:30]],
+                "relationships": [
+                    {"person_id": int(row.get("related_person_id") if row.get("direction") == "outgoing" else row.get("person_id") or 0),
+                     "name": str(row.get("related_name") or "")[:180],
+                     "type": str(row.get("relationship_type") or "Связь")[:100],
+                     "confidence": str(row.get("confidence") or "unverified")[:30],
+                     "direction": str(row.get("direction") or "outgoing")[:20]}
+                    for row in (profile.get("relationships") or [])[:50]
+                ],
+                "source_count": len(profile.get("sources") or []),
+                "record_count": len(profile.get("records") or []),
+            }
         return jsonify({
             "items": matches,
             "count": len(matches),
