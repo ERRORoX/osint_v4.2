@@ -1078,7 +1078,7 @@ function graphPlatformMeta(node){
   [/messenger|social:messenger/,"messenger"],[/signal|social:signal/,"signal"]
  ];
  const found=rules.find(([pattern])=>pattern.test(text));
- return found?{asset:"/static/assets/social/"+found[1]+".svg",platform:platform||found[1]}:{asset:null,platform:platform||"Неизвестная платформа"};
+ return found?{asset:"/assets/social/"+found[1]+".svg",platform:platform||found[1]}:{asset:null,platform:platform||"Неизвестная платформа"};
 }
 function graphRender(){
  const svg=document.getElementById("investigation-graph"),nodesLayer=document.getElementById("graph-nodes"),edgesLayer=document.getElementById("graph-edges"),badgesLayer=document.getElementById("graph-edge-badges");if(!svg||!nodesLayer||!edgesLayer||!badgesLayer)return;
@@ -1154,7 +1154,7 @@ function graphRender(){
   const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":"")+(onPath?" is-path":"")+(graphConflictNodeIds.has(node.id)?" is-conflict":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id,opacity:graphPathNodeIds.size&&!onPath?"0.24":"1"},nodesLayer);
   graphSvg("circle",{r:node.type==="person"?24:19,class:"graph-node-halo"},group);
   graphSvg("circle",{r:node.type==="person"?17:13,class:"graph-node-core type-"+node.type},group);
-  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@",location:"⌖"};const brand=node.type==="account"?graphPlatformMeta(node):null;if(brand&&brand.asset){graphSvg("image",{x:-10,y:-10,width:20,height:20,href:brand.asset,preserveAspectRatio:"xMidYMid meet",class:"graph-brand-logo"},group);}else{const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=node.type==="account"?"?":(nodeIcons[node.type]||"◈");}
+  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@",location:"⌖"};const brand=node.type==="account"?graphPlatformMeta(node):null;if(brand&&brand.asset){graphSvg("image",{x:-11,y:-11,width:22,height:22,href:brand.asset,preserveAspectRatio:"xMidYMid meet",class:"graph-brand-logo"},group);}else{const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=node.type==="account"?"?":(nodeIcons[node.type]||"◈");}
   const short=GRAPH_TYPE_LABELS[node.type].toUpperCase();const type=graphSvg("text",{x:0,y:42,class:"graph-node-type","text-anchor":"middle"},group);type.textContent=short;
   const fullNodeLabel=String(node.label||"");
   const splitAt=fullNodeLabel.indexOf(" · ");
