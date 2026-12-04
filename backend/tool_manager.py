@@ -27,6 +27,7 @@ SYSTEM = {
     "subfinder": ["subfinder"],
     "dnsx": ["dnsx"],
     "photo-workspace": ["tesseract", "libzbar"],
+    "nmap": ["nmap"],
 }
 PACKAGE_NAMES = {
     "whois": {"apt": "whois", "dnf": "whois", "pacman": "whois", "zypper": "whois", "apk": "whois"},
