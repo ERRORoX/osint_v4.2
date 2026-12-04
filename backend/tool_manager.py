@@ -304,7 +304,7 @@ def _run_system_install(packages, timeout=1200, admin_password=None):
             return False, "Команда sudo не найдена. Установите sudo или запустите панель с правами администратора."
         if not isinstance(admin_password, str) or not admin_password:
             return False, "Для установки системных пакетов откройте встроенное окно и введите пароль Linux (sudo)."
-        attempt, input_data = [sudo, "-S", "-p", "", *command], admin_password + "\\n"
+        attempt, input_data = [sudo, "-S", "-p", "", *command], admin_password + "\n"
     try:
         proc = subprocess.run(attempt, cwd=str(ROOT), input=input_data, capture_output=True,
             text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
