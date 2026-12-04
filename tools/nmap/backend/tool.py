@@ -8,7 +8,6 @@ import shutil
 import shlex
 import subprocess
 import tempfile
-import socket
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -275,7 +274,7 @@ class ToolNmap(ToolBase):
             reported_total = int(run_hosts.get("total", "0")) if run_hosts is not None else None
             if not root.findall("host") and reported_total == 0:
                 stderr_text = (proc.stderr or "").strip()
-                route_match = re.search(r"failed to determine route to .*?\\(([^)]+)\\)", stderr_text, re.I)
+                route_match = re.search(r"failed to determine route to .*?\(([^)]+)\)", stderr_text, re.I)
                 route_detail = ""
                 if route_match:
                     destination = route_match.group(1).strip()
