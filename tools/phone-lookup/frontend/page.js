@@ -210,6 +210,15 @@
         addEdge(personNodeId,id,relation||"номер указан в досье","Номер присутствует в локальном профиле; это не подтверждает его текущего владельца.");
       };
       (Array.isArray(profile.extra_phones)?profile.extra_phones:[]).forEach(item=>addPhone(item.phone,item.label,"дополнительный номер"));
+      const emailValues=new Set();
+      const addEmail=value=>{
+        const email=String(value||"").trim().toLowerCase();
+        if(!email||!email.includes("@")||emailValues.has(email))return;
+        emailValues.add(email);
+        const key="email:"+email,id="email:"+graphHash(key);
+        addNode({id,type:"email",identity_key:key,label:email.slice(0,180),details:"Email сохранён в профиле #"+personId+"\nИсточник: People Database",provenance:{source:"People Database",tool_id:"phone-lookup",person_id:personId,observed_at:observedAt,evidence:"Адрес электронной почты указан в локальном профиле; контроль над почтовым ящиком не проверен."}});
+        addEdge(personNodeId,id,"email указан в досье","Email записан в локальном профиле; владение адресом не подтверждено.");
+      };
       (Array.isArray(profile.identifiers)?profile.identifiers:[]).forEach(item=>{
         const kind=String(item.kind||"").toLowerCase(),value=String(item.value||"").trim();
         if(kind==="phone")addPhone(value,"идентификатор","номер указан в досье");
@@ -221,15 +230,6 @@
           addEdge(personNodeId,id,"username указан в досье","Платформа и принадлежность username не подтверждены.");
         }
       });
-      const emailValues=new Set();
-      const addEmail=value=>{
-        const email=String(value||"").trim().toLowerCase();
-        if(!email||!email.includes("@")||emailValues.has(email))return;
-        emailValues.add(email);
-        const key="email:"+email,id="email:"+graphHash(key);
-        addNode({id,type:"email",identity_key:key,label:email.slice(0,180),details:"Email сохранён в профиле #"+personId+"\nИсточник: People Database",provenance:{source:"People Database",tool_id:"phone-lookup",person_id:personId,observed_at:observedAt,evidence:"Адрес электронной почты указан в локальном профиле; контроль над почтовым ящиком не проверен."}});
-        addEdge(personNodeId,id,"email указан в досье","Email записан в локальном профиле; владение адресом не подтверждено.");
-      };
       addEmail(profile.email);
       const socialProfiles=Array.isArray(profile.social_profiles)?profile.social_profiles:[];
       socialProfiles.forEach(item=>{
