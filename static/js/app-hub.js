@@ -27,6 +27,7 @@ const HUB_CARDS=[
  {id:"username-tools",href:"/username/",title:"Поиск username",desc:"Проверка публичных профилей по имени пользователя.",category:"recon",icon:"＠"},
  {id:"google-osint",href:"/p/google-osint/",title:"Email OSINT",desc:"Публичные сигналы и проверка доступных источников по email.",category:"identity",icon:"✉"},
  {id:"phone-lookup",href:"/modules/phone-lookup/",title:"Поиск по номеру телефона",desc:"Анализ телефонного номера и доступных публичных сведений.",category:"identity",icon:"☎"},
+ {id:"anonsms",href:"/p/anonsms/",title:"AnonSMS",desc:"Отправка SMS через Textbelt адресатам, согласившимся получать сообщения.",category:"analysis",icon:"SMS"},
  {id:"person-intelligence",href:"/modules/person-intelligence/",title:"Поиск по ФИО",desc:"Поиск человека в локальной базе по полному ФИО, имени, фамилии, отчеству или части строки.",category:"identity",icon:"⌕"},
  {id:"photo-workspace",href:"/modules/photo-workspace/",title:"GeoHunter",desc:"Расширенная фоторазведка: EXIF/GPS, карта, OCR/QR, форензика и обнаружение лиц.",category:"media",icon:"⌖"},
  {id:"grabcam",href:"/p/grabcam/",title:"GrabCam",desc:"Демонстрация разрешений браузера и получения снимка только после явного согласия пользователя.",category:"laboratory",icon:"◉",lab:true,badge:"CONSENT DEMO"},
@@ -138,7 +139,7 @@ function renderHubCards(){
  const query=(document.getElementById("hub-search")?.value||"").trim().toLocaleLowerCase("ru");
  const favorites=getFavorites();
  const categoryLabels={recon:"РАЗВЕДКА",identity:"ИДЕНТИФИКАТОРЫ",media:"МЕДИА",analysis:"АНАЛИЗ",workspace:"РАБОЧЕЕ МЕСТО",laboratory:"ЛАБОРАТОРИЯ"};
- const catalogIds=new Set(["domain-tools","ip-rdap","nmap","spiderfoot","username-tools","google-osint","phone-lookup","person-intelligence","photo-workspace","grabcam","link-inspector"]);
+ const catalogIds=new Set(["domain-tools","ip-rdap","nmap","spiderfoot","username-tools","google-osint","phone-lookup","anonsms","person-intelligence","photo-workspace","grabcam","link-inspector"]);
  const catalog=HUB_CARDS.filter(card=>catalogIds.has(card.id));
  const matches=card=>{
   const text=[card.title,card.desc,card.id,card.category,categoryLabels[card.category]||"",card.badge||""].join(" ").toLocaleLowerCase("ru");
