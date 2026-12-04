@@ -13,8 +13,12 @@ def _resolve_single_target(raw: str) -> tuple[str, str]:
         raise ValueError("Укажите один IP-адрес или доменное имя без URL, порта и CIDR.")
     try:
         address = ipaddress.ip_address(value)
-        if address.is_loopback or address.is_link_local or address.is_multicast or address.is_unspecified or address.is_reserved:
-            raise ValueError("Loopback, link-local, multicast и зарезервированные адреса не принимаются.")
+        # Permit an explicit loopback IP for a local self-test. Hostnames that
+        # resolve to loopback remain blocked below to avoid ambiguous redirects.
+        if address.is_loopback:
+            return address.compressed, address.compressed
+        if address.is_link_local or address.is_multicast or address.is_unspecified or address.is_reserved:
+            raise ValueError("Link-local, multicast и зарезервированные адреса не принимаются.")
         return address.compressed, address.compressed
     except ValueError as exc:
         if str(exc).startswith("Loopback"):
