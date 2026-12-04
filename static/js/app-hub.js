@@ -698,15 +698,31 @@ function graphExtractEntities(output,seed){
   const rawUrl=match[0].replace(/[),.;]+$/,"");
   try{
    const parsed=new URL(rawUrl),host=parsed.hostname.toLowerCase().replace(/^www\./,"");
-   if(host==="ok.ru"){
-    const profile=parsed.pathname.match(/^\/profile\/(\d+)(?:\/|$)/i);
-    if(profile){
-     const profileId=profile[1],profileUrl=parsed.origin+parsed.pathname;
-     add("account","Одноклассники · ID "+profileId,"публичный профиль / ссылка",
-      ["Платформа: Одноклассники","Идентификатор: "+profileId,"URL профиля: "+profileUrl].join("\n"),
-      "ok.ru:profile:"+profileId);
-     continue;
-    }
+   const socialPlatforms=[
+    {hosts:["instagram.com"],name:"Instagram",key:"instagram"},
+    {hosts:["t.me","telegram.me"],name:"Telegram",key:"telegram"},
+    {hosts:["vk.com","m.vk.com"],name:"ВКонтакте",key:"vkontakte"},
+    {hosts:["ok.ru"],name:"Одноклассники",key:"ok"},
+    {hosts:["facebook.com","fb.com"],name:"Facebook",key:"facebook"},
+    {hosts:["tiktok.com"],name:"TikTok",key:"tiktok"},
+    {hosts:["x.com","twitter.com"],name:"X",key:"x"},
+    {hosts:["youtube.com","youtu.be"],name:"YouTube",key:"youtube"},
+    {hosts:["linkedin.com"],name:"LinkedIn",key:"linkedin"},
+    {hosts:["snapchat.com"],name:"Snapchat",key:"snapchat"},
+    {hosts:["reddit.com"],name:"Reddit",key:"reddit"},
+    {hosts:["discord.gg","discord.com"],name:"Discord",key:"discord"}
+   ];
+   const social=socialPlatforms.find(item=>item.hosts.includes(host));
+   if(social){
+    const profile=host==="ok.ru"?parsed.pathname.match(/^\/profile\/(\d+)(?:\/|$)/i):null;
+    const profileUrl=parsed.origin.toLowerCase()+parsed.pathname.replace(/\/+$/,"");
+    const identifier=profile?profile[1]:(parsed.pathname.split("/").filter(Boolean).pop()||host);
+    const identity="social:"+social.key+":"+(profile?profile[1]:profileUrl.toLowerCase());
+    const accountLabel=social.name+" · "+identifier.replace(/^@/,"");
+    const accountDetails=["Платформа: "+social.name,"Идентификатор: "+identifier,"URL профиля: "+profileUrl].join("\n");
+    const key="account:"+identity;
+    if(!found.has(key))found.set(key,{id:graphStableId(key),type:"account",identity_key:identity,label:accountLabel,details:accountDetails,relation:"публичная ссылка на аккаунт"});
+    continue;
    }
    if(host==="wa.me"){
     const chat=parsed.pathname.match(/^\/(\+?\d{7,15})\/?$/);
