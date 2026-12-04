@@ -584,6 +584,19 @@ def _node_identity(node):
             parts = identity_key.split(":", 2)
             if len(parts) == 3:
                 platform, identifier = parts[1], parts[2]
+                platform_aliases = {
+                    "одноклассники": "ok", "ok.ru": "ok", "ok": "ok",
+                    "вконтакте": "vk", "vkontakte": "vk", "vk.com": "vk", "vk": "vk",
+                    "telegram": "telegram", "tg": "telegram",
+                    "instagram": "instagram", "ig": "instagram",
+                    "whatsapp": "whatsapp", "wa": "whatsapp",
+                    "facebook": "facebook", "fb": "facebook",
+                    "tiktok": "tiktok", "tt": "tiktok",
+                    "twitter": "x", "x": "x",
+                    "youtube": "youtube", "yt": "youtube",
+                    "linkedin": "linkedin", "in": "linkedin",
+                }
+                platform = platform_aliases.get(platform.casefold(), platform.casefold())
                 if identifier.startswith(("http://", "https://")):
                     parsed = urlparse(identifier)
                     host = (parsed.hostname or "").lower().removeprefix("www.")
