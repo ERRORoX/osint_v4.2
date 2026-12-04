@@ -2367,7 +2367,8 @@ def api_people_collection():
     scope_all = True
     active_id = None
     if request.method == "GET":
-        return jsonify({"items": list_people(active_id, request.args.get("q", ""), request.args.get("limit", 200), request.args.get("sort", "updated")),
+        requested_limit = None if request.args.get("all") == "1" else request.args.get("limit", 200)
+        return jsonify({"items": list_people(active_id, request.args.get("q", ""), requested_limit, request.args.get("sort", "updated")),
                         "scope": "all" if scope_all else "active"})
     try:
         person_id = create_person(request.get_json(silent=True) or {}, active_id)
