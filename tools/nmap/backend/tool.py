@@ -142,7 +142,9 @@ class ToolNmap(ToolBase):
         if scripts not in ("none", "safe", "discovery"):
             return {"success": False, "error": "Для NSE выберите none, safe или discovery."}
 
-        args = [executable, *scan_flags[scan_type], "-T" + timing[-1], "--reason"]
+        # -sn is a host-discovery-only mode; do not combine it with a
+        # port-scan type such as -sT/-sS/-sU.
+        args = [executable, *([] if discovery == "ping_only" else scan_flags[scan_type]), "-T" + timing[-1], "--reason"]
         discovery_flags = {"icmp_echo": ["-PE"], "tcp_syn": ["-PS"], "udp_probe": ["-PU"], "arp": ["-PR"]}
         args.extend(discovery_flags.get(discovery, []))
         if ":" in target:
