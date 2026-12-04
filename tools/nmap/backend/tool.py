@@ -142,6 +142,8 @@ class ToolNmap(ToolBase):
             return {"success": False, "error": "Для NSE выберите none, safe или discovery."}
 
         args = [executable, *scan_flags[scan_type], "-T" + timing[-1], "--reason"]
+        if ":" in target:
+            args.append("-6")
         if discovery == "no_ping":
             args.append("-Pn")
         elif discovery == "ping_only":
@@ -154,7 +156,12 @@ class ToolNmap(ToolBase):
             else:
                 args.extend(["-p", ports])
         if params.get("service_detection", True) and discovery != "ping_only":
-            args.extend(["-sV", "--version-light"])
+            intensity = params.get("version_intensity", 7)
+            try:
+                intensity = max(0, min(9, int(intensity)))
+            except (TypeError, ValueError):
+                return {"success": False, "error": "Интенсивность определения версий должна быть от 0 до 9."}
+            args.extend(["-sV", "--version-intensity", str(intensity)])
         if params.get("os_detection") and discovery != "ping_only":
             args.append("-O")
         if params.get("traceroute"):
