@@ -1,0 +1,9 @@
+{
+ "schema_version":1,"id":"nmap","name":"Nmap / Network Intelligence","version":"1.0.0","category":"network",
+ "description":"Сканирование TCP-портов и определение сетевых служб одного собственного или разрешённого узла.",
+ "status":"integrated","enabled":true,"show_in_navigation":true,
+ "entrypoints":{"frontend":"tools/nmap/frontend/index.html","page_url":"/modules/nmap/","backend_adapter":"tools/nmap/backend/tool.py","tool_class":"ToolNmap","manifest_readme":"tools/nmap/README.md"},
+ "dependencies":{"python":[],"system":["nmap"],"optional":[]},
+ "capabilities":["single-host-tcp-port-scan","light-service-version-detection","xml-report-parsing","json-report-export","csv-report-export"],
+ "notes":["Перед запуском требуется явное подтверждение владения целью или наличия разрешения.","Принимается один IP или домен, разрешающийся ровно в один IP; CIDR и списки целей запрещены.","Используется TCP connect scan, top-100 по умолчанию или top-1000, T3 и лёгкое определение версий.","NSE, OS detection, UDP, stealth/evasion options и произвольные параметры Nmap недоступны.","Не проверяйте системы и сети без разрешения владельца."]
+}
