@@ -1,105 +1,228 @@
-"""Conservative Nmap adapter for explicitly authorized single-host checks."""
+"""Full-featured Nmap adapter for authorized network inventory and diagnostics."""
 from __future__ import annotations
-import ipaddress, os, re, shutil, socket, subprocess, time
+
+import ipaddress
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from typing import Any
+
 from tools.base import ToolBase
 
 _HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*\.?$")
+_PORTS_RE = re.compile(r"^(?:[TtUu]:)?(?:\d{1,5}(?:-\d{1,5})?)(?:,(?:[TtUu]:)?\d{1,5}(?:-\d{1,5})?)*$")
+_TARGET_RE = re.compile(r"^[A-Za-z0-9_.:%,-]+$")
 
-def _resolve_single_target(raw: str) -> tuple[str, str]:
-    value = raw.strip()
-    if not value or len(value) > 253 or any(ch in value for ch in "/\\\\@?#: "):
-        raise ValueError("Укажите один IP-адрес или доменное имя без URL, порта и CIDR.")
-
-    # Parse literal IPs separately so validation errors cannot fall through
-    # and be misinterpreted as DNS hostnames.
+def _validate_target(raw: str) -> str:
+    value = str(raw or "").strip()
+    if not value or len(value) > 1024 or not _TARGET_RE.fullmatch(value):
+        raise ValueError("Укажите IP, IPv6, домен, CIDR, диапазон или список целей в синтаксисе Nmap.")
+    # Validate a single hostname/IP; retain Nmap-native CIDR/range/list syntax.
+    if any(ch in value for ch in ",/") or "-" in value:
+        return value
     try:
-        address = ipaddress.ip_address(value)
+        ipaddress.ip_address(value)
+        return value
     except ValueError:
-        address = None
+        host = value.rstrip(".")
+        if not _HOST_RE.fullmatch(host):
+            raise ValueError("Некорректный IP-адрес или доменное имя.")
+        return host
 
-    if address is not None:
-        if address.is_loopback:
-            # Explicit loopback IPs are useful for a local self-test.
-            return address.compressed, address.compressed
-        if address.is_link_local or address.is_multicast or address.is_unspecified or address.is_reserved:
-            raise ValueError("Link-local, multicast и зарезервированные адреса не принимаются.")
-        return address.compressed, address.compressed
+def _validate_ports(raw: str) -> str:
+    value = str(raw or "").strip()
+    if value.lower() in ("top100", "top1000", "all", ""):
+        return value.lower() or "top1000"
+    if not _PORTS_RE.fullmatch(value):
+        raise ValueError("Порты задаются числами, диапазонами и префиксами T:/U:, например 22,80,443,8000-8100.")
+    for part in value.split(","):
+        numbers = part.split(":")[-1].split("-")
+        if any(int(n) > 65535 for n in numbers) or (len(numbers) == 2 and int(numbers[0]) > int(numbers[1])):
+            raise ValueError("Диапазон портов должен находиться в пределах 1–65535.")
+        if any(int(n) < 1 for n in numbers):
+            raise ValueError("Номер порта должен быть от 1 до 65535.")
+    return value
 
+def _parse_xml(path: str) -> dict[str, Any]:
     try:
-        hostname = value.rstrip(".").encode("idna").decode("ascii").lower()
-    except UnicodeError:
-        raise ValueError("Некорректное доменное имя.")
-    if not _HOST_RE.fullmatch(hostname):
-        raise ValueError("Некорректное доменное имя.")
-    try:
-        records = socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
-    except socket.gaierror:
-        raise ValueError("Не удалось разрешить доменное имя в IP-адрес.")
-    addresses = sorted({item[4][0] for item in records})
-    if len(addresses) != 1:
-        raise ValueError("Домен должен разрешаться ровно в один IP. Укажите конкретный IP-адрес.")
-    address = ipaddress.ip_address(addresses[0])
-    if address.is_loopback or address.is_link_local or address.is_multicast or address.is_unspecified or address.is_reserved:
-        raise ValueError("Loopback, link-local, multicast и зарезервированные адреса через доменное имя не принимаются.")
-    return hostname, address.compressed
-
-def _parse_xml(raw: str) -> dict[str, Any]:
-    try: root = ET.fromstring(raw)
-    except ET.ParseError: raise RuntimeError("Nmap вернул некорректный XML-отчёт.")
-    host = root.find("host")
-    if host is None: return {"host_status":"not_detected","ports":[],"summary":{"open":0,"closed":0,"filtered":0}}
-    status_node=host.find("status")
-    ports=[]; counts={"open":0,"closed":0,"filtered":0}
-    for item in host.findall("./ports/port"):
-        st=item.find("state"); svc=item.find("service")
-        state=st.get("state","unknown") if st is not None else "unknown"
-        counts[state]=counts.get(state,0)+1
-        ports.append({"protocol":item.get("protocol",""),"port":int(item.get("portid","0")),"state":state,
-          "reason":st.get("reason","") if st is not None else "",
-          "service":svc.get("name","") if svc is not None else "",
-          "product":svc.get("product","") if svc is not None else "",
-          "version":svc.get("version","") if svc is not None else ""})
-    return {"host_status":status_node.get("state","unknown") if status_node is not None else "unknown",
-      "addresses":[{"type":x.get("addrtype",""),"address":x.get("addr","")} for x in host.findall("address")],
-      "hostnames":[x.get("name","") for x in host.findall("./hostnames/hostname") if x.get("name")],
-      "ports":sorted(ports,key=lambda x:(x["protocol"],x["port"])),"summary":counts}
+        root = ET.parse(path).getroot()
+    except (ET.ParseError, OSError):
+        raise RuntimeError("Nmap не создал корректный XML-отчёт.")
+    hosts = []
+    for host in root.findall("host"):
+        status = host.find("status")
+        ports = []
+        counts = {"open": 0, "closed": 0, "filtered": 0, "open|filtered": 0, "unfiltered": 0}
+        for item in host.findall("./ports/port"):
+            st, svc = item.find("state"), item.find("service")
+            state = st.get("state", "unknown") if st is not None else "unknown"
+            counts[state] = counts.get(state, 0) + 1
+            ports.append({
+                "protocol": item.get("protocol", ""),
+                "port": int(item.get("portid", "0")),
+                "state": state,
+                "reason": st.get("reason", "") if st is not None else "",
+                "service": svc.get("name", "") if svc is not None else "",
+                "product": svc.get("product", "") if svc is not None else "",
+                "version": svc.get("version", "") if svc is not None else "",
+                "extra": svc.get("extrainfo", "") if svc is not None else "",
+                "tunnel": svc.get("tunnel", "") if svc is not None else "",
+                "method": svc.get("method", "") if svc is not None else "",
+                "confidence": svc.get("conf", "") if svc is not None else "",
+            })
+        osmatch = []
+        for match in host.findall("./os/osmatch"):
+            osmatch.append({"name": match.get("name", ""), "accuracy": match.get("accuracy", ""),
+                            "line": match.get("line", "")})
+        addresses = [{"type": x.get("addrtype", ""), "address": x.get("addr", "")}
+                     for x in host.findall("address")]
+        hosts.append({
+            "status": status.get("state", "unknown") if status is not None else "unknown",
+            "addresses": addresses,
+            "hostnames": [x.get("name", "") for x in host.findall("./hostnames/hostname") if x.get("name")],
+            "ports": sorted(ports, key=lambda x: (x["protocol"], x["port"])),
+            "summary": counts,
+            "os_matches": osmatch,
+            "uptime": (host.find("uptime").get("seconds") if host.find("uptime") is not None else None),
+            "distance": (host.find("distance").get("value") if host.find("distance") is not None else None),
+        })
+    totals = {"open": 0, "closed": 0, "filtered": 0, "open|filtered": 0, "unfiltered": 0}
+    for host in hosts:
+        for key, value in host["summary"].items():
+            totals[key] = totals.get(key, 0) + value
+    return {"hosts": hosts, "host_count": len(hosts), "summary": totals,
+            "run_stats": root.find("runstats") is not None}
 
 class ToolNmap(ToolBase):
     @property
-    def tool_id(self)->str:return "nmap"
+    def tool_id(self) -> str:
+        return "nmap"
+
     @property
-    def name(self)->str:return "Nmap / Network Intelligence"
+    def name(self) -> str:
+        return "Nmap / Network Intelligence"
+
     @property
-    def description(self)->str:return "Проверка TCP-портов и определение служб одного собственного или разрешённого узла."
-    def run(self,params:dict[str,Any])->dict[str,Any]:
+    def description(self) -> str:
+        return "Оригинальный Nmap: обнаружение узлов, TCP/UDP, порты, версии служб, ОС, NSE safe/discovery, traceroute и отчёты."
+
+    def run(self, params: dict[str, Any]) -> dict[str, Any]:
         if params.get("authorized") is not True:
-            return {"success":False,"error":"Подтвердите, что владеете целью или имеете разрешение на проверку."}
-        try: display_target,resolved_ip=_resolve_single_target(str(params.get("target") or ""))
-        except (ValueError,UnicodeError) as exc:return {"success":False,"error":str(exc)}
-        executable=shutil.which("nmap")
-        if not executable:return {"success":False,"error":"Nmap не установлен. Установите его через управление зависимостями ОС."}
-        top_ports="1000" if str(params.get("profile"))=="top1000" else "100"
-        command=[executable,"-sT","-sV","--version-light","-T3","-n","--top-ports",top_ports,"--reason","-oX","-",resolved_ip]
-        started=time.monotonic()
-        safe_env={"PATH":os.environ.get("PATH",""),"HOME":os.environ.get("HOME","/tmp"),"LANG":"C"}
+            return {"success": False, "error": "Подтвердите наличие разрешения на проверку указанных систем."}
         try:
-            proc=subprocess.run(command,capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=300,check=False,env=safe_env)
-        except subprocess.TimeoutExpired:return {"success":False,"error":"Проверка остановлена: превышено ограничение времени 5 минут."}
-        except OSError as exc:return {"success":False,"error":f"Не удалось запустить Nmap: {str(exc)[:180]}"}
-        elapsed_ms=int((time.monotonic()-started)*1000); xml_output=proc.stdout or ""
-        if proc.returncode not in (0,1) or not xml_output.strip():
-            detail=(proc.stderr or xml_output or "Нет вывода Nmap.").strip()[-1200:]
-            return {"success":False,"error":f"Nmap завершился с кодом {proc.returncode}: {detail}"}
-        try: parsed=_parse_xml(xml_output)
-        except RuntimeError as exc:return {"success":False,"error":str(exc)}
-        lines=[f"Цель: {display_target}",f"IP: {resolved_ip}",f"Состояние узла: {parsed['host_status']}",
-          f"Открытых портов: {parsed['summary'].get('open',0)}",f"Закрытых портов: {parsed['summary'].get('closed',0)}",
-          f"Фильтруемых портов: {parsed['summary'].get('filtered',0)}",f"Профиль: top-{top_ports}",f"Время: {elapsed_ms/1000:.1f} сек.",""]
-        for port in parsed["ports"]:
-            service=" ".join(x for x in (port["service"],port["product"],port["version"]) if x)
-            lines.append(f"{port['protocol']}/{port['port']}  {port['state']}  {service or 'служба не определена'}")
-        return {"success":True,"target":display_target,"resolved_ip":resolved_ip,"profile":"top-"+top_ports,
-          "duration_ms":elapsed_ms,**parsed,"output":"\n".join(lines),
-          "safety":"Один узел; TCP connect scan и лёгкое определение версий. NSE, UDP, OS detection и stealth-режимы не запускались."}
+            target = _validate_target(params.get("target"))
+            ports = _validate_ports(params.get("ports", params.get("profile", "top1000")))
+        except (ValueError, TypeError) as exc:
+            return {"success": False, "error": str(exc)}
+
+        executable = shutil.which("nmap")
+        if not executable:
+            return {"success": False, "error": "Nmap не установлен. Установите его через Настройки → Инструменты и зависимости."}
+
+        scan_type = str(params.get("scan_type", "connect")).lower()
+        scan_flags = {"connect": ["-sT"], "syn": ["-sS"], "udp": ["-sU"], "tcp_udp": ["-sS", "-sU"]}
+        if scan_type not in scan_flags:
+            return {"success": False, "error": "Неизвестный тип сканирования."}
+
+        discovery = str(params.get("discovery", "ports")).lower()
+        if discovery not in ("ports", "no_ping", "ping_only"):
+            return {"success": False, "error": "Неизвестный режим обнаружения узлов."}
+
+        timing = str(params.get("timing", "T3")).upper()
+        if timing not in ("T2", "T3", "T4"):
+            return {"success": False, "error": "Доступны профили скорости T2, T3 и T4."}
+
+        scripts = str(params.get("scripts", "none")).lower()
+        if scripts not in ("none", "safe", "discovery"):
+            return {"success": False, "error": "Для NSE выберите none, safe или discovery."}
+
+        args = [executable, *scan_flags[scan_type], "-T" + timing[-1], "--reason"]
+        if discovery == "no_ping":
+            args.append("-Pn")
+        elif discovery == "ping_only":
+            args.append("-sn")
+        if discovery != "ping_only":
+            if ports == "all":
+                args.extend(["-p", "1-65535"])
+            elif ports in ("top100", "top1000"):
+                args.extend(["--top-ports", "100" if ports == "top100" else "1000"])
+            else:
+                args.extend(["-p", ports])
+        if params.get("service_detection", True) and discovery != "ping_only":
+            args.extend(["-sV", "--version-light"])
+        if params.get("os_detection") and discovery != "ping_only":
+            args.append("-O")
+        if params.get("traceroute"):
+            args.append("--traceroute")
+        dns = str(params.get("dns", "normal")).lower()
+        if dns == "no":
+            args.append("-n")
+        elif dns == "all":
+            args.append("-R")
+        if scripts != "none" and discovery != "ping_only":
+            args.extend(["--script", scripts])
+        if params.get("reason", True):
+            args.append("--reason")
+        if params.get("verbose"):
+            args.append("-v")
+        args.extend(["-oX", "-", target])
+
+        timeout_seconds = max(60, min(int(params.get("timeout", 600)), 1800))
+        started = time.monotonic()
+        safe_env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", "/tmp"),
+                    "LANG": "C", "LC_ALL": "C"}
+        try:
+            proc = subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", timeout=timeout_seconds, check=False, env=safe_env)
+        except subprocess.TimeoutExpired:
+            return {"success": False, "error": f"Превышено ограничение времени ({timeout_seconds} сек.)."}
+        except OSError as exc:
+            return {"success": False, "error": f"Не удалось запустить Nmap: {str(exc)[:300]}"}
+
+        elapsed_ms = int((time.monotonic() - started) * 1000)
+        xml_output = proc.stdout or ""
+        if proc.returncode not in (0, 1) or not xml_output.strip():
+            detail = (proc.stderr or xml_output or "Nmap не вернул XML-отчёт.").strip()[-3000:]
+            return {"success": False, "error": f"Nmap завершился с кодом {proc.returncode}: {detail}",
+                    "command": args[1:-2]}
+        try:
+            root = ET.fromstring(xml_output)
+            # Parse from Nmap's XML in memory, retaining the complete raw report.
+            hosts = []
+            for host in root.findall("host"):
+                status = host.find("status")
+                ports_found = []
+                counts = {"open": 0, "closed": 0, "filtered": 0, "open|filtered": 0, "unfiltered": 0}
+                for item in host.findall("./ports/port"):
+                    st, svc = item.find("state"), item.find("service")
+                    state = st.get("state", "unknown") if st is not None else "unknown"
+                    counts[state] = counts.get(state, 0) + 1
+                    ports_found.append({"protocol": item.get("protocol", ""), "port": int(item.get("portid", "0")),
+                        "state": state, "reason": st.get("reason", "") if st is not None else "",
+                        "service": svc.get("name", "") if svc is not None else "",
+                        "product": svc.get("product", "") if svc is not None else "",
+                        "version": svc.get("version", "") if svc is not None else "",
+                        "extra": svc.get("extrainfo", "") if svc is not None else ""})
+                hosts.append({"status": status.get("state", "unknown") if status is not None else "unknown",
+                    "addresses": [{"type": x.get("addrtype", ""), "address": x.get("addr", "")} for x in host.findall("address")],
+                    "hostnames": [x.get("name", "") for x in host.findall("./hostnames/hostname") if x.get("name")],
+                    "ports": sorted(ports_found, key=lambda x: (x["protocol"], x["port"])), "summary": counts,
+                    "os_matches": [{"name": x.get("name", ""), "accuracy": x.get("accuracy", "")}
+                                   for x in host.findall("./os/osmatch")]})
+            totals = {"open": 0, "closed": 0, "filtered": 0, "open|filtered": 0, "unfiltered": 0}
+            for host in hosts:
+                for key, value in host["summary"].items():
+                    totals[key] = totals.get(key, 0) + value
+            parsed = {"hosts": hosts, "host_count": len(hosts), "summary": totals}
+        except ET.ParseError:
+            return {"success": False, "error": "Nmap вернул некорректный XML. Полный вывод: " + (proc.stderr or proc.stdout or "")[-1500:]}
+
+        return {"success": True, "target": target, "scan_type": scan_type, "ports": ports,
+                "discovery": discovery, "timing": timing, "scripts": scripts, "duration_ms": elapsed_ms,
+                **parsed, "output": proc.stderr or "", "xml": xml_output,
+                "command": args[1:], "return_code": proc.returncode}
