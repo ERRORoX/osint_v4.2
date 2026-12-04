@@ -1202,8 +1202,12 @@ function graphRender(){
   if(hint)hint.textContent=graphData.nodes.length?"Статистика всего набора данных · фильтры карты не влияют на эти показатели.":"Добавьте результаты анализа — здесь появится статистика сущностей и связей.";
  graphApplyTransform();
 }
-async function graphExpandDossier(personId,focusId){
+async function graphExpandDossier(personId,focusId,depth=2,expansionVisited=null){
  if(!Number.isSafeInteger(personId)||personId<=0)return;
+ const visited=expansionVisited instanceof Set?expansionVisited:new Set();
+ if(visited.has(personId)||visited.size>=20)return;
+ visited.add(personId);
+ const remainingDepth=Math.max(1,Math.min(3,Number(depth)||2));
  const status=document.getElementById("graph-import-status");
  try{
   if(status)status.textContent="Загружаю связанные записи из Базы людей…";
@@ -1248,7 +1252,11 @@ async function graphExpandDossier(personId,focusId){
   graphData=graphValidate(saved);graphAutoLayoutSignature="";graphRender();
   const target=focusId&&graphData.nodes.some(item=>item.id===focusId)?focusId:personNodeId;
   graphSelectedIds.clear();graphSelectedIds.add(target);graphSelect(target);graphFocusNode(target);
-  if(status)status.textContent="Раскрытие завершено · обработано узлов: "+nodes.length+" · связей: "+edges.length+" · дубликаты объединены.";
+  const relatedIds=remainingDepth>1?[...new Set((Array.isArray(profile.relationships)?profile.relationships:[]).map(relation=>Number(relation.related_person_id||relation.person_id||0)).filter(value=>Number.isSafeInteger(value)&&value>0&&value!==Number(profile.id)&&!visited.has(value)))].slice(0,12):[];
+  for(const relatedId of relatedIds){if(visited.size>=20)break;await graphExpandDossier(relatedId,null,remainingDepth-1,visited);}
+  const finalTarget=focusId&&graphData.nodes.some(item=>item.id===focusId)?focusId:personNodeId;
+  graphSelectedIds.clear();graphSelectedIds.add(finalTarget);graphSelect(finalTarget);graphFocusNode(finalTarget);
+  if(status)status.textContent="Раскрытие завершено · уровней: "+(3-remainingDepth+1)+" · профилей обработано: "+visited.size+" · дубликаты по точным идентификаторам объединены.";
  }catch(error){if(status)status.textContent="Не удалось раскрыть связи: "+(error.message||"ошибка");}
 }
 function graphSelect(id){
@@ -1316,7 +1324,7 @@ function graphSelect(id){
    addTarget(other.provenance?.person_id||match?.[1],other.label);
   });
   targets.forEach((label,personId)=>{
-   const expand=document.createElement("button");expand.type="button";expand.className="graph-create-link";expand.textContent="Раскрыть связи: "+label;
+   const expand=document.createElement("button");expand.type="button";expand.className="graph-create-link";expand.textContent="Раскрыть связи (2 уровня): "+label;
    expand.addEventListener("click",()=>graphExpandDossier(personId,node.id));panel.append(expand);
    const openDossier=document.createElement("button");openDossier.type="button";openDossier.className="graph-create-link";openDossier.textContent="Открыть досье: "+label;
    openDossier.addEventListener("click",()=>window.location.href="/modules/people-database/profile/?id="+encodeURIComponent(personId));panel.append(openDossier);
@@ -1686,7 +1694,7 @@ async function graphWire(){
  const autoLayout=()=>{
   const nodes=graphData.nodes,edges=graphData.edges,count=nodes.length;
   if(!count)return;
-  const mode=document.getElementById("graph-layout-mode")?.value||"hierarchical";
+  const mode=document.getElementById("graph-layout-mode")?.value||"semantic";
   const byId=new Map(nodes.map(node=>[node.id,node]));
   const normalizeAndRender=()=>{
    const minX=Math.min(...nodes.map(node=>node.x)),minY=Math.min(...nodes.map(node=>node.y)),shiftX=180-minX,shiftY=180-minY;
