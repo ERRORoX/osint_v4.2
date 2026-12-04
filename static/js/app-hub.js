@@ -943,6 +943,38 @@ function graphHideContextMenu(){
  const menu=document.getElementById("graph-context-menu");
  if(menu){menu.hidden=true;menu.replaceChildren();}
 }
+async function graphSearchLocalPeopleFromNode(node,menu){
+ const heading=document.createElement("div");heading.className="graph-context-section";heading.textContent="РЕЗУЛЬТАТЫ БАЗЫ ЛЮДЕЙ";menu.append(heading);
+ const status=document.createElement("div");status.className="graph-local-search-status";status.textContent="Идёт поиск по всей локальной базе…";menu.append(status);
+ const results=document.createElement("div");results.className="graph-local-search-results";menu.append(results);
+ try{
+  const response=await fetch(API+"/people?q="+encodeURIComponent(node.label)+"&all=1",{headers:{Accept:"application/json"},cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Ошибка поиска в базе людей");
+  const items=Array.isArray(data.items)?data.items:[];
+  status.textContent="Найдено совпадений: "+items.length;
+  if(!items.length){const empty=document.createElement("small");empty.textContent="Совпадений в локальной базе не найдено.";results.append(empty);return;}
+  items.forEach(person=>{
+   const button=document.createElement("button");button.type="button";
+   button.textContent=String(person.full_name||"Без ФИО")+" · ID "+person.id;
+   button.title="Показать профиль в графе";
+   button.addEventListener("click",event=>{
+    event.preventDefault();event.stopPropagation();
+    const id="person:db:"+Number(person.id);
+    let match=graphData.nodes.find(item=>item.id===id);
+    if(!match){
+     if(graphData.nodes.length>=1000){status.textContent="Достигнут лимит узлов графа. Результат найден в базе, но добавить его в граф нельзя.";return;}
+     const origin=graphData.nodes.find(item=>item.id===node.id);
+     match={id,type:"person",identity_key:"person-db:"+Number(person.id),label:String(person.full_name||"Профиль #"+person.id),details:"Локальная база людей · профиль #"+person.id,provenance:{source:"People Database",tool_id:"people-name-search-local",evidence:"Профиль найден поиском по ФИО в локальной базе."},x:(origin?.x||160)+((graphData.nodes.length%5)-2)*42,y:(origin?.y||120)+90};
+     graphData.nodes.push(match);
+     persistCurrent();
+    }
+    graphSelectedIds=new Set([match.id]);graphSelected=match.id;graphRender();graphSelect(match.id);graphFocusNodeSmooth(match.id);graphHideContextMenu();
+   });
+   results.append(button);
+  });
+ }catch(error){status.textContent="Ошибка локального поиска: "+(error.message||"неизвестная ошибка");}
+}
 function graphShowContextMenu(node,event){
  const menu=document.getElementById("graph-context-menu");
  if(!menu)return;
@@ -957,6 +989,7 @@ function graphShowContextMenu(node,event){
  if(isFullName){
   const heading=document.createElement("div");heading.className="graph-context-section";heading.textContent="ПОИСК ПО ФИО";menu.append(heading);
   const button=document.createElement("button");button.type="button";button.dataset.transform="person-name-search";button.textContent="Найти публичные профили по ФИО";button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();graphRunTransform(node,"person-name-search");});menu.append(button);
+  const localButton=document.createElement("button");localButton.type="button";localButton.dataset.action="local-name-search";localButton.textContent="Найти это ФИО в нашей базе";localButton.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();localButton.disabled=true;localButton.textContent="Поиск…";graphSearchLocalPeopleFromNode(node,menu);});menu.append(localButton);
  }else if(transformList.length){
   const heading=document.createElement("div");heading.className="graph-context-section";heading.textContent="TRANSFORMS · OSINT";menu.append(heading);
   transformList.forEach(item=>{const button=document.createElement("button");button.type="button";button.dataset.transform=item.id;button.textContent=item.label;button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();graphRunTransform(node,item.id);});menu.append(button);});
