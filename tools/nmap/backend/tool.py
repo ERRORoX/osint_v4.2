@@ -17,7 +17,7 @@ from tools.base import ToolBase
 
 _HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*\.?$")
 _PORTS_RE = re.compile(r"^(?:[TtUu]:)?(?:\d{1,5}(?:-\d{1,5})?)(?:,(?:[TtUu]:)?\d{1,5}(?:-\d{1,5})?)*$")
-_TARGET_RE = re.compile(r"^[A-Za-z0-9_.:%,-]+$")
+_TARGET_RE = re.compile(r"^[A-Za-z0-9_./:%,-]+$")
 
 def _validate_target(raw: str) -> str:
     value = str(raw or "").strip()
