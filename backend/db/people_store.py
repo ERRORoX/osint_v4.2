@@ -362,7 +362,9 @@ def list_people(investigation_id=None, query="", limit=200, sort="updated"):
     Related searchable values are fetched in one UNION query rather than
     issuing multiple SQL statements for every candidate profile.
     """
-    limit = max(1, min(int(limit or 200), 500))
+    unlimited = limit is None
+    if not unlimited:
+        limit = max(1, min(int(limit or 200), 500))
     query = _clean(query, 160)
     with get_db() as conn:
         params = []
@@ -441,7 +443,7 @@ def list_people(investigation_id=None, query="", limit=200, sort="updated"):
                 for item in phone_rows:
                     phone_values_by_person.setdefault(int(item["person_id"]), []).append(str(item["value"] or ""))
         if not query:
-            return rows[:limit]
+            return rows if unlimited else rows[:limit]
 
         normalize = lambda value: " ".join(str(value or "").casefold().replace("ё", "е").split())
         needle = normalize(query)
@@ -494,9 +496,9 @@ def list_people(investigation_id=None, query="", limit=200, sort="updated"):
             phone_match = phone_query_valid and any(phone_digits_query in re.sub(r"\D", "", value) for value in phone_values_by_person.get(int(person["id"]), []))
             if needle in haystack or all(token in haystack for token in tokens) or phone_match:
                 matched.append(person)
-                if len(matched) >= limit:
+                if not unlimited and len(matched) >= limit:
                     break
-        return matched
+        return matched if unlimited else matched[:limit]
 
 
 def get_person(person_id, investigation_id=None):
