@@ -22,7 +22,8 @@
     "service-version-detection", "os-detection", "nse-safe-category",
     "nse-discovery-category", "dns-resolution-control", "traceroute",
     "timing-profiles", "multi-host-target-expressions", "xml-report",
-    "json-report", "csv-report", "run-history"
+    "json-report", "csv-report", "run-history", "command-preview",
+    "raw-xml-output", "stderr-diagnostics", "local-scan-profiles"
   ],
   "notes": [
     "Запускается установленный системный Nmap; панель не реализует собственный сканер.",
