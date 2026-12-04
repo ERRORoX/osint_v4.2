@@ -1310,17 +1310,23 @@ function graphSelect(id){
   }catch(_){}
  }
  {
-  const profileMatch=String(node.identity_key||"").match(/^person-db:([0-9]+)$/)||String(node.id||"").match(/^(?:person:db:|people-db-)([0-9]+)$/);
-  const linkedEdge=graphData.edges.find(edge=>(edge.source===node.id||edge.target===node.id)&&graphData.nodes.find(other=>other.id===(edge.source===node.id?edge.target:edge.source))?.type==="person");
-  const linkedPerson=linkedEdge?graphData.nodes.find(other=>other.id===(linkedEdge.source===node.id?linkedEdge.target:linkedEdge.source)):null;
-  const linkedMatch=linkedPerson?String(linkedPerson.identity_key||"").match(/^person-db:([0-9]+)$/)||String(linkedPerson.id||"").match(/^(?:person:db:|people-db-)([0-9]+)$/):null;
-  const personId=Number(provenance.person_id||profileMatch?.[1]||linkedPerson?.provenance?.person_id||linkedMatch?.[1]||0);
-  if(Number.isSafeInteger(personId)&&personId>0){
-   const expand=document.createElement("button");expand.type="button";expand.className="graph-create-link";expand.textContent="Раскрыть связи из досье";
+  const targets=new Map();
+  const addTarget=(id,label)=>{const value=Number(id);if(Number.isSafeInteger(value)&&value>0&&!targets.has(value))targets.set(value,label||("Профиль #"+value));};
+  const ownMatch=String(node.identity_key||"").match(/^person-db:([0-9]+)$/)||String(node.id||"").match(/^(?:person:db:|people-db-)([0-9]+)$/);
+  if(node.type==="person")addTarget(provenance.person_id||ownMatch?.[1],node.label);
+  if(node.type==="account")addTarget(provenance.person_id,"сохранённый владелец связи");
+  graphData.edges.filter(edge=>edge.source===node.id||edge.target===node.id).forEach(edge=>{
+   const otherId=edge.source===node.id?edge.target:edge.source;
+   const other=graphData.nodes.find(item=>item.id===otherId);if(!other||other.type!=="person")return;
+   const match=String(other.identity_key||"").match(/^person-db:([0-9]+)$/)||String(other.id||"").match(/^(?:person:db:|people-db-)([0-9]+)$/);
+   addTarget(other.provenance?.person_id||match?.[1],other.label);
+  });
+  targets.forEach((label,personId)=>{
+   const expand=document.createElement("button");expand.type="button";expand.className="graph-create-link";expand.textContent="Раскрыть связи: "+label;
    expand.addEventListener("click",()=>graphExpandDossier(personId,node.id));panel.append(expand);
-   const openDossier=document.createElement("button");openDossier.type="button";openDossier.className="graph-create-link";openDossier.textContent="Открыть досье в Базе людей";
+   const openDossier=document.createElement("button");openDossier.type="button";openDossier.className="graph-create-link";openDossier.textContent="Открыть досье: "+label;
    openDossier.addEventListener("click",()=>window.location.href="/modules/people-database/profile/?id="+encodeURIComponent(personId));panel.append(openDossier);
-  }
+  });
  }
  if(graphSelectedIds.size>1){
   const createLink=document.createElement("button");createLink.type="button";createLink.className="graph-create-link";
