@@ -592,8 +592,8 @@ function showInitNotice(message){
 
 // Interactive relationship graph — homepage only. Demo entities are fictional examples.
 const GRAPH_STORAGE_KEY="osint-panel-graph-data-v1";
-const GRAPH_TYPES=["person","domain","ip","email","organization","phone","account"];
-const GRAPH_TYPE_LABELS={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон",account:"Аккаунт"};
+const GRAPH_TYPES=["person","domain","ip","email","organization","phone","account","location"];
+const GRAPH_TYPE_LABELS={person:"Человек",domain:"Домен",ip:"IP-адрес",email:"Email",organization:"Организация",phone:"Телефон",account:"Аккаунт",location:"География"};
 let graphData={nodes:[],edges:[]},graphScale=1,graphPan={x:0,y:0},graphSelected=null,graphSelectedIds=new Set(),graphDrag=null,graphChainRunning=false,graphPathNodeIds=new Set(),graphPathEdgeIds=new Set(),graphLayoutClusters=[],graphAutoLayoutSignature="",graphConflictNodeIds=new Set(),graphConflictEdgeKeys=new Set();
 function graphReadLocal(){try{const value=JSON.parse(localStorage.getItem(GRAPH_STORAGE_KEY)||"null");return value&&Array.isArray(value.nodes)&&Array.isArray(value.edges)?value:null;}catch{return null;}}
 function graphValidate(value){
@@ -1121,7 +1121,7 @@ function graphRender(){
   const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":"")+(onPath?" is-path":"")+(graphConflictNodeIds.has(node.id)?" is-conflict":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id,opacity:graphPathNodeIds.size&&!onPath?"0.24":"1"},nodesLayer);
   graphSvg("circle",{r:node.type==="person"?24:19,class:"graph-node-halo"},group);
   graphSvg("circle",{r:node.type==="person"?17:13,class:"graph-node-core type-"+node.type},group);
-  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@"};const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=nodeIcons[node.type]||"◈";
+  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@",location:"⌖"};const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=nodeIcons[node.type]||"◈";
   const short=GRAPH_TYPE_LABELS[node.type].toUpperCase();const type=graphSvg("text",{x:0,y:42,class:"graph-node-type","text-anchor":"middle"},group);type.textContent=short;
   const fullNodeLabel=String(node.label||"");
   const splitAt=fullNodeLabel.indexOf(" · ");
@@ -1159,7 +1159,7 @@ function graphRender(){
  const summary=document.getElementById("graph-summary");if(summary)summary.textContent=visible.length+" узлов · "+graphData.edges.filter(edge=>visibleIds.has(edge.source)&&visibleIds.has(edge.target)).length+" связей";
  const pathButton=document.getElementById("graph-find-path");if(pathButton)pathButton.disabled=graphSelectedIds.size<2;
  const clearPathButton=document.getElementById("graph-clear-path");if(clearPathButton){clearPathButton.hidden=!graphPathNodeIds.size;clearPathButton.disabled=!graphPathNodeIds.size;}
-  const typeCounts={person:0,domain:0,ip:0,email:0,organization:0,phone:0,account:0};
+  const typeCounts={person:0,domain:0,ip:0,email:0,organization:0,phone:0,account:0,location:0};
   graphData.nodes.forEach(node=>{if(Object.prototype.hasOwnProperty.call(typeCounts,node.type))typeCounts[node.type]++;});
   const setStat=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=String(value);};
   setStat("graph-stat-total",graphData.nodes.length);
@@ -1626,14 +1626,14 @@ async function graphWire(){
     node.x=centerX+Math.cos(angle)*peopleRadius;
     node.y=centerY+Math.sin(angle)*peopleRadius;
    });
-   const sectors={phone:-Math.PI/2,account:-Math.PI/4,domain:0,email:Math.PI/4,ip:Math.PI/2,organization:3*Math.PI/4,other:Math.PI};
+   const sectors={phone:-Math.PI/2,account:-Math.PI/4,domain:0,email:Math.PI/4,ip:Math.PI/2,organization:3*Math.PI/4,location:Math.PI,other:-3*Math.PI/4};
    const groups=new Map();
    nodes.filter(node=>node.id!==root.id&&node.type!=="person").forEach(node=>{
     const key=Object.prototype.hasOwnProperty.call(sectors,node.type)?node.type:"other";
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(node);
    });
-   ["phone","account","domain","email","ip","organization","other"].forEach((type,index)=>{
+   ["phone","account","domain","email","ip","organization","location","other"].forEach((type,index)=>{
     const items=(groups.get(type)||[]).sort((a,b)=>a.label.localeCompare(b.label,"ru"));
     if(items.length)placeRing(items,Math.max(650,peopleRadius+330)+index*30,sectors[type],Math.PI/3);
    });
