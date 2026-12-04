@@ -1,197 +1,46 @@
-/**
- * Панель инструмента ANONSMS. Работает независимо от других модулей.
- * Использует только apiRun из app-core.js и разметку внутри переданного container.
- */
 import { apiRun } from "../app-core.js";
-
-const TOOL_ID = "anonsms";
-
-function formatAnonsmsResult(r) {
-  if (!r || typeof r !== "object") return JSON.stringify(r, null, 2);
-  const lines = [];
-  if (r.success === true) {
-    lines.push("✓ SMS отправлено");
-  }
-  const msgId = r.textId ?? r.id;
-  if (msgId != null) {
-    lines.push(`ID сообщения: ${msgId}`);
-  }
-  if (r.quotaRemaining != null) {
-    lines.push(`Осталось в квоте: ${r.quotaRemaining}`);
-  }
-  if (lines.length === 0) {
-    const keys = Object.keys(r).filter((k) => r[k] != null && r[k] !== "");
-    if (keys.length) {
-      keys.forEach((k) => lines.push(`${k}: ${String(r[k])}`));
-    } else {
-      return JSON.stringify(r, null, 2);
-    }
-  }
-  return lines.join("\n");
-}
-
-export function initPanel(container) {
-  if (container.dataset.inited) return;
-  container.dataset.inited = "1";
-  container.innerHTML = `
-    <div class="tool-view tool-anonsms-view">
-      <section class="tool-view-section tool-view-section--search">
-        <h2 class="tool-view-section__title">SMS SEND</h2>
-        <p class="description">Отправка SMS через textbelt. Ключ настраивается во вкладке «API ключи».</p>
-        <form id="form-anonsms" class="tool-form">
-          <div class="phone-row">
-            <div class="form-group">
-              <label>Код страны</label>
-              <input type="text" name="country_code" placeholder="7" maxlength="4" value="7">
-            </div>
-            <div class="form-group">
-              <label>Номер телефона</label>
-              <input type="text" name="phone_number" placeholder="9001234567" maxlength="15">
-            </div>
-          </div>
-          <div class="form-group form-group-message">
-            <label id="label-message-anonsms" class="label-message">Сообщение</label>
-            <textarea name="message" placeholder="Текст SMS"></textarea>
-          </div>
-          <div id="countdown-anonsms" class="countdown-box" role="status" aria-live="polite"></div>
-          <button type="submit" class="btn btn-primary">SEND</button>
-        </form>
-        <div id="form-error-anonsms" class="form-error" role="alert"></div>
-      </section>
-      <section class="tool-view-section tool-view-section--results">
-        <h2 class="tool-view-section__title">RESULT</h2>
-        <div id="result-anonsms" class="result-box tool-results-card" role="status"></div>
-      </section>
-    </div>
-  `;
-
-  const form = container.querySelector("#form-anonsms");
-  const formErrorEl = container.querySelector("#form-error-anonsms");
-  const resultEl = container.querySelector("#result-anonsms");
-  const countdownEl = container.querySelector("#countdown-anonsms");
-  const labelMessageEl = container.querySelector("#label-message-anonsms");
-  let countdownTimer = null;
-
-  function setFormError(msg) {
-    formErrorEl.textContent = msg || "";
-    formErrorEl.style.display = msg ? "block" : "none";
-  }
-
-  function setMessageLabelState(canSend) {
-    labelMessageEl.classList.remove("label-message--ok", "label-message--blocked");
-    labelMessageEl.classList.add(canSend ? "label-message--ok" : "label-message--blocked");
-  }
-
-  function stopCountdown() {
-    if (countdownTimer) {
-      clearInterval(countdownTimer);
-      countdownTimer = null;
-    }
-  }
-
-  function updateCountdown(nextSmsAtIso) {
-    const target = new Date(nextSmsAtIso);
-    function tick() {
-      const now = new Date();
-      if (now >= target) {
-        countdownEl.textContent = "Можно отправить следующее SMS.";
-        countdownEl.className = "countdown-box countdown-ready";
-        setMessageLabelState(true);
-        stopCountdown();
-        return;
-      }
-      const ms = target - now;
-      const sec = Math.floor((ms / 1000) % 60);
-      const min = Math.floor((ms / 60000) % 60);
-      const hr = Math.floor(ms / 3600000);
-      countdownEl.textContent = `Следующее SMS через: ${hr} ч ${String(min).padStart(2, "0")} мин ${String(sec).padStart(2, "0")} сек`;
-      countdownEl.className = "countdown-box";
-    }
-    stopCountdown();
-    tick();
-    countdownTimer = setInterval(tick, 1000);
-  }
-
-  function applyStatus(status) {
-    if (status.canSend) {
-      setMessageLabelState(true);
-      countdownEl.textContent = "Можно отправить следующее SMS.";
-      countdownEl.className = "countdown-box countdown-ready";
-    } else {
-      setMessageLabelState(false);
-      countdownEl.style.display = "block";
-      updateCountdown(status.nextSmsAt);
-    }
-  }
-
-  fetch("/api/tools/anonsms/status")
-    .then((r) => r.json())
-    .then(applyStatus)
-    .catch(() => {
-      setMessageLabelState(true);
-      countdownEl.textContent = "Можно отправить следующее SMS.";
-      countdownEl.className = "countdown-box countdown-ready";
-    });
-
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    setFormError("");
-    const fd = new FormData(form);
-    const params = {
-      country_code: (fd.get("country_code") || "").trim(),
-      phone_number: (fd.get("phone_number") || "").trim().replace(/\s|-/g, ""),
-      message: (fd.get("message") || "").trim(),
-    };
-
-    if (!params.phone_number) {
-      setFormError("Укажите номер телефона.");
-      return;
-    }
-    if (!params.message) {
-      setFormError("Укажите текст сообщения.");
-      return;
-    }
-
-    resultEl.textContent = "";
-    resultEl.className = "result-box";
-    countdownEl.className = "countdown-box";
-    stopCountdown();
-    form.classList.add("loading");
-    const submitBtn = form.querySelector('button[type="submit"]');
-    const btnText = submitBtn.textContent;
-    submitBtn.textContent = "Отправка…";
-    submitBtn.disabled = true;
-    submitBtn.classList.add("is-loading");
-
-    try {
-      const data = await apiRun(TOOL_ID, params);
-      if (data.success) {
-        resultEl.className = "result-box success";
-        const r = data.response || {};
-        resultEl.textContent = formatAnonsmsResult(r);
-        if (r.nextSmsAt) {
-          setMessageLabelState(false);
-          countdownEl.style.display = "block";
-          updateCountdown(r.nextSmsAt);
-        } else {
-          setMessageLabelState(true);
-          countdownEl.textContent = "Можно отправить следующее SMS.";
-          countdownEl.className = "countdown-box countdown-ready";
-        }
-      } else {
-        resultEl.className = "result-box error";
-        resultEl.textContent = data.error || "Ошибка";
-      }
-    } catch (err) {
-      resultEl.className = "result-box error";
-      resultEl.textContent = err.message || "Ошибка сети";
-    } finally {
-      form.classList.remove("loading");
-      if (submitBtn) {
-        submitBtn.textContent = btnText;
-        submitBtn.disabled = false;
-        submitBtn.classList.remove("is-loading");
-      }
-    }
-  });
+const TOOL_ID="anonsms", HISTORY_KEY="osint.anonsms.history.v1";
+const COUNTRIES=[["RU","Россия","+7"],["TJ","Таджикистан","+992"],["PL","Польша","+48"],["US","США","+1"],["GB","Великобритания","+44"],["DE","Германия","+49"],["FR","Франция","+33"],["UA","Украина","+380"],["KZ","Казахстан","+7"],["UZ","Узбекистан","+998"],["KG","Кыргызстан","+996"],["TR","Турция","+90"],["AE","ОАЭ","+971"],["IN","Индия","+91"]];
+const gsm=/^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\\[\]~|€]*$/;
+function smsInfo(s){const g=gsm.test(s),single=g?160:70,multi=g?153:67,n=s.length;return {encoding:g?"GSM-7":"Unicode",parts:n?(n<=single?1:Math.ceil(n/multi)):0};}
+function historyRead(){try{const x=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");return Array.isArray(x)?x.slice(0,20):[]}catch{return[]}}
+function maskPhone(s){const d=String(s).replace(/\D/g,"");return d.length>4?"+"+"•".repeat(d.length-4)+d.slice(-4):"••••"}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+export function initPanel(root){
+ if(root.dataset.inited)return;root.dataset.inited="1";
+ root.innerHTML=`<div class="tool-view tool-anonsms-view">
+ <section class="tool-view-section tool-view-section--search"><h2 class="tool-view-section__title">SMS SEND</h2>
+ <p class="description">Отправка через Textbelt. Используйте сервис только для сообщений адресатам, согласившимся их получать. API-ключ настраивается во вкладке «API ключи».</p>
+ <form id="form-anonsms" class="tool-form">
+ <div class="form-group"><label for="country-anonsms">Страна / код</label><select id="country-anonsms" name="country_code">${COUNTRIES.map(([id,n,c])=>`<option value="${c}" ${id==="RU"?"selected":""}>${n} (${c})</option>`).join("")}</select></div>
+ <div class="form-group"><label for="phone-anonsms">Номер телефона</label><input id="phone-anonsms" name="phone_number" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="18" placeholder="9001234567" required><small class="anonsms-hint">Введите номер без кода страны.</small></div>
+ <div class="form-group form-group-message"><label id="label-message-anonsms" for="message-anonsms" class="label-message">Сообщение</label><textarea id="message-anonsms" name="message" maxlength="1600" placeholder="Текст SMS" required></textarea><div class="anonsms-message-meta"><span id="counter-anonsms">0 символов</span><span id="segments-anonsms">GSM-7 · 0 SMS</span></div></div>
+ <div class="anonsms-preview"><div class="anonsms-preview-title">ПРЕДПРОСМОТР</div><div id="preview-phone-anonsms" class="anonsms-preview-phone">Получатель: не указан</div><div id="preview-message-anonsms" class="anonsms-preview-message">Текст сообщения появится здесь</div></div>
+ <label class="anonsms-consent"><input type="checkbox" id="consent-anonsms" required><span>Подтверждаю, что адресат согласился получать от меня сообщения.</span></label>
+ <div id="countdown-anonsms" class="countdown-box" role="status" aria-live="polite">Проверка доступности отправки…</div>
+ <button type="submit" class="btn btn-primary" id="submit-anonsms" disabled>ОТПРАВИТЬ SMS</button></form><div id="form-error-anonsms" class="form-error" role="alert"></div></section>
+ <section class="tool-view-section tool-view-section--results"><h2 class="tool-view-section__title">RESULT</h2><div id="result-anonsms" class="result-box tool-results-card" role="status"></div></section>
+ <section class="tool-view-section anonsms-history-section"><div class="anonsms-history-heading"><h2 class="tool-view-section__title">ИСТОРИЯ ОТПРАВКИ</h2><button type="button" class="btn btn-secondary" id="clear-history-anonsms">Очистить</button></div><div id="history-anonsms" class="anonsms-history-list"></div><p class="anonsms-hint">История хранится в этом браузере; полный номер и текст сообщения не сохраняются.</p></section></div>`;
+ const $=s=>root.querySelector(s),form=$("#form-anonsms"),country=$("#country-anonsms"),phone=$("#phone-anonsms"),message=$("#message-anonsms"),consent=$("#consent-anonsms"),submit=$("#submit-anonsms"),countdown=$("#countdown-anonsms"),result=$("#result-anonsms");
+ let statusReady=false,canSend=false,busy=false,timer=null;
+ function updateButton(){submit.disabled=busy||!statusReady||!canSend||!phone.value.trim()||!message.value.trim()||!consent.checked}
+ function showError(s){$("#form-error-anonsms").textContent=s||""}
+ function renderHistory(items=historyRead()){const box=$("#history-anonsms");box.innerHTML=items.length?items.map(x=>`<div class="anonsms-history-item"><div><strong>${esc(x.phone)}</strong><small>${esc(new Date(x.at).toLocaleString())}</small></div><span class="anonsms-history-status ${x.ok?"is-success":"is-error"}">${x.ok?"Принято":"Ошибка"}</span><small>${esc(x.id?"ID: "+x.id:x.note||"")}</small></div>`).join(""):'<div class="anonsms-history-empty">История пока пуста.</div>'}
+ function updatePreview(){const d=phone.value.replace(/\D/g,""),txt=message.value,info=smsInfo(txt);$("#preview-phone-anonsms").textContent=d?"Получатель: "+country.value+d:"Получатель: не указан";$("#preview-message-anonsms").textContent=txt||"Текст сообщения появится здесь";$("#counter-anonsms").textContent=txt.length+" символов";$("#segments-anonsms").textContent=info.encoding+" · "+info.parts+" SMS";$("#segments-anonsms").classList.toggle("is-warning",info.parts>1);updateButton()}
+ function stopTimer(){if(timer)clearInterval(timer);timer=null}
+ function block(s){canSend=false;statusReady=true;countdown.textContent=s;countdown.className="countdown-box countdown-blocked";$("#label-message-anonsms").classList.add("label-message--blocked");updateButton()}
+ function countdownTo(iso){const target=new Date(iso);if(!Number.isFinite(target.getTime()))return block("Не удалось определить время следующей отправки. Обновите страницу.");const tick=()=>{const ms=target-Date.now();if(ms<=0){stopTimer();canSend=true;statusReady=true;countdown.textContent="Лимит ожидания истёк. Отправка доступна.";countdown.className="countdown-box countdown-ready";updateButton();return}const sec=Math.floor(ms/1000)%60,min=Math.floor(ms/60000)%60,hr=Math.floor(ms/3600000);countdown.textContent=`Следующая отправка через: ${hr} ч ${String(min).padStart(2,"0")} мин ${String(sec).padStart(2,"0")} сек`;countdown.className="countdown-box countdown-blocked"};stopTimer();tick();timer=setInterval(tick,1000)}
+ async function refreshStatus(){statusReady=false;canSend=false;updateButton();try{const r=await fetch("/api/tools/anonsms/status",{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const s=await r.json();if(s.canSend===true){statusReady=true;canSend=true;countdown.textContent="Отправка доступна.";countdown.className="countdown-box countdown-ready";updateButton()}else if(s.canSend===false&&s.nextSmsAt){statusReady=true;countdownTo(s.nextSmsAt)}else throw Error("Bad status")}catch{block("Не удалось проверить лимит. Отправка заблокирована до успешной проверки.")}}
+ [phone,message,consent,country].forEach(e=>e.addEventListener("input",updatePreview));country.addEventListener("change",updatePreview);
+ $("#clear-history-anonsms").addEventListener("click",()=>{try{localStorage.removeItem(HISTORY_KEY)}catch{}renderHistory([])});
+ renderHistory();updatePreview();refreshStatus();
+ form.addEventListener("submit",async e=>{e.preventDefault();if(busy||!statusReady||!canSend)return;showError("");const d=phone.value.replace(/\D/g,""),cc=country.value.replace(/\D/g,""),txt=message.value.trim();if(!/^\d{3,15}$/.test(d))return showError("Проверьте номер: от 3 до 15 цифр без кода страны.");if(!/^\d{1,3}$/.test(cc))return showError("Некорректный код страны.");if(!txt)return showError("Введите текст сообщения.");if(txt.length>1600)return showError("Максимум 1600 символов.");if(smsInfo(txt).parts>1&&!confirm("Сообщение будет отправлено несколькими SMS-сегментами. Продолжить?"))return;if(!confirm("Проверьте номер и текст. Отправить SMS адресату, давшему согласие?"))return;
+ busy=true;updateButton();result.textContent="";result.className="result-box";submit.textContent="ОТПРАВКА…";
+ try{const data=await apiRun(TOOL_ID,{country_code:cc,phone_number:d,message:txt,authorized:true}),r=data.response||{},id=r.textId??r.id??"",ok=Boolean(data.success&&r.success!==false);
+ if(ok){result.className="result-box success";result.textContent=["✓ Провайдер принял запрос на отправку.",id?"ID сообщения: "+id:"",r.quotaRemaining!=null?"Остаток квоты: "+r.quotaRemaining:"","Статус доставки: не подтверждён провайдером."].filter(Boolean).join("\n")}else{result.className="result-box error";result.textContent=data.error||r.error||"Провайдер отклонил запрос."}
+ const items=[{phone:maskPhone(cc+d),at:new Date().toISOString(),ok,id:String(id).slice(0,80),note:ok?"Запрос принят":String(data.error||"Запрос отклонён").slice(0,100)},...historyRead()].slice(0,20);try{localStorage.setItem(HISTORY_KEY,JSON.stringify(items))}catch{}renderHistory(items);
+ if(ok){canSend=false;statusReady=true;if(r.nextSmsAt)countdownTo(r.nextSmsAt);else await refreshStatus()}
+ }catch(err){result.className="result-box error";result.textContent=err?.message||"Ошибка сети. Проверьте статус провайдера перед повторной отправкой."}
+ finally{busy=false;submit.textContent="ОТПРАВИТЬ SMS";updatePreview();updateButton()}
+ });
 }
