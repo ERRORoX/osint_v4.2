@@ -2341,7 +2341,7 @@ def api_people_by_phone():
                 ],
                 "aliases": [str(row.get("alias") or "")[:180] for row in (profile.get("aliases") or [])[:30]],
                 "relationships": [
-                    {"person_id": int(row.get("related_person_id") if row.get("direction") == "outgoing" else row.get("person_id") or 0),
+                    {"person_id": int((row.get("related_person_id") if row.get("direction") == "outgoing" else row.get("person_id")) or 0),
                      "name": str(row.get("related_name") or "")[:180],
                      "type": str(row.get("relationship_type") or "Связь")[:100],
                      "confidence": str(row.get("confidence") or "unverified")[:30],
