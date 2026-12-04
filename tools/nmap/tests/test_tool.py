@@ -36,9 +36,9 @@ class NmapDiagnosticsTests(unittest.TestCase):
             args=["ip", "route", "get", "203.0.113.7"], returncode=2,
             stdout="", stderr="RTNETLINK answers: Network is unreachable",
         )
-        with patch("nmap_adapter.shutil.which",
+        with patch.object(nmap_adapter.shutil, "which",
                    side_effect=["/usr/bin/nmap", "/usr/sbin/ip"]), \
-             patch("nmap_adapter.subprocess.run",
+             patch.object(nmap_adapter.subprocess, "run",
                    side_effect=[nmap_result, nmap_result, route_result]):
             result = self.tool.run({"authorized": True, "target": "example.com"})
 
