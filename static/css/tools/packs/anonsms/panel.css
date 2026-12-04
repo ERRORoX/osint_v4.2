@@ -38,3 +38,27 @@
   border-color: var(--success);
   color: var(--success);
 }
+
+
+/* Enhanced ANONSMS form, preview and local history */
+#panel-anonsms .anonsms-hint{display:block;margin-top:6px;color:var(--text-muted);font-size:.8rem;line-height:1.45}
+#panel-anonsms .anonsms-message-meta{display:flex;justify-content:space-between;gap:12px;margin-top:7px;color:var(--text-muted);font-size:.8rem}
+#panel-anonsms .anonsms-message-meta .is-warning{color:var(--warning,#ffbd4a)}
+#panel-anonsms .anonsms-preview{margin:var(--space-md) 0;padding:var(--space-md);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--bg-panel)}
+#panel-anonsms .anonsms-preview-title{color:var(--accent);font-size:.72rem;letter-spacing:.12em;margin-bottom:8px}
+#panel-anonsms .anonsms-preview-phone{color:var(--text-muted);font-size:.85rem;margin-bottom:8px}
+#panel-anonsms .anonsms-preview-message{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.5em}
+#panel-anonsms .anonsms-consent{display:flex;align-items:flex-start;gap:10px;margin:var(--space-md) 0;color:var(--text-muted);font-size:.86rem;line-height:1.45;cursor:pointer}
+#panel-anonsms .anonsms-consent input{width:17px;height:17px;flex:0 0 17px;margin-top:2px;accent-color:var(--accent)}
+#panel-anonsms .countdown-box.countdown-blocked{border-color:var(--error);color:var(--error)}
+#panel-anonsms .anonsms-history-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#panel-anonsms .anonsms-history-heading .tool-view-section__title{margin-bottom:var(--space-md)}
+#panel-anonsms .anonsms-history-list{display:grid;gap:8px}
+#panel-anonsms .anonsms-history-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-panel)}
+#panel-anonsms .anonsms-history-item strong{display:block;font-size:.9rem}
+#panel-anonsms .anonsms-history-item small{display:block;color:var(--text-muted);font-size:.75rem;margin-top:3px;overflow-wrap:anywhere}
+#panel-anonsms .anonsms-history-status{grid-column:2;grid-row:1;font-size:.78rem}
+#panel-anonsms .anonsms-history-status.is-success{color:var(--success)}
+#panel-anonsms .anonsms-history-status.is-error{color:var(--error)}
+#panel-anonsms .anonsms-history-empty{padding:18px;border:1px dashed var(--border);border-radius:var(--radius);color:var(--text-muted);text-align:center}
+@media(max-width:560px){#panel-anonsms .anonsms-history-heading{align-items:flex-start}#panel-anonsms .anonsms-history-item{grid-template-columns:1fr}#panel-anonsms .anonsms-history-status{grid-column:1;grid-row:auto}}
