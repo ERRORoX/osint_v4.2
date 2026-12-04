@@ -576,6 +576,12 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
  backdrop-filter:blur(14px);
 }
 .graph-context-menu[hidden]{display:none}
+.graph-context-menu{max-height:72vh;overflow-y:auto;overscroll-behavior:contain}
+.graph-local-search-status{padding:5px 8px;color:#8fbce2;font-size:9px}
+.graph-local-search-results{display:grid;gap:2px;max-height:34vh;overflow-y:auto;border-top:1px solid rgba(90,143,196,.18);padding-top:4px}
+.graph-local-search-results button{font-size:9px;overflow-wrap:anywhere}
+.graph-local-search-results small{padding:7px;color:#7899b8;font-size:9px}
+
 .graph-context-title{padding:5px 8px 8px;color:#d9efff;font-size:11px;font-weight:800;overflow-wrap:anywhere;border-bottom:1px solid rgba(90,143,196,.18);margin-bottom:3px}
 .graph-context-menu button,.graph-context-menu a{
  display:block;width:100%;padding:8px 9px;border:0;border-radius:6px;background:transparent;
