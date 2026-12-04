@@ -228,7 +228,7 @@ class ToolNmap(ToolBase):
                 # A frequent false-negative is a host that blocks Nmap's default
                 # ping probes. For a single explicitly supplied host, retry once
                 # with -Pn; never expand or retry network ranges/lists.
-                single_host = not any(ch in target for ch in ",/-")
+                single_host = ("," not in target and "/" not in target and not re.search(r"(?:\\d{1,3}\\.){3}\\d{1,3}-\\d", target) and not re.search(r"[0-9A-Fa-f:]+-[0-9A-Fa-f:]+", target))
                 if discovery == "ports" and single_host and proc.returncode in (0, 1) and xml_output.strip():
                     try:
                         first_root = ET.fromstring(xml_output)
