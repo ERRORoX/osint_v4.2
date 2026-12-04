@@ -1222,7 +1222,7 @@ function graphSelect(id){
   }catch(_){}
  }
  if(node.type==="person"){
-  const profileMatch=String(node.identity_key||"").match(/^person-db:(\\d+)$/)||String(node.id||"").match(/^(?:person:db:|people-db-)(\\d+)$/);
+  const profileMatch=String(node.identity_key||"").match(/^person-db:([0-9]+)$/)||String(node.id||"").match(/^(?:person:db:|people-db-)([0-9]+)$/);
   const personId=Number(provenance.person_id||profileMatch?.[1]||0);
   if(Number.isSafeInteger(personId)&&personId>0){
    const openDossier=document.createElement("button");openDossier.type="button";openDossier.className="graph-create-link";openDossier.textContent="Открыть досье в Базе людей";
