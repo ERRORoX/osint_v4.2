@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from .database import get_db
 
-_ALLOWED_TYPES = {"person", "domain", "ip", "email", "organization", "phone", "account"}
+_ALLOWED_TYPES = {"person", "domain", "ip", "email", "organization", "phone", "account", "location"}
 _ID_RE = re.compile(r"^[a-zA-Z0-9:_-]{1,80}$")
 _MAX_NODES = 1000
 _MAX_EDGES = 3000
@@ -571,6 +571,8 @@ def _node_identity(node):
             person_id = match.group(1) if match else None
         if person_id:
             return kind, "person-db:" + str(person_id)
+    if kind == "location" and identity_key.startswith("location:"):
+        return kind, identity_key
     if kind == "phone" and identity_key.startswith("phone:"):
         # A phone entity is identified by normalized digits, independent of formatting/source.
         return kind, re.sub(r"\D", "", identity_key.split(":", 1)[1])
