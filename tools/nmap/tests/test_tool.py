@@ -60,6 +60,27 @@ class NmapDiagnosticsTests(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertIn("total=0", result["error"])
 
+    def test_ping_only_mode_does_not_add_a_port_scan_type(self):
+        xml = (
+            '<?xml version="1.0"?><nmaprun><host>'
+            '<status state="up"/><address addr="192.0.2.10" addrtype="ipv4"/>'
+            '</host><runstats><hosts up="1" down="0" total="1"/></runstats></nmaprun>'
+        )
+        nmap_result = CompletedProcess(args=["nmap"], returncode=0, stdout=xml, stderr="")
+        with patch.object(nmap_adapter.shutil, "which", return_value="/usr/bin/nmap"), \
+             patch.object(nmap_adapter.subprocess, "run", return_value=nmap_result) as run:
+            result = self.tool.run({
+                "authorized": True, "target": "192.0.2.10", "discovery": "ping_only",
+            })
+
+        self.assertTrue(result["success"])
+        command = run.call_args.args[0]
+        self.assertIn("-sn", command)
+        self.assertNotIn("-sT", command)
+        self.assertNotIn("-sS", command)
+        self.assertNotIn("-sU", command)
+        self.assertNotIn("-p", command)
+
 
 if __name__ == "__main__":
     unittest.main()
