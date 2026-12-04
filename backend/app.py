@@ -97,6 +97,7 @@ def _audit_person_change(conn, person_id, action, old_value=None, new_value=None
 # Background update job state for the local UI.
 _UPDATE_JOB_LOCK = threading.Lock()
 _UPDATE_JOB = None
+_ANONSMS_SEND_LOCK = threading.Lock()
 
 # Короткоживущие state-токены OAuth OK.ru (не сохраняются в .env).
 _OKRU_OAUTH_STATES = {}
@@ -3733,7 +3734,26 @@ def api_tool_run(tool_id):
     data = request.get_json(silent=True) or {}
     # Bind the execution to the investigation that was active when it started.
     investigation_id = list_investigations().get("active_id")
-    result = _run_tool(tool_id, data)
+    if tool_id == "anonsms":
+        if data.get("authorized") is not True:
+            return jsonify({"success": False, "error": "Перед отправкой подтвердите согласие адресата."}), 403
+        if not (os.environ.get("TEXTBELT_API_KEY") or "").strip():
+            last_send = get_last_successful_run("anonsms")
+            if last_send:
+                try:
+                    sent_at = datetime.strptime(last_send["created_at"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+                except (ValueError, TypeError):
+                    sent_at = datetime.now(timezone.utc)
+                if datetime.now(timezone.utc) < sent_at + timedelta(hours=24):
+                    return jsonify({"success": False, "error": "Для бесплатного ключа доступна одна отправка за 24 часа."}), 429
+        if not _ANONSMS_SEND_LOCK.acquire(blocking=False):
+            return jsonify({"success": False, "error": "Предыдущая отправка ещё выполняется. Дождитесь её результата."}), 409
+        try:
+            result = _run_tool(tool_id, data)
+        finally:
+            _ANONSMS_SEND_LOCK.release()
+    else:
+        result = _run_tool(tool_id, data)
     if not result.get("started"):
         history_result = result if result.get("success") else None
         history_params = data
