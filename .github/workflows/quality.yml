@@ -184,6 +184,11 @@ jobs:
       - name: Test IP/RDAP module
         run: python tools/ip-rdap/tests/test_tool.py -v
 
+      - name: Check Nmap page JavaScript syntax
+        run: |
+          python -c "from pathlib import Path; s=Path('tools/nmap/frontend/index.html').read_text(); Path('/tmp/nmap-page.js').write_text(s.split('<script>', 1)[1].split('</script>', 1)[0])"
+          node --check /tmp/nmap-page.js
+
       - name: Compile Nmap backend
         run: python -m py_compile tools/nmap/backend/tool.py
 
