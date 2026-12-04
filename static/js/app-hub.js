@@ -1073,7 +1073,7 @@ function graphPlatformMeta(node){
   [/instagram|social:ig/,"instagram"],[/вконтакте|vkontakte|vk\.com|social:vk/,"vk"],
   [/одноклассники|ok\.ru|social:ok/,"odnoklassniki"],[/facebook|fb\.com|social:fb/,"facebook"],
   [/tiktok|social:tt/,"tiktok"],[/(^|\W)x\.com|twitter|social:x/,"x"],
-  [/youtube|youtu\.be|social:yt/,"youtube"],[/snapchat|social:sc/,"snapchat"],
+  [/youtube|youtu\.be|social:yt/,"youtube"],[/linkedin|social:in/,"linkedin"],[/snapchat|social:sc/,"snapchat"],
   [/reddit|social:rd/,"reddit"],[/discord|social:dc/,"discord"],
   [/messenger|social:messenger/,"messenger"],[/signal|social:signal/,"signal"]
  ];
