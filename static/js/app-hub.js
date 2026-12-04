@@ -451,19 +451,6 @@ async function loadSystemHealth(){
    rows.push('<div class="system-health-issue"><strong>'+escapeHtml(item.name||item.id)+'</strong><span>Не хватает: '+escapeHtml(missing.join(", ")||"проверьте зависимости")+'</span></div>');
   });
   moduleIssues.forEach(item=>rows.push('<div class="system-health-issue"><strong>'+escapeHtml(item.module_id||"Модуль")+'</strong><span>'+escapeHtml(item.message||item.code||"Ошибка загрузки")+'</span></div>'));
-  const registry=Array.isArray(data.tools?.registry)?data.tools.registry:[];
-  const registryRows=registry.map(item=>{
-   const missing=[...(item.missing_packages||[]),...(item.missing_binaries||[])];
-   let statusLabel="Зависимости доступны · запуск не проверялся";
-   let statusClass="is-ok";
-   if(item.dependency_status==="missing"){statusLabel="Не установлено: "+missing.join(", ");statusClass="is-warning";}
-   else if(item.dependency_status==="not_declared"){statusLabel="Зарегистрирован · зависимости отдельно не описаны";statusClass="is-warning";}
-   if(item.credential_status==="optional_not_configured"){statusLabel+=" · API-ключ не задан (опционально)";}
-   else if(item.credential_status==="configured"){statusLabel+=" · ключ/настройка обнаружены";}
-   return '<div class="system-health-row '+statusClass+'"><span>'+escapeHtml(item.name||item.id)+'</span><strong>'+escapeHtml(statusLabel)+'</strong></div>';
-  });
-  rows.push('<details class="system-health-tool-list"><summary>Диагностика инструментов: '+registry.length+' / '+Number(data.tools?.registry_total||registry.length)+' зарегистрировано</summary><div class="system-health-note">Проверены регистрация и локальные зависимости. Внешние сервисы и реальные поисковые запросы не запускались.</div>'+registryRows.join("")+'</details>');
-  if(!issueCount)rows.push('<div class="system-health-empty">Все проверенные компоненты в норме.</div>');
   if(details)details.innerHTML=rows.join("");
   if(checked)checked.textContent="Проверено: "+new Date(data.checked_at||Date.now()).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
  }catch(error){
