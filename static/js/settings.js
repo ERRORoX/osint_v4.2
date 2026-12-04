@@ -22,7 +22,7 @@ export function initPanel(container) {
     <div id="settings-message" class="settings-message" role="status"></div>
     <section class="settings-key-row" id="tool-dependencies-panel" style="margin-top:24px">
       <h3>Инструменты и зависимости</h3>
-      <p class="description">Проверяет все зависимости панели, включая Tesseract OCR и языки rus/eng. Python-пакеты устанавливаются в окружение панели, системные компоненты — через пакетный менеджер ОС (Kali/Debian, Fedora, Arch и другие) с системным подтверждением прав администратора.</p>
+      <p class="description">Проверяет все зависимости панели, включая Nmap, Tesseract OCR и языки rus/eng. Кнопка установки устанавливает отсутствующие компоненты, в том числе Nmap, через пакетный менеджер ОС; Python-пакеты устанавливаются в окружение панели. Для системных компонентов пароль администратора запрашивается прямо здесь.</p>
       <div class="key-input-wrap" style="gap:10px;flex-wrap:wrap">
         <button type="button" class="btn btn-primary" id="btn-check-tools">⌁ Проверить зависимости</button>
         <button type="button" class="btn btn-primary" id="btn-install-tools">↓ Установить отсутствующие</button>
@@ -99,7 +99,7 @@ export function initPanel(container) {
     toolCheckStatus.style.display = "block";
     toolCheckStatus.className = "settings-message";
     toolCheckStatus.textContent = install
-      ? "Устанавливаем недостающие Python-пакеты, Tesseract OCR и языковые данные rus/eng. Для системных компонентов появится штатный запрос прав администратора; не закрывайте его до завершения."
+      ? "Устанавливаем все отсутствующие зависимости, включая Nmap и другие системные компоненты. Если нужны права администратора, введите пароль во встроенном окне OSINT Panel; не закрывайте страницу до завершения."
       : "Проверяем установленные Python-пакеты и системные программы. Ничего не устанавливается.";
     if (install) toolCheckResults.innerHTML = "";
 
