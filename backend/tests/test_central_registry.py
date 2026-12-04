@@ -16,7 +16,7 @@ class CentralRegistryTests(unittest.TestCase):
             "anonsms", "instagram-bruter", "grabcam", "photo-search", "google-osint",
             "theharvester", "domain-search", "sherlock", "maigret", "subfinder",
             "dnsx", "social-analyzer", "blackbird", "shodan", "ip-rdap", "phone-lookup",
-            "photo-ocr", "photo-qr", "spiderfoot",
+            "photo-ocr", "photo-qr", "spiderfoot", "nmap",
         }
         actual = {tool.tool_id for tool in TOOLS}
         self.assertEqual(actual, expected)
@@ -26,7 +26,7 @@ class CentralRegistryTests(unittest.TestCase):
         integrated = {
             "grabcam", "photo-search", "google-osint", "theharvester", "domain-search",
             "sherlock", "maigret", "subfinder", "dnsx", "social-analyzer",
-            "blackbird", "shodan", "ip-rdap", "spiderfoot",
+            "blackbird", "shodan", "ip-rdap", "spiderfoot", "nmap",
         }
         tools = {tool.tool_id: tool for tool in TOOLS}
         for tool_id in integrated:
