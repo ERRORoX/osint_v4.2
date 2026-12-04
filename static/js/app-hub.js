@@ -1069,22 +1069,16 @@ function graphPlatformMeta(node){
  const platform=String(provenance.platform||((details.match(/(?:^|\n)Платформа:\s*([^\n]+)/i)||[])[1])||"").trim().toLowerCase();
  const text=platform+" "+String(node&&node.identity_key||"").toLowerCase()+" "+details.toLowerCase();
  const rules=[
-  [/telegram|t\.me|telegram\.me|social:tg|social:telegram/,"✈","#229ed9"],
-  [/whatsapp|wa\.me|social:wa/,"☎","#25d366"],
-  [/instagram|social:ig/,"◎","#d9469d"],
-  [/вконтакте|vkontakte|vk\.com|social:vk/,"vk","#2787f5"],
-  [/одноклассники|ok\.ru|social:ok/,"OK","#f7931e"],
-  [/facebook|fb\.com|social:fb/,"f","#1877f2"],
-  [/tiktok|social:tt/,"♪","#111111"],
-  [/(^|\W)x\.com|twitter|social:x/,"𝕏","#111111"],
-  [/youtube|youtu\.be|social:yt/,"▶","#ff0033"],
-  [/linkedin|social:in/,"in","#0a66c2"],
-  [/snapchat|social:sc/,"sc","#fffc00"],
-  [/reddit|social:rd/,"r","#ff4500"],
-  [/discord|social:dc/,"dc","#5865f2"]
+  [/telegram|t\.me|telegram\.me|social:tg/,"telegram"],[/whatsapp|wa\.me|social:wa/,"whatsapp"],
+  [/instagram|social:ig/,"instagram"],[/вконтакте|vkontakte|vk\.com|social:vk/,"vk"],
+  [/одноклассники|ok\.ru|social:ok/,"odnoklassniki"],[/facebook|fb\.com|social:fb/,"facebook"],
+  [/tiktok|social:tt/,"tiktok"],[/(^|\W)x\.com|twitter|social:x/,"x"],
+  [/youtube|youtu\.be|social:yt/,"youtube"],[/snapchat|social:sc/,"snapchat"],
+  [/reddit|social:rd/,"reddit"],[/discord|social:dc/,"discord"],
+  [/messenger|social:messenger/,"messenger"],[/signal|social:signal/,"signal"]
  ];
  const found=rules.find(([pattern])=>pattern.test(text));
- return found?{mark:found[1],color:found[2],platform:platform||found[0].source}:{mark:"?",color:"#94a3b8",platform:"Неизвестная платформа"};
+ return found?{asset:"/static/assets/social/"+found[1]+".svg",platform:platform||found[1]}:{asset:null,platform:platform||"Неизвестная платформа"};
 }
 function graphRender(){
  const svg=document.getElementById("investigation-graph"),nodesLayer=document.getElementById("graph-nodes"),edgesLayer=document.getElementById("graph-edges"),badgesLayer=document.getElementById("graph-edge-badges");if(!svg||!nodesLayer||!edgesLayer||!badgesLayer)return;
@@ -1160,7 +1154,7 @@ function graphRender(){
   const group=graphSvg("g",{class:"graph-node"+(graphSelected===node.id?" is-selected":"")+(onPath?" is-path":"")+(graphConflictNodeIds.has(node.id)?" is-conflict":""),transform:"translate("+node.x+" "+node.y+")",tabindex:"0",role:"button","aria-label":GRAPH_TYPE_LABELS[node.type]+": "+node.label,"data-node-id":node.id,opacity:graphPathNodeIds.size&&!onPath?"0.24":"1"},nodesLayer);
   graphSvg("circle",{r:node.type==="person"?24:19,class:"graph-node-halo"},group);
   graphSvg("circle",{r:node.type==="person"?17:13,class:"graph-node-core type-"+node.type},group);
-  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@",location:"⌖"};const brand=node.type==="account"?graphPlatformMeta(node):null;const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon"+(brand?" graph-brand-icon":""),"text-anchor":"middle",style:brand?"fill:"+brand.color+";font-size:"+(brand.mark.length>1?10:14)+"px;font-weight:800":undefined},group);icon.textContent=brand?brand.mark:(nodeIcons[node.type]||"◈");
+  const nodeIcons={person:"♟",domain:"◎",ip:"⌖",email:"✉",organization:"▦",phone:"☎",account:"@",location:"⌖"};const brand=node.type==="account"?graphPlatformMeta(node):null;if(brand&&brand.asset){graphSvg("image",{x:-10,y:-10,width:20,height:20,href:brand.asset,preserveAspectRatio:"xMidYMid meet",class:"graph-brand-logo"},group);}else{const icon=graphSvg("text",{x:0,y:4,class:"graph-node-icon","text-anchor":"middle"},group);icon.textContent=node.type==="account"?"?":(nodeIcons[node.type]||"◈");}
   const short=GRAPH_TYPE_LABELS[node.type].toUpperCase();const type=graphSvg("text",{x:0,y:42,class:"graph-node-type","text-anchor":"middle"},group);type.textContent=short;
   const fullNodeLabel=String(node.label||"");
   const splitAt=fullNodeLabel.indexOf(" · ");
