@@ -1205,7 +1205,7 @@ function graphRender(){
 async function graphExpandDossier(personId,focusId,depth=2,expansionVisited=null){
  if(!Number.isSafeInteger(personId)||personId<=0)return;
  const visited=expansionVisited instanceof Set?expansionVisited:new Set();
- if(visited.has(personId)||visited.size>=20)return;
+ if(visited.has(personId)||visited.size>=8)return;
  visited.add(personId);
  const remainingDepth=Math.max(1,Math.min(3,Number(depth)||2));
  const status=document.getElementById("graph-import-status");
@@ -1219,14 +1219,14 @@ async function graphExpandDossier(personId,focusId,depth=2,expansionVisited=null
   const addNode=node=>{if(node&&!nodes.some(item=>item.id===node.id))nodes.push(node);};
   const addEdge=(target,label,evidence)=>{if(target&&target!==personNodeId)edges.push({source:personNodeId,target,label,provenance:{source:"People Database",tool_id:"graph-expand",person_id:profile.id,observed_at:now,evidence}});};
   addNode({id:personNodeId,type:"person",identity_key:"person-db:"+profile.id,label:String(profile.full_name||profile.name||("Профиль #"+profile.id)).slice(0,180),details:"Профиль общей Базы людей · ID "+profile.id,provenance:{source:"People Database",tool_id:"graph-expand",person_id:profile.id,observed_at:now,evidence:"Раскрыто из локального досье."}});
-  const phoneRows=[{phone:profile.phone,label:"основной номер"}].concat(Array.isArray(profile.extra_phones)?profile.extra_phones:[]);
-  if(Array.isArray(profile.identifiers))profile.identifiers.filter(row=>String(row.kind||"").toLowerCase()==="phone").forEach(row=>phoneRows.push({phone:row.value,label:"идентификатор"}));
+  const phoneRows=[{phone:profile.phone,label:"основной номер"}].concat(Array.isArray(profile.extra_phones)?profile.extra_phones.slice(0,20):[]);
+  if(Array.isArray(profile.identifiers))profile.identifiers.filter(row=>String(row.kind||"").toLowerCase()==="phone").slice(0,20).forEach(row=>phoneRows.push({phone:row.value,label:"идентификатор"}));
   const seenPhones=new Set();
   phoneRows.forEach(row=>{const digits=String(row.phone||"").replace(/\D/g,"");if(digits.length<7||seenPhones.has(digits))return;seenPhones.add(digits);const id="phone:"+digits;addNode({id,type:"phone",identity_key:"phone:"+digits,label:"+"+digits,details:"Номер из досье #"+profile.id,provenance:{source:"People Database",tool_id:"graph-expand",person_id:profile.id,observed_at:now,evidence:"Номер записан в досье; текущий владелец не подтверждён."}});addEdge(id,row.label||"номер указан в досье","Номер сохранён в локальном профиле; актуальность не подтверждена.");});
   const emails=new Set();if(profile.email)emails.add(String(profile.email).trim().toLowerCase());
-  if(Array.isArray(profile.identifiers))profile.identifiers.filter(row=>String(row.kind||"").toLowerCase()==="email").forEach(row=>emails.add(String(row.value||"").trim().toLowerCase()));
+  if(Array.isArray(profile.identifiers))profile.identifiers.filter(row=>String(row.kind||"").toLowerCase()==="email").slice(0,20).forEach(row=>emails.add(String(row.value||"").trim().toLowerCase()));
   emails.forEach(value=>{if(!value.includes("@"))return;const id="email:"+graphStableId(value);addNode({id,type:"email",identity_key:"email:"+value,label:value,details:"Email из досье #"+profile.id,provenance:{source:"People Database",tool_id:"graph-expand",person_id:profile.id,observed_at:now,evidence:"Email указан в локальном профиле; владение ящиком не проверено."}});addEdge(id,"email указан в досье","Email записан в локальном профиле; контроль адреса не подтверждён.");});
-  (Array.isArray(profile.social_profiles)?profile.social_profiles:[]).forEach(item=>{
+  (Array.isArray(profile.social_profiles)?profile.social_profiles.slice(0,20):[]).forEach(item=>{
    const platform=String(item.platform||"Неизвестная платформа").trim().slice(0,40),url=String(item.url||"").trim(),title=String(item.title||"").trim();let canonical="";
    try{const u=new URL(url);if(u.protocol==="https:"||u.protocol==="http:")canonical=u.origin.toLowerCase()+u.pathname.replace(/\/+$/,"");}catch(_){}
    if(!canonical&&!title)return;
@@ -1234,14 +1234,14 @@ async function graphExpandDossier(personId,focusId,depth=2,expansionVisited=null
    addNode({id,type:"account",identity_key:key,label:(title||platform).slice(0,180),details:["Платформа: "+platform,title?"Имя профиля: "+title:"",canonical?"URL профиля: "+canonical:"","Источник: People Database · досье #"+profile.id].filter(Boolean).join("\n"),provenance:{source:"People Database",tool_id:"graph-expand",person_id:profile.id,platform:platform,source_url:canonical||undefined,observed_at:now,evidence:"Аккаунт сохранён в локальном досье; владение не подтверждено."}});
    addEdge(id,"аккаунт сохранён в досье","Ссылка или имя аккаунта записаны в досье; связь с человеком не подтверждена независимо.");
   });
-  (Array.isArray(profile.identifiers)?profile.identifiers:[]).filter(row=>String(row.kind||"").toLowerCase()==="username").forEach(row=>{
+  (Array.isArray(profile.identifiers)?profile.identifiers:[]).filter(row=>String(row.kind||"").toLowerCase()==="username").slice(0,20).forEach(row=>{
    const value=String(row.value||"").trim();if(!value)return;const key="username:"+profile.id+":"+value.toLowerCase(),id="account:"+graphStableId(key);
    addNode({id,type:"account",identity_key:key,label:value.slice(0,180),details:"Username из досье #"+profile.id+"\nПлатформа не указана.",provenance:{source:"People Database",tool_id:"graph-expand",person_id:profile.id,platform:"Неизвестная платформа",observed_at:now,evidence:"Username записан в досье; платформа и принадлежность не установлены."}});
    addEdge(id,"username указан в досье","Платформа не определена; принадлежность не подтверждена.");
   });
   const places=[profile.city,profile.region,profile.country].map(value=>String(value||"").trim()).filter(Boolean);
   if(places.length){const key="location:"+places.join("|").toLowerCase(),id="location:"+graphStableId(key);addNode({id,type:"location",identity_key:key,label:[...new Set(places)].join(", ").slice(0,180),details:"Обобщённая география из досье #"+profile.id+"; точный адрес не включён.",provenance:{source:"People Database",tool_id:"graph-expand",person_id:profile.id,observed_at:now,evidence:"Город, регион и страна указаны в локальном профиле."}});addEdge(id,"география указана в досье","Добавлены только город, регион и страна; точный адрес исключён.");}
-  (Array.isArray(profile.relationships)?profile.relationships:[]).forEach(relation=>{
+  (Array.isArray(profile.relationships)?profile.relationships.slice(0,20):[]).forEach(relation=>{
    const relatedId=Number(relation.related_person_id||relation.person_id||0);if(!Number.isSafeInteger(relatedId)||relatedId<=0||relatedId===Number(profile.id))return;
    const id="person:db:"+relatedId;
    addNode({id,type:"person",identity_key:"person-db:"+relatedId,label:String(relation.related_name||relation.name||("Профиль #"+relatedId)).slice(0,180),details:"Связанный профиль общей Базы людей · ID "+relatedId,provenance:{source:"People Database",tool_id:"graph-expand",person_id:relatedId,observed_at:now,evidence:"Указан в связях локального досье; характер связи не подтверждён независимо."}});
@@ -1252,8 +1252,8 @@ async function graphExpandDossier(personId,focusId,depth=2,expansionVisited=null
   graphData=graphValidate(saved);graphAutoLayoutSignature="";graphRender();
   const target=focusId&&graphData.nodes.some(item=>item.id===focusId)?focusId:personNodeId;
   graphSelectedIds.clear();graphSelectedIds.add(target);graphSelect(target);graphFocusNode(target);
-  const relatedIds=remainingDepth>1?[...new Set((Array.isArray(profile.relationships)?profile.relationships:[]).map(relation=>Number(relation.related_person_id||relation.person_id||0)).filter(value=>Number.isSafeInteger(value)&&value>0&&value!==Number(profile.id)&&!visited.has(value)))].slice(0,12):[];
-  for(const relatedId of relatedIds){if(visited.size>=20)break;await graphExpandDossier(relatedId,null,remainingDepth-1,visited);}
+  const relatedIds=remainingDepth>1?[...new Set((Array.isArray(profile.relationships)?profile.relationships:[]).map(relation=>Number(relation.related_person_id||relation.person_id||0)).filter(value=>Number.isSafeInteger(value)&&value>0&&value!==Number(profile.id)&&!visited.has(value)))].slice(0,7):[];
+  for(const relatedId of relatedIds){if(visited.size>=8)break;await graphExpandDossier(relatedId,null,remainingDepth-1,visited);}
   if(!expansionVisited&&typeof window.graphAutoLayoutNow==="function"){try{await window.graphAutoLayoutNow();}catch(layoutError){if(status)status.textContent="Данные добавлены, но не удалось сохранить радиальную раскладку: "+(layoutError.message||"ошибка");}}
   const finalTarget=focusId&&graphData.nodes.some(item=>item.id===focusId)?focusId:personNodeId;
   graphSelectedIds.clear();graphSelectedIds.add(finalTarget);graphSelect(finalTarget);graphFocusNode(finalTarget);
