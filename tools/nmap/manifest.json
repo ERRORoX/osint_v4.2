@@ -18,10 +18,10 @@
   "dependencies": {"python": [], "system": ["nmap"], "optional": []},
   "capabilities": [
     "tcp-connect-scan", "tcp-syn-scan", "udp-scan", "tcp-udp-scan",
-    "host-discovery", "no-ping-mode", "custom-port-ranges", "all-tcp-udp-ports",
+    "host-discovery", "icmp-echo-discovery", "tcp-syn-discovery", "udp-discovery", "arp-discovery", "no-ping-mode", "custom-port-ranges", "fast-scan", "all-tcp-udp-ports",
     "service-version-detection", "os-detection", "nse-safe-category",
     "nse-discovery-category", "dns-resolution-control", "traceroute",
-    "timing-profiles", "multi-host-target-expressions", "xml-report",
+    "timing-profiles", "max-retries", "sequential-port-order", "open-only-filter", "debug-levels", "multi-host-target-expressions", "xml-report", "normal-report", "grepable-report",
     "json-report", "csv-report", "run-history", "command-preview",
     "raw-xml-output", "stderr-diagnostics", "local-scan-profiles"
   ],
