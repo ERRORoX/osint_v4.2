@@ -558,8 +558,22 @@ def _node_identity(node):
     identity_key = str(node.get("identity_key") or "").strip().casefold()
     label = str(node.get("label") or "").strip().casefold()
     if kind == "account" and identity_key:
-        # Account identity is platform + platform-specific identifier, never hostname alone.
-        return kind, identity_key
+        # Account identity is platform + canonical profile identifier/URL.
+        # Ignore URL case, tracking parameters and trailing slashes so the same
+        # social profile found by different modules collapses into one node.
+        if identity_key.startswith("social:"):
+            parts = identity_key.split(":", 2)
+            if len(parts) == 3:
+                platform, identifier = parts[1], parts[2]
+                if identifier.startswith(("http://", "https://")):
+                    parsed = urlparse(identifier)
+                    host = (parsed.hostname or "").lower().removeprefix("www.")
+                    path = (parsed.path or "/").rstrip("/").casefold() or "/"
+                    identifier = host + path
+                else:
+                    identifier = identifier.strip().casefold()
+                return kind, "social:" + platform.casefold() + ":" + identifier
+        return kind, identity_key.casefold()
     if kind == "person":
         if identity_key.startswith("person-db:"):
             # A database profile is identified by its immutable row ID, not its display name.
