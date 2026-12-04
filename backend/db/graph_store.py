@@ -370,6 +370,15 @@ def _clean_provenance(raw):
         parsed = urlparse(candidate)
         if parsed.scheme in {"http", "https"} and parsed.netloc:
             result["source_url"] = candidate
+    platform = raw.get("platform")
+    if isinstance(platform, str) and platform.strip():
+        result["platform"] = platform.strip()[:40]
+    try:
+        person_id = int(raw.get("person_id"))
+        if person_id > 0:
+            result["person_id"] = person_id
+    except (TypeError, ValueError):
+        pass
     try:
         confidence = float(raw.get("confidence"))
         if 0 <= confidence <= 1:
