@@ -1884,3 +1884,17 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .graph-node-icon.graph-brand-icon{font-size:11px;font-weight:800;letter-spacing:-.4px}
 
 .graph-node .graph-brand-logo{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.22))}
+
+
+/* Graph readability pass — labels on demand, focus highlighting, clearer nodes. */
+.dashboard-page .graph-workspace .graph-edge-label-group{opacity:0;pointer-events:none;transition:opacity .12s ease}
+.dashboard-page .graph-workspace .graph-edge-label-group.is-visible,
+.dashboard-page .graph-workspace .graph-edge-label-group.is-hover{opacity:1}
+.dashboard-page .graph-workspace .graph-edge-label-bg{fill:rgba(5,13,24,.98);stroke:rgba(126,177,226,.7);stroke-width:1}
+.dashboard-page .graph-workspace .graph-node-label{font-size:11px;paint-order:stroke;stroke:#07101e;stroke-width:4px}
+.dashboard-page .graph-workspace .graph-node-type{font-size:7.5px;letter-spacing:.55px}
+.dashboard-page .graph-workspace .graph-node-core{stroke-width:2}
+.dashboard-page .graph-workspace .graph-node.is-neighbor .graph-node-halo{stroke:rgba(104,205,255,.9);stroke-width:2;fill:rgba(48,157,225,.16)}
+.dashboard-page .graph-workspace .graph-node.is-selected .graph-node-halo{stroke:#b6e2ff;stroke-width:3;fill:rgba(40,143,255,.25)}
+.dashboard-page .graph-workspace .graph-brand-logo{filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
+@media(prefers-reduced-motion:reduce){.dashboard-page .graph-workspace .graph-edge-label-group{transition:none}}
