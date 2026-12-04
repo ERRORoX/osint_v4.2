@@ -37,7 +37,7 @@ def _validate_target(raw: str) -> str:
 
 def _validate_ports(raw: str) -> str:
     value = str(raw or "").strip()
-    if value.lower() in ("top100", "top1000", "all", ""):
+    if value.lower() in ("fast", "top100", "top1000", "all", ""):
         return value.lower() or "top1000"
     if not _PORTS_RE.fullmatch(value):
         raise ValueError("Порты задаются числами, диапазонами и префиксами T:/U:, например 22,80,443,8000-8100.")
@@ -131,7 +131,7 @@ class ToolNmap(ToolBase):
             return {"success": False, "error": "Неизвестный тип сканирования."}
 
         discovery = str(params.get("discovery", "ports")).lower()
-        if discovery not in ("ports", "no_ping", "ping_only"):
+        if discovery not in ("ports", "no_ping", "ping_only", "icmp_echo", "tcp_syn", "udp_probe", "arp"):
             return {"success": False, "error": "Неизвестный режим обнаружения узлов."}
 
         timing = str(params.get("timing", "T3")).upper()
@@ -143,6 +143,8 @@ class ToolNmap(ToolBase):
             return {"success": False, "error": "Для NSE выберите none, safe или discovery."}
 
         args = [executable, *scan_flags[scan_type], "-T" + timing[-1], "--reason"]
+        discovery_flags = {"icmp_echo": ["-PE"], "tcp_syn": ["-PS"], "udp_probe": ["-PU"], "arp": ["-PR"]}
+        args.extend(discovery_flags.get(discovery, []))
         if ":" in target:
             args.append("-6")
         if discovery == "no_ping":
@@ -152,6 +154,8 @@ class ToolNmap(ToolBase):
         if discovery != "ping_only":
             if ports == "all":
                 args.extend(["-p", "1-65535"])
+            elif ports == "fast":
+                args.append("-F")
             elif ports in ("top100", "top1000"):
                 args.extend(["--top-ports", "100" if ports == "top100" else "1000"])
             else:
@@ -174,19 +178,48 @@ class ToolNmap(ToolBase):
             args.append("-R")
         if scripts != "none" and discovery != "ping_only":
             args.extend(["--script", scripts])
-        if params.get("reason", True):
-            args.append("--reason")
+        if params.get("open_only"):
+            args.append("--open")
+        if params.get("sequential_ports"):
+            args.append("-r")
+        try:
+            retries = max(0, min(10, int(params.get("max_retries", 3))))
+            debug_level = max(0, min(2, int(params.get("debug_level", 0))))
+        except (TypeError, ValueError):
+            return {"success": False, "error": "Проверьте число повторов (0–10) и уровень отладки (0–2)."}
+        args.extend(["--max-retries", str(retries)])
+        if debug_level:
+            args.append("-d" + str(debug_level))
         if params.get("verbose"):
             args.append("-v")
+        output_formats = params.get("output_formats", ["xml", "normal"])
+        if not isinstance(output_formats, list):
+            output_formats = ["xml", "normal"]
+        output_formats = [x for x in output_formats if x in ("xml", "normal", "grepable")]
+        if "xml" not in output_formats:
+            output_formats.insert(0, "xml")
         args.extend(["-oX", "-", "--", target])
 
         timeout_seconds = max(60, min(int(params.get("timeout", 600)), 1800))
         started = time.monotonic()
         safe_env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", "/tmp"),
                     "LANG": "C", "LC_ALL": "C"}
+        normal_output = ""
+        grepable_output = ""
         try:
-            proc = subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
-                                  errors="replace", timeout=timeout_seconds, check=False, env=safe_env)
+            with tempfile.TemporaryDirectory(prefix="osint-nmap-") as temp_dir:
+                if "normal" in output_formats:
+                    args.extend(["-oN", str(Path(temp_dir) / "report.nmap")])
+                if "grepable" in output_formats:
+                    args.extend(["-oG", str(Path(temp_dir) / "report.gnmap")])
+                proc = subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
+                                      errors="replace", timeout=timeout_seconds, check=False, env=safe_env)
+                normal_path = Path(temp_dir) / "report.nmap"
+                grepable_path = Path(temp_dir) / "report.gnmap"
+                if normal_path.exists():
+                    normal_output = normal_path.read_text(encoding="utf-8", errors="replace")
+                if grepable_path.exists():
+                    grepable_output = grepable_path.read_text(encoding="utf-8", errors="replace")
         except subprocess.TimeoutExpired:
             return {"success": False, "error": f"Превышено ограничение времени ({timeout_seconds} сек.)."}
         except OSError as exc:
@@ -233,4 +266,6 @@ class ToolNmap(ToolBase):
         return {"success": True, "target": target, "scan_type": scan_type, "ports": ports,
                 "discovery": discovery, "timing": timing, "scripts": scripts, "duration_ms": elapsed_ms,
                 **parsed, "output": proc.stderr or "", "xml": xml_output,
-                "command": args[1:], "command_line": shlex.join(args), "stderr": proc.stderr or "", "return_code": proc.returncode}
+                "command": args[1:], "command_line": shlex.join(args), "stderr": proc.stderr or "",
+                "normal_output": normal_output, "grepable_output": grepable_output,
+                "output_formats": output_formats, "return_code": proc.returncode}
