@@ -446,7 +446,7 @@ def list_people(investigation_id=None, query="", limit=200, sort="updated"):
         normalize = lambda value: " ".join(str(value or "").casefold().replace("ё", "е").split())
         needle = normalize(query)
         tokens = [part for part in needle.split() if part]
-        phone_digits_query = re.sub(r"\\D", "", query)
+        phone_digits_query = re.sub(r"\D", "", query)
         phone_query_valid = 7 <= len(phone_digits_query) <= 15
         if not tokens:
             return []
@@ -491,7 +491,7 @@ def list_people(investigation_id=None, query="", limit=200, sort="updated"):
                 "place_of_birth", "citizenship"
             ))
             haystack = normalize(base + " " + " ".join(searchable.get(person["id"], [])))
-            phone_match = phone_query_valid and any(phone_digits_query in re.sub(r"\\D", "", value) for value in phone_values_by_person.get(int(person["id"]), []))
+            phone_match = phone_query_valid and any(phone_digits_query in re.sub(r"\D", "", value) for value in phone_values_by_person.get(int(person["id"]), []))
             if needle in haystack or all(token in haystack for token in tokens) or phone_match:
                 matched.append(person)
                 if len(matched) >= limit:
