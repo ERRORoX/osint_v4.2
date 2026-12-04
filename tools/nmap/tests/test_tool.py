@@ -6,9 +6,14 @@ from subprocess import CompletedProcess
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "backend"))
 
-from tools.nmap.backend.tool import ToolNmap
+import importlib.util
+MODULE_PATH = ROOT / "tools" / "nmap" / "backend" / "tool.py"
+SPEC = importlib.util.spec_from_file_location("nmap_adapter_under_test", MODULE_PATH)
+nmap_adapter = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(nmap_adapter)
+ToolNmap = nmap_adapter.ToolNmap
 
 
 EMPTY_XML = (
@@ -31,9 +36,9 @@ class NmapDiagnosticsTests(unittest.TestCase):
             args=["ip", "route", "get", "203.0.113.7"], returncode=2,
             stdout="", stderr="RTNETLINK answers: Network is unreachable",
         )
-        with patch("tools.nmap.backend.tool.shutil.which",
+        with patch("nmap_adapter.shutil.which",
                    side_effect=["/usr/bin/nmap", "/usr/sbin/ip"]), \
-             patch("tools.nmap.backend.tool.subprocess.run",
+             patch("nmap_adapter.subprocess.run",
                    side_effect=[nmap_result, nmap_result, route_result]):
             result = self.tool.run({"authorized": True, "target": "example.com"})
 
@@ -46,8 +51,8 @@ class NmapDiagnosticsTests(unittest.TestCase):
         nmap_result = CompletedProcess(
             args=["nmap"], returncode=0, stdout=EMPTY_XML, stderr="",
         )
-        with patch("tools.nmap.backend.tool.shutil.which", return_value="/usr/bin/nmap"), \
-             patch("tools.nmap.backend.tool.subprocess.run", return_value=nmap_result):
+        with patch("nmap_adapter.shutil.which", return_value="/usr/bin/nmap"), \
+             patch("nmap_adapter.subprocess.run", return_value=nmap_result):
             result = self.tool.run({
                 "authorized": True, "target": "192.0.2.10", "discovery": "no_ping",
             })
