@@ -1873,3 +1873,4 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .dashboard-page .graph-node-core.type-location{fill:#35432c!important;stroke:#b4cf78!important}
 .dashboard-page .graph-stat-dot.location{background:#b4cf78!important}
 .dashboard-page .graph-composition-grid>div:nth-child(8) .graph-stat-track i{background:#b4cf78}
+.dashboard-page .graph-composition-distribution .location{background:#b4cf78}
