@@ -3246,7 +3246,7 @@ def api_graph_person_name_search():
     normalize_name = lambda value: " ".join(str(value or "").casefold().replace("ё", "е").split())
     try:
         # Search all records and related identifiers, notes, aliases and social profiles.
-        local_items = list_people(None, name, limit=50)
+        local_items = list_people(None, name, limit=None)
     except Exception:
         app.logger.exception("People Database full-name lookup failed")
         return jsonify({"success": False, "error": "Не удалось выполнить поиск в локальной базе людей."}), 500
@@ -3305,7 +3305,7 @@ def api_graph_person_name_search():
             # Keep unverified web candidates separate from any existing person
             # record, even when the full name is identical.
             search_marker = "[Автопоиск ФИО]"
-            existing_candidate = next((person for person in list_people(None, name, limit=500)
+            existing_candidate = next((person for person in list_people(None, name, limit=None)
                                        if normalize_name(person.get("full_name")) == normalize_name(name)
                                        and search_marker in str(person.get("notes") or "")), None)
             if existing_candidate:
