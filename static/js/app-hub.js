@@ -717,7 +717,7 @@ function graphExtractEntities(output,seed){
     const profile=host==="ok.ru"?parsed.pathname.match(/^\/profile\/(\d+)(?:\/|$)/i):null;
     const profileUrl=parsed.origin.toLowerCase()+parsed.pathname.replace(/\/+$/,"");
     const identifier=profile?profile[1]:(parsed.pathname.split("/").filter(Boolean).pop()||host);
-    const identity="social:"+social.key+":"+(profile?profile[1]:profileUrl.toLowerCase());
+    const identity="social:"+social.key+":"+profileUrl.toLowerCase();
     const accountLabel=social.name+" · "+identifier.replace(/^@/,"");
     const accountDetails=["Платформа: "+social.name,"Идентификатор: "+identifier,"URL профиля: "+profileUrl].join("\n");
     const key="account:"+identity;
@@ -732,7 +732,7 @@ function graphExtractEntities(output,seed){
       "Извлечён из персональной ссылки WhatsApp: "+profileUrl);
      add("account","WhatsApp · "+phoneLabel,"ссылка WhatsApp / номер",
       ["Платформа: WhatsApp","Идентификатор: "+phoneLabel,"URL профиля: "+profileUrl].join("\n"),
-      "wa.me:"+digits,["phone:"+digits]);
+      "social:whatsapp:wa.me/"+digits,["phone:"+digits]);
      continue;
     }
    }
