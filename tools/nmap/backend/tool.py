@@ -8,6 +8,7 @@ import shutil
 import shlex
 import subprocess
 import tempfile
+import socket
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -268,6 +269,52 @@ class ToolNmap(ToolBase):
                     "command": args[1:-2]}
         try:
             root = ET.fromstring(xml_output)
+            # Nmap can exit with code 0/1 while skipping every target (for example,
+            # when the OS routing table has no route). Such a run is not a scan.
+            run_hosts = root.find("./runstats/hosts")
+            reported_total = int(run_hosts.get("total", "0")) if run_hosts is not None else None
+            if not root.findall("host") and reported_total == 0:
+                stderr_text = (proc.stderr or "").strip()
+                route_match = re.search(r"failed to determine route to .*?\\(([^)]+)\\)", stderr_text, re.I)
+                route_detail = ""
+                if route_match:
+                    destination = route_match.group(1).strip()
+                    ip_bin = shutil.which("ip")
+                    if ip_bin:
+                        try:
+                            route_check = subprocess.run(
+                                [ip_bin, "route", "get", destination],
+                                capture_output=True, text=True, encoding="utf-8",
+                                errors="replace", timeout=4, check=False, env=safe_env,
+                            )
+                            route_detail = (route_check.stdout or route_check.stderr or "").strip()
+                        except (OSError, subprocess.TimeoutExpired):
+                            route_detail = ""
+                    message = (
+                        f"Nmap не смог определить сетевой маршрут до {destination}. "
+                        "Цель разрешилась в IP, но Kali не знает, через какой интерфейс/шлюз отправлять пакеты. "
+                        "Проверьте подключение сети, VPN/туннель и таблицу маршрутизации (ip route)."
+                    )
+                    if route_detail:
+                        message += f" Диагностика маршрута: {route_detail[:700]}"
+                    if stderr_text:
+                        message += f" Сообщение Nmap: {stderr_text[-1200:]}"
+                else:
+                    message = (
+                        "Nmap не просканировал ни одного узла (в XML total=0). "
+                        "Это не означает, что все порты закрыты. Проверьте формат цели, DNS, "
+                        "сетевой маршрут и доступность интерфейса."
+                    )
+                    if stderr_text:
+                        message += f" Сообщение Nmap: {stderr_text[-1200:]}"
+                return {
+                    "success": False, "error": message, "target": target,
+                    "scan_type": scan_type, "discovery": discovery,
+                    "duration_ms": elapsed_ms, "return_code": proc.returncode,
+                    "stderr": stderr_text, "xml": xml_output,
+                    "command": args[1:], "command_line": shlex.join(args),
+                    "discovery_fallback": discovery_fallback,
+                }
             # Parse from Nmap's XML in memory, retaining the complete raw report.
             hosts = []
             for host in root.findall("host"):
