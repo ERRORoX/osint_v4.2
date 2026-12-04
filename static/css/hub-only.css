@@ -1876,3 +1876,5 @@ body.dashboard-page{margin:0!important;min-height:100vh;background:radial-gradie
 .dashboard-page .graph-composition-distribution .location{background:#b4cf78}
 
 .graph-node-icon.graph-brand-icon{font-size:11px;font-weight:800;letter-spacing:-.4px}
+
+.graph-node .graph-brand-logo{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.22))}
