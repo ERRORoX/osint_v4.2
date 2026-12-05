@@ -704,3 +704,13 @@ html:has(.photo-shell) body {
 .photo-leaflet-root .photo-map-fullscreen-btn:hover {
   background: rgba(255,255,255,.08) !important;
 }
+
+
+/* OSM Buildings 3D layer and stable right-side controls */
+.photo-leaflet-root.photo-osm3d-root{position:relative;overflow:hidden;background:#0b1524;isolation:isolate}
+.photo-osm3d-root canvas,.photo-osm3d-root>div{max-width:none!important}
+.photo-map-3d-controls{position:absolute;z-index:1100;top:10px;right:10px;display:flex;flex-direction:column;gap:0;overflow:hidden;border:1px solid rgba(255,255,255,.14);border-radius:9px;background:rgba(10,12,18,.94);box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.photo-map-3d-controls button{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:0;border-radius:0;background:rgba(12,14,20,.96);color:var(--photo-map-acc,#00ff88);font:700 20px/1 inherit;cursor:pointer;touch-action:manipulation}
+.photo-map-3d-controls button+button{border-top:1px solid rgba(255,255,255,.1)}
+.photo-map-3d-controls button:hover,.photo-map-3d-controls button:focus-visible{background:rgba(255,255,255,.1);outline:none}
+.photo-map-3d-controls button:active{background:rgba(0,255,136,.16)}
