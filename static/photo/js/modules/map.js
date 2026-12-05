@@ -4,6 +4,11 @@ let photoMapExif = null;
 let photoMapGeo = null;
 let photoMapShadow = null;
 let photoMapFullscreen = null;
+let photoMapExifMarker3d = null;
+let photoMapGeoMarker3d = null;
+let photoMapFullscreenMarker3d = null;
+let _osmbLoading = false;
+const _osmbWaiters = [];
 let photoMarkerExif = null;
 let photoMarkerGeo = null;
 let photoMarkerFullscreen = null;
@@ -91,6 +96,102 @@ function loadLeaflet(callback) {
   tryNext();
 }
 
+
+function loadOSMBuildings(callback) {
+  if (window.OSMBuildings) { callback(); return; }
+  _osmbWaiters.push(callback);
+  if (_osmbLoading) return;
+  _osmbLoading = true;
+
+  if (!document.querySelector('link[data-photo-osmb]')) {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://cdn.osmbuildings.org/4.1.1/OSMBuildings.css';
+    css.dataset.photoOsmb = 'true';
+    document.head.appendChild(css);
+  }
+
+  const script = document.createElement('script');
+  script.src = 'https://cdn.osmbuildings.org/4.1.1/OSMBuildings.js';
+  script.async = true;
+  script.dataset.photoOsmb = 'true';
+  script.onload = () => {
+    _osmbLoading = false;
+    const waiters = _osmbWaiters.splice(0);
+    waiters.forEach((fn) => { try { fn(); } catch (error) { console.error(error); } });
+  };
+  script.onerror = () => {
+    _osmbLoading = false;
+    script.remove();
+    _osmbWaiters.length = 0;
+    document.querySelectorAll('.photo-osm3d-root').forEach((el) => {
+      showMapNotice(el, 'Не удалось загрузить 3D-движок OSM Buildings. Проверьте подключение к CDN.', true);
+    });
+  };
+  document.head.appendChild(script);
+}
+
+function destroy3dMap(map, marker) {
+  if (map && marker) { try { map.remove(marker); } catch (_) {} }
+  if (map) { try { map.destroy(); } catch (_) {} }
+}
+
+function addPhotoMapControls(map, el, includeFullscreen) {
+  let controls = el.querySelector('.photo-map-3d-controls');
+  if (controls) controls.remove();
+  controls = document.createElement('div');
+  controls.className = 'photo-map-3d-controls';
+  controls.setAttribute('aria-label', 'Управление картой');
+
+  const makeButton = (label, title, action) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.title = title;
+    button.setAttribute('aria-label', title);
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      action();
+    });
+    controls.appendChild(button);
+  };
+
+  makeButton('+', 'Увеличить масштаб', () => map.setZoom(Math.min(20, map.getZoom() + 1)));
+  makeButton('−', 'Уменьшить масштаб', () => map.setZoom(Math.max(14.5, map.getZoom() - 1)));
+  if (includeFullscreen) {
+    makeButton('⛶', 'Полный экран', () => {
+      const target = el.closest('.gps-map') || el;
+      if (document.fullscreenElement) document.exitFullscreen?.();
+      else target.requestFullscreen?.().catch?.(() => showMapNotice(el, 'Полноэкранный режим недоступен в этом браузере.'));
+    });
+  }
+  el.appendChild(controls);
+}
+
+function createOsm3dMap(el, lat, lon) {
+  const map = new OSMBuildings({
+    container: el,
+    position: { latitude: lat, longitude: lon },
+    zoom: 16,
+    minZoom: 14.5,
+    maxZoom: 20,
+    tilt: 55,
+    rotation: 0,
+    backgroundColor: '#0b1524',
+    fogColor: '#0b1524',
+    style: { color: 'rgb(105, 132, 160)' },
+    attribution: '© OpenStreetMap contributors · © OSM Buildings',
+  });
+  map.addMapTiles('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
+  map.addGeoJSONTiles('https://{s}.data.osmbuildings.org/0.2/anonymous/tile/{z}/{x}/{y}.json', {
+    minZoom: 15,
+    maxZoom: 20,
+  });
+  map.addMarker({ latitude: lat, longitude: lon, altitude: 0 }, { color: '#00ff88' });
+  return map;
+}
+
 function pinIcon() {
   return L.divIcon({
     className: 'photo-map-leaflet-marker',
@@ -164,39 +265,55 @@ export function destroyPhotoMaps() {
   removeMap(photoMapExif, photoMarkerExif);
   removeMap(photoMapGeo, photoMarkerGeo);
   removeMap(photoMapShadow, null);
-  removeMap(photoMapFullscreen, photoMarkerFullscreen);
+  removeMap(photoMapShadow, null);
+  destroy3dMap(photoMapExif, photoMapExifMarker3d);
+  destroy3dMap(photoMapGeo, photoMapGeoMarker3d);
+  destroy3dMap(photoMapFullscreen, photoMapFullscreenMarker3d);
   photoMapExif = photoMapGeo = photoMapShadow = photoMapFullscreen = null;
+  photoMapExifMarker3d = photoMapGeoMarker3d = photoMapFullscreenMarker3d = null;
   photoMarkerExif = photoMarkerGeo = photoMarkerFullscreen = null;
   _shadowMapKey = '';
 }
 
 export function resetExifInlineMap() {
-  removeMap(photoMapExif, photoMarkerExif);
-  photoMapExif = photoMarkerExif = null;
+  destroy3dMap(photoMapExif, photoMapExifMarker3d);
+  photoMapExif = photoMapExifMarker3d = null;
+  photoMarkerExif = null;
 }
 
 export function mountPhotoMap(containerId, lat, lon, slot = 'exif') {
-  loadLeaflet(() => {
+  loadOSMBuildings(() => {
     const el = document.getElementById(containerId);
     if (!el || !el.isConnected) return;
 
     const mapKey = slot === 'geo' ? 'geo' : slot === 'fullscreen' ? 'fullscreen' : 'exif';
-    const oldMap = mapKey === 'geo' ? photoMapGeo : mapKey === 'fullscreen' ? photoMapFullscreen : photoMapExif;
-    const oldMarker = mapKey === 'geo' ? photoMarkerGeo : mapKey === 'fullscreen' ? photoMarkerFullscreen : photoMarkerExif;
-    removeMap(oldMap, oldMarker);
+    const map = mapKey === 'geo' ? photoMapGeo : mapKey === 'fullscreen' ? photoMapFullscreen : photoMapExif;
+    const marker = mapKey === 'geo' ? photoMapGeoMarker3d : mapKey === 'fullscreen' ? photoMapFullscreenMarker3d : photoMapExifMarker3d;
+    const sameContainer = map && map._photoContainer === el;
 
-    const map = createOsmMap(el, lat, lon);
-    const marker = L.marker([lat, lon], { icon: pinIcon(), keyboard: true, title: 'Место съёмки' }).addTo(map);
-    if (mapKey === 'fullscreen') addFullscreenControl(map, el);
+    if (sameContainer) {
+      if (marker) { try { map.remove(marker); } catch (_) {} }
+      map.setPosition({ latitude: lat, longitude: lon });
+      map.setZoom(16);
+      const nextMarker = map.addMarker({ latitude: lat, longitude: lon, altitude: 0 }, { color: '#00ff88' });
+      if (mapKey === 'geo') photoMapGeoMarker3d = nextMarker;
+      else if (mapKey === 'fullscreen') photoMapFullscreenMarker3d = nextMarker;
+      else photoMapExifMarker3d = nextMarker;
+      map.setTilt(55);
+      addPhotoMapControls(map, el, mapKey === 'fullscreen');
+      return;
+    }
 
-    if (mapKey === 'geo') { photoMapGeo = map; photoMarkerGeo = marker; }
-    else if (mapKey === 'fullscreen') { photoMapFullscreen = map; photoMarkerFullscreen = marker; }
-    else { photoMapExif = map; photoMarkerExif = marker; }
+    if (map) destroy3dMap(map, marker);
+    el.classList.add('photo-osm3d-root');
+    el.replaceChildren();
+    const nextMap = createOsm3dMap(el, lat, lon);
+    nextMap._photoContainer = el;
+    addPhotoMapControls(nextMap, el, mapKey === 'fullscreen');
 
-    const resize = () => { if (map && el.isConnected) map.invalidateSize({ pan: false }); };
-    requestAnimationFrame(resize);
-    setTimeout(resize, 180);
-    setTimeout(resize, 650);
+    if (mapKey === 'geo') { photoMapGeo = nextMap; photoMapGeoMarker3d = null; }
+    else if (mapKey === 'fullscreen') { photoMapFullscreen = nextMap; photoMapFullscreenMarker3d = null; }
+    else { photoMapExif = nextMap; photoMapExifMarker3d = null; }
   });
 }
 
@@ -220,8 +337,9 @@ export function openFullscreenMap(lat, lon) {
 export function closeFullscreenMap(exifResult) {
   const box = document.getElementById('map-container');
   if (box) box.style.display = 'none';
-  removeMap(photoMapFullscreen, photoMarkerFullscreen);
-  photoMapFullscreen = photoMarkerFullscreen = null;
+  destroy3dMap(photoMapFullscreen, photoMapFullscreenMarker3d);
+  photoMapFullscreen = photoMapFullscreenMarker3d = null;
+  photoMarkerFullscreen = null;
   initPhotoCyberMaps(exifResult);
 }
 
