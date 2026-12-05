@@ -188,7 +188,7 @@ function createOsm3dMap(el, lat, lon) {
     minZoom: 15,
     maxZoom: 20,
   });
-  map.addMarker({ latitude: lat, longitude: lon, altitude: 0 }, { color: '#00ff88' });
+  map._photoMarker = map.addMarker({ latitude: lat, longitude: lon, altitude: 0 }, { color: '#00ff88' });
   return map;
 }
 
@@ -262,9 +262,6 @@ function removeMap(map, marker) {
 }
 
 export function destroyPhotoMaps() {
-  removeMap(photoMapExif, photoMarkerExif);
-  removeMap(photoMapGeo, photoMarkerGeo);
-  removeMap(photoMapShadow, null);
   removeMap(photoMapShadow, null);
   destroy3dMap(photoMapExif, photoMapExifMarker3d);
   destroy3dMap(photoMapGeo, photoMapGeoMarker3d);
@@ -288,7 +285,7 @@ export function mountPhotoMap(containerId, lat, lon, slot = 'exif') {
 
     const mapKey = slot === 'geo' ? 'geo' : slot === 'fullscreen' ? 'fullscreen' : 'exif';
     const map = mapKey === 'geo' ? photoMapGeo : mapKey === 'fullscreen' ? photoMapFullscreen : photoMapExif;
-    const marker = mapKey === 'geo' ? photoMapGeoMarker3d : mapKey === 'fullscreen' ? photoMapFullscreenMarker3d : photoMapExifMarker3d;
+    const marker = map ? (map._photoMarker || (mapKey === 'geo' ? photoMapGeoMarker3d : mapKey === 'fullscreen' ? photoMapFullscreenMarker3d : photoMapExifMarker3d)) : null;
     const sameContainer = map && map._photoContainer === el;
 
     if (sameContainer) {
@@ -296,6 +293,7 @@ export function mountPhotoMap(containerId, lat, lon, slot = 'exif') {
       map.setPosition({ latitude: lat, longitude: lon });
       map.setZoom(16);
       const nextMarker = map.addMarker({ latitude: lat, longitude: lon, altitude: 0 }, { color: '#00ff88' });
+      map._photoMarker = nextMarker;
       if (mapKey === 'geo') photoMapGeoMarker3d = nextMarker;
       else if (mapKey === 'fullscreen') photoMapFullscreenMarker3d = nextMarker;
       else photoMapExifMarker3d = nextMarker;
@@ -311,9 +309,9 @@ export function mountPhotoMap(containerId, lat, lon, slot = 'exif') {
     nextMap._photoContainer = el;
     addPhotoMapControls(nextMap, el, mapKey === 'fullscreen');
 
-    if (mapKey === 'geo') { photoMapGeo = nextMap; photoMapGeoMarker3d = null; }
-    else if (mapKey === 'fullscreen') { photoMapFullscreen = nextMap; photoMapFullscreenMarker3d = null; }
-    else { photoMapExif = nextMap; photoMapExifMarker3d = null; }
+    if (mapKey === 'geo') { photoMapGeo = nextMap; photoMapGeoMarker3d = nextMap._photoMarker; }
+    else if (mapKey === 'fullscreen') { photoMapFullscreen = nextMap; photoMapFullscreenMarker3d = nextMap._photoMarker; }
+    else { photoMapExif = nextMap; photoMapExifMarker3d = nextMap._photoMarker; }
   });
 }
 
@@ -337,7 +335,7 @@ export function openFullscreenMap(lat, lon) {
 export function closeFullscreenMap(exifResult) {
   const box = document.getElementById('map-container');
   if (box) box.style.display = 'none';
-  destroy3dMap(photoMapFullscreen, photoMapFullscreenMarker3d);
+  destroy3dMap(photoMapFullscreen, photoMapFullscreen?._photoMarker || photoMapFullscreenMarker3d);
   photoMapFullscreen = photoMapFullscreenMarker3d = null;
   photoMarkerFullscreen = null;
   initPhotoCyberMaps(exifResult);
