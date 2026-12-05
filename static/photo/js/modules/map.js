@@ -19,6 +19,7 @@ const MAPLIBRE_CSS_URLS = [
   'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css',
 ];
 const EXIF_MAP_ID = 'photo-leaflet-exif';
+const FULLSCREEN_MAP_ID = 'photo-leaflet-fullscreen';
 const PHOTO_MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const FALLBACK_RASTER_STYLE = {
   version: 8,
