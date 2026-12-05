@@ -263,6 +263,9 @@ function removeMap(map, marker) {
 
 export function destroyPhotoMaps() {
   removeMap(photoMapShadow, null);
+  removeMap(photoMapExif, photoMarkerExif);
+  removeMap(photoMapGeo, photoMarkerGeo);
+  removeMap(photoMapFullscreen, photoMarkerFullscreen);
   destroy3dMap(photoMapExif, photoMapExifMarker3d);
   destroy3dMap(photoMapGeo, photoMapGeoMarker3d);
   destroy3dMap(photoMapFullscreen, photoMapFullscreenMarker3d);
@@ -273,45 +276,39 @@ export function destroyPhotoMaps() {
 }
 
 export function resetExifInlineMap() {
+  removeMap(photoMapExif, photoMarkerExif);
   destroy3dMap(photoMapExif, photoMapExifMarker3d);
   photoMapExif = photoMapExifMarker3d = null;
   photoMarkerExif = null;
 }
 
 export function mountPhotoMap(containerId, lat, lon, slot = 'exif') {
-  loadOSMBuildings(() => {
+  loadLeaflet(() => {
     const el = document.getElementById(containerId);
-    if (!el || !el.isConnected) return;
-
+    if (!el || !el.isConnected || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) return;
     const mapKey = slot === 'geo' ? 'geo' : slot === 'fullscreen' ? 'fullscreen' : 'exif';
-    const map = mapKey === 'geo' ? photoMapGeo : mapKey === 'fullscreen' ? photoMapFullscreen : photoMapExif;
-    const marker = map ? (map._photoMarker || (mapKey === 'geo' ? photoMapGeoMarker3d : mapKey === 'fullscreen' ? photoMapFullscreenMarker3d : photoMapExifMarker3d)) : null;
-    const sameContainer = map && map._photoContainer === el;
+    let map = mapKey === 'geo' ? photoMapGeo : mapKey === 'fullscreen' ? photoMapFullscreen : photoMapExif;
+    let marker = mapKey === 'geo' ? photoMarkerGeo : mapKey === 'fullscreen' ? photoMarkerFullscreen : photoMarkerExif;
 
-    if (sameContainer) {
-      if (marker) { try { map.remove(marker); } catch (_) {} }
-      map.setPosition({ latitude: lat, longitude: lon });
-      map.setZoom(16);
-      const nextMarker = map.addMarker({ latitude: lat, longitude: lon, altitude: 0 }, { color: '#00ff88' });
-      map._photoMarker = nextMarker;
-      if (mapKey === 'geo') photoMapGeoMarker3d = nextMarker;
-      else if (mapKey === 'fullscreen') photoMapFullscreenMarker3d = nextMarker;
-      else photoMapExifMarker3d = nextMarker;
-      map.setTilt(55);
-      addPhotoMapControls(map, el, mapKey === 'fullscreen');
-      return;
+    if (map && map._photoContainer === el) {
+      map.setView([Number(lat), Number(lon)], 15, { animate: false });
+      if (marker) marker.setLatLng([Number(lat), Number(lon)]);
+      else marker = L.marker([Number(lat), Number(lon)], { icon: pinIcon() }).addTo(map);
+    } else {
+      if (map) removeMap(map, marker);
+      el.classList.remove('photo-osm3d-root');
+      el.classList.add('photo-leaflet-root');
+      el.replaceChildren();
+      map = createOsmMap(el, Number(lat), Number(lon), 15);
+      marker = L.marker([Number(lat), Number(lon)], { icon: pinIcon() }).addTo(map);
+      map._photoContainer = el;
+      if (mapKey === 'fullscreen') addFullscreenControl(map, el);
+      requestAnimationFrame(() => { if (map && el.isConnected) map.invalidateSize({ pan: false }); });
     }
 
-    if (map) destroy3dMap(map, marker);
-    el.classList.add('photo-osm3d-root');
-    el.replaceChildren();
-    const nextMap = createOsm3dMap(el, lat, lon);
-    nextMap._photoContainer = el;
-    addPhotoMapControls(nextMap, el, mapKey === 'fullscreen');
-
-    if (mapKey === 'geo') { photoMapGeo = nextMap; photoMapGeoMarker3d = nextMap._photoMarker; }
-    else if (mapKey === 'fullscreen') { photoMapFullscreen = nextMap; photoMapFullscreenMarker3d = nextMap._photoMarker; }
-    else { photoMapExif = nextMap; photoMapExifMarker3d = nextMap._photoMarker; }
+    if (mapKey === 'geo') { photoMapGeo = map; photoMarkerGeo = marker; }
+    else if (mapKey === 'fullscreen') { photoMapFullscreen = map; photoMarkerFullscreen = marker; }
+    else { photoMapExif = map; photoMarkerExif = marker; }
   });
 }
 
@@ -335,6 +332,7 @@ export function openFullscreenMap(lat, lon) {
 export function closeFullscreenMap(exifResult) {
   const box = document.getElementById('map-container');
   if (box) box.style.display = 'none';
+  removeMap(photoMapFullscreen, photoMarkerFullscreen);
   destroy3dMap(photoMapFullscreen, photoMapFullscreen?._photoMarker || photoMapFullscreenMarker3d);
   photoMapFullscreen = photoMapFullscreenMarker3d = null;
   photoMarkerFullscreen = null;
