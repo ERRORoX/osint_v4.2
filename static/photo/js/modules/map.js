@@ -44,10 +44,21 @@ function loadLeaflet(callback) {
 
   if (!document.querySelector('link[data-photo-leaflet]')) {
     const link = document.createElement('link');
+    let cssAttempt = 0;
     link.rel = 'stylesheet';
-    link.href = cssUrls[0];
+    link.href = cssUrls[cssAttempt];
     link.dataset.photoLeaflet = 'true';
-    link.onerror = () => { link.href = cssUrls[1]; };
+    link.onerror = () => {
+      cssAttempt += 1;
+      if (cssAttempt < cssUrls.length) {
+        link.href = cssUrls[cssAttempt];
+      } else {
+        link.remove();
+        document.querySelectorAll('.photo-leaflet-root').forEach((el) => {
+          showMapNotice(el, 'Не удалось загрузить стили карты. Проверьте подключение к CDN.', true);
+        });
+      }
+    };
     document.head.appendChild(link);
   }
 
