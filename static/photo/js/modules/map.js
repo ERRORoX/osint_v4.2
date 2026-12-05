@@ -177,8 +177,8 @@ export function mountPhotoMap(containerId, lat, lon, slot = 'exif') {
       container: el,
       style: PHOTO_MAP_STYLE_URL,
       center: [lon, lat],
-      zoom: 16.1,
-      pitch: 62,
+      zoom: 15.35,
+      pitch: 48,
       bearing: -20,
       attributionControl: true,
       maxPitch: 85,
@@ -291,7 +291,7 @@ export function mountShadowLocusMap(containerId, geojson) {
       center: [0, 20],
       zoom: 1.2,
       pitch: 48,
-      bearing: -18,
+      bearing: -20,
       attributionControl: true,
     });
     photoMapShadow = map;
