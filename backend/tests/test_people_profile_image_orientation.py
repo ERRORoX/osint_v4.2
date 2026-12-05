@@ -1,10 +1,15 @@
 """Tests for EXIF orientation normalization of People Database uploads."""
 from __future__ import annotations
 
+import sys
 import unittest
 from io import BytesIO
+from pathlib import Path
 
 from PIL import Image
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_DIR))
 
 from db.image_utils import normalize_image_orientation
 
