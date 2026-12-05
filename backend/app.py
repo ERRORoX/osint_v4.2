@@ -62,6 +62,7 @@ from db.people_migration import (migrate_legacy_people_db, find_legacy_person_me
 from db.database import get_db, DB_PATH
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
+from db.image_utils import normalize_image_orientation
 from tools import get_all_tools, get_tool, run_tool as _run_tool
 from db.run_recorder import record_tool_run
 from db.data_center_search import search_data_center
@@ -2707,6 +2708,9 @@ def api_people_media_upload(person_id):
         return jsonify({"error": "Выберите файл."}), 400
     content = uploaded.stream.read(100 * 1024 * 1024 + 1)
     try:
+        # Normalize camera rotation before hashing/storage; EXIF GPS and other
+        # metadata remain available for later photo analysis.
+        content = normalize_image_orientation(content, uploaded.filename)
         # All files linked to a person are stored in the shared data center.
         attachment_scope_id = None
         attachment = save_attachment_bytes(
