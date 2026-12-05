@@ -345,6 +345,36 @@ export function mountShadowLocusMap(containerId, geojson) {
   });
 }
 
+
+/**
+ * Освобождает все экземпляры карт перед полной перерисовкой страницы.
+ * Импортируется photo-app.js и ui-render.js.
+ */
+export function destroyPhotoMaps() {
+  const maps = [photoMapExif, photoMapGeo, photoMapShadow, photoMapFullscreen];
+  for (const map of maps) {
+    if (map) {
+      try { map.remove(); } catch (_) {}
+    }
+  }
+
+  const markers = [photoMarkerExif, photoMarkerGeo, photoMarkerFullscreen];
+  for (const marker of markers) {
+    if (marker) {
+      try { marker.remove(); } catch (_) {}
+    }
+  }
+
+  photoMapExif = null;
+  photoMapGeo = null;
+  photoMapShadow = null;
+  photoMapFullscreen = null;
+  photoMarkerExif = null;
+  photoMarkerGeo = null;
+  photoMarkerFullscreen = null;
+  _shadowMapKey = '';
+}
+
 export function remountShadowMapFromState(shadowResult) {
   const geojson = shadowResult?.geojson;
   if (!geojson) return;
