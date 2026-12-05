@@ -350,6 +350,20 @@ export function mountShadowLocusMap(containerId, geojson) {
  * Освобождает все экземпляры карт перед полной перерисовкой страницы.
  * Импортируется photo-app.js и ui-render.js.
  */
+/**
+ * Удаляет только встроенную EXIF-карту перед заменой карточки результата.
+ */
+export function resetExifInlineMap() {
+  if (photoMarkerExif) {
+    try { photoMarkerExif.remove(); } catch (_) {}
+    photoMarkerExif = null;
+  }
+  if (photoMapExif) {
+    try { photoMapExif.remove(); } catch (_) {}
+    photoMapExif = null;
+  }
+}
+
 export function destroyPhotoMaps() {
   const maps = [photoMapExif, photoMapGeo, photoMapShadow, photoMapFullscreen];
   for (const map of maps) {
