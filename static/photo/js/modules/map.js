@@ -7,33 +7,12 @@ let photoMapFullscreen = null;
 let photoMarkerExif = null;
 let photoMarkerGeo = null;
 let photoMarkerFullscreen = null;
-
-const _maplibreWaiters = [];
-let _maplibreInjecting = false;
-
-/** Как в GeoHunter/static/photo/js/photo.js — Liberty + затемнение канваса в photo.css */
-const PHOTO_MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+let _leafletLoading = false;
+const _leafletWaiters = [];
 const EXIF_MAP_ID = 'photo-leaflet-exif';
 const FULLSCREEN_MAP_ID = 'photo-leaflet-fullscreen';
-
+const SHADOW_MAP_ID = 'gh-shadow-locus-map';
 let _shadowMapKey = '';
-
-export function destroyPhotoMaps() {
-  if (photoMarkerExif) { try { photoMarkerExif.remove(); } catch (_) {} photoMarkerExif = null; }
-  if (photoMarkerGeo) { try { photoMarkerGeo.remove(); } catch (_) {} photoMarkerGeo = null; }
-  if (photoMapExif) { try { photoMapExif.remove(); } catch (_) {} photoMapExif = null; }
-  if (photoMapGeo) { try { photoMapGeo.remove(); } catch (_) {} photoMapGeo = null; }
-  if (photoMapShadow) { try { photoMapShadow.remove(); } catch (_) {} photoMapShadow = null; }
-  if (photoMarkerFullscreen) { try { photoMarkerFullscreen.remove(); } catch (_) {} photoMarkerFullscreen = null; }
-  if (photoMapFullscreen) { try { photoMapFullscreen.remove(); } catch (_) {} photoMapFullscreen = null; }
-  _shadowMapKey = '';
-}
-
-/** Сброс inline-карты EXIF при частичной перерисовке карточки. */
-export function resetExifInlineMap() {
-  if (photoMarkerExif) { try { photoMarkerExif.remove(); } catch (_) {} photoMarkerExif = null; }
-  if (photoMapExif) { try { photoMapExif.remove(); } catch (_) {} photoMapExif = null; }
-}
 
 function showMapNotice(el, message, isError = false) {
   if (!el) return;
@@ -48,52 +27,52 @@ function showMapNotice(el, message, isError = false) {
   notice.textContent = message;
 }
 
-function loadMapLibre(cb) {
-  if (typeof maplibregl !== 'undefined') { cb(); return; }
-  _maplibreWaiters.push(cb);
-  if (_maplibreInjecting) return;
-  _maplibreInjecting = true;
+function loadLeaflet(callback) {
+  if (window.L?.map) { callback(); return; }
+  _leafletWaiters.push(callback);
+  if (_leafletLoading) return;
+  _leafletLoading = true;
 
-  const cdns = [
-    'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
-    'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js',
-  ];
   const cssUrls = [
-    'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css',
-    'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css',
+    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+    'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css',
   ];
-  if (!document.querySelector('link[data-photo-maplibre]')) {
+  const jsUrls = [
+    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+    'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',
+  ];
+
+  if (!document.querySelector('link[data-photo-leaflet]')) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = cssUrls[0];
-    link.dataset.photoMaplibre = 'true';
+    link.dataset.photoLeaflet = 'true';
     link.onerror = () => { link.href = cssUrls[1]; };
     document.head.appendChild(link);
   }
 
   let attempt = 0;
   const tryNext = () => {
-    if (typeof maplibregl !== 'undefined') {
-      _maplibreInjecting = false;
-      const waiters = _maplibreWaiters.splice(0);
+    if (window.L?.map) {
+      _leafletLoading = false;
+      const waiters = _leafletWaiters.splice(0);
       waiters.forEach((fn) => { try { fn(); } catch (error) { console.error(error); } });
       return;
     }
-    if (attempt >= cdns.length) {
-      _maplibreInjecting = false;
-      _maplibreWaiters.length = 0;
-      document.querySelectorAll('script[data-photo-maplibre]').forEach((node) => node.remove());
+    if (attempt >= jsUrls.length) {
+      _leafletLoading = false;
+      _leafletWaiters.length = 0;
+      document.querySelectorAll('script[data-photo-leaflet]').forEach((node) => node.remove());
       document.querySelectorAll('.photo-leaflet-root').forEach((el) => {
-        showMapNotice(el, 'Не удалось загрузить библиотеку карты. Проверьте подключение к интернету и обновите страницу.', true);
+        showMapNotice(el, 'Не удалось загрузить библиотеку карты. Проверьте подключение к интернету.', true);
       });
-      console.error('MapLibre не загрузился ни с одного CDN');
       return;
     }
     const script = document.createElement('script');
-    script.src = cdns[attempt++];
+    script.src = jsUrls[attempt++];
     script.async = true;
     script.crossOrigin = 'anonymous';
-    script.dataset.photoMaplibre = 'true';
+    script.dataset.photoLeaflet = 'true';
     script.onload = tryNext;
     script.onerror = () => { script.remove(); tryNext(); };
     document.head.appendChild(script);
@@ -101,115 +80,125 @@ function loadMapLibre(cb) {
   tryNext();
 }
 
-const OSM_FALLBACK_STYLE = {
-  version: 8,
-  sources: {
-    'osm-raster': {
-      type: 'raster',
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+function pinIcon() {
+  return L.divIcon({
+    className: 'photo-map-leaflet-marker',
+    html: '<span class="photo-map-pin"><span class="photo-map-pin-core"></span><span class="photo-map-pin-pulse"></span><span class="photo-map-pin-ring"></span></span>',
+    iconSize: [52, 52],
+    iconAnchor: [26, 26],
+  });
+}
+
+function createOsmMap(el, lat, lon, zoom = 15.35) {
+  const map = L.map(el, {
+    center: [lat, lon],
+    zoom,
+    zoomControl: false,
+    scrollWheelZoom: true,
+    attributionControl: true,
+    preferCanvas: true,
+  });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    subdomains: 'abc',
+    minZoom: 0,
+    maxZoom: 19,
+    maxNativeZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>',
+    crossOrigin: true,
+    updateWhenIdle: true,
+    keepBuffer: 3,
+  }).addTo(map);
+  L.control.zoom({ position: 'topright' }).addTo(map);
+  map.on('tileerror', () => {
+    showMapNotice(el, 'OpenStreetMap не загрузил часть тайлов. Проверьте доступ к tile.openstreetmap.org.', true);
+  });
+  map.on('tileload', () => {
+    const notice = el.querySelector('.photo-map-notice');
+    if (notice && notice.classList.contains('is-error')) notice.remove();
+  });
+  return map;
+}
+
+function addFullscreenControl(map, el) {
+  const Control = L.Control.extend({
+    options: { position: 'topright' },
+    onAdd() {
+      const button = L.DomUtil.create('button', 'leaflet-bar photo-map-fullscreen-control');
+      button.type = 'button';
+      button.title = 'На весь экран';
+      button.setAttribute('aria-label', 'На весь экран');
+      button.innerHTML = '<span aria-hidden="true">⛶</span>';
+      L.DomEvent.disableClickPropagation(button);
+      L.DomEvent.on(button, 'click', () => {
+        const target = el.closest('.gps-map') || el;
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.();
+        } else {
+          target.requestFullscreen?.().catch(() => showMapNotice(el, 'Полноэкранный режим недоступен в этом браузере.'));
+        }
+        setTimeout(() => map.invalidateSize(), 250);
+      });
+      return button;
     },
-  },
-  layers: [{ id: 'osm-raster-layer', type: 'raster', source: 'osm-raster', minzoom: 0, maxzoom: 19 }],
-};
-
-function attachMapFallback(map, container) {
-  let fallbackApplied = false;
-  let styleLoaded = false;
-  map.once('style.load', () => { styleLoaded = true; });
-  map.on('error', (event) => {
-    if (fallbackApplied || (styleLoaded && !event?.sourceId)) return;
-    fallbackApplied = true;
-    console.warn('Основной стиль карты недоступен, включается OpenStreetMap:', event?.error || event);
-    showMapNotice(container, 'Основной стиль карты недоступен — загружается OpenStreetMap.');
-    try { map.setStyle(OSM_FALLBACK_STYLE); }
-    catch (error) { showMapNotice(container, 'Не удалось загрузить карту. Проверьте доступ к картографическим серверам.', true); }
   });
-  map.once('load', () => {
-    const notice = container?.querySelector('.photo-map-notice');
-    if (notice && !notice.classList.contains('is-error')) notice.remove();
-  });
-}
-function pinEl() {
-  const wrap = document.createElement('div');
-  wrap.className = 'photo-map-pin';
-  wrap.setAttribute('aria-hidden', 'true');
-  wrap.innerHTML =
-    '<span class="photo-map-pin-core"></span><span class="photo-map-pin-pulse"></span><span class="photo-map-pin-ring"></span>';
-  return wrap;
+  map.addControl(new Control());
 }
 
-/** Тот же mount, что mountPhotoCyberMap в эталонном GeoHunter. */
+function removeMap(map, marker) {
+  if (marker) { try { marker.remove(); } catch (_) {} }
+  if (map) { try { map.remove(); } catch (_) {} }
+}
+
+export function destroyPhotoMaps() {
+  removeMap(photoMapExif, photoMarkerExif);
+  removeMap(photoMapGeo, photoMarkerGeo);
+  removeMap(photoMapShadow, null);
+  removeMap(photoMapFullscreen, photoMarkerFullscreen);
+  photoMapExif = photoMapGeo = photoMapShadow = photoMapFullscreen = null;
+  photoMarkerExif = photoMarkerGeo = photoMarkerFullscreen = null;
+  _shadowMapKey = '';
+}
+
+export function resetExifInlineMap() {
+  removeMap(photoMapExif, photoMarkerExif);
+  photoMapExif = photoMarkerExif = null;
+}
+
 export function mountPhotoMap(containerId, lat, lon, slot = 'exif') {
-  loadMapLibre(() => {
+  loadLeaflet(() => {
     const el = document.getElementById(containerId);
-    if (!el || typeof maplibregl === 'undefined') return;
-    const prevMap =
-      slot === 'geo' ? photoMapGeo : slot === 'fullscreen' ? photoMapFullscreen : photoMapExif;
-    const prevMarker =
-      slot === 'geo' ? photoMarkerGeo : slot === 'fullscreen' ? photoMarkerFullscreen : photoMarkerExif;
-    if (prevMarker) { try { prevMarker.remove(); } catch (_) {} }
-    if (prevMap) { try { prevMap.remove(); } catch (_) {} }
-    if (slot === 'geo') { photoMapGeo = null; photoMarkerGeo = null; }
-    else if (slot === 'fullscreen') { photoMapFullscreen = null; photoMarkerFullscreen = null; }
-    else { photoMapExif = null; photoMarkerExif = null; }
+    if (!el || !el.isConnected) return;
 
-    const map = new maplibregl.Map({
-      container: el,
-      style: PHOTO_MAP_STYLE_URL,
-      center: [lon, lat],
-      zoom: 15.35,
-      pitch: 48,
-      bearing: -20,
-      attributionControl: true,
-      maxPitch: 85,
-      antialias: true,
-    });
-    attachMapFallback(map, el);
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
-    map.addControl(new maplibregl.FullscreenControl({ container: el }), 'top-right');
+    const mapKey = slot === 'geo' ? 'geo' : slot === 'fullscreen' ? 'fullscreen' : 'exif';
+    const oldMap = mapKey === 'geo' ? photoMapGeo : mapKey === 'fullscreen' ? photoMapFullscreen : photoMapExif;
+    const oldMarker = mapKey === 'geo' ? photoMarkerGeo : mapKey === 'fullscreen' ? photoMarkerFullscreen : photoMarkerExif;
+    removeMap(oldMap, oldMarker);
 
-    if (slot === 'geo') photoMapGeo = map;
-    else if (slot === 'fullscreen') photoMapFullscreen = map;
-    else photoMapExif = map;
+    const map = createOsmMap(el, lat, lon);
+    const marker = L.marker([lat, lon], { icon: pinIcon(), keyboard: true, title: 'Место съёмки' }).addTo(map);
+    addFullscreenControl(map, el);
 
-    map.once('load', () => {
-      const active =
-        slot === 'geo' ? photoMapGeo : slot === 'fullscreen' ? photoMapFullscreen : photoMapExif;
-      if (active !== map) return;
-      const marker = new maplibregl.Marker({ element: pinEl(), anchor: 'center' })
-        .setLngLat([lon, lat])
-        .addTo(map);
-      if (slot === 'geo') photoMarkerGeo = marker;
-      else if (slot === 'fullscreen') photoMarkerFullscreen = marker;
-      else photoMarkerExif = marker;
-      try { map.resize(); } catch (_) {}
-    });
+    if (mapKey === 'geo') { photoMapGeo = map; photoMarkerGeo = marker; }
+    else if (mapKey === 'fullscreen') { photoMapFullscreen = map; photoMarkerFullscreen = marker; }
+    else { photoMapExif = map; photoMarkerExif = marker; }
 
-    requestAnimationFrame(() => { try { map.resize(); } catch (_) {} });
-    setTimeout(() => { try { map.resize(); } catch (_) {} }, 280);
+    const resize = () => { if (map && el.isConnected) map.invalidateSize({ pan: false }); };
+    requestAnimationFrame(resize);
+    setTimeout(resize, 180);
+    setTimeout(resize, 650);
   });
 }
 
-/** Как initPhotoCyberMaps() в эталонном GeoHunter. */
 export function initPhotoCyberMaps(exifResult) {
-  const gps = exifResult?.gps;
-  const coords = parseGpsCoords(gps);
+  const coords = parseGpsCoords(exifResult?.gps);
   if (!coords) return;
   const el = document.getElementById(EXIF_MAP_ID);
   if (!el || !el.isConnected) return;
   mountPhotoMap(EXIF_MAP_ID, coords.lat, coords.lon, 'exif');
 }
 
-export function getExifMapContainerId() {
-  return EXIF_MAP_ID;
-}
-
-/** @deprecated используйте initPhotoCyberMaps */
-export function remountExifMapFromState(exifResult) {
-  initPhotoCyberMaps(exifResult);
-}
+export function getExifMapContainerId() { return EXIF_MAP_ID; }
+export function remountExifMapFromState(exifResult) { initPhotoCyberMaps(exifResult); }
 
 export function openFullscreenMap(lat, lon) {
   const box = document.getElementById('map-container');
@@ -220,93 +209,39 @@ export function openFullscreenMap(lat, lon) {
 export function closeFullscreenMap(exifResult) {
   const box = document.getElementById('map-container');
   if (box) box.style.display = 'none';
-  if (photoMarkerFullscreen) { try { photoMarkerFullscreen.remove(); } catch (_) {} photoMarkerFullscreen = null; }
-  if (photoMapFullscreen) { try { photoMapFullscreen.remove(); } catch (_) {} photoMapFullscreen = null; }
+  removeMap(photoMapFullscreen, photoMarkerFullscreen);
+  photoMapFullscreen = photoMarkerFullscreen = null;
   initPhotoCyberMaps(exifResult);
-}
-
-const SHADOW_MAP_ID = 'gh-shadow-locus-map';
-
-export function getShadowMapContainerId() {
-  return SHADOW_MAP_ID;
 }
 
 function boundsFromGeoJson(geojson) {
   const coords = [];
-  for (const f of geojson?.features || []) {
-    const g = f.geometry;
-    if (g?.type === 'LineString') coords.push(...g.coordinates);
+  for (const feature of geojson?.features || []) {
+    const geometry = feature.geometry;
+    if (geometry?.type === 'LineString') coords.push(...geometry.coordinates);
+    if (geometry?.type === 'MultiLineString') coords.push(...geometry.coordinates.flat());
   }
   if (!coords.length) return null;
-  let minLon = 180;
-  let maxLon = -180;
-  let minLat = 90;
-  let maxLat = -90;
-  for (const [lon, lat] of coords) {
-    minLon = Math.min(minLon, lon);
-    maxLon = Math.max(maxLon, lon);
-    minLat = Math.min(minLat, lat);
-    maxLat = Math.max(maxLat, lat);
-  }
-  return [
-    [minLon, minLat],
-    [maxLon, maxLat],
-  ];
+  return L.latLngBounds(coords.map(([lon, lat]) => [lat, lon]));
 }
+
+export function getShadowMapContainerId() { return SHADOW_MAP_ID; }
 
 export function mountShadowLocusMap(containerId, geojson) {
   if (!geojson?.features?.length) return;
-  loadMapLibre(() => {
+  loadLeaflet(() => {
     const el = document.getElementById(containerId);
-    if (!el || typeof maplibregl === 'undefined') return;
-    if (photoMapShadow) {
-      try { photoMapShadow.remove(); } catch (_) {}
-      photoMapShadow = null;
-    }
-
-    const map = new maplibregl.Map({
-      container: el,
-      style: PHOTO_MAP_STYLE_URL,
-      center: [0, 20],
-      zoom: 1.2,
-      attributionControl: true,
-    });
+    if (!el || !el.isConnected) return;
+    removeMap(photoMapShadow, null);
+    const map = createOsmMap(el, 20, 0, 1.2);
+    const layer = L.geoJSON(geojson, {
+      style: { color: '#f59e0b', weight: 2.5, opacity: 0.9 },
+    }).addTo(map);
+    const bounds = layer.getBounds();
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [36, 36], maxZoom: 4, animate: false });
     photoMapShadow = map;
-    attachMapFallback(map, el);
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
-
-    map.once('load', () => {
-      if (photoMapShadow !== map) return;
-      map.addSource('shadow-locus', { type: 'geojson', data: geojson });
-      map.addLayer({
-        id: 'shadow-locus-glow',
-        type: 'line',
-        source: 'shadow-locus',
-        paint: {
-          'line-color': '#f59e0b',
-          'line-width': 6,
-          'line-opacity': 0.2,
-          'line-blur': 2,
-        },
-      });
-      map.addLayer({
-        id: 'shadow-locus-line',
-        type: 'line',
-        source: 'shadow-locus',
-        paint: {
-          'line-color': '#f59e0b',
-          'line-width': 2.5,
-          'line-opacity': 0.9,
-        },
-      });
-      const b = boundsFromGeoJson(geojson);
-      if (b) {
-        try { map.fitBounds(b, { padding: 36, maxZoom: 4, duration: 0 }); } catch (_) {}
-      }
-      try { map.resize(); } catch (_) {}
-    });
-    requestAnimationFrame(() => { try { map.resize(); } catch (_) {} });
-    setTimeout(() => { try { map.resize(); } catch (_) {} }, 280);
+    requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+    setTimeout(() => map.invalidateSize({ pan: false }), 250);
   });
 }
 
@@ -317,10 +252,8 @@ export function remountShadowMapFromState(shadowResult) {
   try { key = JSON.stringify(geojson); } catch { key = String(Date.now()); }
   if (key === _shadowMapKey && photoMapShadow) return;
   _shadowMapKey = key;
-  const run = () => {
+  requestAnimationFrame(() => setTimeout(() => {
     const el = document.getElementById(SHADOW_MAP_ID);
-    if (!el || el.offsetParent === null) return;
-    mountShadowLocusMap(SHADOW_MAP_ID, geojson);
-  };
-  requestAnimationFrame(() => setTimeout(run, 120));
+    if (el && el.offsetParent !== null) mountShadowLocusMap(SHADOW_MAP_ID, geojson);
+  }, 120));
 }
