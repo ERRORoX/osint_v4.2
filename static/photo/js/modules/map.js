@@ -80,18 +80,45 @@ function loadMapLibre(cb) {
   tryNext();
 }
 
-const OSM_FALLBACK_STYLE = {
-  version: 8,
-  sources: {
-    'osm-raster': {
-      type: 'raster',
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      attribution: '&copy; OpenStreetMap contributors',
-    },
-  },
-  layers: [{ id: 'osm-raster-layer', type: 'raster', source: 'osm-raster', minzoom: 0, maxzoom: 19 }],
-};
+// Резервируем только векторный стиль OpenFreeMap: растровая OSM-карта не поддерживает 3D.
+const OPENFREEMAP_FALLBACK_STYLE_URL = 'https://tiles.openfreemap.org/styles/bright';
+
+function add3DBuildings(map) {
+  const style = map.getStyle();
+  if (!style?.sources?.openmaptiles) {
+    console.warn('Векторный источник openmaptiles отсутствует; 3D-здания недоступны в этом стиле');
+    return;
+  }
+  const layers = style.layers || [];
+  if (layers.some((layer) => layer.type === 'fill-extrusion' && layer['source-layer'] === 'building')) return;
+  const labelLayer = layers.find((layer) => layer.type === 'symbol' && layer.layout?.['text-field']);
+  map.addLayer({
+    id: 'photo-map-3d-buildings',
+    type: 'fill-extrusion',
+    source: 'openmaptiles',
+    'source-layer': 'building',
+    minzoom: 14,
+    filter: ['!=', ['get', 'hide_3d'], true],
+    paint: {
+      'fill-extrusion-color': [
+        'interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 0],
+        0, '#c7d2df', 25, '#aebed0', 80, '#879db8', 180, '#7189a8'
+      ],
+      'fill-extrusion-height': [
+        'interpolate', ['linear'], ['zoom'],
+        14, 0,
+        15.5, ['coalesce', ['get', 'render_height'], 0]
+      ],
+      'fill-extrusion-base': [
+        'interpolate', ['linear'], ['zoom'],
+        14, 0,
+        15.5, ['coalesce', ['get', 'render_min_height'], 0]
+      ],
+      'fill-extrusion-opacity': 0.92,
+      'fill-extrusion-vertical-gradient': true
+    }
+  }, labelLayer?.id);
+}
 
 function makeMapResilient(map, onStyleReady) {
   let fallbackUsed = false;
@@ -99,7 +126,7 @@ function makeMapResilient(map, onStyleReady) {
   let timer = setTimeout(() => {
     if (!ready && !fallbackUsed) {
       fallbackUsed = true;
-      try { map.setStyle(OSM_FALLBACK_STYLE); } catch (error) { console.warn('Не удалось переключить карту на OSM', error); }
+      try { map.setStyle(OPENFREEMAP_FALLBACK_STYLE_URL); } catch (error) { console.warn('Не удалось переключить векторный стиль OpenFreeMap', error); }
     }
   }, 10000);
 
@@ -107,8 +134,8 @@ function makeMapResilient(map, onStyleReady) {
     if (!ready && !fallbackUsed) {
       fallbackUsed = true;
       clearTimeout(timer);
-      console.warn('Основной стиль карты недоступен, включается OpenStreetMap', event?.error || event);
-      try { map.setStyle(OSM_FALLBACK_STYLE); } catch (error) { console.warn(error); }
+      console.warn('Основной стиль OpenFreeMap недоступен, включается резервный векторный стиль', event?.error || event);
+      try { map.setStyle(OPENFREEMAP_FALLBACK_STYLE_URL); } catch (error) { console.warn(error); }
     }
   });
 
@@ -117,6 +144,7 @@ function makeMapResilient(map, onStyleReady) {
       ready = true;
       clearTimeout(timer);
     }
+    try { add3DBuildings(map); } catch (error) { console.warn('Не удалось включить 3D-здания', error); }
     try { onStyleReady(); } catch (error) { console.error('Ошибка инициализации карты', error); }
   });
 }
@@ -149,8 +177,8 @@ export function mountPhotoMap(containerId, lat, lon, slot = 'exif') {
       container: el,
       style: PHOTO_MAP_STYLE_URL,
       center: [lon, lat],
-      zoom: 15.35,
-      pitch: 48,
+      zoom: 16.1,
+      pitch: 62,
       bearing: -20,
       attributionControl: true,
       maxPitch: 85,
@@ -262,6 +290,8 @@ export function mountShadowLocusMap(containerId, geojson) {
       style: PHOTO_MAP_STYLE_URL,
       center: [0, 20],
       zoom: 1.2,
+      pitch: 48,
+      bearing: -18,
       attributionControl: true,
     });
     photoMapShadow = map;
