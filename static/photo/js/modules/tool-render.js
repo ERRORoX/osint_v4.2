@@ -2,7 +2,7 @@ import { esc, exifTagValue, exifToDatetimeLocal, parseGpsCoords } from './utils.
 import { IC } from './icons.js';
 import { REVERSE_LABELS, SEARCH_ENGINE_LABELS } from './tools-config.js';
 import { state } from './state.js';
-import { getExifMapContainerId, getShadowMapContainerId } from './map.js?v=osm-20261205-controls1';
+import { getExifMapContainerId, getShadowMapContainerId } from './map.js?v=osm-20261205-3d1';
 
 function metaBox(entries) {
   const rows = entries
