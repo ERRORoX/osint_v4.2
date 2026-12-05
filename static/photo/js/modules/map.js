@@ -100,11 +100,11 @@ function pinIcon() {
   });
 }
 
-function createOsmMap(el, lat, lon, zoom = 15.35) {
+function createOsmMap(el, lat, lon, zoom = 15) {
   const map = L.map(el, {
     center: [lat, lon],
     zoom,
-    zoomControl: false,
+    zoomControl: true,
     scrollWheelZoom: true,
     attributionControl: true,
     preferCanvas: true,
@@ -119,7 +119,6 @@ function createOsmMap(el, lat, lon, zoom = 15.35) {
     updateWhenIdle: true,
     keepBuffer: 3,
   }).addTo(map);
-  L.control.zoom({ position: 'topright' }).addTo(map);
   map.on('tileerror', () => {
     showMapNotice(el, 'OpenStreetMap не загрузил часть тайлов. Проверьте доступ к tile.openstreetmap.org.', true);
   });
@@ -134,18 +133,19 @@ function addFullscreenControl(map, el) {
   const Control = L.Control.extend({
     options: { position: 'topright' },
     onAdd() {
-      const button = L.DomUtil.create('button', 'leaflet-bar photo-map-fullscreen-control');
+      const button = L.DomUtil.create('button', 'leaflet-bar photo-map-fullscreen-btn');
       button.type = 'button';
-      button.title = 'На весь экран';
-      button.setAttribute('aria-label', 'На весь экран');
-      button.innerHTML = '<span aria-hidden="true">⛶</span>';
+      button.title = 'Полный экран';
+      button.setAttribute('aria-label', 'Полный экран');
+      button.textContent = '⛶';
       L.DomEvent.disableClickPropagation(button);
       L.DomEvent.on(button, 'click', () => {
         const target = el.closest('.gps-map') || el;
         if (document.fullscreenElement) {
           document.exitFullscreen?.();
         } else {
-          target.requestFullscreen?.().catch(() => showMapNotice(el, 'Полноэкранный режим недоступен в этом браузере.'));
+          const request = target.requestFullscreen?.();
+          request?.catch?.(() => showMapNotice(el, 'Полноэкранный режим недоступен в этом браузере.'));
         }
         setTimeout(() => map.invalidateSize(), 250);
       });
@@ -187,7 +187,7 @@ export function mountPhotoMap(containerId, lat, lon, slot = 'exif') {
 
     const map = createOsmMap(el, lat, lon);
     const marker = L.marker([lat, lon], { icon: pinIcon(), keyboard: true, title: 'Место съёмки' }).addTo(map);
-    addFullscreenControl(map, el);
+    if (mapKey === 'fullscreen') addFullscreenControl(map, el);
 
     if (mapKey === 'geo') { photoMapGeo = map; photoMarkerGeo = marker; }
     else if (mapKey === 'fullscreen') { photoMapFullscreen = map; photoMarkerFullscreen = marker; }
