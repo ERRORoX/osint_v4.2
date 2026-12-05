@@ -94,6 +94,9 @@ jobs:
       - name: Test unified attachment storage and legacy fallback
         run: python -m unittest discover -s backend/tests -p "test_attachment_store.py" -v
 
+      - name: Test People profile EXIF orientation
+        run: python -m unittest discover -s backend/tests -p "test_people_profile_image_orientation.py" -v
+
       - name: Check People Database JavaScript syntax
         run: |
           python -c "from pathlib import Path; s=Path('tools/people-database/frontend/index.html').read_text(); Path('/tmp/people-database.js').write_text(s.split('<script>', 1)[1].split('</script>', 1)[0])"
