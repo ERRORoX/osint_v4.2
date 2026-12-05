@@ -40,26 +40,85 @@ function loadMapLibre(cb) {
   _maplibreWaiters.push(cb);
   if (_maplibreInjecting) return;
   _maplibreInjecting = true;
-  if (!document.querySelector('link[href*="maplibre-gl"][rel="stylesheet"]')) {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';
-    link.crossOrigin = 'anonymous';
-    document.head.appendChild(link);
+
+  const cdns = [
+    'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
+    'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js',
+  ];
+  const cssUrls = [
+    'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css',
+    'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css',
+  ];
+  let css = document.querySelector('link[data-photo-maplibre-css]');
+  if (!css) {
+    css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.dataset.photoMaplibreCss = '1';
+    css.href = cssUrls[0];
+    css.onerror = () => { css.href = cssUrls[1]; };
+    document.head.appendChild(css);
   }
-  const script = document.createElement('script');
-  script.src = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
-  script.crossOrigin = 'anonymous';
-  script.onload = () => {
-    const q = _maplibreWaiters.splice(0);
-    q.forEach((fn) => { try { fn(); } catch (_) {} });
-    _maplibreInjecting = false;
+
+  let index = 0;
+  const tryNext = () => {
+    if (index >= cdns.length) {
+      _maplibreInjecting = false;
+      console.warn('MapLibre не загрузился с доступных CDN');
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = cdns[index++];
+    script.crossOrigin = 'anonymous';
+    script.onload = () => {
+      _maplibreInjecting = false;
+      const q = _maplibreWaiters.splice(0);
+      q.forEach((fn) => { try { fn(); } catch (error) { console.error(error); } });
+    };
+    script.onerror = () => { script.remove(); tryNext(); };
+    document.head.appendChild(script);
   };
-  script.onerror = () => {
-    _maplibreInjecting = false;
-    console.warn('MapLibre не загрузился — проверьте интернет');
-  };
-  document.head.appendChild(script);
+  tryNext();
+}
+
+const OSM_FALLBACK_STYLE = {
+  version: 8,
+  sources: {
+    'osm-raster': {
+      type: 'raster',
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tileSize: 256,
+      attribution: '&copy; OpenStreetMap contributors',
+    },
+  },
+  layers: [{ id: 'osm-raster-layer', type: 'raster', source: 'osm-raster', minzoom: 0, maxzoom: 19 }],
+};
+
+function makeMapResilient(map, onStyleReady) {
+  let fallbackUsed = false;
+  let ready = false;
+  let timer = setTimeout(() => {
+    if (!ready && !fallbackUsed) {
+      fallbackUsed = true;
+      try { map.setStyle(OSM_FALLBACK_STYLE); } catch (error) { console.warn('Не удалось переключить карту на OSM', error); }
+    }
+  }, 10000);
+
+  map.on('error', (event) => {
+    if (!ready && !fallbackUsed) {
+      fallbackUsed = true;
+      clearTimeout(timer);
+      console.warn('Основной стиль карты недоступен, включается OpenStreetMap', event?.error || event);
+      try { map.setStyle(OSM_FALLBACK_STYLE); } catch (error) { console.warn(error); }
+    }
+  });
+
+  map.on('style.load', () => {
+    if (!ready) {
+      ready = true;
+      clearTimeout(timer);
+    }
+    try { onStyleReady(); } catch (error) { console.error('Ошибка инициализации карты', error); }
+  });
 }
 
 function pinEl() {
@@ -104,16 +163,20 @@ export function mountPhotoMap(containerId, lat, lon, slot = 'exif') {
     else if (slot === 'fullscreen') photoMapFullscreen = map;
     else photoMapExif = map;
 
-    map.once('load', () => {
+    let markerAdded = false;
+    makeMapResilient(map, () => {
       const active =
         slot === 'geo' ? photoMapGeo : slot === 'fullscreen' ? photoMapFullscreen : photoMapExif;
       if (active !== map) return;
-      const marker = new maplibregl.Marker({ element: pinEl(), anchor: 'center' })
-        .setLngLat([lon, lat])
-        .addTo(map);
-      if (slot === 'geo') photoMarkerGeo = marker;
-      else if (slot === 'fullscreen') photoMarkerFullscreen = marker;
-      else photoMarkerExif = marker;
+      if (!markerAdded) {
+        markerAdded = true;
+        const marker = new maplibregl.Marker({ element: pinEl(), anchor: 'center' })
+          .setLngLat([lon, lat])
+          .addTo(map);
+        if (slot === 'geo') photoMarkerGeo = marker;
+        else if (slot === 'fullscreen') photoMarkerFullscreen = marker;
+        else photoMarkerExif = marker;
+      }
       try { map.resize(); } catch (_) {}
     });
 
@@ -204,8 +267,8 @@ export function mountShadowLocusMap(containerId, geojson) {
     photoMapShadow = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
 
-    map.once('load', () => {
-      if (photoMapShadow !== map) return;
+    makeMapResilient(map, () => {
+      if (photoMapShadow !== map || map.getSource('shadow-locus')) return;
       map.addSource('shadow-locus', { type: 'geojson', data: geojson });
       map.addLayer({
         id: 'shadow-locus-glow',
