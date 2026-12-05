@@ -35,33 +35,102 @@ export function resetExifInlineMap() {
   if (photoMapExif) { try { photoMapExif.remove(); } catch (_) {} photoMapExif = null; }
 }
 
+function showMapNotice(el, message, isError = false) {
+  if (!el) return;
+  let notice = el.querySelector('.photo-map-notice');
+  if (!notice) {
+    notice = document.createElement('div');
+    notice.className = 'photo-map-notice';
+    notice.setAttribute('role', 'status');
+    el.appendChild(notice);
+  }
+  notice.classList.toggle('is-error', Boolean(isError));
+  notice.textContent = message;
+}
+
 function loadMapLibre(cb) {
   if (typeof maplibregl !== 'undefined') { cb(); return; }
   _maplibreWaiters.push(cb);
   if (_maplibreInjecting) return;
   _maplibreInjecting = true;
-  if (!document.querySelector('link[href*="maplibre-gl"][rel="stylesheet"]')) {
+
+  const cdns = [
+    'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
+    'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js',
+  ];
+  const cssUrls = [
+    'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css',
+    'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css',
+  ];
+  if (!document.querySelector('link[data-photo-maplibre]')) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';
-    link.crossOrigin = 'anonymous';
+    link.href = cssUrls[0];
+    link.dataset.photoMaplibre = 'true';
+    link.onerror = () => { link.href = cssUrls[1]; };
     document.head.appendChild(link);
   }
-  const script = document.createElement('script');
-  script.src = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
-  script.crossOrigin = 'anonymous';
-  script.onload = () => {
-    const q = _maplibreWaiters.splice(0);
-    q.forEach((fn) => { try { fn(); } catch (_) {} });
-    _maplibreInjecting = false;
+
+  let attempt = 0;
+  const tryNext = () => {
+    if (typeof maplibregl !== 'undefined') {
+      _maplibreInjecting = false;
+      const waiters = _maplibreWaiters.splice(0);
+      waiters.forEach((fn) => { try { fn(); } catch (error) { console.error(error); } });
+      return;
+    }
+    if (attempt >= cdns.length) {
+      _maplibreInjecting = false;
+      _maplibreWaiters.length = 0;
+      document.querySelectorAll('script[data-photo-maplibre]').forEach((node) => node.remove());
+      document.querySelectorAll('.photo-leaflet-root').forEach((el) => {
+        showMapNotice(el, 'Не удалось загрузить библиотеку карты. Проверьте подключение к интернету и обновите страницу.', true);
+      });
+      console.error('MapLibre не загрузился ни с одного CDN');
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = cdns[attempt++];
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    script.dataset.photoMaplibre = 'true';
+    script.onload = tryNext;
+    script.onerror = () => { script.remove(); tryNext(); };
+    document.head.appendChild(script);
   };
-  script.onerror = () => {
-    _maplibreInjecting = false;
-    console.warn('MapLibre не загрузился — проверьте интернет');
-  };
-  document.head.appendChild(script);
+  tryNext();
 }
 
+const OSM_FALLBACK_STYLE = {
+  version: 8,
+  sources: {
+    'osm-raster': {
+      type: 'raster',
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tileSize: 256,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+    },
+  },
+  layers: [{ id: 'osm-raster-layer', type: 'raster', source: 'osm-raster', minzoom: 0, maxzoom: 19 }],
+};
+
+function attachMapFallback(map, container) {
+  let fallbackApplied = false;
+  let styleLoaded = false;
+  map.once('style.load', () => { styleLoaded = true; });
+  map.on('error', (event) => {
+    if (fallbackApplied || (styleLoaded && !event?.sourceId)) return;
+    fallbackApplied = true;
+    console.warn('Основной стиль карты недоступен, включается OpenStreetMap:', event?.error || event);
+    showMapNotice(container, 'Основной стиль карты недоступен — загружается OpenStreetMap.');
+    try { map.setStyle(OSM_FALLBACK_STYLE); }
+    catch (error) { showMapNotice(container, 'Не удалось загрузить карту. Проверьте доступ к картографическим серверам.', true); }
+  });
+  map.once('load', () => {
+    const notice = container?.querySelector('.photo-map-notice');
+    if (notice && !notice.classList.contains('is-error')) notice.remove();
+  });
+}
 function pinEl() {
   const wrap = document.createElement('div');
   wrap.className = 'photo-map-pin';
@@ -97,6 +166,7 @@ export function mountPhotoMap(containerId, lat, lon, slot = 'exif') {
       maxPitch: 85,
       antialias: true,
     });
+    attachMapFallback(map, el);
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
     map.addControl(new maplibregl.FullscreenControl({ container: el }), 'top-right');
 
@@ -202,6 +272,7 @@ export function mountShadowLocusMap(containerId, geojson) {
       attributionControl: true,
     });
     photoMapShadow = map;
+    attachMapFallback(map, el);
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
 
     map.once('load', () => {
