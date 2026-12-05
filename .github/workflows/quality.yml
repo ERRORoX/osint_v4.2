@@ -175,6 +175,12 @@ jobs:
       - name: Test Photo Search module
         run: python tools/photo-search/tests/test_tool.py -v
 
+      - name: Check GeoHunter JavaScript syntax
+        run: |
+          for file in static/photo/js/*.js static/photo/js/modules/*.js; do
+            node --input-type=module --check < "$file"
+          done
+
       - name: Test Google OSINT module
         run: python tools/google-osint/tests/test_tool.py -v
 
