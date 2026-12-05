@@ -224,7 +224,7 @@ a:hover{text-decoration:underline}
 .photo-leaflet-root .leaflet-bar{border:1px solid rgba(255,255,255,.16);box-shadow:0 5px 16px rgba(0,0,0,.35)}
 .photo-leaflet-root .leaflet-bar a,.photo-leaflet-root .leaflet-bar a:hover{background:#0c1628;color:#00ff88;border-bottom-color:rgba(255,255,255,.12)}
 .photo-leaflet-root .leaflet-control-zoom a{font-weight:700}
-.photo-map-fullscreen-control{width:30px;height:30px;background:#0c1628;color:#00ff88;border:0;border-radius:3px;font-size:21px;line-height:28px;cursor:pointer}
+.photo-map-fullscreen-btn{width:30px;height:30px;background:#0c1628;color:#00ff88;border:0;border-radius:3px;font-size:21px;line-height:28px;cursor:pointer}
 .photo-map-leaflet-marker{background:transparent;border:0}
 .photo-map-leaflet-marker .photo-map-pin{display:flex}
 .photo-map-notice{z-index:1000}
@@ -669,7 +669,7 @@ html:has(.photo-shell) body {
   right: 10px;
 }
 .photo-leaflet-root .leaflet-control-zoom,
-.photo-leaflet-root .photo-map-fullscreen-control {
+.photo-leaflet-root .photo-map-fullscreen-btn {
   overflow: hidden;
   border: 1px solid rgba(255,255,255,.12) !important;
   border-radius: 9px !important;
@@ -678,7 +678,7 @@ html:has(.photo-shell) body {
 }
 .photo-leaflet-root .leaflet-control-zoom a,
 .photo-leaflet-root .leaflet-control-zoom a:hover,
-.photo-leaflet-root .photo-map-fullscreen-control {
+.photo-leaflet-root .photo-map-fullscreen-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -696,11 +696,11 @@ html:has(.photo-shell) body {
 .photo-leaflet-root .leaflet-control-zoom a + a {
   border-top: 1px solid rgba(255,255,255,.08) !important;
 }
-.photo-leaflet-root .photo-map-fullscreen-control {
+.photo-leaflet-root .photo-map-fullscreen-btn {
   border-radius: 9px !important;
   font-size: 21px;
 }
 .photo-leaflet-root .leaflet-control-zoom a:hover,
-.photo-leaflet-root .photo-map-fullscreen-control:hover {
+.photo-leaflet-root .photo-map-fullscreen-btn:hover {
   background: rgba(255,255,255,.08) !important;
 }
