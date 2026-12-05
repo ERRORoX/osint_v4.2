@@ -650,15 +650,21 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.pd-gallery-modal-body::-webkit-
 /* Uniform square image/video thumbnails in both the profile grid and gallery overlay. */
 .pd-profile-page .pd-media-preview{aspect-ratio:1/1;height:auto!important}
 .pd-profile-page .pd-media-preview img,
-.pd-profile-page .pd-media-preview video,
-.pd-profile-page .pd-gallery-item img{
+.pd-profile-page .pd-media-preview video{
+  display:block;
+  width:100%;
+  height:100%;
+  aspect-ratio:1/1;
+  object-fit:cover;
+}
+.pd-gallery-item img{
   display:block;
   width:100%;
   height:auto;
   aspect-ratio:1/1;
   object-fit:cover;
+  border-radius:6px;
 }
-.pd-profile-page .pd-gallery-item img{border-radius:6px}
 
 /* Compact empty sections retain the existing add actions. */
 .pd-profile-page .pd-compact-empty{
