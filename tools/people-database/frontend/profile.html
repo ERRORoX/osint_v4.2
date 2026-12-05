@@ -591,6 +591,130 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.pd-gallery-modal-body::-webkit-
 @media(max-width:680px){.pd-address-source{flex-direction:column}.pd-address-source .pd-record-actions{align-self:flex-end}}
 @media(max-width:680px){.pd-evidence-details,.pd-evidence-form{grid-template-columns:1fr}.pd-evidence-wide,.pd-evidence-form>strong,.pd-evidence-actions{grid-column:auto}.pd-evidence-card-head{align-items:flex-start;flex-direction:column}}
 </style>
+
+<style id="pd-profile-ux-refresh">
+/* Profile files: full-width metadata row, actions below, no narrow-column word stacking. */
+.pd-profile-page .pd-file-card{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr);
+  align-items:stretch;
+  justify-content:stretch;
+  gap:10px;
+  width:100%;
+  min-width:0;
+}
+.pd-profile-page .pd-file-card-main{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:9px;
+  width:100%;
+  min-width:0;
+  flex:1 1 auto;
+}
+.pd-profile-page .pd-file-card-meta{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  width:100%;
+  min-width:0;
+}
+.pd-profile-page .pd-file-icon{flex:0 0 42px}
+.pd-profile-page .pd-file-info{
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+  min-width:0;
+  flex:1 1 auto;
+  color:#e4f1fc;
+  font-size:12px;
+  line-height:1.45;
+  overflow-wrap:break-word;
+  word-break:normal;
+}
+.pd-profile-page .pd-file-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:7px;
+  flex:0 1 auto;
+  flex-wrap:wrap;
+  width:100%;
+  min-width:0;
+}
+.pd-profile-page .pd-file-video{width:min(420px,100%);max-width:100%}
+.pd-profile-page .pd-file-audio{width:min(420px,100%);max-width:100%}
+.pd-profile-page .pd-file-download,
+.pd-profile-page .pd-file-remove{white-space:normal;max-width:100%}
+
+/* Uniform square image/video thumbnails in both the profile grid and gallery overlay. */
+.pd-profile-page .pd-media-preview{aspect-ratio:1/1;height:auto!important}
+.pd-profile-page .pd-media-preview img,
+.pd-profile-page .pd-media-preview video,
+.pd-profile-page .pd-gallery-item img{
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:1/1;
+  object-fit:cover;
+}
+.pd-profile-page .pd-gallery-item img{border-radius:6px}
+
+/* Compact empty sections retain the existing add actions. */
+.pd-profile-page .pd-compact-empty{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-width:0;
+  margin-top:8px;
+  padding:8px 10px;
+  border:1px solid rgba(56,189,248,.17);
+  border-radius:8px;
+  background:rgba(7,20,36,.48);
+  color:#8fa8bf;
+  font-size:11px;
+  line-height:1.4;
+}
+.pd-profile-page .pd-compact-empty>span{min-width:0}
+.pd-profile-page .pd-compact-empty .pd-action-btn{
+  flex:0 0 auto;
+  margin:0;
+  padding:6px 9px;
+  white-space:nowrap;
+}
+
+/* Clearer hierarchy in the main facts table. */
+.pd-profile-page .pd-info-label{
+  color:#7898b6!important;
+  font-size:10px!important;
+  font-weight:500;
+}
+.pd-profile-page .pd-info-value{
+  color:#f0f7ff!important;
+  font-size:13px!important;
+  font-weight:600!important;
+  line-height:1.5;
+}
+
+/* Native title tooltip also works without JavaScript popover dependencies. */
+.pd-profile-page .pd-confidence-ring{cursor:help}
+.pd-profile-page .pd-confidence-ring:focus-visible{
+  outline:2px solid #66c2ff;
+  outline-offset:4px;
+}
+@media(min-width:1200px){
+  .pd-profile-page .pd-file-card{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px){
+  .pd-profile-page .pd-file-card{padding:10px}
+  .pd-profile-page .pd-file-actions{justify-content:flex-start}
+  .pd-profile-page .pd-file-actions>*{max-width:100%}
+  .pd-profile-page .pd-compact-empty{gap:8px;padding:7px 8px}
+  .pd-profile-page .pd-info-row{grid-template-columns:minmax(96px,36%) minmax(0,1fr);gap:8px}
+}
+</style>
+
 </head><body><header class="pd-header"><a href="/" style="color:#62b9f4;text-decoration:none;font-size:20px">⌂</a><div class="pd-brand"><strong><span style="color:#62b9f4">OSINT</span> БАЗА ЛЮДЕЙ</strong><small>Профили · идентификаторы · источники · связи</small></div><nav class="pd-nav"><a href="/">Главная</a><a class="active" href="/modules/people-database/">База людей</a></nav><div class="app-header-right"></div></header><main class="pd-wrap"><div id="root" class="pd-status">Загружаю профиль…</div></main>
 <script>(()=>{"use strict";const root=document.getElementById("root"),profileParams=new URLSearchParams(window.location.search||""),id=String(profileParams.get("id")||new URL(window.location.href).searchParams.get("id")||((window.location.pathname||"").match(/\/profile\/(\d+)\/?$/)||[])[1]||"").trim(),el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n},url=x=>x.id?"/api/people/media/"+encodeURIComponent(x.id)+"/download":"",image=x=>{const t=String(x.stored_media_type||"").toLowerCase(),k=(String(x.media_type||"")+" "+String(x.caption||"")).toLowerCase(),n=String(x.stored_original_name||x.original_name||"").toLowerCase();return t.startsWith("image/")||/photo|image|avatar|аватар|фото|изображение/.test(k)||/\.(png|jpe?g|gif|webp|bmp|avif|heic)$/.test(n)},video=x=>String(x.stored_media_type||"").toLowerCase().startsWith("video/")||/video/.test(String(x.media_type||"").toLowerCase())||/\.(mp4|webm|mov|m4v|avi|mkv|wmv)$/i.test(x.stored_original_name||x.original_name||""),audio=x=>String(x.stored_media_type||"").toLowerCase().startsWith("audio/")||/^(audio|voice)$/i.test(String(x.media_type||""))||/\.(mp3|ogg|wav|m4a|aac|opus|flac)$/i.test(x.stored_original_name||x.original_name||"");function section(title,items,render){const s=el("section","pd-panel pd-profile-section");s.append(el("h2","",title));const list=el("div","pd-side-stack");if(!items?.length)list.append(el("div","pd-empty","Нет данных"));else items.forEach(x=>list.append(render(x)));s.append(list);return s}function countryFlag(country){const s=String(country||"").trim().toLowerCase();const flags=[[/росси|russia|россия/,"🇷🇺"],[/таджик|tajikistan/,"🇹🇯"],[/казах|kazakh/,"🇰🇿"],[/узбек|uzbek/,"🇺🇿"],[/киргиз|кыргыз|kyrgyz/,"🇰🇬"],[/украин|ukrain/,"🇺🇦"],[/беларус|belarus/,"🇧🇾"],[/герман|german|deutsch/,"🇩🇪"],[/франц|france/,"🇫🇷"],[/сша|united states|america/,"🇺🇸"],[/британ|united kingdom|england/,"🇬🇧"],[/китай|china/,"🇨🇳"],[/турц|turkey|türkiye/,"🇹🇷"],[/нидерланд|netherlands|holland/,"🇳🇱"]];return (flags.find(([re])=>re.test(s))||[])[1]||"🏳️"}
  function makeInfoIcon(name,flag){if(flag){const f=el("span","pd-country-flag",flag);f.setAttribute("aria-label","Флаг страны");return f}const paths={calendar:["M8 2v4","M16 2v4","M3 10h18","M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2Z"],cake:["M6 10h12a2 2 0 0 1 2 2v8H4v-8a2 2 0 0 1 2-2Z","M12 10V6","M8 6c-2-2 2-3 0-5","M16 6c-2-2 2-3 0-5","M4 15h16"],phone:["M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.7L7.1 10a16 16 0 0 0 6 6l1.6-1.9a2 2 0 0 1 1.7-.6l3 .5a2 2 0 0 1 1.6 1.9Z"],"user-round":["M20 21a8 8 0 0 0-16 0","M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z"],tag:["M20.6 13.4 11 3.8H4v7l9.6 9.6a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8Z","M7.5 7.5h.01"],mail:["M3 5h18v14H3z","m3 6 9 7 9-7"],radio:["M12 2v20","M7 7a7 7 0 0 0 0 10","M17 7a7 7 0 0 1 0 10","M3 4a12 12 0 0 0 0 16","M21 4a12 12 0 0 1 0 16"],pin:["M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z","M12 10h.01"],building:["M3 22h18","M5 22V4h14v18","M9 8h2","M13 8h2","M9 12h2","M13 12h2","M9 16h2","M13 16h2"],home:["m3 10 9-7 9 7","M5 9v12h14V9","M9 21v-7h6v7"],landmark:["m3 10 9-7 9 7","M4 10h16","M6 10v9","M10 10v9","M14 10v9","M18 10v9","M3 22h18"],info:["M12 16v-4","M12 8h.01","M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0"]};const s=el("span","pd-info-icon");s.setAttribute("aria-hidden","true");const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","18");svg.setAttribute("height","18");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.8");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");(paths[name]||paths.info).forEach(d=>{const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);svg.append(p)});s.append(svg);return s}function field(k,v){if(v==null||v==="")return null;const d=el("div","pd-detail-item");d.append(el("small","",k),el("strong","",String(v)));return d}function safeExternalUrl(value){const raw=String(value||"").trim();if(!raw)return "";try{const parsed=new URL(raw,window.location.origin);return ["http:","https:"].includes(parsed.protocol)?parsed.href:""}catch(e){return ""}}function linkify(host,text){const re=/(https?:\/\/[^\s<>"']+)/g,s=String(text||"");let last=0,m;while((m=re.exec(s))){host.append(document.createTextNode(s.slice(last,m.index)));const a=el("a","",m[0]);a.href=m[0];a.target="_blank";a.rel="noopener noreferrer";host.append(a);last=re.lastIndex}host.append(document.createTextNode(s.slice(last)))}function normalizeCountryName(country){const s=String(country||"").trim().toLowerCase();const aliases=[[/таджик|tajik/,"TJ"],[/росси|russia|рф/,"RU"],[/казах|kazakh/,"KZ"],[/узбек|uzbek/,"UZ"],[/киргиз|кыргыз|kyrgyz/,"KG"],[/украин|ukrain/,"UA"],[/беларус|belarus/,"BY"],[/армян|armenia/,"AM"],[/азербайдж|azerbaijan/,"AZ"],[/груз|georgia/,"GE"],[/молдов|moldova/,"MD"],[/турц|turkey|türkiye/,"TR"],[/герман|germany|deutschland/,"DE"],[/франц|france/,"FR"],[/британ|united kingdom/,"GB"],[/сша|united states|usa/,"US"],[/канада|canada/,"CA"],[/индия|india/,"IN"],[/китай|china/,"CN"],[/пакистан|pakistan/,"PK"],[/иран|iran/,"IR"],[/афган|afghanistan/,"AF"],[/нидерланд|netherlands|holland/,"NL"],[/итал|italy/,"IT"],[/испан|spain/,"ES"],[/польш|poland/,"PL"],[/чех|czech/,"CZ"],[/израил|israel/,"IL"],[/сауд|saudi/,"SA"],[/оаэ|united arab emirates|uae/,"AE"]];return (aliases.find(([re])=>re.test(s))||[])[1]||""}
@@ -895,7 +1019,7 @@ const infoColumns=[
   const add=el("button","pd-action-btn","＋ Добавить адрес");add.type="button";
   add.addEventListener("click",()=>openAddressForm(section));
   head.append(title,add);section.append(head);
-  section.append(el("div","pd-evidence-hint","Сравнение учитывает группы источников, количество упоминаний и год последних данных. Это не подтверждение текущего места проживания."));
+  if(rows.length)section.append(el("div","pd-evidence-hint","Сравнение учитывает группы источников, количество упоминаний и год последних данных. Это не подтверждение текущего места проживания."));
   const manualBest=rows.find(item=>item.is_most_supported);
   const bestAddress=manualBest||rows.filter(item=>{
    const stats=addressStats(item);
@@ -904,7 +1028,12 @@ const infoColumns=[
    const A=addressStats(a),B=addressStats(b);
    return B.groups-A.groups||B.mentions-A.mentions||B.latestYear-A.latestYear;
   })[0];
-  if(!rows.length)section.append(el("div","pd-evidence-empty","Адреса ещё не добавлены. Здесь можно хранить несколько адресов, периоды данных и источники."));
+  if(!rows.length){
+   add.textContent="＋ Добавить";
+   const empty=el("div","pd-compact-empty");
+   empty.append(el("span","","Нет данных"),add);
+   section.append(empty);
+  }
   rows.forEach(item=>{
    const stats=addressStats(item),isBest=!!bestAddress&&String(bestAddress.id)===String(item.id);
    const card=el("article","pd-evidence-card"),top=el("div","pd-evidence-card-head");
@@ -1001,7 +1130,12 @@ const infoColumns=[
   add.addEventListener("click",()=>openDocumentForm(section));
   head.append(title,add);section.append(head);
   const rows=Array.isArray(p.documents)?p.documents:[];
-  if(!rows.length)section.append(el("div","pd-evidence-empty","Документы и сведения из источников ещё не добавлены. Можно добавлять несколько записей."));
+  if(!rows.length){
+   add.textContent="＋ Добавить";
+   const empty=el("div","pd-compact-empty");
+   empty.append(el("span","","Нет данных"),add);
+   section.append(empty);
+  }
   rows.forEach(item=>{
    const card=el("article","pd-evidence-card");card.id="pd-document-"+item.id;
    const top=el("div","pd-evidence-card-head");
@@ -1035,6 +1169,15 @@ const infoColumns=[
  const socialFromRecords=(p.records||[]).map(x=>({record:x,profile:detectSocialRecord(x)})).filter(x=>x.profile);
  const classified=(p.records||[]).filter(x=>!detectSocialRecord(x)).map(x=>{const raw=String(x.text||x.raw_text||"");const meta=String(x.category||"");let group="notes";if(/\bOCID\b|одноклассник.*(?:id|идентификатор)|(?:ok|odnoklassniki)\s*id/i.test(meta+" "+raw)||(/одноклассник/i.test(meta)&&/\d{5,}/.test(raw)))group="ocid";else if(/возможные имена|варианты имен|варианты написания|псевдоним/i.test(raw))group="names";else if(/профили в интернете|интернет-профил|найденные сайты|сервис\s*:/i.test(raw))group="web";else if(/оператор\s*[:：]|страна\s*[:：]/i.test(raw))group="facts";else if(/книги\s*[:：]|упоминан|найденные сведения/i.test(raw))group="evidence";return {...x,_group:group}});
  const ordinaryRecords=classified.filter(x=>x._group==="notes");
+ const missingProfileSections=[];
+ if(!(p.addresses||[]).length)missingProfileSections.push("Адреса");
+ if(!(p.documents||[]).length)missingProfileSections.push("Документы и события");
+ if(!ordinaryRecords.length)missingProfileSections.push("Записи и заметки");
+ const missingText=missingProfileSections.length?"Не заполнены: "+missingProfileSections.join(", "):"Основные разделы профиля заполнены";
+ const confidenceTooltip=missingText+". Показатель "+(confidenceScore===null?"—":confidenceScore+"%")+" отражает уровень достоверности сведений, а не процент заполнения профиля.";
+ confidenceRing.title=confidenceTooltip;
+ confidenceRing.setAttribute("aria-label",confidenceTooltip);
+ confidenceRing.tabIndex=0;
  const evidenceRecords=classified.filter(x=>x._group==="evidence");
  const webRecords=classified.filter(x=>x._group==="web");
  const nameRecords=classified.filter(x=>x._group==="names"&&!/возможные имена\s*\(\d+\)|ниже приведены варианты|под которыми этот/i.test(String(x.text||x.raw_text||"")));
@@ -1042,7 +1185,14 @@ const infoColumns=[
  const factRecords=classified.filter(x=>x._group==="facts");
  function recordIconButton(label,path,danger=false){const b=el("button","pd-record-icon"+(danger?" danger":""),"");b.type="button";b.setAttribute("aria-label",label);b.setAttribute("data-tooltip",label);const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","16");svg.setAttribute("height","16");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.8");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");path.forEach(d=>{const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);svg.append(p)});b.append(svg);return b}
  function recordCard(x){const d=el("div","pd-source pd-record-card"),content=el("div","pd-record-content"),body=el("div","pd-record-text");const isSource=!!x._sourceEntry;const displayText=isSource?(x.source_note||x.source_url||x.source_type||"Источник"):String(x.text||x.raw_text||x.title||x.name||x.source||x.url||"").trim();linkify(body,String(displayText).trim());content.append(body);d.append(content);const rawDate=x.created_at||x.created||x.timestamp||x.date||"";if(rawDate){let dateValue=rawDate;if(typeof dateValue==="number"||/^\\d{10,13}$/.test(String(dateValue)))dateValue=new Date(Number(dateValue)<1e12?Number(dateValue)*1000:Number(dateValue));else dateValue=new Date(String(dateValue).replace(" ","T"));if(!Number.isNaN(dateValue.getTime()))content.append(el("div","pd-record-date",new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"short",year:"numeric"}).format(dateValue)))}const actions=el("div","pd-record-actions"),edit=recordIconButton("Изменить",["m16 4 4 4","M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z"]),del=recordIconButton("Удалить",["M3 6h18","M8 6V4h8v2","M19 6l-1 14H6L5 6","M10 11v5","M14 11v5"],true);if(isSource)edit.hidden=true;edit.addEventListener("click",()=>{if(d.querySelector("textarea"))return;const original=body,editor=el("textarea","pd-inline-editor");editor.value=x.text||x.raw_text||"";editor.rows=4;body.replaceWith(editor);const save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена");save.type=cancel.type="button";edit.hidden=del.hidden=true;save.addEventListener("click",async()=>{const value=editor.value.trim();if(!value)return alert("Введите текст.");save.disabled=true;try{await api("/api/people/records/"+x.id,{method:"PATCH",body:JSON.stringify({text:value,raw_text:value})});await reloadProfile()}catch(e){save.disabled=false;alert(e.message)}});cancel.addEventListener("click",()=>{editor.replaceWith(original);save.remove();cancel.remove();edit.hidden=del.hidden=false});actions.prepend(save,cancel)});del.addEventListener("click",async()=>{if(!await confirmDelete("Удалить запись?","Запись будет удалена из профиля. Это действие нельзя отменить."))return;try{if(isSource){await api("/api/people/"+encodeURIComponent(p.id)+"/confidence/source/"+encodeURIComponent(x.id),{method:"DELETE"})}else{await api("/api/people/records/"+x.id,{method:"DELETE"})}await reloadProfile()}catch(e){alert(e.message)}});actions.append(edit,del);d.append(actions);return d}
-const recordsSection=section("Записи и заметки",ordinaryRecords,recordCard),recordsHead=recordsSection.querySelector("h2"),addRecord=el("button","pd-action-btn","＋ Добавить запись");addRecord.type="button";recordsHead.append(addRecord);addRecord.addEventListener("click",()=>{if(recordsSection.querySelector(".pd-record-compose"))return;const form=el("div","pd-record-compose"),input=el("textarea","pd-inline-editor");input.placeholder="Введите заметку или запись…";input.rows=4;const save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена");save.type=cancel.type="button";form.append(input,save,cancel);recordsSection.append(form);save.addEventListener("click",async()=>{if(!input.value.trim())return alert("Введите текст записи.");save.disabled=true;try{await api("/api/people/"+p.id+"/records",{method:"POST",body:JSON.stringify({text:input.value.trim(),raw_text:input.value.trim(),category:"note"})});await reloadProfile()}catch(e){save.disabled=false;alert(e.message)}});cancel.addEventListener("click",()=>form.remove());input.focus()});left.append(recordsSection);
+const recordsSection=section("Записи и заметки",ordinaryRecords,recordCard),recordsHead=recordsSection.querySelector("h2"),addRecord=el("button","pd-action-btn","＋ Добавить запись");addRecord.type="button";recordsHead.append(addRecord);addRecord.addEventListener("click",()=>{if(recordsSection.querySelector(".pd-record-compose"))return;const form=el("div","pd-record-compose"),input=el("textarea","pd-inline-editor");input.placeholder="Введите заметку или запись…";input.rows=4;const save=el("button","pd-action-btn","Сохранить"),cancel=el("button","pd-action-btn","Отмена");save.type=cancel.type="button";form.append(input,save,cancel);recordsSection.append(form);save.addEventListener("click",async()=>{if(!input.value.trim())return alert("Введите текст записи.");save.disabled=true;try{await api("/api/people/"+p.id+"/records",{method:"POST",body:JSON.stringify({text:input.value.trim(),raw_text:input.value.trim(),category:"note"})});await reloadProfile()}catch(e){save.disabled=false;alert(e.message)}});cancel.addEventListener("click",()=>form.remove());input.focus()});
+if(!ordinaryRecords.length){
+ addRecord.textContent="＋ Добавить";
+ const empty=el("div","pd-compact-empty");
+ empty.append(el("span","","Нет данных"),addRecord);
+ recordsSection.querySelector(".pd-side-stack")?.replaceChildren(empty);
+}
+left.append(recordsSection);
 if(factRecords.length)left.append(section("Дополнительные факты",factRecords,recordCard));
 
 function confidenceEditor(kind,x){
@@ -1116,15 +1266,15 @@ actions.append(edit,del);d.append(main,actions);return d});const relHead=relatio
   attachments.forEach((x,index)=>{
    const card=el("article","pd-file-card"),main=el("div","pd-file-card-main");
    const name=x.caption||x.original_name||x.stored_original_name||("Вложение "+(index+1));
-   const extension=(String(x.original_name||x.stored_original_name||"").split(".").pop()||"FILE").toUpperCase().slice(0,6);
+   const extension=(String(x.original_name||x.stored_original_name||"").split(".").pop()||(video(x)?"VIDEO":audio(x)?"AUDIO":"FILE")).toUpperCase().slice(0,6);
+   const meta=el("div","pd-file-card-meta"),icon=el("span","pd-file-icon",extension),fileInfo=el("div","pd-file-info",name);
+   fileInfo.title=name;fileInfo.setAttribute("aria-label",name);
+   meta.append(icon,fileInfo);main.append(meta);
    if(video(x)){
     const player=el("video","pd-file-video");player.src=url(x);player.controls=true;player.preload="metadata";player.setAttribute("aria-label",name);main.append(player);
    }else if(audio(x)){
     const player=el("audio","pd-file-audio");player.src=url(x);player.controls=true;player.preload="metadata";player.setAttribute("aria-label",name);main.append(player);
-   }else{
-    main.append(el("span","pd-file-icon",extension),el("div","pd-file-info",name));
    }
-   if(video(x)||audio(x))main.append(el("div","pd-file-info",name));
    const actions=el("div","pd-file-actions"),download=el("a","pd-file-download","Скачать");
    download.href=url(x);download.download=x.original_name||x.stored_original_name||name;download.target="_blank";download.rel="noopener noreferrer";
    const remove=el("button","pd-file-remove","Убрать из профиля");remove.type="button";
