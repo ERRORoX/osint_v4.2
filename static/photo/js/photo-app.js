@@ -8,7 +8,7 @@ import {
   destroyPhotoMaps,
   openFullscreenMap,
   initPhotoCyberMaps,
-} from './modules/map.js';
+} from './modules/map.js?v=osm-20261205';
 import {
   setRender,
   rerunTool,
