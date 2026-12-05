@@ -38,6 +38,21 @@ class PeopleProfileImageOrientationTests(unittest.TestCase):
         raw_image = source.getvalue()
         self.assertEqual(normalize_image_orientation(raw_image, "landscape.jpg"), raw_image)
 
+    def test_preserves_gps_exif_metadata(self):
+        image = Image.new("RGB", (40, 20), (30, 120, 210))
+        exif = image.getexif()
+        exif[274] = 6
+        exif[34853] = {1: "N", 2: (12.0, 34.0)}
+        source = BytesIO()
+        image.save(source, format="JPEG", exif=exif.tobytes())
+
+        normalized = normalize_image_orientation(source.getvalue(), "gps-photo.jpg")
+
+        with Image.open(BytesIO(normalized)) as result:
+            gps = result.getexif().get_ifd(34853)
+            self.assertEqual(gps.get(1), "N")
+            self.assertEqual(gps.get(2), (12.0, 34.0))
+
 
 if __name__ == "__main__":
     unittest.main()
