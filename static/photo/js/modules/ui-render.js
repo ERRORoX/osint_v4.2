@@ -8,7 +8,7 @@ import {
   initPhotoCyberMaps,
   remountShadowMapFromState,
   resetExifInlineMap,
-} from './map.js?v=osm-20261205-3d1';
+} from './map.js?v=osm-20261205-mapfix1';
 
 let _renderRaf = 0;
 let _uploadPreviewMounted = false;
