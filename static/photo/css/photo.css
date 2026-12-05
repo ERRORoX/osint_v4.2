@@ -661,3 +661,46 @@ html:has(.photo-shell) body {
 .photo-map-notice a{color:#6ee7b7!important;text-decoration:underline!important;white-space:nowrap}
 .photo-map-notice.is-error{border-color:rgba(248,113,113,.45);color:#fecaca}
 .photo-map-notice.is-error a{color:#fca5a5!important}
+
+
+/* Restore the previous compact map-control appearance while keeping Leaflet + OSM. */
+.photo-leaflet-root .leaflet-top.leaflet-right {
+  top: 10px;
+  right: 10px;
+}
+.photo-leaflet-root .leaflet-control-zoom,
+.photo-leaflet-root .photo-map-fullscreen-control {
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.12) !important;
+  border-radius: 9px !important;
+  background: rgba(10,12,18,.94) !important;
+  box-shadow: 0 6px 20px rgba(0,0,0,.45) !important;
+}
+.photo-leaflet-root .leaflet-control-zoom a,
+.photo-leaflet-root .leaflet-control-zoom a:hover,
+.photo-leaflet-root .photo-map-fullscreen-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: rgba(12,14,20,.95) !important;
+  color: var(--photo-map-acc, #00ff88) !important;
+  font-size: 19px;
+  line-height: 1;
+  text-decoration: none;
+}
+.photo-leaflet-root .leaflet-control-zoom a + a {
+  border-top: 1px solid rgba(255,255,255,.08) !important;
+}
+.photo-leaflet-root .photo-map-fullscreen-control {
+  border-radius: 9px !important;
+  font-size: 21px;
+}
+.photo-leaflet-root .leaflet-control-zoom a:hover,
+.photo-leaflet-root .photo-map-fullscreen-control:hover {
+  background: rgba(255,255,255,.08) !important;
+}
