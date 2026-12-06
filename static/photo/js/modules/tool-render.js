@@ -259,7 +259,7 @@ function renderExifMetadataCol(d) {
     html += `<p class="exif-file-note" style="color:var(--amber)">${esc(d.exiftool.error)}</p>`;
   }
   const tags = renderExifTagsList();
-  if (tags) html += exifSubBlock('ExifTool — все теги', tags);
+  if (tags) html += exifSubBlock('Все EXIF-теги', tags);
   return html || `<p style="color:var(--text4)">Нет дополнительных метаданных</p>`;
 }
 
@@ -291,7 +291,7 @@ function renderExifTagsList() {
   }
   const rec = state.exiftoolFull;
   if (!rec || typeof rec !== 'object') {
-    return `<p style="color:var(--text4);font-size:11px;margin-top:8px">Включите «Все теги» (нужен ExifTool в системе).</p>`;
+    return `<p style="color:var(--text4);font-size:11px;margin-top:8px">Включите «Все теги» для просмотра метаданных изображения.</p>`;
   }
   const q = (state.exiftoolFullQuery || '').trim().toLowerCase();
   const entries = Object.entries(rec).filter(([k, v]) => {
