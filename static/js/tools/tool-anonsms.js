@@ -318,7 +318,10 @@ export function initPanel(container) {
         : "Локальный интервал позволяет попробовать отправку. Textbelt может отдельно ограничить бесплатный режим для выбранной страны.";
     } else {
       quotaEl.className = "anonsms-quota-note blocked";
-      if (status && status.nextSmsAt) updateQuotaCountdown(status.nextSmsAt);
+      if (status && status.blockReason === "unknown_result") {
+        quotaEl.textContent = status.message || "Предыдущий запрос мог быть принят Textbelt. Не повторяйте отправку, чтобы не получить дубликат.";
+        if (status.nextSmsAt) updateQuotaCountdown(status.nextSmsAt);
+      } else if (status && status.nextSmsAt) updateQuotaCountdown(status.nextSmsAt);
       else quotaEl.textContent = "Бесплатная отправка пока недоступна.";
     }
   }
