@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "amass",
+  "name": "Amass — пассивная разведка",
+  "version": "1.0.0",
+  "category": "domain",
+  "description": "Пассивное обнаружение поддоменов через OWASP Amass.",
+  "status": "integrated",
+  "enabled": true,
+  "show_in_navigation": false,
+  "entrypoints": {"backend_adapter": "tools/amass/backend/tool.py", "tool_class": "ToolAmass"},
+  "dependencies": {"python": [], "system": ["amass"], "optional": []},
+  "capabilities": ["passive-subdomain-enumeration"],
+  "notes": ["Работает только в пассивном режиме enum -passive.", "Не выполняет активное сканирование портов или сервисов.", "Используется внутри Domain Workspace."]
+}
