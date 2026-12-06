@@ -61,6 +61,22 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn("applyNavigationModules(loadedNavigation)", hub_source)
         self.assertIn('pageById.get("domain-workspace")', hub_source)
 
+    def test_free_geonames_and_local_email_permutator_integrations(self):
+        geohunter_page = (ROOT / "static" / "photo" / "index.html").read_text(encoding="utf-8")
+        geohunter_routes = (ROOT / "backend" / "geohunter" / "routes.py").read_text(encoding="utf-8")
+        self.assertIn('id="geonames-form"', geohunter_page)
+        self.assertIn('/api/geohunter/geonames/search', geohunter_page)
+        self.assertIn('@app.route("/api/geonames/search", methods=["POST"])', geohunter_routes)
+        self.assertIn('https://api.geonames.org/searchJSON', geohunter_routes)
+        self.assertIn('timeout=12', geohunter_routes)
+
+        domain_page = (ROOT / "tools" / "domain-workspace" / "frontend" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="ep-form"', domain_page)
+        self.assertIn('id="ep-copy"', domain_page)
+        self.assertIn('id="ep-export"', domain_page)
+        self.assertIn('Существование адресов не проверялось', domain_page)
+        self.assertIn('normalize("NFKD")', domain_page)
+
     def test_phone_lookup_is_a_registered_privacy_preserving_module(self):
         manifest = self._manifest("phone-lookup")
         self.assertEqual(manifest["entrypoints"]["page_url"], "/modules/phone-lookup/")
