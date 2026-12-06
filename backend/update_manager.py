@@ -450,9 +450,11 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
         shutil.copy2(database, backup)
 
     report(10, "Подготовка локальных изменений")
+    # SQLite is device-local runtime data. Never commit the live database:
+    # independent SQLite files cannot be merged by Git. Remove any historical
+    # tracked copy from the index while keeping the local file untouched.
+    _git("rm", "--cached", "--ignore-unmatch", "--", "data/osint_panel.db", "backend/osint_panel.db")
     _git("add", "--all")
-    if database.is_file():
-        _git("add", "-f", "data/osint_panel.db")
 
     staged = _git("diff", "--cached", "--name-only")
     if staged:
@@ -488,8 +490,8 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
     report(75, "Отправка на GitHub")
     _git("push", "--progress", REMOTE, "{}:refs/heads/{}".format(BRANCH, BRANCH), timeout=900)
     report(100, "Изменения отправлены на GitHub")
-    return {"pushed": True, "message": "Изменения программы и локальная база отправлены на GitHub.",
-            "current": local[:12], "database_included": database.is_file()}
+    return {"pushed": True, "message": "Изменения программы отправлены на GitHub. Локальная SQLite-база остаётся на устройстве до включения построчной синхронизации.",
+            "current": local[:12], "database_included": False}
 
 
 def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
