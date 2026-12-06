@@ -63,8 +63,7 @@ class ToolGoogleOsint(ToolBase):
         ToolH8mail = _load_helper_class("h8mail.py", "ToolH8mail", "_osint_google_h8mail")
 
         hunter_key = (os.environ.get("TH_HUNTER_KEY") or os.environ.get("H8MAIL_HUNTER_KEY") or "").strip()
-        hibp_key = (os.environ.get("H8MAIL_HIBP") or "").strip()
-        keys_present = bool(hunter_key or hibp_key)
+        keys_present = bool(hunter_key)
 
         results: dict[str, dict[str, Any]] = {
             "holehe": {"success": False, "status": "skipped", "output": "Проверка отключена.", "stats": {"duration_ms": 0}},
