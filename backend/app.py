@@ -71,7 +71,7 @@ from settings_keys import get_keys_for_api, save_keys_from_api, load_env_into_os
 from css_bundle import BUNDLE_TOOL_IDS, build_tool_css_bundle
 from module_registry import discover_modules, get_navigation_modules
 from module_runtime import get_runtime_module_issues
-from update_manager import check_update, install_update, UpdateError
+from update_manager import check_update, install_update, publish_changes, UpdateError
 from tool_manager import inspect_tools, install_missing_tools, inspect_public_tunnel, install_public_tunnel
 from public_tunnel_runtime import enable as enable_public_tunnel, disable as disable_public_tunnel, status as public_tunnel_status
 atexit.register(disable_public_tunnel)
@@ -120,6 +120,24 @@ def _run_update_job(job_id):
         with _UPDATE_JOB_LOCK:
             if _UPDATE_JOB and _UPDATE_JOB.get('id') == job_id:
                 _UPDATE_JOB.update({'state': 'error', 'stage': 'Ошибка обновления', 'error': str(exc)})
+
+
+def _run_publish_job(job_id):
+    global _UPDATE_JOB
+    def report(percent, stage):
+        with _UPDATE_JOB_LOCK:
+            if _UPDATE_JOB and _UPDATE_JOB.get("id") == job_id:
+                _UPDATE_JOB.update({"progress": percent, "stage": stage})
+    try:
+        result = publish_changes(progress=report)
+        with _UPDATE_JOB_LOCK:
+            if _UPDATE_JOB and _UPDATE_JOB.get("id") == job_id:
+                _UPDATE_JOB.update({"state": "completed", "progress": 100,
+                                    "stage": "Отправка завершена", "result": result})
+    except Exception as exc:
+        with _UPDATE_JOB_LOCK:
+            if _UPDATE_JOB and _UPDATE_JOB.get("id") == job_id:
+                _UPDATE_JOB.update({"state": "error", "stage": "Ошибка отправки", "error": str(exc)})
 
 import requests
 from bs4 import BeautifulSoup
@@ -4451,6 +4469,24 @@ def api_system_health():
     except Exception as exc:
         app.logger.exception("System health check failed")
         return jsonify({"success": False, "error": str(exc)}), 500
+
+
+
+@app.route("/api/system/sync/push", methods=["POST"])
+def api_system_sync_push():
+    global _UPDATE_JOB
+    if not _local_update_request():
+        return jsonify({"error": "Доступ разрешён только с этого компьютера."}), 403
+    if request.headers.get("X-Requested-With") != "OSINT-Panel":
+        return jsonify({"error": "Недопустимый запрос синхронизации."}), 400
+    with _UPDATE_JOB_LOCK:
+        if _UPDATE_JOB and _UPDATE_JOB.get("state") == "running":
+            return jsonify({"error": "Другая операция Git уже выполняется.", "job_id": _UPDATE_JOB["id"]}), 409
+        job_id = uuid.uuid4().hex
+        _UPDATE_JOB = {"id": job_id, "state": "running", "progress": 0,
+                       "stage": "Подготовка отправки", "started_at": datetime.now(timezone.utc).isoformat()}
+    threading.Thread(target=_run_publish_job, args=(job_id,), daemon=True).start()
+    return jsonify({"job_id": job_id, "state": "running"}), 202
 
 
 @app.route("/api/system/update", methods=["GET"])
