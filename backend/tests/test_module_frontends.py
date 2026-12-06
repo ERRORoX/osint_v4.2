@@ -70,12 +70,16 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn('https://api.geonames.org/searchJSON', geohunter_routes)
         self.assertIn('timeout=12', geohunter_routes)
 
-        domain_page = (ROOT / "tools" / "domain-workspace" / "frontend" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="ep-form"', domain_page)
-        self.assertIn('id="ep-copy"', domain_page)
-        self.assertIn('id="ep-export"', domain_page)
-        self.assertIn('Существование адресов не проверялось', domain_page)
-        self.assertIn('normalize("NFKD")', domain_page)
+        email_page = (ROOT / "tools" / "google-osint" / "frontend" / "index.html").read_text(encoding="utf-8")
+        email_script = (ROOT / "static" / "js" / "tools" / "tool-google-osint.js").read_text(encoding="utf-8")
+        email_manifest = self._manifest("google-osint")
+        self.assertIn('id="go-permutator-form"', email_script)
+        self.assertIn('id="go-permutator-copy"', email_script)
+        self.assertIn('id="go-permutator-export"', email_script)
+        self.assertIn('Существование адресов не проверяется', email_script)
+        self.assertIn('normalize("NFKD")', email_script)
+        self.assertIn("local-email-pattern-generation", email_manifest["capabilities"])
+        self.assertIn("go-permutator-form", email_page)
 
     def test_phone_lookup_is_a_registered_privacy_preserving_module(self):
         manifest = self._manifest("phone-lookup")
