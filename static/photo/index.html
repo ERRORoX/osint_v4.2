@@ -18,23 +18,6 @@
   <link rel="stylesheet" href="/css/geohunter-header.css?v=1.2.0">
 
     <style>
-      .geonames-panel{max-width:1180px;margin:0 auto 16px;padding:16px;border:1px solid #29415e;border-radius:12px;background:#0c1628;color:#e5eefb}
-      .geonames-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
-      .geonames-kicker{color:#72b9ff;font:700 9px ui-monospace,monospace;letter-spacing:.14em}
-      .geonames-head h2{margin:6px 0;color:#dcecff;font-size:16px}
-      .geonames-head p,.geonames-note{margin:0;color:#91a5bd;font-size:11px;line-height:1.55}
-      .geonames-free{white-space:nowrap;border:1px solid #245c51;border-radius:20px;padding:4px 8px;color:#75d8b7;font:700 9px ui-monospace,monospace}
-      .geonames-form{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin:13px 0 9px}
-      .geonames-form label{display:grid;gap:5px;color:#a9bdd5;font-size:10px}
-      .geonames-form input{width:100%;min-width:0;padding:9px 10px;border:1px solid #34516f;border-radius:7px;background:#081321;color:#e5eefb}
-      .geonames-form button{padding:10px 16px;border:1px solid #2878c5;border-radius:7px;background:#1253a0;color:white;cursor:pointer}
-      #geonames-status{margin-top:8px;color:#9fcaff;font-size:11px}
-      .geonames-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:10px}
-      .geonames-result{padding:11px;border:1px solid #263d58;border-radius:8px;background:#091525}
-      .geonames-result strong{display:block;color:#dcecff;font-size:12px}
-      .geonames-result small{display:block;margin:4px 0;color:#91a5bd;font-size:10px}
-      .geonames-result a{display:inline-block;margin:5px 10px 0 0;color:#8dc6ff;font-size:10px}
-      @media(max-width:640px){.geonames-panel{padding:12px}.geonames-form{grid-template-columns:1fr}.geonames-form button{width:100%}}
     </style>
 </head>
 <body>
@@ -97,17 +80,6 @@
           <div class="upload-inner" id="uploadArea"></div>
         </div>
 
-        <section class="geonames-panel" aria-labelledby="geonames-title">
-          <div class="geonames-head"><div><span class="geonames-kicker">GEOGRAPHIC INTELLIGENCE</span><h2 id="geonames-title">GeoNames — поиск географических объектов</h2><p>Поиск городов, населённых пунктов, районов и других объектов по открытой географической базе.</p></div><span class="geonames-free">БЕСПЛАТНО</span></div>
-          <form id="geonames-form" class="geonames-form">
-            <label>Название места<input id="geonames-query" type="text" minlength="2" maxlength="120" placeholder="Например, Душанбе или Ismoil Somoni" required></label>
-            <label>Имя пользователя GeoNames<input id="geonames-username" type="text" minlength="3" maxlength="40" autocomplete="off" placeholder="Ваш бесплатный username" required></label>
-            <button type="submit" id="geonames-submit">Найти</button>
-          </form>
-          <p class="geonames-note">Нужен <a href="https://www.geonames.org/login" target="_blank" rel="noopener noreferrer">бесплатный аккаунт GeoNames</a> и включённый веб-сервис в <a href="https://www.geonames.org/manageaccount" target="_blank" rel="noopener noreferrer">настройках аккаунта</a>. Username используется только для запроса и не сохраняется панелью. Результаты справочные — координаты проверяйте по дополнительным источникам.</p>
-          <div id="geonames-status" role="status" aria-live="polite"></div>
-          <div id="geonames-results" class="geonames-results"></div>
-        </section>
         <main class="main osint-main osint-scrollbar" id="mainArea"></main>
       </div>
     </div>
@@ -124,36 +96,5 @@
     <script type="module" src="/photo/js/photo-app.js?v=20261206-google-earth-1"></script>
   <script defer src="/js/shared-profile.js?v=1.0.0"></script>
 
-    <script>
-    (() => {
-      const form=document.getElementById("geonames-form");
-      if(!form)return;
-      const query=document.getElementById("geonames-query");
-      const username=document.getElementById("geonames-username");
-      const submit=document.getElementById("geonames-submit");
-      const status=document.getElementById("geonames-status");
-      const results=document.getElementById("geonames-results");
-      form.addEventListener("submit",async event=>{
-        event.preventDefault();submit.disabled=true;status.textContent="Поиск в GeoNames…";results.replaceChildren();
-        try{
-          const response=await fetch("/api/geohunter/geonames/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:query.value.trim(),username:username.value.trim()})});
-          const data=await response.json();
-          if(!response.ok||!data.success)throw new Error(data.error||"Ошибка GeoNames");
-          status.textContent=data.count?("Найдено объектов: "+data.count):"Совпадений не найдено.";
-          for(const item of data.results||[]){
-            const card=document.createElement("article");card.className="geonames-result";
-            const title=document.createElement("strong");title.textContent=item.name||item.toponym||"Без названия";card.append(title);
-            const meta=document.createElement("small");meta.textContent=[item.feature,item.admin,item.country].filter(Boolean).join(" · ");card.append(meta);
-            const coords=document.createElement("small");coords.textContent="Координаты: "+item.latitude+", "+item.longitude;card.append(coords);
-            const osm=document.createElement("a");osm.href="https://www.openstreetmap.org/?mlat="+encodeURIComponent(item.latitude)+"&mlon="+encodeURIComponent(item.longitude)+"#map=13/"+item.latitude+"/"+item.longitude;osm.target="_blank";osm.rel="noopener noreferrer";osm.textContent="OpenStreetMap";card.append(osm);
-            const earth=document.createElement("a");earth.href="https://earth.google.com/web/search/"+encodeURIComponent(item.latitude+","+item.longitude);earth.target="_blank";earth.rel="noopener noreferrer";earth.textContent="Google Earth";card.append(earth);
-            const copy=document.createElement("a");copy.href="#";copy.textContent="Копировать координаты";copy.addEventListener("click",async e=>{e.preventDefault();try{await navigator.clipboard.writeText(item.latitude+", "+item.longitude);copy.textContent="Скопировано";}catch(_){copy.textContent="Не удалось скопировать";}});card.append(copy);
-            results.append(card);
-          }
-        }catch(error){status.textContent=error.message||"Не удалось выполнить поиск.";}
-        finally{submit.disabled=false;}
-      });
-    })();
-    </script>
 </body>
 </html>
