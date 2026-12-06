@@ -158,6 +158,16 @@ def _merge_one_snapshot(target: sqlite3.Connection, source_path: Path) -> dict:
                     if fk_column in incoming and incoming[fk_column] in parent_map:
                         incoming[fk_column] = parent_map[incoming[fk_column]]
 
+                if not pk:
+                    predicates = " AND ".join('"' + name.replace('"', '""') + '" IS ?' for name in common)
+                    duplicate = target.execute(
+                        'SELECT 1 FROM "' + table.replace('"', '""') + '" WHERE ' + predicates + ' LIMIT 1',
+                        tuple(incoming[name] for name in common)
+                    ).fetchone()
+                    if duplicate:
+                        counts["skipped"] += 1
+                        continue
+
                 if len(pk) == 1 and pk[0] in incoming:
                     key = incoming[pk[0]]
                     existing_row = target.execute(
