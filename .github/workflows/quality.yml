@@ -166,6 +166,12 @@ jobs:
       - name: Test integrated module runtime
         run: python -m unittest discover -s backend/tests -p "test_module_runtime.py" -v
 
+      - name: Compile Photon crawler integration
+        run: python -m py_compile tools/photon-crawler/backend/tool.py third_party/photon/photon.py third_party/photon/core/*.py third_party/photon/plugins/*.py
+
+      - name: Test Photon adapter validation
+        run: python tools/photon-crawler/tests/test_tool.py -v
+
       - name: Check Phone Lookup JavaScript syntax
         run: node --check tools/phone-lookup/frontend/page.js
 
