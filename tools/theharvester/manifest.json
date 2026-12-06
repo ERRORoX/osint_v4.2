@@ -18,7 +18,8 @@
     ],
     "system": [],
     "optional": [
-      "API keys for selected data providers"
+      "Hunter Free plan (50 credits/month)",
+      "VirusTotal Public API (free limits, non-commercial terms)"
     ]
   },
   "capabilities": [
@@ -31,6 +32,7 @@
   "notes": [
     "Каноническая backend-реализация находится в каталоге этого модуля.",
     "Старый backend/tools adapter сохранён для совместимости с центральным реестром.",
-    "Зависимости перечислены как метаданные; manifest не запускает установку пакетов."
+    "Зависимости перечислены как метаданные; manifest не запускает установку пакетов.",
+    "Backend allowlist permits only free sources: DuckDuckGo, crt.sh, RapidDNS, HackerTarget, ThreatCrowd, VirusTotal Public API and Hunter Free."
   ]
 }
