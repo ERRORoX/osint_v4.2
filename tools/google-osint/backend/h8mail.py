@@ -63,7 +63,7 @@ class ToolH8mail(ToolBase):
 
     @property
     def description(self) -> str:
-        return "Поиск по email в утечках и рекон: Hunter, Snusbase, HaveIBeenPwned и др. (нужны API-ключи для полного функционала)."
+        return "Поиск по email в бесплатных источниках h8mail; опционально Hunter Free (50 кредитов/месяц). Платный HIBP API не используется."
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         email = (params.get("email") or "").strip()
@@ -71,14 +71,11 @@ class ToolH8mail(ToolBase):
             return {"success": False, "error": "Укажите корректный email."}
         skip_defaults = bool(params.get("skip_defaults", False))
 
-        # API-ключи из .env: Hunter.io (тот же ключ, что для theHarvester) и HaveIBeenPwned для утечек
+        # Только Hunter Free. Платный HIBP breach-search API отключён.
         api_parts = []
         hunter_key = (os.environ.get("TH_HUNTER_KEY") or os.environ.get("H8MAIL_HUNTER_KEY") or "").strip()
         if hunter_key:
             api_parts.append("hunterio={}".format(hunter_key))
-        hibp_key = (os.environ.get("H8MAIL_HIBP") or "").strip()
-        if hibp_key:
-            api_parts.append("hibp={}".format(hibp_key))
         apikey_arg = ",".join(api_parts) if api_parts else None
 
         cmd = []
