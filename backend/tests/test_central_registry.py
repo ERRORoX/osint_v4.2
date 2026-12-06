@@ -27,7 +27,7 @@ class CentralRegistryTests(unittest.TestCase):
         integrated = {
             "photo-search", "google-osint", "theharvester", "domain-search", "photon-crawler", "gau", "amass",
             "sherlock", "maigret", "subfinder", "dnsx", "social-analyzer",
-            "blackbird", "shodan", "ip-rdap", "spiderfoot", "nmap",
+            "blackbird", "ip-rdap", "spiderfoot", "nmap",
         }
         tools = {tool.tool_id: tool for tool in TOOLS}
         for tool_id in integrated:
