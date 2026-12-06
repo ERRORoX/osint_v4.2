@@ -4,6 +4,7 @@ import random
 from urllib.parse import urljoin, urlparse
 
 from core.utils import verb, xml_parser
+from core.config import DISALLOWED_PATHS
 from core.colors import run, good
 from plugins.wayback import time_machine
 
@@ -43,8 +44,9 @@ def zap(input_url, archive, domain, host, internal, robots, proxies):
             if (urlparse(absolute).hostname or "").lower() != target_host:
                 continue
             robots.add(absolute)
-            # Disallowed paths are recorded as evidence only, never queued.
-            if directive.lower() == "allow":
+            if directive.lower() == "disallow":
+                DISALLOWED_PATHS.add(absolute)
+            else:
                 internal.add(absolute)
         if matches:
             print("%s robots.txt paths discovered: %s" % (good, len(matches)))
