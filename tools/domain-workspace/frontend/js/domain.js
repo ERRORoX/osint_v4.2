@@ -66,6 +66,7 @@ const IC = {
 const TOOL_SOURCES_UI = {
   theharvester: { sources: ["duckduckgo"], limit: 100 },
 };
+const PHOTON_UI = { wayback: false, maxDepth: 2, maxPages: 80, delay: 0.6 };
 
 /* ── State ── */
 let domain = "";
@@ -153,6 +154,7 @@ function buildReportData() {
     wall_seconds: lastWallSeconds || 0,
     selected_tools: [...selectedTools],
     theharvester: { ...TOOL_SOURCES_UI.theharvester },
+    photon: { ...PHOTON_UI },
     indicators: {
       subdomains: [...all.subs].sort(),
       ips: [...all.ips].sort(),
@@ -278,6 +280,7 @@ function applyReport(rep) {
     sources: savedSources.filter((source) => allowedSources.has(source)),
   };
   if (!TOOL_SOURCES_UI.theharvester.sources.length) TOOL_SOURCES_UI.theharvester.sources = ["duckduckgo"];
+  Object.assign(PHOTON_UI, rep.photon || {});
   lastWallSeconds = rep.wall_seconds || 0;
   (rep.tools || []).forEach((t) => {
     results[t.id] = { success: !!t.success, output: String(t.output || ""), stats: t.stats || null, sections: t.sections || {} };
@@ -901,7 +904,7 @@ async function runTool(id, session = runSession) {
     if (!domain.trim()) throw new Error("Пустой домен");
     let data;
     if (id === "photon-crawler") {
-      data = await apiRun("photon-crawler", { domain, max_depth: 2, max_pages: 80, delay: 0.6, request_timeout: 10, wayback: false });
+      data = await apiRun("photon-crawler", { domain, max_depth: PHOTON_UI.maxDepth, max_pages: PHOTON_UI.maxPages, delay: PHOTON_UI.delay, request_timeout: 10, wayback: PHOTON_UI.wayback });
     } else if (id === "theharvester") {
       const cfg = TOOL_SOURCES_UI.theharvester;
       const allowedSources = new Set(SOURCE_OPTIONS.map((source) => source.id));
@@ -939,6 +942,14 @@ function readUiSelection() {
   const limit = limEl ? parseInt(limEl.value, 10) || 100 : 100;
   TOOL_SOURCES_UI.theharvester.sources = sources.length ? sources : ["duckduckgo"];
   TOOL_SOURCES_UI.theharvester.limit = Math.min(500, Math.max(10, limit));
+  const waybackEl = document.getElementById("photonWayback");
+  const depthEl = document.getElementById("photonDepth");
+  const pagesEl = document.getElementById("photonPages");
+  const delayEl = document.getElementById("photonDelay");
+  PHOTON_UI.wayback = !!(waybackEl && waybackEl.checked);
+  PHOTON_UI.maxDepth = Math.max(1, Math.min(3, parseInt(depthEl?.value, 10) || 2));
+  PHOTON_UI.maxPages = Math.max(1, Math.min(120, parseInt(pagesEl?.value, 10) || 80));
+  PHOTON_UI.delay = Math.max(0.5, Math.min(3, parseFloat(delayEl?.value) || 0.6));
 }
 
 async function runAll() {
@@ -1077,6 +1088,15 @@ function renderSearch() {
           ).join("")}
         </div>
         <label class="th-limit">Лимит <input id="thLimit" type="number" min="10" max="500" value="${esc(TOOL_SOURCES_UI.theharvester.limit)}"></label>
+      </div>
+      <div class="th-extra">
+        <div class="th-extra__head">Photon — параметры обхода (запускается только при выбранной галочке)</div>
+        <div class="th-sources">
+          <label class="th-source"><input id="photonWayback" type="checkbox" ${PHOTON_UI.wayback ? "checked" : ""}/> Добавить архивные URL Wayback Machine</label>
+        </div>
+        <label class="th-limit">Глубина <input id="photonDepth" type="number" min="1" max="3" value="${esc(PHOTON_UI.maxDepth)}"></label>
+        <label class="th-limit">Лимит страниц/JS <input id="photonPages" type="number" min="1" max="120" value="${esc(PHOTON_UI.maxPages)}"></label>
+        <label class="th-limit">Пауза, сек <input id="photonDelay" type="number" min="0.5" max="3" step="0.1" value="${esc(PHOTON_UI.delay)}"></label>
       </div>
       <div class="dt-actions">
         <button class="btn btn-sky" type="button" onclick="runAll()">${IC.play} Запустить выбранные</button>
