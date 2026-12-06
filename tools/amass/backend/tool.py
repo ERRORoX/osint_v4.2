@@ -74,7 +74,7 @@ class ToolAmass(ToolBase):
         # from diagnostic lines, while strictly limiting results to this domain.
         candidates = set()
         for line in stdout.splitlines():
-            for token in re.findall(r"(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}", line):
+            for token in re.findall(r"(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", line):
                 value = token.rstrip(".").lower()
                 if _DOMAIN_RE.fullmatch(value) and (value == domain or value.endswith("." + domain)):
                     candidates.add(value)
