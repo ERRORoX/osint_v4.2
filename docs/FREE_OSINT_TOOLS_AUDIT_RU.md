@@ -13,7 +13,7 @@
 |---|---|---|
 | domain-search: WHOIS/RDAP, DNS, TLS, crt.sh, Wayback | Публичные протоколы и источники без платы | Встроен |
 | Photon | GPL-3.0 | Встроен; ограниченный обход публичных страниц |
-| gau | MIT | Встроен; пассивные архивные URL |
+| gau | MIT | Встроен; пассивные архивные URL. На Kali Settings устанавливает пакет `getallurls`, который предоставляет совместимый CLI `getallurls` |
 | OWASP Amass | Apache-2.0 | Встроен; только `enum -passive` |
 | theHarvester | GPL-2.0 | Встроен; backend ограничен allowlist бесплатных источников |
 | Subfinder | MIT | Встроен |
