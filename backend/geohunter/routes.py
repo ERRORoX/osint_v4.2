@@ -7,7 +7,8 @@ import json
 import logging
 import math
 from datetime import datetime
-from typing import Anyfrom flask import jsonify, request, Response, send_file
+from typing import Any
+from flask import jsonify, request, Response, send_file
 from PIL import Image
 
 from .config import settings
