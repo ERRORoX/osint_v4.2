@@ -129,6 +129,22 @@ def _git(*args: str, timeout: int = 180) -> str:
     return result.stdout.strip()
 
 
+def _resolve_unmerged(preference: str) -> list[str]:
+    """Resolve remaining Git paths deterministically after a merge/stash.
+
+    'ours' keeps this device's version; 'theirs' keeps the incoming version.
+    The pre-operation branch/stash remains available as a recovery point.
+    """
+    if preference not in {"ours", "theirs"}:
+        raise ValueError("Неверная стратегия разрешения конфликтов.")
+    raw = _git("diff", "--name-only", "--diff-filter=U")
+    paths = [line for line in raw.splitlines() if line]
+    for path in paths:
+        _git("checkout", "--" + preference, "--", path)
+        _git("add", "--", path)
+    return paths
+
+
 def _latest_commit() -> str:
     api_error = None
     try:
@@ -393,20 +409,26 @@ def _install_git(report: Callable[[int, str], None]) -> dict:
         report(24, "Создание резервной ветки")
         _git("branch", backup_branch, "HEAD")
         report(34, "Применение обновления")
-        # Merge rather than --ff-only: both devices may have committed work
-        # while offline. The backup branch above makes the pre-update state recoverable.
+        # Incoming GitHub code wins only on overlapping hunks. Non-overlapping
+        # work from both devices is merged automatically. DB/runtime files are
+        # excluded from Git and are never resolved by this code path.
         try:
-            _git("merge", "--no-edit", remote_ref)
+            _git("merge", "--no-edit", "-X", "theirs", remote_ref)
         except UpdateError as exc:
-            try:
-                _git("merge", "--abort")
-            except UpdateError:
-                pass
-            raise UpdateError(
-                "Обнаружен конфликт локальных и GitHub-изменений. "
-                "Обновление отменено, локальные данные сохранены. "
-                "Резервная ветка: {}. Детали: {}".format(backup_branch, exc)
-            ) from exc
+            unresolved = _resolve_unmerged("theirs")
+            if unresolved:
+                try:
+                    _git("commit", "--no-edit")
+                except UpdateError as commit_exc:
+                    raise UpdateError(
+                        "Не удалось автоматически завершить объединение. "
+                        "Локальная резервная ветка: {}. Причина: {}".format(backup_branch, commit_exc)
+                    ) from commit_exc
+            else:
+                raise UpdateError(
+                    "Git не смог завершить обновление (это не конфликт строк кода). "
+                    "Локальная резервная ветка: {}. Причина: {}".format(backup_branch, exc)
+                ) from exc
         return {
             "updated": True, "backup_branch": backup_branch,
             "latest": latest, "requirements_changed": changed_requirements,
@@ -417,10 +439,17 @@ def _install_git(report: Callable[[int, str], None]) -> dict:
                 entries = _git("stash", "list", "--format=%gd %H").splitlines()
                 ref = next((line.split()[0] for line in entries if len(line.split()) == 2 and line.split()[1] == stash_ref), None)
                 if ref:
-                    _git("stash", "apply", "--index", stash_ref)
+                    try:
+                        _git("stash", "apply", "--index", stash_ref)
+                    except UpdateError:
+                        # Keep this device's uncommitted edits on overlapping paths;
+                        # the incoming GitHub version remains recoverable in the backup branch.
+                        _resolve_unmerged("theirs")
+                        if _git("diff", "--cached", "--name-only") or _git("diff", "--name-only"):
+                            _git("add", "--all")
                     _git("stash", "drop", ref)
             except UpdateError as exc:
-                raise UpdateError("Локальные изменения сохранены в Git stash, но не восстановлены автоматически: {}".format(exc)) from exc
+                raise UpdateError("Локальные изменения сохранены в Git stash и резервной ветке, но автоматическое восстановление не завершилось: {}".format(exc)) from exc
 
 
 def _install_dependencies(report: Callable[[int, str], None]) -> None:
@@ -440,7 +469,7 @@ def _install_dependencies(report: Callable[[int, str], None]) -> None:
 
 
 def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
-    """Commit local project and SQLite changes, then safely push to the configured branch."""
+    """Commit local source changes and safely reconcile the configured branch before pushing."""
     def report(percent: int, stage: str) -> None:
         if progress:
             progress(percent, stage)
@@ -501,16 +530,27 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
         capture_output=True, text=True, timeout=30,
     )
     if is_ancestor.returncode != 0:
-        raise UpdateError(
-            "На GitHub есть изменения, которых нет на этом устройстве. "
-            "Отправка остановлена без перезаписи данных. Сначала нажмите «Обновить с GitHub», "
-            "разрешите возможный конфликт базы и повторите отправку."
-        )
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+        backup_branch = "backup/before-publish-" + stamp
+        _git("branch", backup_branch, "HEAD")
+        report(62, "Автоматическое объединение с GitHub")
+        try:
+            _git("merge", "--no-edit", "-X", "ours", remote_ref)
+        except UpdateError as exc:
+            unresolved = _resolve_unmerged("ours")
+            if unresolved:
+                _git("commit", "--no-edit")
+            else:
+                raise UpdateError(
+                    "Не удалось объединить историю перед отправкой. "
+                    "Локальная резервная ветка: {}. Причина: {}".format(backup_branch, exc)
+                ) from exc
+        local = _git("rev-parse", "HEAD")
 
     report(75, "Отправка на GitHub")
     _git("push", "--progress", REMOTE, "{}:refs/heads/{}".format(BRANCH, BRANCH), timeout=900)
     report(100, "Изменения отправлены на GitHub")
-    return {"pushed": True, "message": "Изменения программы отправлены на GitHub. Локальная SQLite-база остаётся на устройстве до включения построчной синхронизации.",
+    return {"pushed": True, "message": "Изменения программы отправлены на GitHub. Локальная SQLite-база пока не синхронизируется.",
             "current": local[:12], "database_included": False}
 
 
