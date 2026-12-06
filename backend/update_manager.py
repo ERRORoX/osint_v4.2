@@ -383,6 +383,10 @@ def _install_git(report: Callable[[int, str], None]) -> dict:
             )
         )
 
+    # Detach every legacy tracked SQLite/runtime artifact before merging.
+    # Files remain on disk; only their Git index entries are removed.
+    _untrack_runtime_artifacts()
+
     stash_ref = None
     if _git("status", "--porcelain"):
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
