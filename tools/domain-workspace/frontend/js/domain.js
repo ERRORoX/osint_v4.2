@@ -399,7 +399,7 @@ function buildDomainGraphPayload(rep) {
 
   const sourceNames = usableTools.map((tool) => tool.name || tool.id).filter(Boolean);
   const summary = sourceNames.length ? "Источники: " + sourceNames.join(", ") : "Результат анализа домена";
-  const rootId = addNode("domain", rootDomain, summary, makeProvenance(successfulTools, "Целевой домен анализа", 1));
+  const rootId = addNode("domain", rootDomain, summary, makeProvenance(usableTools, "Целевой домен анализа", 1));
 
   const indicators = {
     subdomains: new Map(),
