@@ -237,8 +237,38 @@
   };
   const renderHistory=()=>{
     const host=$("phone-history");host.replaceChildren();
-    if(!sessionHistory.length){const emptyNode=document.createElement("div");emptyNode.className="ph-empty";emptyNode.style.padding="12px";emptyNode.textContent="В этой сессии проверок пока нет.";host.append(emptyNode);return;}
-    sessionHistory.slice().reverse().forEach(item=>{const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");row.className="ph-history-item";btn.type="button";btn.textContent=item.number;btn.addEventListener("click",()=>{requestId++;peopleLookupId++;submit.disabled=false;input.value=normalizePhoneInput(item.input);updatePhoneStatus();render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;lookupSavedPeopleByPhone(item.report.metadata?.e164||item.input);setStatus("Результат восстановлен из истории текущей сессии","success");});time.textContent=item.time;row.append(btn,time);host.append(row);});
+    if(!sessionHistory.length){const emptyNode=document.createElement("div");emptyNode.className="ph-empty";emptyNode.style.padding="12px";emptyNode.textContent="Сохранённых проверок пока нет.";host.append(emptyNode);return;}
+    sessionHistory.forEach(item=>{
+      const row=document.createElement("div"),btn=document.createElement("button"),time=document.createElement("small");
+      row.className="ph-history-item";btn.type="button";btn.textContent=item.number||"Номер не указан";
+      btn.addEventListener("click",()=>{
+        requestId++;peopleLookupId++;submit.disabled=false;input.value=normalizePhoneInput(item.input||item.number||"");updatePhoneStatus();
+        if(!item.report){setStatus(item.error||"Эта проверка завершилась ошибкой.","error");return;}
+        render(item.report);lastReport=item.report;copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;
+        lookupSavedPeopleByPhone(item.report.metadata?.e164||item.input);
+        setStatus("Результат восстановлен из сохранённой истории","success");
+      });
+      time.textContent=item.time+(item.error?" · ошибка":"");row.append(btn,time);host.append(row);
+    });
+  };
+  const loadHistory=async()=>{
+    const response=await fetchWithTimeout("/api/history?tool_id=phone-lookup&limit=50&offset=0",{headers:{Accept:"application/json"},cache:"no-store"},15000);
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"Не удалось загрузить историю проверок.");
+    const rows=Array.isArray(data)?data:(Array.isArray(data.items)?data.items:[]);
+    sessionHistory=rows.map(item=>{
+      const params=item.params||{},result=item.result||{},metadata=result.metadata||{};
+      const phone=metadata.e164||params.phone||"";
+      const report=item.result&&Object.keys(metadata).length?{
+        metadata,output:result.output||"",phoneinfoga:result.phoneinfoga||{status:"not_requested"},
+        input:params.phone||phone,analyzed_at:item.created_at||""
+      }:null;
+      let time="—";
+      if(item.created_at){const parsed=new Date(item.created_at);if(!Number.isNaN(parsed.getTime()))time=parsed.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});}
+      return {number:phone,input:params.phone||phone,report,time,error:item.error||(!report&&result.error)||""};
+    });
+    renderHistory();
+    return sessionHistory.length;
   };
   form.addEventListener("submit",async event=>{
     event.preventDefault();updatePhoneStatus();const phone="+"+normalizePhoneInput(input.value);
@@ -254,11 +284,7 @@
       render(lastReport);copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;
       const peopleLookup=await lookupSavedPeopleByPhone(lastReport.metadata.e164||phone,current);
       if(current!==requestId)return;
-      const normalizedResultNumber=lastReport.metadata.e164||phone;
-      sessionHistory=sessionHistory.filter(item=>item.number!==normalizedResultNumber);
-      sessionHistory.push({number:lastReport.metadata.e164||phone,input:phone,report:lastReport,time:new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})});
-      if(sessionHistory.length>20)sessionHistory=sessionHistory.slice(-20);
-      renderHistory();
+      try{await loadHistory();}catch(historyError){completionMessage="Проверка завершена · не удалось обновить историю: "+historyError.message;completionState="error";}
       let completionMessage="Технический анализ завершён";
       let completionState="success";
       if(peopleLookup&&!peopleLookup.ok&&!peopleLookup.stale){completionMessage+=" · поиск в базе людей недоступен";completionState="error";}
@@ -271,7 +297,17 @@
   exportBtn?.addEventListener("click",()=>{if(!lastReport)return;const blob=new Blob([JSON.stringify({schema_version:1,tool:"phone",exported_at:new Date().toISOString(),analyzed_at:lastReport.analyzed_at||null,input:lastReport.input||"",metadata:lastReport.metadata||{},output:lastReport.output||"",phoneinfoga:lastReport.phoneinfoga||{},limitations:["Технические метаданные не подтверждают владельца или активность номера.","Оператор и географическое описание могут относиться к исходному диапазону номера."]},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="phone-"+(lastReport.metadata.e164||"report").replace(/[^+0-9a-z-]/gi,"")+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   document.querySelectorAll("[data-example]").forEach(btn=>btn.addEventListener("click",()=>{input.value=normalizePhoneInput(btn.dataset.example);updatePhoneStatus();input.focus();}));
   $("phone-clear")?.addEventListener("click",()=>{requestId++;peopleLookupId++;peopleMatchSection.list.replaceChildren();peopleMatchSection.message.textContent="Поиск будет выполнен после анализа номера.";input.value="";updatePhoneStatus();lastReport=null;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;submit.disabled=false;result.classList.remove("is-visible");empty.style.display="block";empty.textContent="После анализа здесь появятся доступные характеристики номера.";setStatus("Форма очищена");input.focus();});
-  $("phone-history-clear")?.addEventListener("click",()=>{sessionHistory=[];renderHistory();setStatus("История текущей сессии очищена");});
+  $("phone-history-clear")?.addEventListener("click",async()=>{
+    const button=$("phone-history-clear");if(button)button.disabled=true;
+    try{
+      const response=await fetchWithTimeout("/api/history/clear",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({tool_id:"phone-lookup"})},15000);
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||!data.success)throw new Error(data.error||"Не удалось очистить историю в базе данных.");
+      sessionHistory=[];renderHistory();setStatus("История проверок удалена из базы данных","success");
+    }catch(error){setStatus(error.message,"error");}
+    finally{if(button)button.disabled=false;}
+  });
+  loadHistory().catch(error=>setStatus("Не удалось загрузить сохранённую историю: "+error.message,"error"));
 
   const helpModal=$("phone-help-modal"),personModal=$("phone-person-modal");
   const openModal=(modal,focusTarget)=>{
