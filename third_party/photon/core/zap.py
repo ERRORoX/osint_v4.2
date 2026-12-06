@@ -38,7 +38,7 @@ def zap(input_url, archive, domain, host, internal, robots, proxies):
     if response and "<body" not in response.lower():
         matches = re.findall(r"^\s*(Allow|Disallow):\s*(.*?)\s*$", response, re.I | re.M)
         for directive, path in matches:
-            if not path or "*" in path:
+            if not path:
                 continue
             absolute = urljoin(input_url.rstrip("/") + "/", path.lstrip("/"))
             if (urlparse(absolute).hostname or "").lower() != target_host:
