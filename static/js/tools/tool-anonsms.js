@@ -61,7 +61,7 @@ function countSmsSegments(text) {
 function formatDate(value) {
   try {
     let normalized = String(value || "");
-    if (/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(normalized)) normalized = normalized.replace(" ", "T") + "Z";
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(normalized)) normalized = normalized.replace(" ", "T") + "Z";
     return new Date(normalized).toLocaleString("ru-RU", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   } catch (_) { return ""; }
 }
