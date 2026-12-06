@@ -360,8 +360,8 @@ export function initPanel(container) {
     if (!canSend) { setError("Бесплатная квота сейчас недоступна. Проверьте статус Textbelt."); return; }
     const phone = normalizePhone();
     const message = messageEl.value.trim();
-    if (!/^\d{1,4}$/.test(phone.country)) { setError("Укажите корректный код страны."); countryEl.focus(); return; }
-    if (!/^\d{6,15}$/.test(phone.number) || !/^\d{7,15}$/.test(phone.international)) { setError("Проверьте номер телефона и код страны."); phoneEl.focus(); return; }
+    if (!/^\d{1,3}$/.test(phone.country)) { setError("Укажите международный код страны (1–3 цифры)."); countryEl.focus(); return; }
+    if (!/^\d{4,14}$/.test(phone.number) || phone.number.startsWith("0") || !/^\d{5,15}$/.test(phone.international)) { setError("Проверьте национальный номер и код страны."); phoneEl.focus(); return; }
     if (!message) { setError("Введите текст сообщения."); messageEl.focus(); return; }
     const messageInfo = countSmsSegments(message);
     if (message !== truncateToSingleSms(message) || messageInfo.units > messageInfo.limit) { setError("Сообщение превышает лимит одного SMS. Сократите текст."); return; }
