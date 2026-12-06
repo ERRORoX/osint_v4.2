@@ -254,6 +254,7 @@ function saveHistoryItem(rep) {
       wall_seconds: rep.wall_seconds,
       indicators: rep.indicators,
       selected_tools: rep.selected_tools,
+      photon: { ...PHOTON_UI },
       tools: rep.tools,
     };
     const prev = loadHistory();
@@ -271,7 +272,7 @@ function applyReport(rep) {
   errSet = new Set((rep.tools || []).filter((t) => !t.success).map((t) => t.id));
   collapsedSet = new Set();
   results = {};
-  selectedTools = new Set(rep.selected_tools || TOOLS.map((t) => t.id));
+  selectedTools = new Set(rep.selected_tools || TOOLS.filter((t) => t.id !== "photon-crawler").map((t) => t.id));
   const savedSources = Array.isArray(rep.theharvester?.sources) ? rep.theharvester.sources : [];
   const allowedSources = new Set(SOURCE_OPTIONS.map((source) => source.id));
   TOOL_SOURCES_UI.theharvester = {
