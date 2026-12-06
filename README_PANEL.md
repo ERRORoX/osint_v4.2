@@ -5,7 +5,7 @@
 - **Поиск по домену:** WHOIS, DNS, SSL, crt.sh, theHarvester, Subfinder  
 - **Поиск по имени пользователя:** Sherlock, Maigret, Social Analyzer, Blackbird  
 - **Email:** Holehe, h8mail (утечки), theHarvester  
-- **Прочее:** анонимные SMS, Google OSINT, Grabcam (образовательные цели)
+- **Прочее:** анонимные SMS, Google OSINT, 
 
 Стек: HTML/CSS/JS (фронт), Python (Flask), SQLite. Каждый инструмент — отдельный модуль в `backend/tools/`, можно подключать и дорабатывать по одному.
 
