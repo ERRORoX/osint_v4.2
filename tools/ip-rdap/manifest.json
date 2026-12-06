@@ -2,9 +2,9 @@
   "schema_version": 1,
   "id": "ip-rdap",
   "name": "IP / RDAP",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "category": "network",
-  "description": "Пассивная информация о публичном IP через RDAP.",
+  "description": "Пассивная информация о публичном IP через RDAP с бесплатным BGP/ASN-обогащением Team Cymru.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
@@ -20,7 +20,8 @@
     "optional": []
   },
   "capabilities": [
-    "passive-public-ip-rdap-lookup"
+    "passive-public-ip-rdap-lookup",
+    "free-team-cymru-bgp-origin-asn-lookup"
   ],
   "legacy_paths": [
     "static/p/ip-rdap/index.html",
@@ -30,6 +31,8 @@
   "notes": [
     "Канонические frontend и backend реализации находятся внутри tools/ip-rdap/.",
     "Старый URL /p/ip-rdap/ перенаправляет на новый канонический адрес.",
-    "Существующий backend registry продолжает использовать стабильный compatibility adapter."
+    "Существующий backend registry продолжает использовать стабильный compatibility adapter.",
+    "Дополнительный BGP Origin ASN и prefix запрашиваются у бесплатного community-сервиса Team Cymru (без аккаунта и API-ключа).",
+    "Team Cymru показывает маршрутную принадлежность сети, а не геолокацию IP; страна ASN не означает физическое местоположение узла."
   ]
 }
