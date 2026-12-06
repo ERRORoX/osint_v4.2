@@ -20,7 +20,11 @@
 @media(max-width:760px){.ph-grid{grid-template-columns:1fr}.phone-page{width:calc(100% - 20px);margin:12px auto 36px}.ph-search{flex-direction:column}.ph-btn{min-height:48px}.phone-hero:after{right:-75px;top:35%}}
 @media(max-width:430px){.ph-metrics{grid-template-columns:1fr 1fr;padding:0 12px 14px}.ph-overview{padding:17px}.ph-detail{grid-template-columns:1fr;gap:4px}.ph-detail strong{text-align:left}.ph-card-head{padding:13px}.ph-actions{width:100%}}
 
-.ph-btn#phone-submit{background:linear-gradient(135deg,#55d8e7,#39b9d3);color:#071421;border-color:#5be1ee}.ph-help-trigger{width:30px;height:30px;flex:0 0 30px;border:1px solid #34536e;border-radius:50%;background:#102235;color:#9ed7ff;font-weight:800;cursor:pointer}
+.ph-btn#phone-submit{background:linear-gradient(135deg,#55d8e7,#39b9d3);color:#071421;border-color:#5be1ee}
+.ph-phoneinfoga-option{display:flex;align-items:flex-start;gap:10px;max-width:790px;margin:13px 0 4px;padding:12px 14px;border:1px solid #2b465e;border-radius:11px;background:#091522;color:#a9bfd3;font-size:.78rem;line-height:1.55}
+.ph-phoneinfoga-option input{width:16px;height:16px;flex:0 0 16px;margin:2px 0 0;accent-color:#62c2ff}
+.ph-phoneinfoga-option strong{display:block;color:#d9eafa;font-size:.8rem}
+.ph-phoneinfoga-option small{display:block;margin-top:3px;color:#8298ad;font-size:.7rem}.ph-help-trigger{width:30px;height:30px;flex:0 0 30px;border:1px solid #34536e;border-radius:50%;background:#102235;color:#9ed7ff;font-weight:800;cursor:pointer}
 .ph-help-modal,.ph-person-modal{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:18px}.ph-help-modal[hidden],.ph-person-modal[hidden]{display:none}.ph-help-backdrop{position:absolute;inset:0;background:#030811bb;backdrop-filter:blur(7px)}
 .ph-help-dialog,.ph-person-dialog{position:relative;width:min(650px,100%);max-height:82vh;overflow:auto;border:1px solid #31516b;border-radius:16px;background:#0d1927;box-shadow:0 28px 90px #000b;color:#dceaf7}
 .ph-help-dialog>header,.ph-person-dialog>header{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid #23394e}.ph-help-dialog h2,.ph-person-dialog h2{margin:5px 0 0;font-size:1.15rem}.ph-help-dialog header button,.ph-person-dialog header button{border:0;background:none;color:#9db3c8;font-size:1.6rem;cursor:pointer}
@@ -61,14 +65,15 @@
 <main class="main osint-main phone-page">
 <section class="phone-hero" aria-labelledby="phone-title">
 <div class="ph-kicker">TELECOM INTELLIGENCE / NUMBERING PLAN</div><h2 id="phone-title">Phone</h2>
-<p class="ph-lead">Бесплатный локальный анализ номера, совпадения в базе людей и ссылки на публичные поисковые системы.</p>
+<p class="ph-lead">Бесплатный локальный анализ номера, совпадения в базе людей и дополнительный сканер PhoneInfoga по желанию.</p>
 <form class="ph-search" id="phone-form">
 <label class="ph-input-wrap"><span class="ph-prefix">+</span><input id="phone-input" name="phone" type="tel" inputmode="tel" autocomplete="tel" autocapitalize="off" spellcheck="false" placeholder="код страны и номер" required aria-label="Номер телефона в международном формате"></label>
 <button class="ph-btn" id="phone-submit" type="submit">Запустить полный анализ ↗</button>
 </form>
 <div class="ph-quick"><button class="ph-chip" type="button" data-example="+992" aria-label="Вставить международный код Таджикистана +992">Код Таджикистана +992</button><button class="ph-chip" type="button" data-example="+7" aria-label="Вставить международный код России и Казахстана +7">Код России / Казахстана +7</button><button class="ph-chip" type="button" data-example="+1" aria-label="Вставить код североамериканской зоны нумерации +1">Код +1 · Северная Америка</button><button class="ph-chip" type="button" id="phone-clear">Очистить</button></div>
+<label class="ph-phoneinfoga-option"><input id="phoneinfoga-enable" type="checkbox"><span><strong>Дополнительно запустить PhoneInfoga</strong>Необязательный внешний сканер. Номер будет передан публичным сканерам PhoneInfoga; запуск доступен только при установленном CLI. Проект больше не поддерживается.</span></label>
 <div class="ph-status" id="phone-status" role="status" aria-live="polite" data-state="idle">Ожидание номера · укажите международный код страны</div>
-<small class="ph-external-note">Один запуск выполняет локальный анализ, поиск в базе людей и обновление графа.</small>
+<small class="ph-external-note">Основной запуск выполняет локальный анализ, поиск в базе людей и обновление графа. PhoneInfoga запускается только при отдельном включении.</small>
 </section>
 
 <div class="ph-grid">
