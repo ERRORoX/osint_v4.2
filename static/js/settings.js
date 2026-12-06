@@ -28,6 +28,15 @@ export function initPanel(container) {
         <button type="button" class="btn btn-primary" id="btn-install-tools">↓ Установить отсутствующие</button>
       </div>
       <div id="tool-dependencies-status" class="settings-message" role="status" aria-live="polite"></div>
+      <div id="tool-install-progress" hidden style="margin-top:12px;padding:14px;border:1px solid var(--border,rgba(145,170,198,.18));border-radius:10px;background:rgba(8,18,30,.55)">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:8px">
+          <strong id="tool-install-stage">Подготовка…</strong><strong id="tool-install-percent" style="font-variant-numeric:tabular-nums">0%</strong>
+        </div>
+        <div role="progressbar" id="tool-install-track" aria-label="Ход установки зависимостей" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height:9px;border-radius:99px;background:rgba(145,170,198,.16);overflow:hidden">
+          <div id="tool-install-bar" style="height:100%;width:0%;border-radius:99px;background:var(--accent,#59b8f5);transition:width .3s ease"></div>
+        </div>
+        <div id="tool-install-log" aria-live="polite" style="display:grid;gap:5px;margin-top:10px;color:var(--text-muted,#91a2b6);font-size:12px"></div>
+      </div>
       <div id="tool-dependencies-results" style="display:grid;gap:8px;margin-top:12px"></div>
       <p class="description" style="margin-top:10px">Если нужны системные пакеты, пароль администратора будет запрошен во встроенном окне OSINT Panel. Проверка зависимостей не требует пароля.</p>
     </section>
@@ -89,50 +98,78 @@ export function initPanel(container) {
     }).join("");
   }
 
+  const installProgress = container.querySelector("#tool-install-progress");
+  const installStage = container.querySelector("#tool-install-stage");
+  const installPercent = container.querySelector("#tool-install-percent");
+  const installBar = container.querySelector("#tool-install-bar");
+  const installTrack = container.querySelector("#tool-install-track");
+  const installLog = container.querySelector("#tool-install-log");
+
   async function requestToolDependencies(install = false, adminPassword = null) {
-    const activeButton = install ? toolInstallBtn : toolCheckBtn;
     const idleLabel = install ? "↓ Установить отсутствующие" : "⌁ Проверить зависимости";
-    activeButton.disabled = true;
     toolCheckBtn.disabled = true;
     toolInstallBtn.disabled = true;
-    activeButton.textContent = install ? "Устанавливаем…" : "Проверяем…";
+    (install ? toolInstallBtn : toolCheckBtn).textContent = install ? "Устанавливаем…" : "Проверяем…";
     toolCheckStatus.style.display = "block";
     toolCheckStatus.className = "settings-message";
-    toolCheckStatus.textContent = install
-      ? "Устанавливаем все отсутствующие зависимости, включая Nmap и другие системные компоненты. Если нужны права администратора, введите пароль во встроенном окне OSINT Panel; не закрывайте страницу до завершения."
-      : "Проверяем установленные Python-пакеты и системные программы. Ничего не устанавливается.";
-    if (install) toolCheckResults.innerHTML = "";
-
+    toolCheckStatus.textContent = install ? "Запускаем установку. Ход процесса отображается ниже." : "Проверяем установленные компоненты. Ничего не устанавливается.";
+    if (install) {
+      toolCheckResults.innerHTML = "";
+      installProgress.hidden = false;
+      installStage.textContent = "Запуск задачи установки";
+      installPercent.textContent = "0%";
+      installBar.style.width = "0%";
+      installTrack.setAttribute("aria-valuenow", "0");
+      installLog.innerHTML = "";
+    }
     try {
-      const response = await fetch(`${API}/tools/dependencies`, {
-        method: install ? "POST" : "GET",
-        headers: install ? { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" } : {},
-        body: install ? JSON.stringify({ admin_password: adminPassword }) : undefined,
-        cache: "no-store"
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.success) throw new Error(data.error || "Не удалось получить состояние зависимостей.");
-      const rows = data.tools || [];
-      renderToolChecks(rows);
-      const ready = rows.filter(x => x.status === "ready").length;
-      const total = rows.length;
-      const failed = rows.filter(x => x.action === "failed" || x.status !== "ready").length;
-      if (install) {
-        toolCheckStatus.textContent = `Установка завершена: ${ready} из ${total} инструментов готовы.` +
-          (failed ? ` Остались проблемы у ${failed}; подробности показаны в списке.` : " Все проверенные зависимости установлены.");
-      } else {
-        toolCheckStatus.textContent = `Проверка завершена: ${ready} из ${total} инструментов готовы.` +
-          (failed ? ` Для ${failed} инструментов нужны зависимости. Нажмите «Установить отсутствующие».` : " Установка не требуется.");
+      if (!install) {
+        const response = await fetch(`${API}/tools/dependencies`, { cache: "no-store" });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.success) throw new Error(data.error || "Не удалось получить состояние зависимостей.");
+        const rows = data.tools || [];
+        renderToolChecks(rows);
+        const ready = rows.filter(x => x.status === "ready").length;
+        const failed = rows.length - ready;
+        toolCheckStatus.textContent = `Проверка завершена: ${ready} из ${rows.length} инструментов готовы.` + (failed ? ` Для ${failed} инструментов нужны зависимости.` : " Установка не требуется.");
+        toolCheckStatus.className = "settings-message " + (failed ? "error" : "success");
+        return;
       }
-      toolCheckStatus.className = "settings-message " + (failed ? "error" : "success");
+      const response = await fetch(`${API}/tools/dependencies`, {
+        method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "OSINT-Panel" },
+        body: JSON.stringify({ admin_password: adminPassword }), cache: "no-store"
+      });
+      const started = await response.json().catch(() => ({}));
+      if (!response.ok || !started.success || !started.job_id) throw new Error(started.error || "Не удалось запустить установку.");
+      let finished = false;
+      while (!finished) {
+        await new Promise(resolve => setTimeout(resolve, 900));
+        const statusResponse = await fetch(`${API}/tools/dependencies/jobs/${encodeURIComponent(started.job_id)}`, { cache: "no-store" });
+        const status = await statusResponse.json().catch(() => ({}));
+        if (!statusResponse.ok || !status.success) throw new Error(status.error || "Потеряна связь с задачей установки.");
+        const percent = Math.max(0, Math.min(100, Number(status.progress) || 0));
+        installStage.textContent = status.stage || "Выполняется установка…";
+        installPercent.textContent = percent + "%";
+        installBar.style.width = percent + "%";
+        installTrack.setAttribute("aria-valuenow", String(percent));
+        const entry = percent + "% — " + (status.stage || "Выполняется");
+        if (!installLog.lastElementChild || installLog.lastElementChild.textContent !== entry) {
+          const line = document.createElement("div"); line.textContent = entry; installLog.appendChild(line);
+          while (installLog.children.length > 8) installLog.firstElementChild.remove();
+        }
+        if (status.state === "completed") {
+          finished = true; renderToolChecks(status.tools || []);
+          toolCheckStatus.textContent = "Установка завершена. Итоговый статус каждого компонента показан ниже.";
+          toolCheckStatus.className = "settings-message success";
+        } else if (status.state === "error") throw new Error(status.error || "Установка завершилась с ошибкой.");
+      }
     } catch (err) {
       toolCheckStatus.textContent = (install ? "Ошибка установки: " : "Ошибка проверки: ") + err.message;
       toolCheckStatus.className = "settings-message error";
+      if (install) installStage.textContent = "Остановка: " + err.message;
     } finally {
-      toolCheckBtn.disabled = false;
-      toolInstallBtn.disabled = false;
-      toolCheckBtn.textContent = "⌁ Проверить зависимости";
-      toolInstallBtn.textContent = idleLabel;
+      toolCheckBtn.disabled = false; toolInstallBtn.disabled = false;
+      toolCheckBtn.textContent = "⌁ Проверить зависимости"; toolInstallBtn.textContent = idleLabel;
     }
   }
 
