@@ -31,19 +31,19 @@ KEYS_CONFIG = [
     {
         "id": "VIRUSTOTAL_API_KEY",
         "label": "Link Inspector: VirusTotal",
-        "helpText": "API-ключ VirusTotal для проверки репутации конечного домена в Link Inspector. Ключ хранится локально в .env и не передаётся браузеру. Без ключа анализ редиректов и проверка похожих доменов продолжат работать.",
+        "helpText": "Бесплатный VirusTotal Public API: 4 запроса/минуту и до 500/сутки. Только в рамках условий Public API (некоммерческое использование); платные endpoints не вызываются. Ключ хранится локально в .env и не передаётся браузеру.",
         "helpUrl": "https://www.virustotal.com/gui/my-apikey",
     },
     {
         "id": "TH_VIRUSTOTAL_KEY",
         "label": "theHarvester: VirusTotal",
-        "helpText": "API-ключ VirusTotal для theHarvester. Без ключа модуль virustotal недоступен.",
+        "helpText": "Бесплатный VirusTotal Public API: 4 запроса/минуту и до 500/сутки; только некоммерческое использование. Платные endpoints не используются.",
         "helpUrl": "https://www.virustotal.com/gui/my-apikey",
     },
     {
         "id": "TH_HUNTER_KEY",
         "label": "theHarvester: Hunter.io",
-        "helpText": "API-ключ Hunter.io для theHarvester (поиск email по домену). Без ключа модуль hunter недоступен.",
+        "helpText": "Hunter Free: 50 кредитов в месяц, без обязательной оплаты. Не покупайте дополнительные пакеты и не переключайтесь на платные тарифы.",
         "helpUrl": "https://hunter.io/api-keys",
     },
     {
