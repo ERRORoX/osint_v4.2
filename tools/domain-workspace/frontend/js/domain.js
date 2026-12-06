@@ -5,8 +5,7 @@ const TOOLS = [
   { id: "photon-crawler", name: "Photon — обход сайта", desc: "Страницы, URL, изображения, файлы, JavaScript endpoints и email", cat: "Сбор данных", color: "var(--emerald)", sources: ["HTML", "robots.txt", "sitemap.xml", "JavaScript", "Wayback"] },
   { id: "gau", name: "gau — архивные URL", desc: "Пассивный сбор ранее известных URL из публичных архивов и индексов", cat: "Сбор данных", color: "var(--sky)", sources: ["Wayback Machine", "Common Crawl", "OTX", "URLScan"] },
   { id: "amass", name: "Amass — пассивная разведка", desc: "Пассивное обнаружение поддоменов и связанных доменных имён", cat: "Обнаружение", color: "var(--violet)", sources: ["Публичные DNS-источники", "Certificate Transparency"] },
-  { id: "theharvester", name: "theHarvester", desc: "Emails, поддомены, хосты", cat: "Сбор данных", color: "var(--amber)", sources: ["DuckDuckGo", "Crt.sh", "RapidDNS", "HackerTarget", "ThreatCrowd", "VirusTotal", "Shodan", "Hunter"] },
-  { id: "shodan", name: "Shodan", desc: "Поиск хостов по домену (API)", cat: "Сканирование", color: "var(--red)", sources: ["Shodan API", "InternetDB"] },
+  { id: "theharvester", name: "theHarvester", desc: "Emails, поддомены, хосты", cat: "Сбор данных", color: "var(--amber)", sources: ["DuckDuckGo", "Crt.sh", "RapidDNS", "HackerTarget", "ThreatCrowd", "VirusTotal Public API", "Hunter Free plan"] },
   { id: "subfinder", name: "Subfinder", desc: "Пассивный поиск поддоменов", cat: "Обнаружение", color: "var(--violet)", sources: ["CT Logs", "Passive DNS"] },
   { id: "dnsx", name: "dnsx", desc: "DNS A/AAAA/CNAME", cat: "DNS", color: "var(--emerald)", sources: ["A", "AAAA", "CNAME", "MX", "NS", "TXT"] },
 ];
@@ -17,9 +16,8 @@ const SOURCE_OPTIONS = [
   { id: "rapiddns", label: "RapidDNS" },
   { id: "hackertarget", label: "HackerTarget" },
   { id: "threatcrowd", label: "ThreatCrowd" },
-  { id: "virustotal", label: "VirusTotal (API)" },
-  { id: "shodan", label: "Shodan (API)" },
-  { id: "hunter", label: "Hunter (API)" },
+  { id: "virustotal", label: "VirusTotal Public API · free limits" },
+  { id: "hunter", label: "Hunter Free · 50 credits/month" },
 ];
 
 const CATEGORIES = [...new Set(TOOLS.map((t) => t.cat))];
@@ -40,8 +38,6 @@ const TOOL_SVG = {
   "photon-crawler": '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.2 2.5 13.8 0 16M12 4c-2.5 2.2-2.5 13.8 0 16"/></svg>',
   theharvester:
     '<svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',
-  shodan:
-    '<svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>',
   subfinder: '<svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
   dnsx: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>',
 };
@@ -702,8 +698,7 @@ function renderNextStepsBlock(rep) {
           <div class="dt-next__links">
             <a class="dt-next__a" href="https://www.virustotal.com/gui/domain/${esc(dmn)}" target="_blank" rel="noopener">VirusTotal</a>
             <a class="dt-next__a" href="https://crt.sh/?q=${encodeURIComponent(dmn)}" target="_blank" rel="noopener">crt.sh</a>
-            <a class="dt-next__a" href="https://www.shodan.io/search?query=hostname:${encodeURIComponent(dmn)}" target="_blank" rel="noopener">Shodan (hostname)</a>
-            <a class="dt-next__a" href="https://securitytrails.com/domain/${esc(dmn)}" target="_blank" rel="noopener">SecurityTrails</a>
+            <a class="dt-next__a" href="https://otx.alienvault.com/indicator/domain/${esc(dmn)}" target="_blank" rel="noopener">AlienVault OTX</a>
           </div>
         </div>
         <div class="dt-next__card">
@@ -719,7 +714,7 @@ function renderNextStepsBlock(rep) {
           </div>
         </div>
         <div class="dt-next__card">
-          <div class="dt-next__label">IP → ASN / гео / Shodan</div>
+          <div class="dt-next__label">IP → ASN / гео / InternetDB</div>
           <div class="dt-next__btns">
             ${ipPreview
               .map(
@@ -728,7 +723,7 @@ function renderNextStepsBlock(rep) {
                     <code>${esc(ip)}</code>
                     <a class="dt-next__a" href="https://ipinfo.io/${esc(ip)}" target="_blank" rel="noopener">ipinfo</a>
                     <a class="dt-next__a" href="https://bgp.he.net/ip/${esc(ip)}" target="_blank" rel="noopener">HE</a>
-                    <a class="dt-next__a" href="https://www.shodan.io/host/${esc(ip)}" target="_blank" rel="noopener">Shodan</a>
+                    <a class="dt-next__a" href="https://internetdb.shodan.io/${esc(ip)}" target="_blank" rel="noopener">InternetDB</a>
                   </span>`
               )
               .join("")}
@@ -850,8 +845,7 @@ function renderIndicatorBlock({ title, items, kind }) {
                   const open = isUrl ? `<a class="dt-ind-open" href="${esc(v)}" target="_blank" rel="noopener">Открыть</a>` : "";
                   const ipTools =
                     kind === "ips"
-                      ? `<a class="dt-ind-open" href="https://www.shodan.io/host/${esc(v)}" target="_blank" rel="noopener">Shodan</a>
-                         <a class="dt-ind-open" href="https://internetdb.shodan.io/${esc(v)}" target="_blank" rel="noopener">InternetDB</a>`
+                      ? `<a class="dt-ind-open" href="https://internetdb.shodan.io/${esc(v)}" target="_blank" rel="noopener">InternetDB</a>`
                       : "";
                   return `<div class="dt-ind-item"><code>${esc(v)}</code><span class="dt-ind-item-actions">
                     <button type="button" class="dt-ind-btn" data-dt-copy="${esc(v)}">Копировать</button>${open}${ipTools}
@@ -1107,7 +1101,7 @@ function renderSearch() {
         <button class="btn btn-sky" type="button" onclick="runAll()">${IC.play} Запустить выбранные</button>
         <button class="btn" type="button" onclick="document.querySelectorAll('input[name=&quot;dt-tool&quot;]').forEach(x=>x.checked=true);runAll()">${IC.play} Запустить всё</button>
       </div>
-      <p class="search-sub">Запуск выбранных инструментов параллельно. Для Shodan/theHarvester часть источников требует API ключи (в “API ключи”).</p>
+      <p class="search-sub">Запуск выбранных инструментов параллельно. Для theHarvester доступны бесплатные источники и бесплатные лимиты Hunter (50 кредитов/месяц) и VirusTotal Public API (4 запроса/мин, до 500/сутки).</p>
     </div>`;
   } else {
     el.innerHTML = `<div class="preview">
