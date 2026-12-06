@@ -120,30 +120,30 @@ class ToolPhotonCrawler(ToolBase):
 
         with tempfile.TemporaryDirectory(prefix="osint-photon-") as output_dir:
             custom_regex = str(params.get("regex") or "").strip()
-        if len(custom_regex) > 200:
-            return {"success": False, "error": "Пользовательское регулярное выражение слишком длинное (максимум 200 символов)."}
-        if custom_regex:
-            try:
-                re.compile(custom_regex)
-            except re.error as exc:
-                return {"success": False, "error": f"Некорректное регулярное выражение: {exc}"}
+            if len(custom_regex) > 200:
+                return {"success": False, "error": "Пользовательское регулярное выражение слишком длинное (максимум 200 символов)."}
+            if custom_regex:
+                try:
+                    re.compile(custom_regex)
+                except re.error as exc:
+                    return {"success": False, "error": f"Некорректное регулярное выражение: {exc}"}
 
-        command = [
-            sys.executable, str(_PHOTON_ROOT / "photon.py"),
-            "--url", url,
-            "--level", str(depth),
-            "--threads", "2",
-            "--delay", str(delay),
-            "--timeout", str(timeout),
-            "--max-pages", str(max_pages),
-            "--output", output_dir,
-            "--export", "json",
-        ]
-        if custom_regex:
-            command.extend(["--regex", custom_regex])
-        if params.get("wayback") is True:
-            command.append("--wayback")
-        env = dict(os.environ)
+            command = [
+                sys.executable, str(_PHOTON_ROOT / "photon.py"),
+                "--url", url,
+                "--level", str(depth),
+                "--threads", "2",
+                "--delay", str(delay),
+                "--timeout", str(timeout),
+                "--max-pages", str(max_pages),
+                "--output", output_dir,
+                "--export", "json",
+            ]
+            if custom_regex:
+                command.extend(["--regex", custom_regex])
+            if params.get("wayback") is True:
+                command.append("--wayback")
+            env = dict(os.environ)
             env["PYTHONIOENCODING"] = "utf-8"
             try:
                 proc = subprocess.run(
