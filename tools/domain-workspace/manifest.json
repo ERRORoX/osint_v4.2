@@ -21,6 +21,7 @@
   },
   "capabilities": [
     "domain-intelligence-workspace",
+    "photon-web-crawl-orchestration",
     "multi-tool-orchestration",
     "report-export"
   ],
@@ -30,7 +31,7 @@
     "static/domain/js/domain.js"
   ],
   "notes": [
-    "Страница оркестрирует существующие backend tool IDs: domain-search, theharvester, shodan, subfinder и dnsx.",
+    "Страница оркестрирует существующие backend tool IDs: domain-search, photon-crawler, theharvester, shodan, subfinder и dnsx.",
     "Каждый backend инструмент продолжает регистрироваться отдельно; общие API-контракты остаются в ядре.",
     "Старый адрес /domain/ перенаправляет на канонический адрес модуля."
   ]
