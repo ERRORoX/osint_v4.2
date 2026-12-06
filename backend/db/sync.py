@@ -112,6 +112,12 @@ def _row_stamp(row: dict) -> str:
 def _same_entity(local: dict, remote: dict, pk: list[str]) -> bool:
     if local == remote:
         return True
+    # Guard against two devices independently allocating the same integer ID
+    # within the same second. Stable identity fields must agree when present.
+    for field in ("full_name", "username", "normalized_value", "tool_id"):
+        left, right = local.get(field), remote.get(field)
+        if left not in (None, "") and right not in (None, "") and str(left).casefold() != str(right).casefold():
+            return False
     if "created_at" in local and "created_at" in remote:
         left, right = str(local.get("created_at") or ""), str(remote.get("created_at") or "")
         if left and right:
