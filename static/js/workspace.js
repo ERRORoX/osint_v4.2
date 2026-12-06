@@ -102,6 +102,13 @@
     ["settings", "Настройки", "/p/settings/"]
   ];
   function ensureUnifiedNav() {
+    // AnonSMS intentionally has no ten-item secondary navigation strip.
+    if (location.pathname.indexOf("/p/anonsms") === 0) {
+      var anonsmsNav = document.getElementById("nav-tools");
+      if (anonsmsNav) anonsmsNav.remove();
+      document.querySelectorAll(".osint-tabs").forEach(function (tabs) { tabs.remove(); });
+      return;
+    }
     // Settings page intentionally keeps only the main header and Admin menu.
     if (location.pathname.indexOf("/p/settings") === 0) return;
     // Domain workspace intentionally has no secondary section strip.
