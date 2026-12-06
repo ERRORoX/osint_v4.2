@@ -1,11 +1,18 @@
 # OSINT Panel
 
-**Единая панель для разведки в открытых источниках.** Один веб-интерфейс для сбора данных по доменам, email, именам пользователей и утечкам.
+**Единая панель для разведки в открытых источниках.** Семь основных направлений: домены, IP/RDAP, username, email, телефон, ФИО и GeoHunter.
 
-- **Поиск по домену:** WHOIS, DNS, SSL, crt.sh, theHarvester, Subfinder  
-- **Поиск по имени пользователя:** Sherlock, Maigret, Social Analyzer, Blackbird  
-- **Email:** Holehe, h8mail (утечки), theHarvester  
-- **Прочее:** анонимные SMS, Google OSINT, 
+- **Домены:** WHOIS/RDAP, DNS, TLS, crt.sh, Wayback, Photon, gau, Amass (passive), theHarvester, Subfinder, dnsx.
+- **IP/RDAP:** RDAP, Team Cymru ASN/BGP и бесплатный InternetDB (некоммерческое использование).
+- **Username:** Sherlock, Maigret, Social Analyzer, Blackbird (CC BY-NC-SA 4.0 — некоммерческое использование).
+- **Email:** Holehe, h8mail, EmailRep и Hunter Free (50 кредитов/месяц).
+- **Телефон:** локальный phonenumbers и PhoneInfoga; платные/freemium-сервисы убраны.
+- **ФИО:** локальная People Database и бесплатные поисковые ссылки.
+- **GeoHunter:** EXIF/GPS, OCR/QR, фотофорензика и бесплатные картографические источники.
+
+**Политика стоимости:** обязательные платные API не подключаются. VirusTotal используется только в бесплатном Public API с его лимитами; Hunter — только Free plan. Shodan main API и HIBP email API отключены.
+
+Подробный перечень лицензий, бесплатных лимитов и исключённых платных сервисов: [Аудит бесплатных OSINT-инструментов](docs/FREE_OSINT_TOOLS_AUDIT_RU.md).
 
 Стек: HTML/CSS/JS (фронт), Python (Flask), SQLite. Каждый инструмент — отдельный модуль в `backend/tools/`, можно подключать и дорабатывать по одному.
 
