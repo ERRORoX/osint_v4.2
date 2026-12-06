@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "google-osint",
   "name": "Email Intelligence",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "category": "identity",
   "description": "Профессиональный модуль анализа email: публичные сигналы регистрации, репутация адреса и DNS-инфраструктура домена.",
   "status": "integrated",
@@ -30,7 +30,8 @@
     "breach-source-lookup",
     "email-reputation",
     "domain-dns-analysis",
-    "graph-evidence-export"
+    "graph-evidence-export",
+    "local-email-pattern-generation"
   ],
   "legacy_paths": [
     "backend/tools/tool_google_osint.py",
@@ -43,6 +44,7 @@
     "Каноническая реализация и вспомогательные адаптеры находятся в backend/ внутри каталога модуля.",
     "Старые backend/tools import paths сохранены для совместимости.",
     "Внешние проверки выполняются только после явного запуска инструмента с введённым email.",
-    "Платный Have I Been Pwned breach-search API не подключается. Бесплатный Pwned Passwords endpoint не используется для поиска email-адресов."
+    "Платный Have I Been Pwned breach-search API не подключается. Бесплатный Pwned Passwords endpoint не используется для поиска email-адресов.",
+    "Локальный генератор вероятных email-шаблонов работает в браузере без API и не проверяет существование адресов."
   ]
 }
