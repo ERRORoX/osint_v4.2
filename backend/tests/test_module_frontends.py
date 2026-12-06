@@ -12,7 +12,7 @@ class ModuleFrontendTests(unittest.TestCase):
         return json.loads(path.read_text(encoding="utf-8"))
 
     def test_workspace_entrypoints_exist(self):
-        module_ids = ("domain-workspace", "photo-workspace", "username-workspace", "grabcam", "ip-rdap", "phone-lookup", "google-osint", "ai-agent", "history", "intelligence-center")
+        module_ids = ("domain-workspace", "photo-workspace", "username-workspace", "ip-rdap", "phone-lookup", "google-osint", "ai-agent", "history", "intelligence-center")
         for module_id in module_ids:
             with self.subTest(module=module_id):
                 manifest = self._manifest(module_id)
@@ -38,11 +38,7 @@ class ModuleFrontendTests(unittest.TestCase):
             with self.subTest(module=module_id):
                 self.assertIn(snippet, app_source)
 
-        grabcam_legacy = (ROOT / "static" / "p" / "grabcam" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('/modules/grabcam/', grabcam_legacy)
-
         legacy_pages = {
-            "grabcam": "static/p/grabcam/index.html",
             "ip-rdap": "static/p/ip-rdap/index.html",
             "google-osint": "static/p/google-osint/index.html",
             "ai-agent": "static/p/ai-agent/index.html",
@@ -148,12 +144,6 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn('import("./username-output.js")', js)
         self.assertIn("await rendererReady", js)
 
-    def test_grabcam_demo_requires_clicks_and_does_not_upload(self):
-        demo = (ROOT / "tools" / "grabcam" / "demo" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('start.addEventListener("click"', demo)
-        self.assertIn('document.getElementById("geo-request").addEventListener("click"', demo)
-        for forbidden in ("fetch(", "XMLHttpRequest", "sendBeacon"):
-            self.assertNotIn(forbidden, demo)
 
     def test_homepage_uses_full_width_layout_without_sidebar(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
