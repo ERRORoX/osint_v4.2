@@ -3753,7 +3753,9 @@ def api_tool_run(tool_id):
     investigation_id = list_investigations().get("active_id")
     result = _run_tool(tool_id, data)
     if not result.get("started"):
-        history_result = result if result.get("success") else None
+        # Keep structured AnonSMS failures (error_code/user_message) in history.
+        # This is needed to distinguish a rejected SMS from an unknown timeout result.
+        history_result = result if result.get("success") or tool_id == "anonsms" else None
         history_params = data
         if tool_id == "google-osint" and result.get("success"):
             source_results = result.get("results") if isinstance(result.get("results"), dict) else {}
@@ -3965,11 +3967,22 @@ def api_history_clear():
 
 @app.route("/api/tools/anonsms/status", methods=["GET"])
 def api_anonsms_status():
-    """Можно ли отправить бесплатное SMS (24 ч после последней успешной отправки)."""
+    """Return local cooldown and configured key mode; provider/country acceptance is checked on send."""
+    configured_key = bool((os.environ.get("TEXTBELT_API_KEY") or "").strip())
+    mode = "paid" if configured_key else "free"
+    if configured_key:
+        return jsonify({
+            "canSend": True, "nextSmsAt": None, "mode": mode,
+            "quotaKnown": False, "keyConfigured": True,
+            "message": "Собственный ключ настроен. Остаток платной квоты проверяется ответом Textbelt при отправке.",
+        })
     last = get_last_successful_run("anonsms")
     if not last:
-        return jsonify({"canSend": True, "nextSmsAt": None})
-    # SQLite: created_at как 'YYYY-MM-DD HH:MM:SS'
+        return jsonify({
+            "canSend": True, "nextSmsAt": None, "mode": mode,
+            "quotaKnown": False, "keyConfigured": False,
+            "message": "Локальный 24-часовой интервал не обнаружен. Textbelt всё равно может ограничить бесплатную отправку для выбранной страны.",
+        })
     try:
         created = datetime.strptime(last["created_at"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
     except (ValueError, TypeError):
@@ -3977,8 +3990,16 @@ def api_anonsms_status():
     next_at = created + timedelta(hours=24)
     now = datetime.now(timezone.utc)
     if now >= next_at:
-        return jsonify({"canSend": True, "nextSmsAt": None})
-    return jsonify({"canSend": False, "nextSmsAt": next_at.isoformat()})
+        return jsonify({
+            "canSend": True, "nextSmsAt": None, "mode": mode,
+            "quotaKnown": False, "keyConfigured": False,
+            "message": "Локальный 24-часовой интервал завершён. Доступность направления определяет Textbelt.",
+        })
+    return jsonify({
+        "canSend": False, "nextSmsAt": next_at.isoformat(), "mode": mode,
+        "quotaKnown": False, "keyConfigured": False,
+        "message": "Локальный интервал бесплатного режима ещё не завершён.",
+    })
 
 
 @app.route("/api/tools/instagram-bruter/run-status", methods=["GET"])
