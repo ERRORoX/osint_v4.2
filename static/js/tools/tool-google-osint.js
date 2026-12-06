@@ -115,6 +115,22 @@ export function initPanel(container) {
         </form>
       </section>
 
+      <section class="email-workspace email-permutator-workspace" aria-labelledby="go-permutator-title">
+        <div class="email-section-heading">
+          <div><span class="email-step">02</span><div><h2 id="go-permutator-title">Генератор вариантов email</h2><p>Локальная генерация по имени, фамилии и домену организации</p></div></div>
+          <span class="email-section-tag">LOCAL · OFFLINE</span>
+        </div>
+        <form id="go-permutator-form" class="go-permutator-form">
+          <label>Имя<input id="go-perm-first" type="text" maxlength="60" placeholder="Иван" required></label>
+          <label>Фамилия<input id="go-perm-last" type="text" maxlength="60" placeholder="Иванов" required></label>
+          <label>Отчество / второе имя<input id="go-perm-middle" type="text" maxlength="60" placeholder="Необязательно"></label>
+          <label>Домен организации<input id="go-perm-domain" type="text" maxlength="120" placeholder="example.com" required></label>
+          <button type="submit" class="btn btn-primary">Сгенерировать</button>
+        </form>
+        <div class="go-permutator-toolbar"><span id="go-permutator-status" role="status" aria-live="polite">Варианты создаются локально. Существование адресов не проверяется.</span><div><button type="button" class="btn btn-secondary" id="go-permutator-copy" disabled>Копировать всё</button><button type="button" class="btn btn-secondary" id="go-permutator-export" disabled>Экспорт TXT</button></div></div>
+        <div id="go-permutator-results" class="go-permutator-results"></div>
+      </section>
+
       <section class="email-workspace email-activity" aria-labelledby="email-activity-title">
         <div class="email-section-heading">
           <div><span class="email-step">02</span><div><h2 id="email-activity-title">Ход анализа</h2><p>Состояние выполнения и системные сообщения</p></div></div>
@@ -157,6 +173,83 @@ export function initPanel(container) {
   const domainSection = container.querySelector("#go-domain-section");
   const domainResults = container.querySelector("#go-domain-results");
   const domainGraphBtn = container.querySelector("#go-domain-graph");
+  const permutatorForm = container.querySelector("#go-permutator-form");
+  const permutatorResults = container.querySelector("#go-permutator-results");
+  const permutatorStatus = container.querySelector("#go-permutator-status");
+  const permutatorCopy = container.querySelector("#go-permutator-copy");
+  const permutatorExport = container.querySelector("#go-permutator-export");
+  let generatedEmailVariants = [];
+  const transliterate = (value) => {
+    const map = {
+      а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"sh",щ:"shch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya",
+      ғ:"gh",қ:"q",ҳ:"h",ҷ:"j",ӯ:"u",ӣ:"i"
+    };
+    return String(value || "").toLowerCase().trim()
+      .replace(/[а-яёғқҳҷӯӣ]/g, (char) => map[char] ?? char)
+      .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "");
+  };
+  const renderEmailVariants = (addresses) => {
+    permutatorResults.replaceChildren();
+    addresses.forEach((address) => {
+      const row = make("div", "go-permutator-item");
+      row.append(make("code", "", address));
+      const copy = make("button", "btn btn-secondary", "Копировать");
+      copy.type = "button";
+      copy.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(address); copy.textContent = "Скопировано"; }
+        catch (_) { copy.textContent = "Ошибка копирования"; }
+      });
+      row.append(copy);
+      permutatorResults.append(row);
+    });
+  };
+  permutatorForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const first = transliterate(permutatorForm.querySelector("#go-perm-first").value);
+    const last = transliterate(permutatorForm.querySelector("#go-perm-last").value);
+    const middle = transliterate(permutatorForm.querySelector("#go-perm-middle").value);
+    const domain = permutatorForm.querySelector("#go-perm-domain").value.trim().toLowerCase().replace(/^@/, "");
+    if (!first || !last || !EMAIL_RE.test("test@" + domain)) {
+      permutatorStatus.textContent = "Проверьте имя, фамилию и домен (например, example.com).";
+      generatedEmailVariants = [];
+      permutatorResults.replaceChildren();
+      permutatorCopy.disabled = true;
+      permutatorExport.disabled = true;
+      return;
+    }
+    const fi = first[0], li = last[0], mi = middle ? middle[0] : "";
+    const localParts = new Set([
+      first + "." + last, first + "_" + last, first + "-" + last, first + last,
+      fi + "." + last, fi + "_" + last, fi + "-" + last,
+      first + "." + li, first + "_" + li, last + "." + first,
+      last + "_" + first, last + first, first, last
+    ]);
+    if (mi) {
+      [first + "." + mi + "." + last, first + mi + last, fi + mi + "." + last,
+       first + "." + mi + last, first + "." + last + mi].forEach((value) => localParts.add(value));
+    }
+    generatedEmailVariants = [...localParts].map((local) => local + "@" + domain);
+    renderEmailVariants(generatedEmailVariants);
+    permutatorStatus.textContent = "Сгенерировано вариантов: " + generatedEmailVariants.length + ". Проверка существования не выполнялась.";
+    permutatorCopy.disabled = false;
+    permutatorExport.disabled = false;
+  });
+  permutatorCopy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(generatedEmailVariants.join("\n"));
+      permutatorStatus.textContent = "Список скопирован.";
+    } catch (_) { permutatorStatus.textContent = "Не удалось скопировать список."; }
+  });
+  permutatorExport.addEventListener("click", () => {
+    if (!generatedEmailVariants.length) return;
+    const blob = new Blob([generatedEmailVariants.join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "email-variants.txt";
+    document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  });
+
 
   function renderDomainAnalysis(data) {
     domainResults.replaceChildren();
