@@ -52,14 +52,8 @@ def _write_theharvester_apikeys() -> None:
         return
     env = os.environ
     apikeys = {
-        "shodan": {"key": (env.get("TH_SHODAN_KEY") or "").strip() or None},
         "virustotal": {"key": (env.get("TH_VIRUSTOTAL_KEY") or "").strip() or None},
         "hunter": {"key": (env.get("TH_HUNTER_KEY") or "").strip() or None},
-        "securityTrails": {"key": (env.get("TH_SECURITYTRAILS_KEY") or "").strip() or None},
-        "censys": {
-            "id": (env.get("TH_CENSYS_ID") or "").strip() or None,
-            "secret": (env.get("TH_CENSYS_SECRET") or "").strip() or None,
-        },
         "bevigil": {"key": None},
         "bitbucket": {"key": None},
         "brave": {"key": None},
@@ -131,7 +125,7 @@ class ToolTheharvester(ToolBase):
 
     @property
     def description(self) -> str:
-        return "Сбор email, поддоменов и имён по домену. Источники: Google, Bing, DuckDuckGo, Shodan и др. (для части источников нужны API-ключи)."
+        return "Сбор email, поддоменов и имён по домену из бесплатных публичных источников; опционально Hunter Free и VirusTotal Public API в пределах их квот."
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         domain = _normalize_domain(params.get("domain") or "")
@@ -143,10 +137,12 @@ class ToolTheharvester(ToolBase):
 
         # Несколько источников: запуск по очереди и объединение вывода
         sources_raw = params.get("sources")
+        free_sources = {"duckduckgo", "crtsh", "rapiddns", "hackertarget", "threatcrowd", "virustotal", "hunter"}
         if isinstance(sources_raw, list) and sources_raw:
-            sources = [str(s).strip().lower() for s in sources_raw if str(s).strip()]
+            requested_sources = [str(s).strip().lower() for s in sources_raw if str(s).strip()]
         else:
-            sources = [(params.get("source") or "duckduckgo").strip().lower() or "duckduckgo"]
+            requested_sources = [(params.get("source") or "duckduckgo").strip().lower() or "duckduckgo"]
+        sources = [source for source in requested_sources if source in free_sources]
         if not sources:
             sources = ["duckduckgo"]
 
