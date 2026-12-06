@@ -24,7 +24,7 @@ print('''%s      ____  __          __
        red, white, end))
 
 try:
-    from urllib.parse import urlparse  # For Python 3
+    from urllib.parse import urlparse, urljoin  # For Python 3
 except ImportError:
     print('%s Photon runs only on Python 3.2 and above.' % info)
     quit()
@@ -78,6 +78,7 @@ parser.add_argument('--exclude', help='exclude URLs matching this regex',
                     dest='exclude')
 parser.add_argument('--timeout', help='http request timeout', dest='timeout',
                     type=float)
+parser.add_argument('--max-pages', help='maximum pages and JavaScript files to request', dest='max_pages', type=int, default=80)
 parser.add_argument('-p', '--proxy', help='Proxy server IP:PORT or DOMAIN:PORT', dest='proxies',
                     type=proxy_type)
 
@@ -139,8 +140,9 @@ if args.proxies:
 else:
     proxies.append(None)
 
-crawl_level = args.level or 2  # Crawling level
-thread_count = args.threads or 2  # Number of threads
+crawl_level = max(1, min(3, args.level or 2))  # Bounded crawl depth
+thread_count = max(1, min(4, args.threads or 2))  # Bounded concurrency
+max_pages = max(1, min(250, args.max_pages or 80))  # Hard request budget for crawl and JS
 only_urls = bool(args.only_urls)  # Only URLs mode is off by default
 
 # Variables we are gonna use later to store stuff
@@ -188,6 +190,7 @@ schema = main_url.split('//')[0] # https: or http:?
 internal.add(main_url)
 # Extracts host out of the URL
 host = urlparse(main_url).netloc
+target_hostname = (urlparse(main_url).hostname or '').lower()
 
 output_dir = args.output or host
 
@@ -247,32 +250,17 @@ def extractor(url):
         link = link[1].replace('\'', '').replace('"', '').split('#')[0]
         # Checks if the URLs should be crawled
         if is_link(link, processed, files):
-            if link[:4] == 'http':
-                if link.startswith(main_url):
-                    verb('Internal page', link)
-                    internal.add(link)
-                else:
-                    verb('External page', link)
-                    external.add(link)
-            elif link[:2] == '//':
-                if link.split('/')[2].startswith(host):
-                    verb('Internal page', link)
-                    internal.add(schema + '://' + link)
-                else:
-                    verb('External page', link)
-                    external.add(link)
-            elif link[:1] == '/':
-                verb('Internal page', link)
-                internal.add(remove_file(url) + link)
+            absolute_link = urljoin(url, link)
+            parsed_link = urlparse(absolute_link)
+            link_host = (parsed_link.hostname or '').lower()
+            if parsed_link.scheme not in ('http', 'https') or not link_host:
+                continue
+            if link_host == target_hostname:
+                verb('Internal page', absolute_link)
+                internal.add(absolute_link)
             else:
-                verb('Internal page', link)
-                usable_url = remove_file(url)
-                if usable_url.endswith('/'):
-                    internal.add(usable_url + link)
-                elif link.startswith('/'):
-                    internal.add(usable_url + link)
-                else:
-                    internal.add(usable_url + '/' + link)
+                verb('External page', absolute_link)
+                external.add(absolute_link)
 
     if not only_urls:
         intel_extractor(url, response)
@@ -310,11 +298,14 @@ zap(main_url, args.archive, domain, host, internal, robots, proxies)
 
 # This is so the level 1 emails are parsed as well
 internal = set(remove_regex(internal, args.exclude))
+internal = {u for u in internal if (urlparse(u).hostname or '').lower() == target_hostname}
 
 # Step 2. Crawl recursively to the limit specified in "crawl_level"
 for level in range(crawl_level):
     # Links to crawl = (all links - already crawled links) - links not to crawl
-    links = remove_regex(internal - processed, args.exclude)
+    links = list(remove_regex(internal - processed, args.exclude))
+    remaining_budget = max(0, max_pages - max(0, len(processed) - 1))
+    links = links[:remaining_budget]
     # If links to crawl are 0 i.e. all links have been crawled
     if not links:
         break
@@ -339,7 +330,8 @@ if not only_urls:
             scripts.add(main_url + '/' + match)
     # Step 3. Scan the JavaScript files for endpoints
     print('%s Crawling %i JavaScript files' % (run, len(scripts)))
-    flash(jscanner, scripts, thread_count)
+    js_budget = max(0, max_pages - max(0, len(processed) - 1))
+    flash(jscanner, list(scripts)[:js_budget], thread_count)
 
     for url in internal:
         if '=' in url:
