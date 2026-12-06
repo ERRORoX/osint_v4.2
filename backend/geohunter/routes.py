@@ -433,12 +433,16 @@ def register_routes(app) -> None:
         data = request.get_json(silent=True) or {}
         query = data.get("query")
         username = data.get("username")
-        if not isinstance(query, str) or not 2 <= len(query.strip()) <= 120:
+        if not isinstance(query, str):
             raise ValidationError("Введите название места (от 2 до 120 символов).")
-        if not isinstance(username, str) or not 3 <= len(username.strip()) <= 40:
-            raise ValidationError("Укажите имя пользователя GeoNames (бесплатный аккаунт).")
         query = query.strip()
+        if not 2 <= len(query) <= 120:
+            raise ValidationError("Введите название места (от 2 до 120 символов).")
+        if not isinstance(username, str):
+            raise ValidationError("Укажите имя пользователя GeoNames (бесплатный аккаунт).")
         username = username.strip()
+        if not 3 <= len(username) <= 40:
+            raise ValidationError("Укажите имя пользователя GeoNames (бесплатный аккаунт).")
         if not re.fullmatch(r"[A-Za-z0-9_-]+", username):
             raise ValidationError("Имя пользователя GeoNames содержит недопустимые символы.")
         try:
@@ -457,8 +461,13 @@ def register_routes(app) -> None:
         if not isinstance(payload, dict):
             raise ProcessingError("GeoNames вернул неожиданный формат данных.")
         if payload.get("status"):
-            message = str(payload["status"].get("message") or "Ошибка GeoNames")[:240]
-            raise ProcessingError(message)
+            status_data = payload.get("status")
+            message = (
+                status_data.get("message")
+                if isinstance(status_data, dict)
+                else str(status_data)
+            )
+            raise ProcessingError(str(message or "Ошибка GeoNames")[:240])
         rows = payload.get("geonames") if isinstance(payload.get("geonames"), list) else []
         results = []
         for item in rows[:12]:
