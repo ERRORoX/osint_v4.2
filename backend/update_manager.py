@@ -66,6 +66,27 @@ def _active_git_processes() -> list[str] | None:
     return active
 
 
+def _untrack_runtime_artifacts() -> list[str]:
+    """Remove local databases and build caches from Git's index without deleting files."""
+    tracked = _git("ls-files", "-z").split("\\0")
+    runtime_paths = []
+    for raw_path in tracked:
+        if not raw_path:
+            continue
+        path = Path(raw_path)
+        parts = {part.lower() for part in path.parts}
+        suffix = path.suffix.lower()
+        is_database = suffix in {".db", ".sqlite", ".sqlite3"} or path.name.lower().endswith(
+            (".db-wal", ".db-shm", ".db-journal", ".sqlite-wal", ".sqlite-shm", ".sqlite-journal")
+        )
+        is_build_cache = ".gradle" in parts or "__pycache__" in parts or ".pytest_cache" in parts
+        if is_database or is_build_cache:
+            runtime_paths.append(raw_path)
+    if runtime_paths:
+        _git("rm", "--cached", "--ignore-unmatch", "--", *runtime_paths)
+    return runtime_paths
+
+
 def _prepare_git_index() -> None:
     """Safely recover a stale index.lock without touching an active Git operation."""
     index = _git_index_path()
@@ -450,10 +471,9 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
         shutil.copy2(database, backup)
 
     report(10, "Подготовка локальных изменений")
-    # SQLite is device-local runtime data. Never commit the live database:
-    # independent SQLite files cannot be merged by Git. Remove any historical
-    # tracked copy from the index while keeping the local file untouched.
-    _git("rm", "--cached", "--ignore-unmatch", "--", "data/osint_panel.db", "backend/osint_panel.db")
+    # Local SQLite files and Android build caches must never be merged as source.
+    # Remove any legacy tracked copies from the index, preserving local files.
+    _untrack_runtime_artifacts()
     _git("add", "--all")
 
     staged = _git("diff", "--cached", "--name-only")
