@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "photon-crawler",
+  "name": "Photon — обход сайта",
+  "version": "1.0.0",
+  "category": "domain",
+  "description": "Ограниченный обход публичного сайта с извлечением URL, изображений, файлов, JavaScript endpoints и публичных email.",
+  "status": "integrated",
+  "enabled": true,
+  "entrypoints": {
+    "backend_adapter": "tools/photon-crawler/backend/tool.py",
+    "tool_class": "ToolPhotonCrawler",
+    "manifest_readme": "tools/photon-crawler/OSINT_PANEL.md"
+  },
+  "dependencies": {
+    "python": ["requests", "tld"],
+    "system": [],
+    "optional": []
+  },
+  "capabilities": [
+    "same-host-web-crawl",
+    "robots-and-sitemap-discovery",
+    "url-and-parameter-discovery",
+    "javascript-file-and-endpoint-discovery",
+    "public-email-extraction",
+    "public-image-and-document-discovery",
+    "optional-wayback-seeds"
+  ],
+  "notes": [
+    "Photon source is vendored under third_party/photon with the upstream GPL-3.0 license.",
+    "The panel adapter does not expose proxy, cookie, custom-header, site-cloning, updater or secret-key extraction options.",
+    "Crawling is bounded by exact hostname, public IP validation, robots.txt exclusions, TLS verification, depth, concurrency, delay, request timeout and page budget.",
+    "SpiderFoot is not part of this integration."
+  ]
+}
