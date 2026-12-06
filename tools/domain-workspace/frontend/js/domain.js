@@ -66,7 +66,7 @@ const IC = {
 const TOOL_SOURCES_UI = {
   theharvester: { sources: ["duckduckgo"], limit: 100 },
 };
-const PHOTON_UI = { wayback: false, maxDepth: 2, maxPages: 80, delay: 0.6 };
+const PHOTON_UI = { wayback: false, maxDepth: 2, maxPages: 80, delay: 0.6, regex: "" };
 
 /* ── State ── */
 let domain = "";
@@ -904,7 +904,7 @@ async function runTool(id, session = runSession) {
     if (!domain.trim()) throw new Error("Пустой домен");
     let data;
     if (id === "photon-crawler") {
-      data = await apiRun("photon-crawler", { domain, max_depth: PHOTON_UI.maxDepth, max_pages: PHOTON_UI.maxPages, delay: PHOTON_UI.delay, request_timeout: 10, wayback: PHOTON_UI.wayback });
+      data = await apiRun("photon-crawler", { domain, max_depth: PHOTON_UI.maxDepth, max_pages: PHOTON_UI.maxPages, delay: PHOTON_UI.delay, request_timeout: 10, wayback: PHOTON_UI.wayback, regex: PHOTON_UI.regex });
     } else if (id === "theharvester") {
       const cfg = TOOL_SOURCES_UI.theharvester;
       const allowedSources = new Set(SOURCE_OPTIONS.map((source) => source.id));
@@ -950,6 +950,7 @@ function readUiSelection() {
   PHOTON_UI.maxDepth = Math.max(1, Math.min(3, parseInt(depthEl?.value, 10) || 2));
   PHOTON_UI.maxPages = Math.max(1, Math.min(120, parseInt(pagesEl?.value, 10) || 80));
   PHOTON_UI.delay = Math.max(0.5, Math.min(3, parseFloat(delayEl?.value) || 0.6));
+  PHOTON_UI.regex = String(document.getElementById("photonRegex")?.value || "").slice(0, 200);
 }
 
 async function runAll() {
@@ -1097,6 +1098,7 @@ function renderSearch() {
         <label class="th-limit">Глубина <input id="photonDepth" type="number" min="1" max="3" value="${esc(PHOTON_UI.maxDepth)}"></label>
         <label class="th-limit">Лимит страниц/JS <input id="photonPages" type="number" min="1" max="120" value="${esc(PHOTON_UI.maxPages)}"></label>
         <label class="th-limit">Пауза, сек <input id="photonDelay" type="number" min="0.5" max="3" step="0.1" value="${esc(PHOTON_UI.delay)}"></label>
+        <label class="th-limit">Свой regex <input id="photonRegex" type="text" maxlength="200" placeholder="Необязательно" value="${esc(PHOTON_UI.regex)}"></label>
       </div>
       <div class="dt-actions">
         <button class="btn btn-sky" type="button" onclick="runAll()">${IC.play} Запустить выбранные</button>
@@ -1356,6 +1358,9 @@ function renderToolParsedTables(tool, d) {
     addList("JavaScript файлы", sec.scripts, "dt-table--photon-js");
     addList("JavaScript endpoints", sec.endpoints, "dt-table--photon-endpoints");
     addList("Публичные email", sec.emails, "dt-table--photon-email");
+    addList("Дополнительные индикаторы", sec.intel, "dt-table--photon-intel");
+    addList("Социальные платформы", sec.social_links, "dt-table--photon-social");
+    addList("Cloud storage", sec.cloud_storage, "dt-table--photon-cloud");
     addList("Поддомены из ссылок", sec.subdomains, "dt-table--photon-subs");
     addList("URL с параметрами", sec.parameters, "dt-table--photon-params");
     addList("Внешние ссылки (не обходились)", sec.external, "dt-table--photon-external");
