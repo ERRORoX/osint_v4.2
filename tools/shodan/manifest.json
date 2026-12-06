@@ -4,34 +4,26 @@
   "name": "Shodan",
   "version": "1.1.0",
   "category": "network",
-  "description": "Пассивный поиск информации об интернет-активах через Shodan API.",
-  "status": "integrated",
-  "enabled": true,
+  "description": "Отключён: Shodan main API требует платного Membership. Бесплатный InternetDB перенесён в IP/RDAP.",
+  "status": "disabled",
+  "enabled": false,
   "entrypoints": {
     "backend_adapter": "tools/shodan/backend/tool.py",
     "tool_class": "ToolShodan"
   },
   "dependencies": {
-    "python": [
-      "shodan"
-    ],
+    "python": [],
     "system": [],
-    "optional": [
-      "Shodan API key",
-      "tools/shodan-python source library"
-    ]
+    "optional": []
   },
-  "capabilities": [
-    "passive-host-intelligence",
-    "shodan-api",
-    "internetdb-lookup"
-  ],
+  "capabilities": [],
   "legacy_paths": [
     "backend/tools/tool_shodan.py"
   ],
   "notes": [
     "Каноническая backend-реализация находится в каталоге этого модуля.",
     "Старый backend/tools adapter сохранён для совместимости с центральным реестром.",
-    "Зависимости перечислены как метаданные; manifest не запускает установку пакетов."
+    "Зависимости перечислены как метаданные; manifest не запускает установку пакетов.",
+    "Платные API-вызовы не используются в OSINT Panel. Для бесплатного IP-обогащения см. tools/ip-rdap (Team Cymru + InternetDB)."
   ]
 }
