@@ -25,3 +25,6 @@ BAD_TYPES = (
     'xls',
     'xml',
 )
+
+# Paths explicitly disallowed by the target site's robots.txt.
+DISALLOWED_PATHS = set()
