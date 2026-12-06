@@ -1,0 +1,246 @@
+"""GitHub-backed SQLite synchronization using per-device snapshots.
+
+Snapshots are plain gzip-compressed SQLite backups in .osint-sync/. Each device
+keeps a stable ID outside Git; snapshots from different devices never overwrite
+one another. Rows are merged by primary key, with collision remapping for
+integer IDs and foreign keys. This module never replaces the local database.
+"""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import shutil
+import sqlite3
+import tempfile
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DB_PATH = ROOT / "data" / "osint_panel.db"
+SYNC_DIR = ROOT / ".osint-sync"
+DEVICE_ID_PATH = ROOT / "data" / "sync" / "device_id"
+BACKUP_DIR = ROOT / "data" / "backups" / "sync"
+
+
+def _device_id() -> str:
+    DEVICE_ID_PATH.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        value = DEVICE_ID_PATH.read_text(encoding="ascii").strip()
+        if len(value) == 32 and all(ch in "0123456789abcdef" for ch in value):
+            return value
+    except OSError:
+        pass
+    value = uuid.uuid4().hex
+    temporary = DEVICE_ID_PATH.with_suffix(".tmp")
+    temporary.write_text(value, encoding="ascii")
+    temporary.replace(DEVICE_ID_PATH)
+    return value
+
+
+def _backup_database(source: Path, destination: Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(str(source), timeout=30) as src:
+        with sqlite3.connect(str(destination), timeout=30) as dst:
+            src.backup(dst)
+            result = dst.execute("PRAGMA integrity_check").fetchone()
+            if not result or result[0] != "ok":
+                raise RuntimeError("Проверка резервной копии SQLite не пройдена.")
+
+
+def create_device_snapshot() -> Path | None:
+    """Write an atomic compressed SQLite backup for this device."""
+    if not DB_PATH.is_file():
+        return None
+    SYNC_DIR.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="osint-sync-") as temp_dir:
+        raw = Path(temp_dir) / "database.sqlite"
+        _backup_database(DB_PATH, raw)
+        target = SYNC_DIR / (_device_id() + ".sqlite.gz")
+        temporary = target.with_suffix(target.suffix + ".tmp")
+        with raw.open("rb") as src, gzip.open(temporary, "wb", compresslevel=6) as dst:
+            shutil.copyfileobj(src, dst)
+        temporary.replace(target)
+    return target
+
+
+def _tables(connection: sqlite3.Connection) -> list[str]:
+    return [row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+    )]
+
+
+def _columns(connection: sqlite3.Connection, table: str) -> list[str]:
+    return [row[1] for row in connection.execute('PRAGMA table_info("' + table.replace('"', '""') + '")')]
+
+
+def _primary_key(connection: sqlite3.Connection, table: str) -> list[str]:
+    info = connection.execute('PRAGMA table_info("' + table.replace('"', '""') + '")').fetchall()
+    return [row[1] for row in sorted((row for row in info if row[5]), key=lambda row: row[5])]
+
+
+def _foreign_keys(connection: sqlite3.Connection, table: str) -> list[tuple[str, str, str]]:
+    rows = connection.execute('PRAGMA foreign_key_list("' + table.replace('"', '""') + '")').fetchall()
+    return [(row[3], row[2], row[4]) for row in rows]
+
+
+def _ordered_tables(source: sqlite3.Connection, names: list[str]) -> list[str]:
+    remaining = set(names)
+    ordered: list[str] = []
+    while remaining:
+        ready = sorted(
+            name for name in remaining
+            if not any(parent in remaining and parent != name for _, parent, _ in _foreign_keys(source, name))
+        )
+        if not ready:
+            ready = [sorted(remaining)[0]]
+        for name in ready:
+            ordered.append(name)
+            remaining.remove(name)
+    return ordered
+
+
+def _row_dict(cursor: sqlite3.Cursor, row: tuple) -> dict:
+    return {description[0]: value for description, value in zip(cursor.description, row)}
+
+
+def _row_stamp(row: dict) -> str:
+    return str(row.get("updated_at") or row.get("modified_at") or row.get("created_at") or "")
+
+
+def _same_entity(local: dict, remote: dict, pk: list[str]) -> bool:
+    if local == remote:
+        return True
+    if "created_at" in local and "created_at" in remote:
+        left, right = str(local.get("created_at") or ""), str(remote.get("created_at") or "")
+        if left and right:
+            return left == right
+    return False
+
+
+def _stable_json(row: dict) -> str:
+    return json.dumps(row, ensure_ascii=False, sort_keys=True, default=str, separators=(",", ":"))
+
+
+def _merge_one_snapshot(target: sqlite3.Connection, source_path: Path) -> dict:
+    counts = {"inserted": 0, "updated": 0, "preserved_collisions": 0, "skipped": 0}
+    with sqlite3.connect("file:" + str(source_path) + "?mode=ro", uri=True, timeout=30) as source:
+        source.row_factory = sqlite3.Row
+        check = source.execute("PRAGMA integrity_check").fetchone()
+        if not check or check[0] != "ok":
+            raise RuntimeError("Повреждён снимок синхронизации: " + source_path.name)
+        target_tables = set(_tables(target))
+        source_tables = [name for name in _tables(source) if name in target_tables]
+        id_maps: dict[str, dict[object, object]] = {}
+        target.execute("PRAGMA defer_foreign_keys=ON")
+
+        for table in _ordered_tables(source, source_tables):
+            source_columns = _columns(source, table)
+            target_columns = set(_columns(target, table))
+            common = [name for name in source_columns if name in target_columns]
+            pk = [name for name in _primary_key(source, table) if name in common]
+            if not common:
+                continue
+            quoted = ", ".join('"' + name.replace('"', '""') + '"' for name in common)
+            cursor = source.execute('SELECT ' + quoted + ' FROM "' + table.replace('"', '""') + '"')
+            table_map: dict[object, object] = id_maps.setdefault(table, {})
+            for values in cursor.fetchall():
+                incoming = _row_dict(cursor, tuple(values))
+                for fk_column, parent_table, parent_column in _foreign_keys(source, table):
+                    parent_map = id_maps.get(parent_table, {})
+                    if fk_column in incoming and incoming[fk_column] in parent_map:
+                        incoming[fk_column] = parent_map[incoming[fk_column]]
+
+                if len(pk) == 1 and pk[0] in incoming:
+                    key = incoming[pk[0]]
+                    existing_row = target.execute(
+                        'SELECT ' + quoted + ' FROM "' + table.replace('"', '""') + '" WHERE "' +
+                        pk[0].replace('"', '""') + '"=?', (key,)
+                    ).fetchone()
+                    if existing_row is not None:
+                        local = dict(zip(common, existing_row))
+                        if _same_entity(local, incoming, pk):
+                            if _row_stamp(incoming) > _row_stamp(local) or (
+                                _row_stamp(incoming) == _row_stamp(local) and _stable_json(incoming) > _stable_json(local)
+                            ):
+                                assignments = ", ".join('"' + col.replace('"', '""') + '"=?' for col in common if col not in pk)
+                                update_values = [incoming[col] for col in common if col not in pk]
+                                if assignments:
+                                    target.execute(
+                                        'UPDATE "' + table.replace('"', '""') + '" SET ' + assignments +
+                                        ' WHERE "' + pk[0].replace('"', '""') + '"=?',
+                                        (*update_values, key)
+                                    )
+                                    counts["updated"] += 1
+                            else:
+                                counts["skipped"] += 1
+                            continue
+                        # Same integer key, different logical row: allocate a fresh key
+                        # and remap references in dependent tables from this snapshot.
+                        declared = next((r[2].upper() for r in source.execute(
+                            'PRAGMA table_info("' + table.replace('"', '""') + '")'
+                        ) if r[1] == pk[0]), "")
+                        if "INT" in declared:
+                            new_key = target.execute(
+                                'SELECT COALESCE(MAX("' + pk[0].replace('"', '""') + '"),0)+1 FROM "' +
+                                table.replace('"', '""') + '"'
+                            ).fetchone()[0]
+                            table_map[key] = new_key
+                            incoming[pk[0]] = new_key
+                            counts["preserved_collisions"] += 1
+                        else:
+                            counts["skipped"] += 1
+                            continue
+                    elif key in table_map:
+                        incoming[pk[0]] = table_map[key]
+
+                names = list(incoming)
+                insert_cols = ", ".join('"' + name.replace('"', '""') + '"' for name in names)
+                placeholders = ", ".join("?" for _ in names)
+                try:
+                    target.execute(
+                        'INSERT OR IGNORE INTO "' + table.replace('"', '""') + '" (' + insert_cols +
+                        ') VALUES (' + placeholders + ')',
+                        tuple(incoming[name] for name in names)
+                    )
+                    if target.execute("SELECT changes()").fetchone()[0]:
+                        counts["inserted"] += 1
+                    else:
+                        counts["skipped"] += 1
+                except sqlite3.IntegrityError:
+                    counts["skipped"] += 1
+        target.commit()
+    return counts
+
+
+def merge_repository_snapshots() -> dict:
+    """Merge every other device snapshot into the local DB; never replace local rows."""
+    if not DB_PATH.is_file() or not SYNC_DIR.is_dir():
+        return {"snapshots": 0, "inserted": 0, "updated": 0, "preserved_collisions": 0, "skipped": 0}
+    own = _device_id() + ".sqlite.gz"
+    snapshots = sorted(path for path in SYNC_DIR.glob("*.sqlite.gz") if path.name != own)
+    if not snapshots:
+        return {"snapshots": 0, "inserted": 0, "updated": 0, "preserved_collisions": 0, "skipped": 0}
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+    backup = BACKUP_DIR / ("before-merge-" + stamp + ".sqlite")
+    _backup_database(DB_PATH, backup)
+    totals = {"snapshots": 0, "inserted": 0, "updated": 0, "preserved_collisions": 0, "skipped": 0}
+    with tempfile.TemporaryDirectory(prefix="osint-sync-import-") as temp_dir:
+        for index, snapshot in enumerate(snapshots):
+            raw = Path(temp_dir) / ("snapshot-" + str(index) + ".sqlite")
+            with gzip.open(snapshot, "rb") as src, raw.open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+            with sqlite3.connect(str(DB_PATH), timeout=60) as target:
+                target.execute("PRAGMA foreign_keys=ON")
+                result = _merge_one_snapshot(target, raw)
+            totals["snapshots"] += 1
+            for key in ("inserted", "updated", "preserved_collisions", "skipped"):
+                totals[key] += result[key]
+    return totals
+
+
+def sync_from_repository() -> dict:
+    """Merge downloaded snapshots into the local database after a Git pull."""
+    return merge_repository_snapshots()
