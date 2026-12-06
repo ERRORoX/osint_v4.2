@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "gau",
+  "name": "gau — архивные URL",
+  "version": "1.0.0",
+  "category": "domain",
+  "description": "Пассивный поиск ранее известных URL из публичных архивов и индексов.",
+  "status": "integrated",
+  "enabled": true,
+  "show_in_navigation": false,
+  "entrypoints": {"backend_adapter": "tools/gau/backend/tool.py", "tool_class": "ToolGau"},
+  "dependencies": {"python": [], "system": ["gau"], "optional": []},
+  "capabilities": ["passive-archived-url-discovery"],
+  "notes": ["Используется только внутри Domain Workspace.", "Запросы выполняются к публичным источникам; активное сканирование целевого сервера не выполняется.", "Установка бинарного файла управляется отдельно через системные зависимости."]
+}
