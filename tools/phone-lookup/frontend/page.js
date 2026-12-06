@@ -284,9 +284,9 @@
       render(lastReport);copy.disabled=false;exportBtn.disabled=false;if(addPersonBtn)addPersonBtn.disabled=false;
       const peopleLookup=await lookupSavedPeopleByPhone(lastReport.metadata.e164||phone,current);
       if(current!==requestId)return;
-      try{await loadHistory();}catch(historyError){completionMessage="Проверка завершена · не удалось обновить историю: "+historyError.message;completionState="error";}
       let completionMessage="Технический анализ завершён";
       let completionState="success";
+      try{await loadHistory();}catch(historyError){completionMessage="Проверка завершена · не удалось обновить историю: "+historyError.message;completionState="error";}
       if(peopleLookup&&!peopleLookup.ok&&!peopleLookup.stale){completionMessage+=" · поиск в базе людей недоступен";completionState="error";}
       try{await persistGraph(lastReport.metadata,peopleLookup?.graphMatches||[]);}catch(error){completionMessage+=" · граф не обновлён: "+error.message;completionState="error";}
       if(current===requestId)setStatus(completionMessage,completionState);
