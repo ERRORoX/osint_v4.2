@@ -609,7 +609,13 @@ def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
             raise UpdateError("Код обновлён, но объединение снимков базы не завершилось: {}".format(exc)) from exc
         if not result.get("updated"):
             report(100, "Установлена последняя версия")
-            return {"updated": False, "message": "Код уже актуален. База синхронизирована с GitHub (снимков: {}).".format(sync_result.get("snapshots", 0)), "database_sync": sync_result}
+            return {
+                "updated": False,
+                "message": "Код уже актуален. База синхронизирована; восстановлено медиафайлов: {}.".format(
+                    (sync_result.get("media_sync") or {}).get("inserted", 0)
+                ),
+                "database_sync": sync_result,
+            }
 
         current_hash = _requirements_hash()
         requirements_changed = bool(result.get("requirements_changed"))
@@ -637,7 +643,9 @@ def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
         return {
             "updated": True,
             "backup_branch": result.get("backup_branch"),
-            "message": "Обновление установлено. База данных объединена с данными других устройств.",
+            "message": "Обновление установлено. База объединена; восстановлено медиафайлов: {}.".format(
+                (sync_result.get("media_sync") or {}).get("inserted", 0)
+            ),
             "database_sync": sync_result,
             "restart_required": True,
             "current": installed[:12],
