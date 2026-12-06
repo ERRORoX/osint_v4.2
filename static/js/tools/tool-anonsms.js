@@ -96,9 +96,9 @@ export function initPanel(container) {
           <div class="anonsms-card-head"><div><span class="anonsms-eyebrow">MESSAGE</span><h3>Новое сообщение</h3></div><span class="anonsms-step">01</span></div>
           <form id="form-anonsms" novalidate>
             <div class="anonsms-field">
-              <label for="anonsms-country">Код страны</label>
+              <label for="anonsms-country">Страна / международный код</label>
               <div class="anonsms-phone-grid">
-                <div class="anonsms-country-wrap"><span>+</span><input id="anonsms-country" type="text" name="country_code" inputmode="numeric" autocomplete="tel-country-code" maxlength="4" value="7" aria-label="Код страны"></div>
+                <div class="anonsms-country-wrap"><span>+</span><input id="anonsms-country" type="text" name="country_code" inputmode="numeric" autocomplete="tel-country-code" maxlength="3" list="anonsms-country-list" value="7" aria-label="Международный код страны"><datalist id="anonsms-country-list"><option value="7" label="Россия / Казахстан"></option><option value="992" label="Таджикистан"></option><option value="998" label="Узбекистан"></option><option value="48" label="Польша"></option><option value="1" label="США / Канада"></option><option value="44" label="Великобритания"></option><option value="49" label="Германия"></option><option value="33" label="Франция"></option><option value="90" label="Турция"></option><option value="971" label="ОАЭ"></option><option value="91" label="Индия"></option><option value="86" label="Китай"></option><option value="380" label="Украина"></option><option value="375" label="Беларусь"></option><option value="995" label="Грузия"></option><option value="374" label="Армения"></option><option value="996" label="Кыргызстан"></option></datalist></div>
                 <div class="anonsms-number-wrap"><input id="anonsms-number" type="tel" name="phone_number" inputmode="tel" autocomplete="tel-national" placeholder="999 123-45-67" maxlength="18" aria-label="Номер телефона"></div>
               </div>
               <small>Введите номер получателя без международного префикса.</small>
