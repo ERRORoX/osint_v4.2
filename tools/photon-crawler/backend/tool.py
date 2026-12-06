@@ -129,21 +129,21 @@ class ToolPhotonCrawler(ToolBase):
                 return {"success": False, "error": f"Некорректное регулярное выражение: {exc}"}
 
         command = [
-                sys.executable, str(_PHOTON_ROOT / "photon.py"),
-                "--url", url,
-                "--level", str(depth),
-                "--threads", "2",
-                "--delay", str(delay),
-                "--timeout", str(timeout),
-                "--max-pages", str(max_pages),
-                "--output", output_dir,
-                "--export", "json",
-            ]
-            if custom_regex:
-                command.extend(["--regex", custom_regex])
-            if params.get("wayback") is True:
-                command.append("--wayback")
-            env = dict(os.environ)
+            sys.executable, str(_PHOTON_ROOT / "photon.py"),
+            "--url", url,
+            "--level", str(depth),
+            "--threads", "2",
+            "--delay", str(delay),
+            "--timeout", str(timeout),
+            "--max-pages", str(max_pages),
+            "--output", output_dir,
+            "--export", "json",
+        ]
+        if custom_regex:
+            command.extend(["--regex", custom_regex])
+        if params.get("wayback") is True:
+            command.append("--wayback")
+        env = dict(os.environ)
             env["PYTHONIOENCODING"] = "utf-8"
             try:
                 proc = subprocess.run(
