@@ -77,11 +77,9 @@ python -m pip install -r requirements.txt
 | `tesseract-ocr-eng` | Английские данные OCR | Не распознаёшь английский текст |
 | `tesseract-ocr-rus` | Русские данные OCR | Не распознаёшь русский текст |
 | `libimage-exiftool-perl` | Расширенное чтение EXIF | Не используешь соответствующий EXIF-сценарий |
-| `php-cli` | Локальный PHP-сервер учебной страницы GrabCam | Не запускаешь GrabCam |
 | `libzbar0` | Системная библиотека ZBar для QR через pyzbar | Не используешь QR-сканирование |
 | `openssh-client` | SSH-клиент для поддерживаемого SSH-туннеля | Используешь только локальную страницу или другой способ туннеля |
 | `golang-go` | Компиляция Go-инструментов | Не собираешь Subfinder/dnsx из исходников |
-| `cloudflared` | Cloudflare Tunnel для внешней ссылки GrabCam | Нужен только локальный доступ или другой туннель |
 
 ### Установка OCR и EXIF
 
@@ -89,15 +87,7 @@ python -m pip install -r requirements.txt
 sudo apt install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-rus libimage-exiftool-perl
 ```
 
-### Установка компонентов GrabCam
-
-Для локального PHP-сервера:
-
-```bash
-sudo apt install -y php-cli
-```
-
-Для SSH-туннеля:
+### Установка SSH-туннеля
 
 ```bash
 sudo apt install -y openssh-client
