@@ -3,6 +3,7 @@ const API = "/api";
 const TOOLS = [
   { id: "domain-search", name: "Информация о домене", desc: "WHOIS, DNS, SSL, crt.sh и Wayback Machine", cat: "Основное", color: "var(--sky)", sources: ["WHOIS", "DNS", "SSL", "crt.sh", "Wayback Machine"] },
   { id: "photon-crawler", name: "Photon — обход сайта", desc: "Страницы, URL, изображения, файлы, JavaScript endpoints и email", cat: "Сбор данных", color: "var(--emerald)", sources: ["HTML", "robots.txt", "sitemap.xml", "JavaScript", "Wayback"] },
+  { id: "gau", name: "gau — архивные URL", desc: "Пассивный сбор ранее известных URL из публичных архивов и индексов", cat: "Сбор данных", color: "var(--sky)", sources: ["Wayback Machine", "Common Crawl", "OTX", "URLScan"] },
   { id: "theharvester", name: "theHarvester", desc: "Emails, поддомены, хосты", cat: "Сбор данных", color: "var(--amber)", sources: ["DuckDuckGo", "Crt.sh", "RapidDNS", "HackerTarget", "ThreatCrowd", "VirusTotal", "Shodan", "Hunter"] },
   { id: "shodan", name: "Shodan", desc: "Поиск хостов по домену (API)", cat: "Сканирование", color: "var(--red)", sources: ["Shodan API", "InternetDB"] },
   { id: "subfinder", name: "Subfinder", desc: "Пассивный поиск поддоменов", cat: "Обнаружение", color: "var(--violet)", sources: ["CT Logs", "Passive DNS"] },
