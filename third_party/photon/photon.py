@@ -1,3 +1,4 @@
+# Local OSINT Panel integration changes by ERRORoX, 2026-12-06. See ../INTEGRATION.md.
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """The Photon main part."""
