@@ -5,7 +5,6 @@
 import { apiRun } from "../app-core.js";
 
 const TOOL_ID = "anonsms";
-const HISTORY_KEY = "osint-anonsms-history-v1";
 const HISTORY_LIMIT = 8;
 
 function escapeHtml(value) {
@@ -59,24 +58,12 @@ function countSmsSegments(text) {
   return { chars: Array.from(text).length, segments: 1, ...capacity };
 }
 
-function readHistory() {
-  try {
-    const value = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-    return Array.isArray(value) ? value.slice(0, HISTORY_LIMIT) : [];
-  } catch (_) { return []; }
-}
-
-function writeHistory(item) {
-  try {
-    const items = [item, ...readHistory()].slice(0, HISTORY_LIMIT);
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
-    return true;
-  } catch (_) { return false; }
-}
-
 function formatDate(value) {
-  try { return new Date(value).toLocaleString("ru-RU", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }); }
-  catch (_) { return ""; }
+  try {
+    let normalized = String(value || "");
+    if (/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(normalized)) normalized = normalized.replace(" ", "T") + "Z";
+    return new Date(normalized).toLocaleString("ru-RU", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  } catch (_) { return ""; }
 }
 
 function formatAnonsmsResult(r) {
@@ -166,7 +153,7 @@ export function initPanel(container) {
     .anonsms-heading-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}.anonsms-heading-row h2{font-size:clamp(25px,4vw,34px);letter-spacing:-.04em;margin:0;color:#f4f8ff}.anonsms-heading-row p{margin:4px 0 0;color:#91a7bd;font-size:13px}.anonsms-mode{display:inline-flex;align-items:center;gap:8px;border:1px solid #24523f;background:#10251f;color:#91e7bd;padding:8px 11px;border-radius:999px;font-size:11px;white-space:nowrap}.anonsms-disclaimer{max-width:760px;margin:12px 0 0;padding:10px 12px;border-left:2px solid #4d9dd9;background:#0b1b2a;color:#9eb3c8;font-size:12px;line-height:1.55;border-radius:0 8px 8px 0}
     .anonsms-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.85fr);gap:14px;align-items:start}.anonsms-side{display:grid;gap:14px}.anonsms-card{min-width:0;background:linear-gradient(145deg,#0d1927,#0a1420);border:1px solid #22384d;border-radius:13px;padding:clamp(14px,2vw,20px);box-shadow:0 10px 28px #0002}.anonsms-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}.anonsms-card-head h3{margin:5px 0 0;font-size:16px;color:#eff6ff;letter-spacing:-.02em}.anonsms-step{font:600 11px ui-monospace,monospace;color:#63829e}.anonsms-field{margin:0 0 17px}.anonsms-field label{display:block;color:#dce8f5;font-size:12px;font-weight:650;margin-bottom:8px}.anonsms-phone-grid{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px}.anonsms-country-wrap,.anonsms-number-wrap{display:flex;align-items:center;background:#07111c;border:1px solid #2a4055;border-radius:8px;min-width:0}.anonsms-country-wrap>span{padding-left:12px;color:#7e9ab4}.anonsms-country-wrap input,.anonsms-number-wrap input{width:100%;min-width:0;border:0!important;outline:0!important;background:transparent!important;color:#f0f6ff!important;padding:12px 10px!important;font:500 14px ui-monospace,monospace!important;box-shadow:none!important}.anonsms-number-wrap input{padding-left:13px!important}.anonsms-field small{display:block;margin-top:7px;color:#70879d;font-size:10px}.anonsms-label-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.anonsms-label-row span{color:#7d96ad;font:10px ui-monospace,monospace}.anonsms-field textarea{display:block;width:100%;min-height:130px;resize:vertical;box-sizing:border-box;border:1px solid #2a4055;border-radius:8px;background:#07111c;color:#f0f6ff;padding:13px;font:13px/1.55 Inter,ui-sans-serif,system-ui,sans-serif;outline:none}.anonsms-field textarea:focus,.anonsms-country-wrap:focus-within,.anonsms-number-wrap:focus-within{border-color:#4ca9ee;box-shadow:0 0 0 3px #268bd51c}.anonsms-message-meta{display:flex;justify-content:space-between;gap:8px;margin-top:7px;color:#748da5;font-size:10px}.anonsms-message-meta strong{color:#9fc9ed;font-weight:600}.anonsms-quota-note{display:flex;align-items:center;gap:9px;padding:11px 12px;margin:2px 0 14px;background:#0b1c2a;border:1px solid #1e3c54;border-radius:8px;color:#9eb7ce;font-size:11px;line-height:1.45}.anonsms-quota-note.ready{border-color:#245640;background:#10241e;color:#a1e5c1}.anonsms-quota-note.blocked{border-color:#654b2b;background:#251c12;color:#e9c58f}.anonsms-spinner{width:12px;height:12px;border:2px solid #42627c;border-top-color:#6bc1ff;border-radius:50%;animation:anonsms-spin .8s linear infinite;flex:0 0 auto}@keyframes anonsms-spin{to{transform:rotate(360deg)}}.anonsms-error{margin:0 0 12px;padding:10px 12px;border:1px solid #713c48;background:#2a151b;color:#ffb5c0;border-radius:8px;font-size:12px}.anonsms-submit{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border:1px solid #368bc6;border-radius:8px;background:linear-gradient(110deg,#17649d,#167ab9);color:white;font-size:13px;font-weight:700;cursor:pointer;transition:filter .15s,transform .15s}.anonsms-submit:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}.anonsms-submit:disabled{opacity:.55;cursor:not-allowed}.anonsms-submit-hint{margin:9px 0 0;text-align:center;color:#71869b;font-size:10px;line-height:1.5}
     .anonsms-quota-icon{font-size:22px;color:#70baff}.anonsms-quota-number{display:flex;align-items:baseline;gap:8px}.anonsms-quota-number strong{font:700 34px ui-monospace,monospace;color:#eaf5ff}.anonsms-quota-number span{font-size:11px;color:#8da5bb}.anonsms-quota-track{height:6px;border-radius:9px;background:#1a2c3d;overflow:hidden;margin:12px 0 9px}.anonsms-quota-track span{display:block;width:0;height:100%;background:#39c88e;border-radius:9px;transition:width .25s}.anonsms-quota-card p{min-height:30px;margin:0 0 14px;color:#8198ae;font-size:11px;line-height:1.5}.anonsms-settings-link{display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid #203448;color:#7dc5ff;text-decoration:none;font-size:11px}.anonsms-settings-link:hover{color:#b4e1ff}.anonsms-guide ul{list-style:none;padding:0;margin:13px 0 0;display:grid;gap:13px}.anonsms-guide li{display:grid;gap:3px}.anonsms-guide li b{font-size:11px;color:#c9dced}.anonsms-guide li span{font-size:10px;color:#8198ae;line-height:1.45}
-    .anonsms-result-card,.anonsms-history-card{margin-top:14px}.anonsms-result-empty{display:flex;align-items:center;gap:12px;padding:15px;border:1px dashed #294158;border-radius:9px;color:#8ba2b8}.anonsms-result-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#10263a;color:#78c4ff;font-size:18px}.anonsms-result-empty strong{display:block;color:#c9d9e8;font-size:12px}.anonsms-result-empty p{margin:4px 0 0;font-size:10px}.anonsms-result-content{padding:13px;border:1px solid #294158;background:#091522;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 ui-monospace,monospace;color:#c9e0f3}.anonsms-result-content.success{border-color:#245640;color:#a5e8c4}.anonsms-result-content.error{border-color:#713c48;color:#ffb5c0}.anonsms-history-empty{color:#71879c;font-size:11px}.anonsms-history-list{display:grid;gap:7px}.anonsms-history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 11px;border:1px solid #203448;border-radius:8px;background:#091522}.anonsms-history-item strong{display:block;font:600 11px ui-monospace,monospace;color:#d5e5f4}.anonsms-history-item small{display:block;margin-top:4px;color:#7c94aa;font-size:10px}.anonsms-history-status{font-size:10px;color:#7cdaa9;white-space:nowrap}.anonsms-clear{border:1px solid #30465b;border-radius:7px;background:transparent;color:#9bb1c5;padding:6px 9px;font-size:10px;cursor:pointer}
+    .anonsms-result-card,.anonsms-history-card{margin-top:14px}.anonsms-result-empty{display:flex;align-items:center;gap:12px;padding:15px;border:1px dashed #294158;border-radius:9px;color:#8ba2b8}.anonsms-result-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#10263a;color:#78c4ff;font-size:18px}.anonsms-result-empty strong{display:block;color:#c9d9e8;font-size:12px}.anonsms-result-empty p{margin:4px 0 0;font-size:10px}.anonsms-result-content{padding:13px;border:1px solid #294158;background:#091522;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 ui-monospace,monospace;color:#c9e0f3}.anonsms-result-content.success{border-color:#245640;color:#a5e8c4}.anonsms-result-content.error{border-color:#713c48;color:#ffb5c0}.anonsms-history-empty{color:#71879c;font-size:11px}.anonsms-history-list{display:grid;gap:7px}.anonsms-history-item{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 11px;border:1px solid #203448;border-radius:8px;background:#091522}.anonsms-history-main{min-width:0;flex:1}.anonsms-history-item strong{display:block;font:600 11px ui-monospace,monospace;color:#d5e5f4}.anonsms-history-item small{display:block;margin-top:4px;color:#7c94aa;font-size:10px}.anonsms-history-status{font-size:10px;color:#7cdaa9;white-space:nowrap}.anonsms-history-status.failed,.anonsms-history-error{color:#ffb5c0}.anonsms-history-details{margin-top:8px;color:#8fbde0;font-size:10px}.anonsms-history-details summary{cursor:pointer;user-select:none}.anonsms-history-details p{margin:7px 0 0;padding:9px;border-radius:7px;background:#07111c;border:1px solid #1e3448;color:#d0dfed;font:12px/1.55 Inter,ui-sans-serif,system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}.anonsms-clear{border:1px solid #30465b;border-radius:7px;background:transparent;color:#9bb1c5;padding:6px 9px;font-size:10px;cursor:pointer}
     @media(max-width:760px){.anonsms-grid{grid-template-columns:1fr}.anonsms-side{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.anonsms-shell{padding:12px}.anonsms-heading-row{align-items:flex-start;flex-direction:column}.anonsms-side{grid-template-columns:1fr}.anonsms-phone-grid{grid-template-columns:88px minmax(0,1fr)}.anonsms-card{border-radius:10px}.anonsms-history-item{align-items:flex-start;flex-direction:column;gap:5px}}
   `;
   container.appendChild(style);
@@ -220,20 +207,48 @@ export function initPanel(container) {
     }
   }
 
-  function renderHistory() {
-    const items = readHistory();
-    clearHistoryBtn.hidden = !items.length;
-    if (!items.length) {
+  async function renderHistory() {
+    historyEl.className = "anonsms-history-empty";
+    historyEl.textContent = "Загружаем историю из базы данных панели…";
+    try {
+      const response = await fetch("/api/history?tool_id=anonsms&limit=" + HISTORY_LIMIT, { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const items = await response.json();
+      clearHistoryBtn.hidden = !Array.isArray(items) || !items.length;
+      if (!Array.isArray(items) || !items.length) {
+        historyEl.className = "anonsms-history-empty";
+        historyEl.textContent = "В базе данных пока нет отправок AnonSMS.";
+        return;
+      }
+      historyEl.className = "anonsms-history-list";
+      historyEl.innerHTML = items.map((item) => {
+        const params = item.params && typeof item.params === "object" ? item.params : {};
+        const country = String(params.country_code || "").replace(/\\D/g, "");
+        const number = String(params.phone_number || "").replace(/\\D/g, "");
+        const phone = maskPhone("+" + country + number) || "Номер не сохранён";
+        const message = String(params.message || "");
+        const segments = countSmsSegments(message).segments || "—";
+        const success = item.status === "success";
+        const status = success ? "Принято сервисом" : item.status === "error" ? "Ошибка отправки" : "Статус неизвестен";
+        const error = item.error ? `<small class="anonsms-history-error">${escapeHtml(item.error)}</small>` : "";
+        const textBlock = message
+          ? `<details class="anonsms-history-details"><summary>Показать текст сообщения</summary><p>${escapeHtml(message)}</p></details>`
+          : '<small class="anonsms-history-error">Текст сообщения в этой записи отсутствует.</small>';
+        return `
+          <article class="anonsms-history-item">
+            <div class="anonsms-history-main">
+              <strong>${escapeHtml(phone)}</strong>
+              <small>${escapeHtml(formatDate(item.created_at))} · ${escapeHtml(segments)} SMS-сегм. · Запись №${escapeHtml(item.id)}</small>
+              ${textBlock}${error}
+            </div>
+            <span class="anonsms-history-status ${success ? "success" : "failed"}">${status}</span>
+          </article>`;
+      }).join("");
+    } catch (_) {
+      clearHistoryBtn.hidden = true;
       historyEl.className = "anonsms-history-empty";
-      historyEl.textContent = "История появится после первой отправки. Она хранится только в этом браузере.";
-      return;
+      historyEl.textContent = "Не удалось загрузить историю из базы данных. Проверьте соединение с backend.";
     }
-    historyEl.className = "anonsms-history-list";
-    historyEl.innerHTML = items.map((item) => `
-      <div class="anonsms-history-item">
-        <div><strong>${escapeHtml(item.phone)}</strong><small>${escapeHtml(formatDate(item.time))} · ${escapeHtml(item.segments)} SMS-сегм.</small></div>
-        <span class="anonsms-history-status">${item.success ? "Принято сервисом" : "Ошибка отправки"}</span>
-      </div>`).join("");
   }
 
   function stopCountdown() {
@@ -341,16 +356,14 @@ export function initPanel(container) {
       if (data && data.success) {
         resultEl.className = "anonsms-result-content success";
         resultEl.textContent = formatAnonsmsResult(response);
-        writeHistory({ phone: maskPhone(phone.international), time: new Date().toISOString(), segments: stats.segments, success: true });
         if (response.nextSmsAt) applyStatus({ canSend: false, nextSmsAt: response.nextSmsAt });
         else await refreshStatus();
       } else {
         resultEl.className = "anonsms-result-content error";
         resultEl.textContent = (data && data.error) || "Textbelt не подтвердил отправку. Квота могла быть затронута — обновляем её статус.";
-        writeHistory({ phone: maskPhone(phone.international), time: new Date().toISOString(), segments: stats.segments, success: false });
         await refreshStatus();
       }
-      renderHistory();
+      await renderHistory();
     } catch (error) {
       resultEl.className = "anonsms-result-content error";
       resultEl.textContent = (error && error.message) || "Не удалось связаться с локальным сервером.";
@@ -363,9 +376,23 @@ export function initPanel(container) {
     }
   });
 
-  clearHistoryBtn.addEventListener("click", () => {
-    try { localStorage.removeItem(HISTORY_KEY); } catch (_) {}
-    renderHistory();
+  clearHistoryBtn.addEventListener("click", async () => {
+    if (!window.confirm("Удалить все записи AnonSMS из базы данных панели?")) return;
+    clearHistoryBtn.disabled = true;
+    try {
+      const response = await fetch("/api/history/clear", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tool_id: "anonsms" }),
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      await renderHistory();
+    } catch (_) {
+      historyEl.className = "anonsms-history-empty";
+      historyEl.textContent = "Не удалось очистить историю в базе данных.";
+    } finally {
+      clearHistoryBtn.disabled = false;
+    }
   });
 
   renderMessageStats();
