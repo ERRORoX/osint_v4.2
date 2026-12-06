@@ -247,6 +247,33 @@ export function initPanel(container) {
     }).join("");
   }
 
+  function paintLatestResult(item) {
+    if (!item) {
+      resultEl.className = "anonsms-result-empty";
+      resultEl.innerHTML = '<span class="anonsms-result-mark">↗</span><div><strong>Пока нет отправок</strong><p>Ответ Textbelt и идентификатор сообщения появятся здесь.</p></div>';
+      return;
+    }
+    const stored = item.result && typeof item.result === "object" ? item.result : {};
+    const response = stored.response && typeof stored.response === "object" ? stored.response : stored;
+    const isSuccess = item.status === "success" || stored.success === true || response.success === true;
+    const lines = [];
+    if (isSuccess) lines.push("SMS принято сервисом Textbelt");
+    const textId = response.textId ?? response.id ?? stored.textId ?? stored.id;
+    if (textId != null) lines.push("ID сообщения: " + textId);
+    if (response.quotaRemaining != null) lines.push("Остаток квоты по ответу сервиса: " + response.quotaRemaining);
+    const phone = item.params && item.params.phone_number
+      ? maskPhone("+" + String(item.params.country_code || "") + String(item.params.phone_number))
+      : "";
+    if (phone) lines.push("Получатель: " + phone);
+    lines.push("Запись в базе данных: №" + item.id);
+    lines.push("Дата: " + formatDate(item.created_at));
+    const message = stored.user_message || response.user_message || item.error || response.error || stored.error;
+    if (message && !isSuccess) lines.push(String(message));
+    if (!lines.length) lines.push(isSuccess ? "Запрос принят сервисом." : "Результат сохранён в истории отправок.");
+    resultEl.className = "anonsms-result-content " + (isSuccess ? "success" : "error");
+    resultEl.textContent = lines.join("\\n");
+  }
+
   async function renderHistory({ append = false } = {}) {
     if (!append) {
       historyOffset = 0;
@@ -263,6 +290,7 @@ export function initPanel(container) {
       historyOffset += items.length;
       historyHasMore = items.length === HISTORY_LIMIT;
       paintHistory();
+      if (!append && historyItems.length) paintLatestResult(historyItems[0]);
     } catch (_) {
       clearHistoryBtn.hidden = true;
       historyMoreBtn.hidden = true;
