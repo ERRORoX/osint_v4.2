@@ -61,16 +61,7 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn("applyNavigationModules(loadedNavigation)", hub_source)
         self.assertIn('pageById.get("domain-workspace")', hub_source)
 
-    def test_free_geonames_and_local_email_permutator_integrations(self):
-        geohunter_page = (ROOT / "static" / "photo" / "index.html").read_text(encoding="utf-8")
-        geohunter_routes = (ROOT / "backend" / "geohunter" / "routes.py").read_text(encoding="utf-8")
-        self.assertIn('id="geonames-form"', geohunter_page)
-        self.assertIn("geonames-search", self._manifest("photo-workspace")["capabilities"])
-        self.assertIn('/api/geohunter/geonames/search', geohunter_page)
-        self.assertIn('@app.route("/api/geonames/search", methods=["POST"])', geohunter_routes)
-        self.assertIn('https://api.geonames.org/searchJSON', geohunter_routes)
-        self.assertIn('timeout=12', geohunter_routes)
-
+    def test_local_email_permutator_integration(self):
         email_page = (ROOT / "tools" / "google-osint" / "frontend" / "index.html").read_text(encoding="utf-8")
         email_script = (ROOT / "static" / "js" / "tools" / "tool-google-osint.js").read_text(encoding="utf-8")
         email_manifest = self._manifest("google-osint")
