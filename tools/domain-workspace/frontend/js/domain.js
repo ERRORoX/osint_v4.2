@@ -311,7 +311,7 @@ function isValidDomain(value) {
 async function apiRun(toolId, params) {
   // A network/source that never responds must not leave a card in "анализ..." forever.
   // theHarvester can run several sources sequentially (up to 120 s per source).
-  const timeoutMs = toolId === "theharvester" ? 25 * 60 * 1000 : toolId === "photon-crawler" ? 7 * 60 * 1000 : 90 * 1000;
+  const timeoutMs = toolId === "theharvester" ? 25 * 60 * 1000 : toolId === "photon-crawler" ? 7 * 60 * 1000 : toolId === "amass" ? 10 * 60 * 1000 : 90 * 1000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -388,10 +388,16 @@ function buildDomainGraphPayload(rep) {
 
   const rootDomain = String(rep?.domain || "").trim().toLowerCase();
   if (!rootDomain) return { nodes, edges };
-  const successfulTools = (rep.tools || []).filter((tool) => tool && tool.success);
-  if (!successfulTools.length) return { nodes, edges };
+  // Keep usable partial output even when a tool ended with a warning,
+  // non-zero exit code or source timeout. Discard only tools with no indicators.
+  const usableTools = (rep.tools || []).filter((tool) => {
+    if (!tool || !String(tool.output || "").trim()) return false;
+    const parsed = extractIndicators(rootDomain, tool.output || "", tool.id);
+    return parsed.subs.size > 0 || parsed.ips.size > 0 || parsed.emails.size > 0;
+  });
+  if (!usableTools.length) return { nodes, edges };
 
-  const sourceNames = successfulTools.map((tool) => tool.name || tool.id).filter(Boolean);
+  const sourceNames = usableTools.map((tool) => tool.name || tool.id).filter(Boolean);
   const summary = sourceNames.length ? "Источники: " + sourceNames.join(", ") : "Результат анализа домена";
   const rootId = addNode("domain", rootDomain, summary, makeProvenance(successfulTools, "Целевой домен анализа", 1));
 
@@ -400,7 +406,7 @@ function buildDomainGraphPayload(rep) {
     ips: new Map(),
     emails: new Map(),
   };
-  successfulTools.forEach((tool) => {
+  usableTools.forEach((tool) => {
     const parsed = extractIndicators(rootDomain, tool.output || "", tool.id);
     parsed.subs.forEach((value) => {
       const key = String(value).toLowerCase();
@@ -438,7 +444,7 @@ function buildDomainGraphPayload(rep) {
     if (id) ipIds.set(ip, id);
   });
 
-  const dnsTool = successfulTools.find((tool) => tool.id === "dnsx");
+  const dnsTool = usableTools.find((tool) => tool.id === "dnsx");
   const dnsLinkedIps = new Set();
   if (dnsTool) {
     parseDnsxOutput(dnsTool.output || "").forEach((record) => {
