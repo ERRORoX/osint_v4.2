@@ -45,7 +45,7 @@ class ToolAnonsms(ToolBase):
 
     @property
     def description(self) -> str:
-        return "Отправка SMS через Textbelt без раскрытия номера отправителя."
+        return "Отправка SMS через Textbelt; данные отправителя определяются провайдером и операторами."
 
     def run(self, params: dict[str, Any]) -> dict[str, Any]:
         err = _validate_phone(params)
