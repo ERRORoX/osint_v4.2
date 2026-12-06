@@ -261,8 +261,10 @@ def merge_repository_snapshots() -> dict:
 
 
 def sync_from_repository() -> dict:
-    """Merge downloaded snapshots into the local database after a Git pull."""
-    return merge_repository_snapshots()
+    """Merge downloaded database and media snapshots after a Git pull."""
+    database = merge_repository_snapshots()
+    media = merge_repository_media_snapshots()
+    return {**database, "media_sync": media}
 
 
 # Binary PeopleDB uploads are stored outside SQLite. Keep their snapshots beside
