@@ -34,6 +34,22 @@
  .workspace-heading small,.module-geohunter-title small{font-size:8px}
 }
 </style>
+
+<style>
+.email-permutator{margin:0 0 18px;padding:17px;border:1px solid #263d58;border-radius:12px;background:#0c1628;color:#dcecff}
+.ep-heading{display:flex;justify-content:space-between;gap:12px}.ep-kicker{font:700 9px ui-monospace,monospace;letter-spacing:.13em;color:#72b9ff}
+.ep-heading h2{margin:5px 0;font-size:17px}.ep-heading p{margin:0;color:#91a5bd;font-size:11px;line-height:1.5}
+.ep-free{align-self:flex-start;border:1px solid #245c51;border-radius:18px;padding:4px 8px;color:#75d8b7;font:700 9px ui-monospace,monospace}
+.ep-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:9px;align-items:end;margin:14px 0 10px}
+.ep-form label{display:grid;gap:5px;color:#a9bdd5;font-size:10px}.ep-form input{width:100%;min-width:0;padding:9px;border:1px solid #34516f;border-radius:7px;background:#081321;color:#e5eefb}
+.ep-generate,.ep-toolbar button{padding:9px 11px;border:1px solid #2878c5;border-radius:7px;background:#1253a0;color:#fff;cursor:pointer;font-size:10px}
+.ep-toolbar{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#91a5bd;font-size:10px}.ep-toolbar div{display:flex;gap:6px}.ep-toolbar button:disabled{opacity:.4;cursor:not-allowed}
+.ep-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;margin-top:10px}
+.ep-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #263d58;border-radius:7px;background:#091525;font:11px ui-monospace,monospace;overflow-wrap:anywhere}
+.ep-item button{flex:none;border:0;background:transparent;color:#8dc6ff;cursor:pointer;font-size:10px}
+@media(max-width:850px){.ep-form{grid-template-columns:repeat(2,minmax(0,1fr))}.ep-generate{grid-column:span 2}}
+@media(max-width:520px){.email-permutator{padding:13px}.ep-form{grid-template-columns:1fr}.ep-generate{grid-column:auto}.ep-toolbar{align-items:flex-start;flex-direction:column}}
+</style>
 </head>
 <body class="domain-standalone">
   <div class="osint-bg cyber-grid" aria-hidden="true">
@@ -55,6 +71,19 @@
 
   <div class="app-body osint-body">
     <main class="main osint-main osint-scrollbar">
+
+      <section id="email-permutator" class="email-permutator">
+       <div class="ep-heading"><div><span class="ep-kicker">EMAIL OSINT / LOCAL TOOL</span><h2>Генератор вариантов email</h2><p>Создаёт вероятные адреса по имени, фамилии и домену — полностью локально, без API и отправки данных.</p></div><span class="ep-free">OFFLINE</span></div>
+       <form id="ep-form" class="ep-form">
+        <label>Имя<input id="ep-first" type="text" maxlength="60" placeholder="Иван" required></label>
+        <label>Фамилия<input id="ep-last" type="text" maxlength="60" placeholder="Иванов" required></label>
+        <label>Отчество / второе имя<input id="ep-middle" type="text" maxlength="60" placeholder="Необязательно"></label>
+        <label>Домен организации<input id="ep-domain" type="text" maxlength="120" placeholder="example.com" required></label>
+        <button type="submit" class="ep-generate">Сгенерировать</button>
+       </form>
+       <div class="ep-toolbar"><span id="ep-status" role="status">Результаты не проверяются на существование.</span><div><button type="button" id="ep-copy" disabled>Копировать всё</button><button type="button" id="ep-export" disabled>Экспорт TXT</button></div></div>
+       <div id="ep-results" class="ep-results"></div>
+      </section>
       <div class="search-section">
         <div class="search-inner" id="searchArea"></div>
       </div>
@@ -72,6 +101,36 @@
   <script defer src="./js/domain.js?v=20261206-free-only-1"></script>
   <script defer src="/js/workspace.js?v=4.3.2"></script>
   <script defer src="/js/shared-profile.js?v=1.0.0"></script>
+
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ const form=$("ep-form");if(!form)return;
+ const map={"а":"a","б":"b","в":"v","г":"g","д":"d","е":"e","ё":"e","ж":"zh","з":"z","и":"i","й":"y","к":"k","л":"l","м":"m","н":"n","о":"o","п":"p","р":"r","с":"s","т":"t","у":"u","ф":"f","х":"kh","ц":"ts","ч":"ch","ш":"sh","щ":"shch","ъ":"","ы":"y","ь":"","э":"e","ю":"yu","я":"ya"};
+ const latin=value=>String(value||"").toLowerCase().trim().replace(/[а-яё]/g,ch=>map[ch]??ch).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"");
+ let current=[];
+ form.addEventListener("submit",event=>{
+  event.preventDefault();
+  const first=latin($("ep-first").value),last=latin($("ep-last").value),middle=latin($("ep-middle").value);
+  const domain=$("ep-domain").value.trim().toLowerCase().replace(/^@/,"");
+  if(!first||!last||!/^(?=.{1,253}$)[a-z0-9]+(?:[.-][a-z0-9]+)*\.[a-z]{2,}$/i.test(domain)){ $("ep-status").textContent="Проверьте имя, фамилию и домен (например, example.com).";return;}
+  const fi=first[0],li=last[0],mi=middle?middle[0]:"";
+  const local=new Set([first+"."+last,first+"_"+last,first+"-"+last,first+last,fi+"."+last,fi+"_"+last,first+"."+li,last+"."+first,last+"_"+first,last+first,first,last]);
+  if(mi){[first+"."+mi+"."+last,first+mi+last,fi+mi+"."+last,first+"."+mi+last,first+"."+last+mi].forEach(x=>local.add(x));}
+  current=[...local].map(x=>x+"@"+domain);
+  const host=$("ep-results");host.replaceChildren();
+  current.forEach(email=>{
+   const row=document.createElement("div");row.className="ep-item";
+   const value=document.createElement("span");value.textContent=email;row.append(value);
+   const btn=document.createElement("button");btn.type="button";btn.textContent="Копировать";btn.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(email);btn.textContent="Готово";}catch(_){btn.textContent="Ошибка";}});row.append(btn);host.append(row);
+  });
+  $("ep-status").textContent="Сгенерировано вариантов: "+current.length+". Существование адресов не проверялось.";
+  $("ep-copy").disabled=false;$("ep-export").disabled=false;
+ });
+ $("ep-copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(current.join("\n"));$("ep-status").textContent="Список скопирован.";}catch(_){$("ep-status").textContent="Не удалось скопировать список.";}});
+ $("ep-export").addEventListener("click",()=>{const blob=new Blob([current.join("\n")+"\n"],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="email-variants.txt";a.click();URL.revokeObjectURL(url);});
+})();
+</script>
 </body>
 </html>
 
