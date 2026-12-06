@@ -60,7 +60,7 @@ for _tool in _INTEGRATED_TOOLS:
 # Preserve the original UI order while runtime ownership moves into module folders.
 _TOOL_ORDER = [
     "anonsms", "instagram-bruter", "photo-search", "google-osint",
-    "theharvester", "domain-search", "photon-crawler", "gau", "sherlock", "maigret", "subfinder",
+    "theharvester", "domain-search", "photon-crawler", "gau", "amass", "sherlock", "maigret", "subfinder",
     "dnsx", "social-analyzer", "blackbird", "spiderfoot", "shodan", "ip-rdap", "nmap", "phone-lookup",
     "photo-ocr", "photo-qr",
 ]
