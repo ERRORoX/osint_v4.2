@@ -338,6 +338,69 @@ def _install_dependencies(report: Callable[[int, str], None]) -> None:
         ) from exc
 
 
+
+def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
+    """Commit local project and SQLite changes, then safely push to the configured branch."""
+    def report(percent: int, stage: str) -> None:
+        if progress:
+            progress(percent, stage)
+
+    if not (ROOT / ".git").is_dir():
+        raise UpdateError("Эта установка не является Git-клоном. Отправка доступна после клонирования репозитория.")
+    branch = _git("branch", "--show-current")
+    if branch != BRANCH:
+        raise UpdateError("Отправка разрешена только из ветки {}. Текущая ветка: {}.".format(BRANCH, branch or "detached HEAD"))
+
+    database = ROOT / "data" / "osint_panel.db"
+    if database.is_file():
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+        backup = ROOT / ".updates" / "database-backups" / ("osint_panel-" + stamp + ".db")
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(database, backup)
+
+    report(10, "Подготовка локальных изменений")
+    _git("add", "--all")
+    if database.is_file():
+        _git("add", "-f", "data/osint_panel.db")
+
+    staged = _git("diff", "--cached", "--name-only")
+    if staged:
+        report(25, "Создание локального коммита")
+        _git("-c", "user.name=OSINT Panel", "-c", "user.email=osint-panel@users.noreply.github.com",
+             "commit", "-m", "Sync OSINT Panel changes")
+    else:
+        report(25, "Локальных изменений нет")
+
+    report(45, "Проверка GitHub")
+    remote_ref = "refs/remotes/{}/{}".format(REMOTE, BRANCH)
+    repository_url = "https://github.com/{}/{}.git".format(OWNER, REPOSITORY)
+    _git("fetch", "--quiet", repository_url,
+         "+refs/heads/{}:{}".format(BRANCH, remote_ref))
+    local = _git("rev-parse", "HEAD")
+    remote = _git("rev-parse", remote_ref)
+
+    if local == remote:
+        report(100, "GitHub уже содержит все изменения")
+        return {"pushed": False, "message": "Изменений для отправки нет.", "current": local[:12]}
+
+    is_ancestor = subprocess.run(
+        ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", remote, local],
+        capture_output=True, text=True, timeout=30,
+    )
+    if is_ancestor.returncode != 0:
+        raise UpdateError(
+            "На GitHub есть изменения, которых нет на этом устройстве. "
+            "Отправка остановлена без перезаписи данных. Сначала нажмите «Обновить с GitHub», "
+            "разрешите возможный конфликт базы и повторите отправку."
+        )
+
+    report(75, "Отправка на GitHub")
+    _git("push", REMOTE, "{}:refs/heads/{}".format(BRANCH, BRANCH))
+    report(100, "Изменения отправлены на GitHub")
+    return {"pushed": True, "message": "Изменения программы и локальная база отправлены на GitHub.",
+            "current": local[:12], "database_included": database.is_file()}
+
+
 def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
     def report(percent: int, stage: str) -> None:
         if progress:
