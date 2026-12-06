@@ -133,7 +133,7 @@ export function initPanel(container) {
 
       <section class="email-workspace email-activity" aria-labelledby="email-activity-title">
         <div class="email-section-heading">
-          <div><span class="email-step">02</span><div><h2 id="email-activity-title">Ход анализа</h2><p>Состояние выполнения и системные сообщения</p></div></div>
+          <div><span class="email-step">03</span><div><h2 id="email-activity-title">Ход анализа</h2><p>Состояние выполнения и системные сообщения</p></div></div>
           <span id="go-status" class="tool-cli-status email-status" role="status" aria-live="polite">ОЖИДАНИЕ</span>
         </div>
         <div id="go-terminal" class="tool-terminal email-terminal" role="log" aria-live="polite"><span class="email-terminal-prompt">SYSTEM READY</span>\nОжидание запуска проверки…</div>
@@ -141,7 +141,7 @@ export function initPanel(container) {
 
       <section class="email-workspace email-domain-workspace" id="go-domain-section" hidden>
         <div class="email-section-heading">
-          <div><span class="email-step">03</span><div><h2>Домен и DNS</h2><p>Инфраструктурные записи доменной части адреса</p></div></div>
+          <div><span class="email-step">04</span><div><h2>Домен и DNS</h2><p>Инфраструктурные записи доменной части адреса</p></div></div>
           <button type="button" class="btn btn-secondary" id="go-domain-graph" disabled>Добавить в граф ↗</button>
         </div>
         <div id="go-domain-results" class="tool-google-osint-results email-domain-results"></div>
@@ -149,7 +149,7 @@ export function initPanel(container) {
 
       <section class="email-workspace email-results-workspace">
         <div class="email-section-heading">
-          <div><span class="email-step">04</span><div><h2>Результаты источников</h2><p>Ответы провайдеров и сводка по выполненным проверкам</p></div></div>
+          <div><span class="email-step">05</span><div><h2>Результаты источников</h2><p>Ответы провайдеров и сводка по выполненным проверкам</p></div></div>
           <span class="email-section-tag">EVIDENCE OVERVIEW</span>
         </div>
         <div id="go-results" class="tool-google-osint-results tool-results-overview email-results"></div>
