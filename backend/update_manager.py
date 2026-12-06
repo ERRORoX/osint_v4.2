@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -356,6 +357,17 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
         backup = ROOT / ".updates" / "database-backups" / ("osint_panel-" + stamp + ".db")
         backup.parent.mkdir(parents=True, exist_ok=True)
+        # Flush committed WAL pages before staging the canonical SQLite file.
+        try:
+            with sqlite3.connect(str(database), timeout=20) as connection:
+                checkpoint = connection.execute("PRAGMA wal_checkpoint(FULL)").fetchone()
+                if checkpoint and int(checkpoint[0]) != 0:
+                    raise UpdateError("База занята другой операцией. Повтори отправку через несколько секунд.")
+                integrity = connection.execute("PRAGMA integrity_check").fetchone()
+                if not integrity or integrity[0] != "ok":
+                    raise UpdateError("Проверка целостности SQLite не пройдена. База не отправлена.")
+        except sqlite3.Error as exc:
+            raise UpdateError("Не удалось безопасно подготовить SQLite: {}".format(exc)) from exc
         shutil.copy2(database, backup)
 
     report(10, "Подготовка локальных изменений")
