@@ -44,11 +44,34 @@ def _run_exif_inspector_module(
         return {"ok": False, "skipped": True, "error": str(e)}
 
     if not ei.exiftool_installed():
-        return {
-            "ok": False,
-            "skipped": True,
-            "error": "exiftool не найден в PATH (установите libimage-exiftool-perl или аналог).",
-        }
+        # Keep the "all tags" panel useful on Android/NetHunter and other
+        # installations without the optional ExifTool binary. Pillow reads
+        # the embedded EXIF IFD directly, including GPSInfo on Pillow 10+.
+        try:
+            with Image.open(io.BytesIO(raw)) as image:
+                image.load()
+                record = _exif_dict(image)
+            if record:
+                return {
+                    "ok": True,
+                    "fallback": True,
+                    "source": "Pillow",
+                    "tag_count": len(record),
+                    "record": record,
+                    "formatted_text": "",
+                    "warning": "ExifTool не установлен; показаны все EXIF-теги, доступные через Pillow.",
+                }
+            return {
+                "ok": False,
+                "skipped": True,
+                "error": "ExifTool не установлен, а Pillow не обнаружил EXIF-теги.",
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "skipped": True,
+                "error": "ExifTool не установлен; резервное чтение EXIF не удалось: {}".format(exc),
+            }
     if params.get("exiftool") is False:
         return {"ok": False, "skipped": True, "error": "Расширенный режим отключён (exiftool=false)."}
 
