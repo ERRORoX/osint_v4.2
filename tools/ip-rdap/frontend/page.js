@@ -82,6 +82,15 @@
         ["Дата регистрации", formatDate(data.Регистрация)],
         ["Последнее изменение", formatDate(data.Изменено)],
         ["Источник данных", data.Источник || "RDAP"]
+      ]},
+      { title: "BGP / автономная система", className: "", fields: [
+        ["Origin ASN", data.ASN],
+        ["BGP-префикс", data["BGP-префикс"], { wide: true, mono: true }],
+        ["Страна ASN", data["ASN-страна"]],
+        ["Реестр ASN", data["ASN-реестр"]],
+        ["Дата выделения ASN", data["ASN-регистрация"]],
+        ["Организация ASN", data["ASN-организация"], { wide: true }],
+        ["Источник BGP", data["Источник ASN"], { wide: true }]
       ]}
     ];
 
@@ -124,6 +133,12 @@
     const registered = value("Регистрация");
     const changed = value("Изменено");
     const source = value("Источник") || "RDAP";
+    const asn = value("ASN");
+    const bgpPrefix = value("BGP-префикс");
+    const asnCountry = value("ASN-страна");
+    const asnRegistry = value("ASN-реестр");
+    const asnAllocated = value("ASN-регистрация");
+    const asnOrganization = value("ASN-организация");
     const ipId = stableId("ip", ip);
 
     const ipDetails = [
@@ -136,7 +151,13 @@
       country && "Страна: " + country,
       organization && "Организация: " + organization,
       registered && "Дата регистрации: " + registered,
-      changed && "Последнее изменение: " + changed
+      changed && "Последнее изменение: " + changed,
+      asn && "Origin ASN: " + asn,
+      bgpPrefix && "BGP-префикс: " + bgpPrefix,
+      asnCountry && "Страна ASN: " + asnCountry,
+      asnRegistry && "Реестр ASN: " + asnRegistry,
+      asnAllocated && "Выделен ASN: " + asnAllocated,
+      asnOrganization && "Организация ASN: " + asnOrganization
     ].filter(Boolean).join("\\n");
 
     const nodes = [{
