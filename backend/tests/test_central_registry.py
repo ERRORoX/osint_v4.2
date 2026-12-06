@@ -8,6 +8,7 @@ sys.path.insert(0, str(BACKEND_DIR))
 
 from tools import get_all_tools
 from tools.registry import TOOLS
+from module_runtime import get_runtime_module_issues
 
 
 class CentralRegistryTests(unittest.TestCase):
@@ -19,7 +20,7 @@ class CentralRegistryTests(unittest.TestCase):
             "photo-ocr", "photo-qr", "spiderfoot", "nmap",
         }
         actual = {tool.tool_id for tool in TOOLS}
-        self.assertEqual(actual, expected)
+        self.assertEqual(actual, expected, f"Runtime issues: {get_runtime_module_issues()}")
         self.assertEqual(len(get_all_tools()), len(expected))
 
     def test_integrated_modules_are_loaded_from_manifest_runtime(self):
