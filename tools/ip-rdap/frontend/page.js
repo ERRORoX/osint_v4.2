@@ -91,6 +91,14 @@
         ["Дата выделения ASN", data["ASN-регистрация"]],
         ["Организация ASN", data["ASN-организация"], { wide: true }],
         ["Источник BGP", data["Источник ASN"], { wide: true }]
+      ]},
+      { title: "InternetDB / наблюдаемая поверхность", className: "", fields: [
+        ["Порты из снимка", data["InternetDB-порты"], { mono: true }],
+        ["Hostnames", data["InternetDB-hostnames"], { wide: true }],
+        ["Теги", data["InternetDB-теги"], { wide: true }],
+        ["CPE / обнаруженное ПО", data["InternetDB-CPE"], { wide: true }],
+        ["CVE-идентификаторы", data["InternetDB-CVE"], { wide: true }],
+        ["Источник", data["Источник InternetDB"], { wide: true }]
       ]}
     ];
 
@@ -139,6 +147,11 @@
     const asnRegistry = value("ASN-реестр");
     const asnAllocated = value("ASN-регистрация");
     const asnOrganization = value("ASN-организация");
+    const dbPorts = value("InternetDB-порты");
+    const dbHosts = value("InternetDB-hostnames");
+    const dbTags = value("InternetDB-теги");
+    const dbCpes = value("InternetDB-CPE");
+    const dbCves = value("InternetDB-CVE");
     const ipId = stableId("ip", ip);
 
     const ipDetails = [
@@ -157,7 +170,12 @@
       asnCountry && "Страна ASN: " + asnCountry,
       asnRegistry && "Реестр ASN: " + asnRegistry,
       asnAllocated && "Выделен ASN: " + asnAllocated,
-      asnOrganization && "Организация ASN: " + asnOrganization
+      asnOrganization && "Организация ASN: " + asnOrganization,
+      dbPorts && "InternetDB-порты: " + dbPorts,
+      dbHosts && "InternetDB-hostnames: " + dbHosts,
+      dbTags && "InternetDB-теги: " + dbTags,
+      dbCpes && "InternetDB-CPE: " + dbCpes,
+      dbCves && "InternetDB-CVE: " + dbCves
     ].filter(Boolean).join("\\n");
 
     const nodes = [{
