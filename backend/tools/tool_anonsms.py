@@ -54,10 +54,35 @@ class ToolAnonsms(ToolBase):
                 timeout=15,
             )
             data = resp.json()
-            if resp.status_code != 200:
+            service_error = str(data.get("error") or resp.text or f"HTTP {resp.status_code}")
+            normalized_error = service_error.casefold()
+
+            # Textbelt может вернуть ограничение направления в JSON даже при HTTP 200.
+            country_free_disabled = (
+                "free sms are disabled for this country" in normalized_error
+                or ("free sms" in normalized_error and "country" in normalized_error and "abuse" in normalized_error)
+            )
+            if country_free_disabled:
                 return {
                     "success": False,
-                    "error": data.get("error") or resp.text or f"HTTP {resp.status_code}",
+                    "error": service_error,
+                    "error_code": "country_free_sms_disabled",
+                    "error_category": "country_restriction",
+                    "user_message": (
+                        "Textbelt отключил бесплатную отправку SMS для этой страны "
+                        "из-за злоупотреблений. Это ограничение бесплатного режима, "
+                        "а не ошибка номера или OSINT Panel. Возможность платной отправки "
+                        "нужно проверять отдельно для вашего API-ключа."
+                    ),
+                    "raw": data,
+                }
+
+            if resp.status_code != 200 or data.get("success") is False:
+                return {
+                    "success": False,
+                    "error": service_error,
+                    "error_code": "textbelt_rejected",
+                    "error_category": "provider_rejection",
                     "raw": data,
                 }
             # Реальный лимит: бесплатный ключ — 1 SMS в 24 часа; платный — по квоте
