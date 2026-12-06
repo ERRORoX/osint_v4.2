@@ -41,6 +41,26 @@ def _team_cymru_lookup(ip: str) -> dict[str, str]:
     return {}
 
 
+def _internetdb_lookup(ip: str) -> dict[str, Any]:
+    """Free, keyless Shodan InternetDB lookup (non-commercial use only)."""
+    request = urllib.request.Request(
+        "https://internetdb.shodan.io/" + ip,
+        headers={"Accept": "application/json", "User-Agent": "OSINT-Panel/4.2"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=7) as response:
+            payload = json.loads(response.read(512_000).decode("utf-8", errors="replace"))
+            return payload if isinstance(payload, dict) else {}
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return {}
+        if exc.code == 429:
+            return {"_error": "rate_limited"}
+        return {"_error": f"http_{exc.code}"}
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+        return {"_error": "unavailable"}
+
+
 class ToolIPRDAP(ToolBase):
     @property
     def tool_id(self) -> str:
@@ -127,4 +147,26 @@ class ToolIPRDAP(ToolBase):
             ])
         else:
             lines.append("ASN: недоступно (Team Cymru)")
-        return {"success": True, "output": "\n".join(lines), "source": "RDAP + Team Cymru"}
+
+        internetdb = _internetdb_lookup(address.compressed)
+        if internetdb.get("_error") == "rate_limited":
+            lines.append("InternetDB: временный лимит запросов")
+        elif internetdb.get("_error"):
+            lines.append("InternetDB: источник временно недоступен")
+        elif internetdb:
+            ports = sorted({int(port) for port in internetdb.get("ports", []) if str(port).isdigit()})
+            hostnames = [str(item) for item in internetdb.get("hostnames", []) if item]
+            tags = [str(item) for item in internetdb.get("tags", []) if item]
+            cpes = [str(item) for item in internetdb.get("cpes", []) if item]
+            vulns = sorted({str(item).upper() for item in internetdb.get("vulns", []) if item})
+            lines.extend([
+                "InternetDB-порты: " + (", ".join(map(str, ports)) or "—"),
+                "InternetDB-hostnames: " + (", ".join(hostnames[:20]) or "—"),
+                "InternetDB-теги: " + (", ".join(tags[:20]) or "—"),
+                "InternetDB-CPE: " + (", ".join(cpes[:20]) or "—"),
+                "InternetDB-CVE: " + (", ".join(vulns[:30]) or "—"),
+                "Источник InternetDB: Shodan InternetDB (бесплатно, некоммерческое использование)",
+            ])
+        else:
+            lines.append("InternetDB: данных нет для этого IP")
+        return {"success": True, "output": "\n".join(lines), "source": "RDAP + Team Cymru + InternetDB"}
