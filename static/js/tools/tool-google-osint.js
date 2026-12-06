@@ -229,7 +229,7 @@ export function initPanel(container) {
       [first + "." + mi + "." + last, first + mi + last, fi + mi + "." + last,
        first + "." + mi + last, first + "." + last + mi].forEach((value) => localParts.add(value));
     }
-    generatedEmailVariants = [...localParts].map((local) => local + "@" + domain);
+    generatedEmailVariants = [...localParts].filter((local) => local.length <= 64).map((local) => local + "@" + domain);
     renderEmailVariants(generatedEmailVariants);
     permutatorStatus.textContent = "Сгенерировано вариантов: " + generatedEmailVariants.length + ". Проверка существования не выполнялась.";
     permutatorCopy.disabled = false;
