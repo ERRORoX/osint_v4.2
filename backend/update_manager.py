@@ -307,7 +307,20 @@ def _install_git(report: Callable[[int, str], None]) -> dict:
         report(24, "Создание резервной ветки")
         _git("branch", backup_branch, "HEAD")
         report(34, "Применение обновления")
-        _git("merge", "--ff-only", remote_ref)
+        # Merge rather than --ff-only: both devices may have committed work
+        # while offline. The backup branch above makes the pre-update state recoverable.
+        try:
+            _git("merge", "--no-edit", remote_ref)
+        except UpdateError as exc:
+            try:
+                _git("merge", "--abort")
+            except UpdateError:
+                pass
+            raise UpdateError(
+                "Обнаружен конфликт локальных и GitHub-изменений. "
+                "Обновление отменено, локальные данные сохранены. "
+                "Резервная ветка: {}. Детали: {}".format(backup_branch, exc)
+            ) from exc
         return {
             "updated": True, "backup_branch": backup_branch,
             "latest": latest, "requirements_changed": changed_requirements,
