@@ -460,8 +460,12 @@ def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
         latest = str(result["latest"])
         _write_version(latest, "git")
         installed = _git("rev-parse", "HEAD")
-        if installed != latest:
-            raise UpdateError("Проверка после обновления не пройдена: локальный commit не совпадает с целевым.")
+        verified = subprocess.run(
+            ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", latest, installed],
+            capture_output=True, text=True, timeout=30,
+        )
+        if verified.returncode != 0:
+            raise UpdateError("Проверка после обновления не пройдена: commit GitHub не входит в установленную историю.")
         report(100, "Обновление завершено")
         return {
             "updated": True,
