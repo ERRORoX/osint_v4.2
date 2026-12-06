@@ -1,14 +1,20 @@
-# Photon vendored source
+# Photon source and integration notice
 
-This directory contains an unmodified copy of the upstream Photon source code.
+This directory contains the Photon source code from the upstream project:
 
 - Upstream: https://github.com/s0md3v/Photon
 - Imported revision: c8d2566841d69a268b244609921143d84b72b0c6
 - Upstream license: GNU General Public License v3.0
-- License text: LICENSE.md
-- Upstream source files are retained under their original relative paths.
+- Full license text: LICENSE.md
+- Upstream copyright and license notices are retained in the source files.
 
-The panel integration must invoke Photon through a constrained adapter. Do not expose arbitrary proxy,
-cookie, custom-header, site-cloning, updater, or secret-key collection options in the panel UI.
-Before enabling crawling, enforce an explicit authorized target, same-host scope, bounded depth,
-bounded request concurrency, request delay, timeouts, and a hard request budget.
+The upstream source has been locally modified for OSINT Panel integration. Local changes are marked in the modified files and include:
+- exact-host crawling and redirect restrictions;
+- verified TLS and request timeouts;
+- a bounded page/depth/concurrency budget;
+- robots.txt disallow enforcement;
+- HTTPS and timeout handling for Wayback requests.
+
+The panel adapter intentionally does not expose proxy rotation, cookies, custom headers, website cloning, the upstream self-updater, DNSDumpster scraping, or high-entropy secret-key extraction. Existing Subfinder and dnsx remain the panel's dedicated subdomain and DNS tools. SpiderFoot is not part of this integration.
+
+The panel adapter is located at `tools/photon-crawler/backend/tool.py`.
