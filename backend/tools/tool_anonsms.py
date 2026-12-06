@@ -107,11 +107,27 @@ class ToolAnonsms(ToolBase):
                 }
 
             if resp.status_code != 200 or data.get("success") is False:
+                code = "textbelt_rejected"
+                category = "provider_rejection"
+                user_message = "Textbelt отклонил запрос. Проверьте номер, ключ и условия отправки."
+                if "quota" in normalized_error or "limit" in normalized_error:
+                    code = "provider_quota_exhausted"
+                    category = "quota"
+                    user_message = "Квота API-ключа Textbelt исчерпана или недоступна. Проверьте баланс и лимиты ключа."
+                elif "invalid" in normalized_error and ("phone" in normalized_error or "number" in normalized_error):
+                    code = "invalid_phone"
+                    category = "invalid_destination"
+                    user_message = "Textbelt отклонил номер. Проверьте международный формат и код страны."
+                elif "invalid" in normalized_error and "key" in normalized_error:
+                    code = "invalid_api_key"
+                    category = "credentials"
+                    user_message = "Textbelt не принял API-ключ. Проверьте его в настройках панели."
                 return {
                     "success": False,
                     "error": service_error,
-                    "error_code": "textbelt_rejected",
-                    "error_category": "provider_rejection",
+                    "error_code": code,
+                    "error_category": category,
+                    "user_message": user_message,
                     "raw": data,
                 }
             # Реальный лимит: бесплатный ключ — 1 SMS в 24 часа; платный — по квоте
