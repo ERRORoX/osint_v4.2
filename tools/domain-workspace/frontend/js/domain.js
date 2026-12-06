@@ -354,6 +354,7 @@ function buildDomainGraphPayload(rep) {
   const nodeIds = new Map();
   const edgeKeys = new Set();
   const observedAt = String(rep?.created_at || nowIso());
+  const MAX_EXPORT_NODES = 900;
   const makeProvenance = (tools, evidence, confidence = 0.8) => {
     const unique = [...new Map((tools || []).filter(Boolean).map((tool) => [tool.id || tool.name, tool])).values()];
     return {
@@ -369,12 +370,19 @@ function buildDomainGraphPayload(rep) {
     if (!clean) return null;
     const id = graphStableId(type, clean);
     if (!nodeIds.has(id)) {
+      if (nodes.length >= MAX_EXPORT_NODES) return null;
       nodeIds.set(id, id);
       nodes.push({
         id, type, label: clean.slice(0, 180),
         details: String(details || "").slice(0, 1200),
         provenance: provenanceData || {},
       });
+    } else {
+      const existing = nodes.find((node) => node.id === id);
+      const extra = String(details || "").trim();
+      if (existing && extra && !existing.details.includes(extra)) {
+        existing.details = (existing.details + "\n" + extra).slice(0, 1200);
+      }
     }
     return id;
   };
@@ -382,100 +390,190 @@ function buildDomainGraphPayload(rep) {
     if (!source || !target || source === target) return;
     const key = source + "|" + target + "|" + label;
     if (edgeKeys.has(key)) return;
+    if (edges.length >= 2700) return;
     edgeKeys.add(key);
     edges.push({ source, target, label, provenance: provenanceData || {} });
   };
 
   const rootDomain = String(rep?.domain || "").trim().toLowerCase();
   if (!rootDomain) return { nodes, edges };
-  // Keep usable partial output even when a tool ended with a warning,
-  // non-zero exit code or source timeout. Discard only tools with no indicators.
-  const usableTools = (rep.tools || []).filter((tool) => {
-    if (!tool || !String(tool.output || "").trim()) return false;
-    const parsed = extractIndicators(rootDomain, tool.output || "", tool.id);
-    return parsed.subs.size > 0 || parsed.ips.size > 0 || parsed.emails.size > 0;
+  const tools = (rep.tools || []).filter((tool) => tool && (String(tool.output || "").trim() || Object.keys(tool.sections || {}).length));
+  const parsedByTool = new Map(tools.map((tool) => [tool.id, extractIndicators(rootDomain, tool.output || "", tool.id)]));
+  const usableTools = tools.filter((tool) => {
+    const parsed = parsedByTool.get(tool.id) || {};
+    return (parsed.subs?.size || 0) + (parsed.ips?.size || 0) + (parsed.emails?.size || 0) + (parsed.urls?.size || 0) > 0 ||
+      Object.values(tool.sections || {}).some((items) => Array.isArray(items) && items.length);
   });
   if (!usableTools.length) return { nodes, edges };
 
   const sourceNames = usableTools.map((tool) => tool.name || tool.id).filter(Boolean);
   const summary = sourceNames.length ? "Источники: " + sourceNames.join(", ") : "Результат анализа домена";
   const rootId = addNode("domain", rootDomain, summary, makeProvenance(usableTools, "Целевой домен анализа", 1));
-
-  const indicators = {
-    subdomains: new Map(),
-    ips: new Map(),
-    emails: new Map(),
+  const rootNode = nodes.find((node) => node.id === rootId);
+  const appendRootEvidence = (label, value, tool) => {
+    const clean = String(value == null ? "" : value).trim();
+    if (!rootNode || !clean) return;
+    const entry = label + ": " + clean;
+    if (!rootNode.details.includes(entry)) rootNode.details = (rootNode.details + "\n" + entry).slice(0, 1200);
+    const p = makeProvenance([tool], entry, 0.9);
+    rootNode.provenance = {
+      ...rootNode.provenance,
+      source: [...new Set([...(rootNode.provenance.source || "").split(" | "), p.source].filter(Boolean))].join(" | ").slice(0, 1000),
+      tool_id: [...new Set([...(rootNode.provenance.tool_id || "").split(" | "), p.tool_id].filter(Boolean))].join(" | ").slice(0, 1000),
+      evidence: (String(rootNode.provenance.evidence || "") + " | " + entry).slice(0, 1000),
+    };
   };
+
+  const indicators = { subdomains: new Map(), ips: new Map(), emails: new Map(), urls: new Map() };
   usableTools.forEach((tool) => {
-    const parsed = extractIndicators(rootDomain, tool.output || "", tool.id);
-    parsed.subs.forEach((value) => {
-      const key = String(value).toLowerCase();
-      if (!indicators.subdomains.has(key)) indicators.subdomains.set(key, []);
-      indicators.subdomains.get(key).push(tool);
-    });
-    parsed.ips.forEach((value) => {
-      const key = String(value);
-      if (!indicators.ips.has(key)) indicators.ips.set(key, []);
-      indicators.ips.get(key).push(tool);
-    });
-    parsed.emails.forEach((value) => {
-      const key = String(value).toLowerCase();
-      if (!indicators.emails.has(key)) indicators.emails.set(key, []);
-      indicators.emails.get(key).push(tool);
+    const parsed = parsedByTool.get(tool.id) || extractIndicators(rootDomain, tool.output || "", tool.id);
+    [["subs", "subdomains"], ["ips", "ips"], ["emails", "emails"], ["urls", "urls"]].forEach(([from, to]) => {
+      (parsed[from] || new Set()).forEach((value) => {
+        const key = String(value).trim().toLowerCase();
+        if (!indicators[to].has(key)) indicators[to].set(key, []);
+        indicators[to].get(key).push(tool);
+      });
     });
   });
 
   const subdomainIds = new Map();
-  indicators.subdomains.forEach((tools, subdomain) => {
+  indicators.subdomains.forEach((sourceTools, subdomain) => {
     if (subdomain === rootDomain || !subdomain.endsWith("." + rootDomain)) return;
     const evidence = "Обнаружен поддомен " + subdomain + " для " + rootDomain;
-    const provenanceData = makeProvenance(tools, evidence, 0.85);
-    const id = addNode("domain", subdomain, evidence + ". " + summary, provenanceData);
+    const id = addNode("domain", subdomain, evidence + ". " + summary, makeProvenance(sourceTools, evidence, 0.85));
     if (id) {
       subdomainIds.set(subdomain, id);
-      addEdge(rootId, id, "поддомен", provenanceData);
+      addEdge(rootId, id, "поддомен", makeProvenance(sourceTools, evidence, 0.85));
     }
   });
 
   const ipIds = new Map();
-  indicators.ips.forEach((tools, ip) => {
+  indicators.ips.forEach((sourceTools, ip) => {
     const evidence = "IP " + ip + " извлечён из результатов анализа " + rootDomain;
-    const id = addNode("ip", ip, evidence + ". " + summary, makeProvenance(tools, evidence, 0.7));
+    const id = addNode("ip", ip, evidence + ". " + summary, makeProvenance(sourceTools, evidence, 0.7));
     if (id) ipIds.set(ip, id);
   });
 
-  const dnsTool = usableTools.find((tool) => tool.id === "dnsx");
-  const dnsLinkedIps = new Set();
-  if (dnsTool) {
-    parseDnsxOutput(dnsTool.output || "").forEach((record) => {
-      const host = String(record.host || "").toLowerCase().replace(/^\*\./, "");
-      const ip = String(record.value || "").trim();
-      if (record.type !== "A" || !ipIds.has(ip)) return;
-      const hostId = host === rootDomain ? rootId : subdomainIds.get(host);
-      if (!hostId) return;
-      dnsLinkedIps.add(ip);
-      const evidence = host + " [A] " + ip;
-      addEdge(hostId, ipIds.get(ip), "DNS A", makeProvenance([dnsTool], evidence, 1));
-    });
-  }
-  ipIds.forEach((id, ip) => {
-    if (!dnsLinkedIps.has(ip)) {
-      const tools = indicators.ips.get(ip) || [];
-      const evidence = "IP обнаружен в выводе инструментов; прямая DNS A-запись не подтверждена";
-      addEdge(rootId, id, "IP из результатов", makeProvenance(tools, evidence, 0.55));
+  const linkHostToIp = (host, ip, sourceTools, recordType = "DNS") => {
+    const hostName = String(host || "").toLowerCase().replace(/^\*\./, "").replace(/\.$/, "");
+    const hostId = hostName === rootDomain ? rootId : subdomainIds.get(hostName);
+    const ipId = ipIds.get(String(ip || "").trim());
+    if (hostId && ipId) addEdge(hostId, ipId, recordType, makeProvenance(sourceTools, hostName + " [" + recordType + "] " + ip, 1));
+  };
+
+  usableTools.forEach((tool) => {
+    const output = String(tool.output || "");
+    if (tool.id === "dnsx") {
+      parseDnsxOutput(output).forEach((record) => {
+        const host = String(record.host || "").toLowerCase().replace(/^\*\./, "").replace(/\.$/, "");
+        const value = String(record.value || "").trim();
+        const type = String(record.type || "").toUpperCase();
+        if (type === "A" || type === "AAAA") {
+          const id = addNode("ip", value, "DNS " + type + " запись для " + host, makeProvenance([tool], host + " [" + type + "] " + value, 1));
+          if (id) {
+            ipIds.set(value, id);
+            linkHostToIp(host, value, [tool], "DNS " + type);
+          }
+        } else if (["CNAME", "MX", "NS", "PTR"].includes(type)) {
+          const target = (value.match(/[a-z0-9._-]+\.[a-z]{2,}/i) || [])[0];
+          if (target) {
+            const id = addNode("domain", target.toLowerCase(), type + " для " + host + ": " + value, makeProvenance([tool], host + " [" + type + "] " + value, 1));
+            const sourceId = host === rootDomain ? rootId : subdomainIds.get(host);
+            if (sourceId && id) addEdge(sourceId, id, "DNS " + type, makeProvenance([tool], host + " [" + type + "] " + value, 1));
+          } else appendRootEvidence("DNS " + type + " · " + host, value, tool);
+        } else {
+          appendRootEvidence("DNS " + type + " · " + host, value, tool);
+        }
+      });
+    } else if (tool.id === "domain-search") {
+      const parsed = parseDomainSearchOutput(output);
+      if (parsed.ip) {
+        const id = addNode("ip", parsed.ip, "IP адрес из WHOIS/DNS анализа", makeProvenance([tool], "IP адрес: " + parsed.ip, 1));
+        if (id) {
+          ipIds.set(parsed.ip, id);
+          addEdge(rootId, id, "IP домена", makeProvenance([tool], "IP адрес: " + parsed.ip, 1));
+        }
+      }
+      parsed.dnsRows.forEach((row) => {
+        const value = String(row.value || "").trim();
+        const type = String(row.type || "").toUpperCase();
+        const ip = value.match(/^(?:\d{1,3}\.){3}\d{1,3}$/);
+        if (ip) {
+          const id = addNode("ip", value, "DNS " + type + " запись домена", makeProvenance([tool], type + ": " + value, 1));
+          if (id) {
+            ipIds.set(value, id);
+            addEdge(rootId, id, "DNS " + type, makeProvenance([tool], type + ": " + value, 1));
+          }
+        } else {
+          const target = (value.match(/[a-z0-9._-]+\.[a-z]{2,}/i) || [])[0];
+          if (target && ["NS", "MX", "CNAME"].includes(type)) {
+            const id = addNode("domain", target.toLowerCase(), "DNS " + type + " запись: " + value, makeProvenance([tool], type + ": " + value, 1));
+            if (id) addEdge(rootId, id, "DNS " + type, makeProvenance([tool], type + ": " + value, 1));
+          } else appendRootEvidence("DNS " + type, value, tool);
+        }
+      });
+      [...parsed.whoisRows, ...parsed.nicWhoisRows].forEach((row) => appendRootEvidence("WHOIS · " + row.key, row.value, tool));
     }
+
+    const sections = tool.sections && typeof tool.sections === "object" ? tool.sections : {};
+    Object.entries(sections).forEach(([sectionName, values]) => {
+      if (!Array.isArray(values)) {
+        if (values && typeof values === "object") appendRootEvidence(sectionName, JSON.stringify(values), tool);
+        else if (values != null) appendRootEvidence(sectionName, values, tool);
+        return;
+      }
+      values.forEach((rawValue) => {
+        const value = typeof rawValue === "string" ? rawValue : JSON.stringify(rawValue);
+        if (!value) return;
+        const url = value.match(/https?:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.;]+$/, "");
+        if (url) {
+          try {
+            const parsedUrl = new URL(url);
+            const host = parsedUrl.hostname.toLowerCase();
+            const id = addNode("domain", host, "URL: " + url + " · раздел: " + sectionName, makeProvenance([tool], url, 0.9));
+            if (id) addEdge(rootId, id, "URL из " + sectionName, makeProvenance([tool], url, 0.9));
+          } catch (_) { appendRootEvidence(sectionName, value, tool); }
+        } else {
+          const email = value.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i)?.[0];
+          const host = value.match(/(?:[a-z0-9-]+\.)+[a-z]{2,}/i)?.[0]?.toLowerCase();
+          if (email) {
+            const id = addNode("email", email.toLowerCase(), "Найдено в разделе " + sectionName, makeProvenance([tool], value, 0.85));
+            if (id) addEdge(rootId, id, "Email · " + sectionName, makeProvenance([tool], value, 0.85));
+          } else if (host && (host === rootDomain || host.endsWith("." + rootDomain))) {
+            const id = addNode("domain", host, "Найдено в разделе " + sectionName + ": " + value, makeProvenance([tool], value, 0.85));
+            if (id && host !== rootDomain) addEdge(rootId, id, "Хост · " + sectionName, makeProvenance([tool], value, 0.85));
+          } else {
+            appendRootEvidence(sectionName, value, tool);
+          }
+        }
+      });
+    });
   });
 
-  indicators.emails.forEach((tools, email) => {
+  indicators.emails.forEach((sourceTools, email) => {
     const evidence = "Email " + email + " найден в выводе инструментов для " + rootDomain;
-    const provenanceData = makeProvenance(tools, evidence, 0.75);
-    const id = addNode("email", email, evidence + ". " + summary, provenanceData);
-    addEdge(rootId, id, "email найден", provenanceData);
+    const id = addNode("email", email, evidence + ". " + summary, makeProvenance(sourceTools, evidence, 0.75));
+    addEdge(rootId, id, "email найден", makeProvenance(sourceTools, evidence, 0.75));
   });
 
+  indicators.urls.forEach((sourceTools, url) => {
+    try {
+      const parsed = new URL(url);
+      const host = parsed.hostname.toLowerCase();
+      const evidence = "URL найден: " + url;
+      if (host === rootDomain || host.endsWith("." + rootDomain)) {
+        const hostId = host === rootDomain ? rootId : (subdomainIds.get(host) || addNode("domain", host, evidence, makeProvenance(sourceTools, evidence, 0.85)));
+        if (hostId) appendRootEvidence("URL", url, sourceTools[0]);
+      } else {
+        const id = addNode("domain", host, evidence, makeProvenance(sourceTools, evidence, 0.8));
+        addEdge(rootId, id, "внешняя ссылка", makeProvenance(sourceTools, evidence, 0.8));
+      }
+    } catch (_) { appendRootEvidence("URL", url, sourceTools[0]); }
+  });
+
+  if (nodes.length >= MAX_EXPORT_NODES) appendRootEvidence("Экспорт графа", "Достигнут лимит узлов экспорта; полный исходный отчёт сохранён на странице анализа.", usableTools[0]);
   return { nodes, edges };
 }
-
 function graphNodeIdentity(node) {
   const type = String(node?.type || "").trim().toLowerCase();
   let label = String(node?.label || "").trim().toLowerCase();
