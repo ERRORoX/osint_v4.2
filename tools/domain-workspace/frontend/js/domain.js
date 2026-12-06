@@ -402,6 +402,9 @@ function buildDomainGraphPayload(rep) {
   const usableTools = tools.filter((tool) => {
     const parsed = parsedByTool.get(tool.id) || {};
     return (parsed.subs?.size || 0) + (parsed.ips?.size || 0) + (parsed.emails?.size || 0) + (parsed.urls?.size || 0) > 0 ||
+      (tool.id === "domain-search" && parseDomainSearchOutput(tool.output || "").whoisRows.length + parseDomainSearchOutput(tool.output || "").nicWhoisRows.length + parseDomainSearchOutput(tool.output || "").dnsRows.length > 0) ||
+      (tool.id === "dnsx" && parseDnsxOutput(tool.output || "").length > 0) ||
+      (tool.id === "subfinder" && parseSubfinderOutput(tool.output || "").length > 0) ||
       Object.values(tool.sections || {}).some((items) => Array.isArray(items) && items.length);
   });
   if (!usableTools.length) return { nodes, edges };
