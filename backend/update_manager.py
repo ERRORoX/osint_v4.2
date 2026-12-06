@@ -567,7 +567,7 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
     report(100, "Программа и база отправлены на GitHub")
     return {
         "pushed": local != remote,
-        "message": "Изменения программы и базы данных синхронизированы с GitHub.",
+        "message": "Изменения программы и базы синхронизированы с GitHub. Добавлено записей: {}.".format(db_result.get("inserted", 0)),
         "current": local[:12],
         "database_included": bool(snapshot),
         "database_sync": db_result,
