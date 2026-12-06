@@ -3733,6 +3733,19 @@ def api_tool_run(tool_id):
     # Bind the execution to the investigation that was active when it started.
     investigation_id = list_investigations().get("active_id")
     result = _run_tool(tool_id, data)
+    # Phone checks must survive page reloads and be available on every device
+    # using this panel database. Keep both successful and failed attempts.
+    if tool_id == "phone-lookup":
+        try:
+            record_tool_run(
+                tool_id,
+                {"phone": str(data.get("phone") or "")[:40]},
+                result if isinstance(result, dict) else None,
+                result.get("error") if isinstance(result, dict) else "Некорректный ответ инструмента",
+                investigation_id=investigation_id,
+            )
+        except Exception:
+            app.logger.exception("Could not persist phone lookup history")
     if not result.get("started"):
         # Keep structured AnonSMS failures (error_code/user_message) in history.
         # This is needed to distinguish a rejected SMS from an unknown timeout result.
