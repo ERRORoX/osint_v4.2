@@ -3,6 +3,7 @@ import time
 
 import requests
 from requests.exceptions import TooManyRedirects
+from urllib.parse import urlparse
 
 
 SESSION = requests.Session()
@@ -49,7 +50,7 @@ def requester(
                 url,
                 cookies=cook,
                 headers=final_headers,
-                verify=False,
+                verify=True,
                 timeout=timeout,
                 stream=True,
                 proxies=random.choice(proxies)
@@ -57,8 +58,12 @@ def requester(
         except TooManyRedirects:
             return 'dummy'
 
-        if 'text/html' in response.headers['content-type'] or \
-           'text/plain' in response.headers['content-type']:
+        if (urlparse(response.url).hostname or '').lower() != (urlparse(url).hostname or '').lower():
+            response.close()
+            failed.add(url)
+            return 'dummy'
+        content_type = response.headers.get('content-type', '').lower()
+        if 'text/html' in content_type or 'text/plain' in content_type:
             if response.status_code != '404':
                 return response.text
             else:
