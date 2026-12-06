@@ -27,8 +27,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 # Запуск из корня проекта: python backend/app.py
 _BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(_BACKEND_DIR)
-_GRABCAM_PANEL_DIR = os.path.join(_PROJECT_ROOT, "tools", "grabcam", "panel")
-_GRABCAM_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "grabcam", "frontend")
 _IP_RDAP_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ip-rdap", "frontend")
 _NMAP_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "nmap", "frontend")
 _PHONE_LOOKUP_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "phone-lookup", "frontend")
@@ -1291,7 +1289,6 @@ def tool_css_bundle(tool_id: str):
     try:
         body = build_tool_css_bundle(
             static_root=app.static_folder,
-            grabcam_panel_dir=_GRABCAM_PANEL_DIR,
             tool_id=tool_id,
         )
     except OSError as e:
@@ -1310,24 +1307,8 @@ def grab_page(token):
     return Response(html, mimetype="text/html; charset=utf-8")
 
 
-@app.route("/grabcam/panel/<path:path>")
-def grabcam_panel_static(path):
-    """Раздача статики панели Grabcam из tools/grabcam/panel/ (модуль в своей директории)."""
-    return send_from_directory(_GRABCAM_PANEL_DIR, path)
-
 
 # --- API ---
-
-@app.route("/modules/grabcam/", methods=["GET"])
-def grabcam_module_page():
-    """Serve the canonical GrabCam module frontend."""
-    return send_from_directory(_GRABCAM_FRONTEND_DIR, "index.html")
-
-
-@app.route("/modules/grabcam/<path:filename>", methods=["GET"])
-def grabcam_module_assets(filename):
-    """Serve static assets owned by the GrabCam module."""
-    return send_from_directory(_GRABCAM_FRONTEND_DIR, filename)
 
 
 @app.route("/modules/ip-rdap/", methods=["GET"])
@@ -4038,87 +4019,6 @@ def api_instagram_bruter_stop():
         return jsonify({"success": False, "error": "Инструмент не найден"})
     ok, msg = tool.stop_run()
     return jsonify({"success": ok, "message": msg})
-
-
-@app.route("/api/tools/grabcam/run-status", methods=["GET"])
-def api_grabcam_run_status():
-    """Статус Grabcam: ссылка Serveo или локальный URL. local_url подставляется по Host запроса для доступа из локальной сети."""
-    tool = get_tool("grabcam")
-    if not tool or not hasattr(tool, "get_run_status"):
-        return jsonify({"running": False, "link": None, "local_url": None, "error": "Инструмент не найден"})
-    data = tool.get_run_status()
-    # Keep the loopback URL: the local demo server is intentionally not LAN-exposed.
-    return jsonify(data)
-
-
-@app.route("/api/tools/grabcam/stop", methods=["POST"])
-def api_grabcam_stop():
-    """Остановить локальный сервер и/или туннель учебной демонстрации."""
-    tool = get_tool("grabcam")
-    if not tool or not hasattr(tool, "stop_run"):
-        return jsonify({"success": False, "error": "Инструмент не найден"}), 404
-    ok, msg = tool.stop_run()
-    return jsonify({"success": ok, "message": msg})
-
-
-# Legacy GrabCam collection endpoints are intentionally disabled.
-# The current demo does not collect or retain photos, audio, screen captures,
-# location history, form submissions, or credentials.
-def _grabcam_legacy_disabled():
-    return jsonify({
-        "success": False,
-        "error": "Этот endpoint отключён: учебная версия GrabCam не собирает и не хранит данные посетителей.",
-    }), 410
-
-
-@app.route("/api/tools/grabcam/session-stats", methods=["GET"])
-def api_grabcam_session_stats():
-    return _grabcam_legacy_disabled()
-
-
-@app.route("/api/tools/grabcam/photos", methods=["GET"])
-def api_grabcam_photos():
-    return _grabcam_legacy_disabled()
-
-
-@app.route("/api/tools/grabcam/photo", methods=["GET"])
-def api_grabcam_photo():
-    return _grabcam_legacy_disabled()
-
-
-@app.route("/api/tools/grabcam/screen", methods=["GET"])
-def api_grabcam_screen():
-    return _grabcam_legacy_disabled()
-
-
-@app.route("/api/tools/grabcam/audio", methods=["GET"])
-def api_grabcam_audio():
-    return _grabcam_legacy_disabled()
-
-
-@app.route("/api/tools/grabcam/file", methods=["GET"])
-def api_grabcam_file():
-    return _grabcam_legacy_disabled()
-
-
-@app.route("/api/tools/grabcam/locations", methods=["GET"])
-def api_grabcam_locations():
-    return _grabcam_legacy_disabled()
-
-
-@app.route("/api/tools/grabcam/options", methods=["GET", "POST"])
-def api_grabcam_options():
-    return _grabcam_legacy_disabled()
-
-
-@app.route("/api/tools/grabcam/form-captures", methods=["GET"])
-def api_grabcam_form_captures():
-    return _grabcam_legacy_disabled()
-
-
-@app.route("/api/tools/grabcam/export", methods=["GET"])
-def api_grabcam_export():
-    return _grabcam_legacy_disabled()
 
 
 @app.route("/api/tools/instagram-bruter/tried-count", methods=["GET"])
