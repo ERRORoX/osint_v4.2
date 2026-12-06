@@ -79,7 +79,7 @@ class ModuleFrontendTests(unittest.TestCase):
         self.assertIn('Существование адресов не проверяется', email_script)
         self.assertIn('normalize("NFKD")', email_script)
         self.assertIn("local-email-pattern-generation", email_manifest["capabilities"])
-        self.assertIn("go-permutator-form", email_page)
+        self.assertIn("panel-google-osint", email_page)
 
     def test_phone_lookup_is_a_registered_privacy_preserving_module(self):
         manifest = self._manifest("phone-lookup")
