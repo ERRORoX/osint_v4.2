@@ -275,7 +275,7 @@ export function initPanel(container) {
     if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
   }
 
-  function updateQuotaCountdown(nextSmsAt) {
+  function updateQuotaCountdown(nextSmsAt, prefix = "Лимит использован. Следующая проверка доступности через ") {
     stopCountdown();
     const target = new Date(nextSmsAt);
     if (!Number.isFinite(target.getTime())) {
@@ -294,7 +294,7 @@ export function initPanel(container) {
       const hours = Math.floor(ms / 3600000);
       const minutes = Math.floor((ms % 3600000) / 60000);
       const seconds = Math.floor((ms % 60000) / 1000);
-      quotaEl.textContent = "Лимит использован. Следующая проверка доступности через " + hours + " ч " + String(minutes).padStart(2, "0") + " мин " + String(seconds).padStart(2, "0") + " сек.";
+      quotaEl.textContent = prefix + hours + " ч " + String(minutes).padStart(2, "0") + " мин " + String(seconds).padStart(2, "0") + " сек.";
     };
     tick();
     countdownTimer = setInterval(tick, 1000);
@@ -320,7 +320,7 @@ export function initPanel(container) {
       quotaEl.className = "anonsms-quota-note blocked";
       if (status && status.blockReason === "unknown_result") {
         quotaEl.textContent = status.message || "Предыдущий запрос мог быть принят Textbelt. Не повторяйте отправку, чтобы не получить дубликат.";
-        if (status.nextSmsAt) updateQuotaCountdown(status.nextSmsAt);
+        if (status.nextSmsAt) updateQuotaCountdown(status.nextSmsAt, "Повторная отправка заблокирована после неизвестного результата. Разблокировка через ");
       } else if (status && status.nextSmsAt) updateQuotaCountdown(status.nextSmsAt);
       else quotaEl.textContent = "Бесплатная отправка пока недоступна.";
     }
