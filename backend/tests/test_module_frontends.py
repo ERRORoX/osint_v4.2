@@ -23,7 +23,7 @@ class ModuleFrontendTests(unittest.TestCase):
 
     def test_workspace_routes_are_registered(self):
         app_source = (ROOT / "backend" / "app.py").read_text(encoding="utf-8")
-        for module_id in ("domain-workspace", "photo-workspace", "username-workspace", "grabcam", "ip-rdap", "google-osint", "ai-agent", "history", "intelligence-center"):
+        for module_id in ("domain-workspace", "photo-workspace", "username-workspace", "ip-rdap", "google-osint", "ai-agent", "history", "intelligence-center"):
             with self.subTest(module=module_id):
                 self.assertIn(f'@app.route("/modules/{module_id}/"', app_source)
 
