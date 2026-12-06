@@ -34,22 +34,7 @@ TOOL_CSS_TAILS: dict[str, tuple[str, ...]] = {
     "google-osint": (_SHARED_CLI, _SHARED_GO, "tools/packs/google-osint/tokens.css"),
 }
 
-# Относительно tools/grabcam/panel/ (без tool-grabcam.css — только листья, без @import)
-GRABCAM_CSS_FILES = (
-    "css/base.css",
-    "css/shared.css",
-    "css/widgets/control.css",
-    "css/widgets/link.css",
-    "css/widgets/map.css",
-    "css/widgets/photos.css",
-    "css/widgets/locations.css",
-    "css/widgets/forms.css",
-    "css/widgets/screen.css",
-    "css/widgets/audio.css",
-    "css/widgets/summary-text.css",
-)
-
-BUNDLE_TOOL_IDS = frozenset(TOOL_CSS_TAILS.keys()) | frozenset({"grabcam", "hub"})
+BUNDLE_TOOL_IDS = frozenset(TOOL_CSS_TAILS.keys()) | frozenset({"hub"})
 
 
 def _read_file(path: str) -> str:
@@ -57,7 +42,7 @@ def _read_file(path: str) -> str:
         return f.read()
 
 
-def build_tool_css_bundle(*, static_root: str, grabcam_panel_dir: str, tool_id: str) -> str:
+def build_tool_css_bundle(*, static_root: str, tool_id: str) -> str:
     if tool_id not in BUNDLE_TOOL_IDS:
         raise KeyError(tool_id)
     css_dir = os.path.join(static_root, "css")
@@ -70,14 +55,6 @@ def build_tool_css_bundle(*, static_root: str, grabcam_panel_dir: str, tool_id: 
         path = os.path.join(css_dir, "hub-only.css")
         chunks.append("\n/* === hub-only.css === */\n")
         chunks.append(_read_file(path))
-        chunks.append("\n/* === unified-workstation.css === */\n")
-        chunks.append(_read_file(os.path.join(css_dir, "unified-workstation.css")))
-        return "".join(chunks)
-    if tool_id == "grabcam":
-        for rel in GRABCAM_CSS_FILES:
-            path = os.path.join(grabcam_panel_dir, rel)
-            chunks.append(f"\n/* === grabcam:{rel} === */\n")
-            chunks.append(_read_file(path))
         chunks.append("\n/* === unified-workstation.css === */\n")
         chunks.append(_read_file(os.path.join(css_dir, "unified-workstation.css")))
         return "".join(chunks)
