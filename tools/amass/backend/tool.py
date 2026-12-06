@@ -87,7 +87,7 @@ class ToolAmass(ToolBase):
             output_lines.append("[Предупреждение] " + warning)
         if not values and not timed_out and stderr.strip():
             output_lines.append("Поддомены не найдены.")
-        output = "\\n".join(output_lines) if output_lines else "Поддомены не найдены."
+        output = "\n".join(output_lines) if output_lines else "Поддомены не найдены."
         # A non-zero exit or timeout must not discard valid domains already found.
         return {
             "success": bool(values) or (return_code == 0 and not timed_out),
