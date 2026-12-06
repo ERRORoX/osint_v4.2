@@ -65,6 +65,7 @@ class ModuleFrontendTests(unittest.TestCase):
         geohunter_page = (ROOT / "static" / "photo" / "index.html").read_text(encoding="utf-8")
         geohunter_routes = (ROOT / "backend" / "geohunter" / "routes.py").read_text(encoding="utf-8")
         self.assertIn('id="geonames-form"', geohunter_page)
+        self.assertIn("geonames-search", self._manifest("photo-workspace")["capabilities"])
         self.assertIn('/api/geohunter/geonames/search', geohunter_page)
         self.assertIn('@app.route("/api/geonames/search", methods=["POST"])', geohunter_routes)
         self.assertIn('https://api.geonames.org/searchJSON', geohunter_routes)
