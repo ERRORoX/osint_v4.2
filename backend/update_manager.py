@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from db.sync import create_device_snapshot, merge_repository_snapshots, sync_from_repository
+
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -473,7 +475,7 @@ def _install_dependencies(report: Callable[[int, str], None]) -> None:
 
 
 def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
-    """Commit local source changes and safely reconcile the configured branch before pushing."""
+    """Publish source and a merged SQLite snapshot to the existing GitHub branch."""
     def report(percent: int, stage: str) -> None:
         if progress:
             progress(percent, stage)
@@ -490,73 +492,87 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
         backup = ROOT / ".updates" / "database-backups" / ("osint_panel-" + stamp + ".db")
         backup.parent.mkdir(parents=True, exist_ok=True)
-        # Flush committed WAL pages before staging the canonical SQLite file.
         try:
-            with sqlite3.connect(str(database), timeout=20) as connection:
+            with sqlite3.connect(str(database), timeout=30) as connection:
                 checkpoint = connection.execute("PRAGMA wal_checkpoint(FULL)").fetchone()
                 if checkpoint and int(checkpoint[0]) != 0:
                     raise UpdateError("База занята другой операцией. Повтори отправку через несколько секунд.")
                 integrity = connection.execute("PRAGMA integrity_check").fetchone()
                 if not integrity or integrity[0] != "ok":
                     raise UpdateError("Проверка целостности SQLite не пройдена. База не отправлена.")
+            shutil.copy2(database, backup)
         except sqlite3.Error as exc:
             raise UpdateError("Не удалось безопасно подготовить SQLite: {}".format(exc)) from exc
-        shutil.copy2(database, backup)
 
-    report(10, "Подготовка локальных изменений")
-    # Local SQLite files and Android build caches must never be merged as source.
-    # Remove any legacy tracked copies from the index, preserving local files.
+    report(8, "Подготовка локальных изменений")
     _untrack_runtime_artifacts()
     _git("add", "--all")
-
     staged = _git("diff", "--cached", "--name-only")
     if staged:
-        report(25, "Создание локального коммита")
+        report(20, "Сохранение изменений программы")
         _git("-c", "user.name=OSINT Panel", "-c", "user.email=osint-panel@users.noreply.github.com",
-             "commit", "-m", "Sync OSINT Panel changes")
-    else:
-        report(25, "Локальных изменений нет")
+             "commit", "-m", "Sync OSINT Panel source changes")
 
-    report(45, "Проверка GitHub")
+    report(35, "Получение данных с GitHub")
     remote_ref = "refs/remotes/{}/{}".format(REMOTE, BRANCH)
     repository_url = "https://github.com/{}/{}.git".format(OWNER, REPOSITORY)
     _git("fetch", "--quiet", repository_url,
          "+refs/heads/{}:{}".format(BRANCH, remote_ref))
     local = _git("rev-parse", "HEAD")
     remote = _git("rev-parse", remote_ref)
+    backup_branch = None
 
-    if local == remote:
-        report(100, "GitHub уже содержит все изменения")
-        return {"pushed": False, "message": "Изменений для отправки нет.", "current": local[:12]}
+    if local != remote:
+        is_ancestor = subprocess.run(
+            ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", remote, local],
+            capture_output=True, text=True, timeout=30,
+        )
+        if is_ancestor.returncode != 0:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+            backup_branch = "backup/before-publish-" + stamp
+            _git("branch", backup_branch, "HEAD")
+            report(48, "Объединение изменений программы")
+            try:
+                # Keep this device's code on overlapping hunks; preserve all non-overlapping remote work.
+                _git("merge", "--no-edit", "-X", "ours", remote_ref)
+            except UpdateError as exc:
+                unresolved = _resolve_unmerged("ours")
+                if unresolved:
+                    _git("commit", "--no-edit")
+                else:
+                    raise UpdateError(
+                        "Не удалось объединить историю перед отправкой. "
+                        "Локальная резервная ветка: {}. Причина: {}".format(backup_branch, exc)
+                    ) from exc
 
-    is_ancestor = subprocess.run(
-        ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", remote, local],
-        capture_output=True, text=True, timeout=30,
-    )
-    if is_ancestor.returncode != 0:
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
-        backup_branch = "backup/before-publish-" + stamp
-        _git("branch", backup_branch, "HEAD")
-        report(62, "Автоматическое объединение с GitHub")
-        try:
-            _git("merge", "--no-edit", "-X", "ours", remote_ref)
-        except UpdateError as exc:
-            unresolved = _resolve_unmerged("ours")
-            if unresolved:
-                _git("commit", "--no-edit")
-            else:
-                raise UpdateError(
-                    "Не удалось объединить историю перед отправкой. "
-                    "Локальная резервная ветка: {}. Причина: {}".format(backup_branch, exc)
-                ) from exc
-        local = _git("rev-parse", "HEAD")
+    report(62, "Объединение записей базы данных")
+    try:
+        db_result = merge_repository_snapshots()
+        snapshot = create_device_snapshot()
+    except Exception as exc:
+        raise UpdateError("Не удалось объединить базу. Локальная база не заменена; причина: {}".format(exc)) from exc
 
-    report(75, "Отправка на GitHub")
-    _git("push", "--progress", REMOTE, "{}:refs/heads/{}".format(BRANCH, BRANCH), timeout=900)
-    report(100, "Изменения отправлены на GitHub")
-    return {"pushed": True, "message": "Изменения программы отправлены на GitHub. Локальная SQLite-база пока не синхронизируется.",
-            "current": local[:12], "database_included": False}
+    if snapshot:
+        _git("add", "--", ".osint-sync")
+    if _git("diff", "--cached", "--name-only"):
+        _git("-c", "user.name=OSINT Panel", "-c", "user.email=osint-panel@users.noreply.github.com",
+             "commit", "-m", "Sync OSINT Panel database snapshot")
 
+    report(82, "Отправка объединённых изменений на GitHub")
+    local = _git("rev-parse", "HEAD")
+    remote = _git("rev-parse", remote_ref)
+    if local != remote:
+        _git("push", "--progress", REMOTE, "{}:refs/heads/{}".format(BRANCH, BRANCH), timeout=900)
+
+    report(100, "Программа и база отправлены на GitHub")
+    return {
+        "pushed": local != remote,
+        "message": "Изменения программы и базы данных синхронизированы с GitHub.",
+        "current": local[:12],
+        "database_included": bool(snapshot),
+        "database_sync": db_result,
+        "backup_branch": backup_branch,
+    }
 
 def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
     def report(percent: int, stage: str) -> None:
@@ -572,9 +588,13 @@ def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
         # Git сам хранит полную историю и позволяет откатиться на резервную ветку.
         # Не копируем всю программу поверх уже имеющегося Git backup.
         result = _install_git(report)
+        try:
+            sync_result = sync_from_repository()
+        except Exception as exc:
+            raise UpdateError("Код обновлён, но объединение снимков базы не завершилось: {}".format(exc)) from exc
         if not result.get("updated"):
             report(100, "Установлена последняя версия")
-            return {"updated": False, "message": result.get("message") or "Установлена последняя версия."}
+            return {"updated": False, "message": "Код уже актуален. База синхронизирована с GitHub (снимков: {}).".format(sync_result.get("snapshots", 0)), "database_sync": sync_result}
 
         current_hash = _requirements_hash()
         requirements_changed = bool(result.get("requirements_changed"))
@@ -602,7 +622,8 @@ def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
         return {
             "updated": True,
             "backup_branch": result.get("backup_branch"),
-            "message": "Обновление установлено. Настройки, база данных и виртуальное окружение сохранены.",
+            "message": "Обновление установлено. База данных объединена с данными других устройств.",
+            "database_sync": sync_result,
             "restart_required": True,
             "current": installed[:12],
             "latest": latest[:12],
