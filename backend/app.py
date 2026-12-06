@@ -4334,7 +4334,6 @@ def api_system_health():
             configured_key_ids = set()
         optional_key_groups = {
             "theharvester": ["TH_VIRUSTOTAL_KEY", "TH_HUNTER_KEY"],
-            "h8mail": ["H8MAIL_HIBP"],
             "ai-agent": ["AI_OPENAI_API_KEY", "OPENROUTER_API_KEY", "OLLAMA_URL"],
             "okru-people-import": ["OKRU_APP_ID", "OKRU_PUBLIC_KEY", "OKRU_SECRET_KEY", "OKRU_ACCESS_TOKEN", "OKRU_REFRESH_TOKEN"],
         }
