@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from db.sync import create_device_snapshot, merge_repository_snapshots, sync_from_repository
+from db.sync import (create_device_snapshot, merge_repository_snapshots, sync_from_repository,\n                    create_device_media_snapshot, merge_repository_media_snapshots)
 
 import requests
 
@@ -548,15 +548,19 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
     report(62, "Объединение записей базы данных")
     try:
         db_result = merge_repository_snapshots()
+        media_result = merge_repository_media_snapshots()
         snapshot = create_device_snapshot()
+        media_snapshot = create_device_media_snapshot()
     except Exception as exc:
-        raise UpdateError("Не удалось объединить базу. Локальная база не заменена; причина: {}".format(exc)) from exc
+        raise UpdateError(
+            "Не удалось объединить базу и медиафайлы. Локальные файлы не удалены; причина: {}".format(exc)
+        ) from exc
 
-    if snapshot:
+    if snapshot or media_snapshot:
         _git("add", "--", ".osint-sync")
     if _git("diff", "--cached", "--name-only"):
         _git("-c", "user.name=OSINT Panel", "-c", "user.email=osint-panel@users.noreply.github.com",
-             "commit", "-m", "Sync OSINT Panel database snapshot")
+             "commit", "-m", "Sync OSINT Panel database and media snapshots")
 
     report(82, "Отправка объединённых изменений на GitHub")
     local = _git("rev-parse", "HEAD")
@@ -564,13 +568,18 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
     if local != remote:
         _git("push", "--progress", REMOTE, "{}:refs/heads/{}".format(BRANCH, BRANCH), timeout=900)
 
-    report(100, "Программа и база отправлены на GitHub")
+    report(100, "Программа, база и медиафайлы отправлены на GitHub")
     return {
         "pushed": local != remote,
-        "message": "Изменения программы и базы синхронизированы с GitHub. Добавлено записей: {}.".format(db_result.get("inserted", 0)),
+        "message": "Изменения программы, базы и медиафайлов синхронизированы с GitHub. "
+                   "Добавлено записей: {}; восстановлено файлов: {}.".format(
+                       db_result.get("inserted", 0), media_result.get("inserted", 0)
+                   ),
         "current": local[:12],
         "database_included": bool(snapshot),
         "database_sync": db_result,
+        "media_sync": media_result,
+        "media_included": bool(media_snapshot),
         "backup_branch": backup_branch,
     }
 
