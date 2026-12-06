@@ -9,14 +9,28 @@ from datetime import datetime, timezone, timedelta
 from typing import Any
 
 
+_GSM7_BASIC = set("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà")
+_GSM7_EXT = set("^{}\\\\[~]|€")
+
+
+def _message_units(message: str) -> tuple[str, int, int]:
+    """Return encoding, encoded units and the single-SMS limit."""
+    if all(char in _GSM7_BASIC or char in _GSM7_EXT for char in message):
+        return "GSM-7", sum(2 if char in _GSM7_EXT else 1 for char in message), 160
+    return "Unicode", sum(2 if ord(char) > 0xFFFF else 1 for char in message), 70
+
+
 def _validate_phone(params: dict) -> str | None:
-    """Проверка кода страны и номера. Возвращает None или текст ошибки."""
+    """Validate an E.164 destination assembled from country and national number."""
     cc = (params.get("country_code") or "").strip().lstrip("+")
-    if not cc.isdigit() or not (1 <= len(cc) <= 4):
-        return "Некорректный код страны (1–4 цифры)"
-    pn = (params.get("phone_number") or "").strip().replace(" ", "").replace("-", "")
-    if not pn.isdigit() or not (3 <= len(pn) <= 15):
-        return "Некорректный номер (3–15 цифр)"
+    pn = (params.get("phone_number") or "").strip()
+    pn = "".join(char for char in pn if char.isdigit())
+    if not cc.isdigit() or not (1 <= len(cc) <= 3):
+        return "Некорректный код страны (1–3 цифры)."
+    if not pn.isdigit() or not (4 <= len(pn) <= 14) or pn.startswith("0"):
+        return "Некорректный национальный номер."
+    if len(cc + pn) > 15:
+        return "Международный номер превышает допустимую длину E.164 (15 цифр)."
     return None
 
 
@@ -37,12 +51,22 @@ class ToolAnonsms(ToolBase):
         err = _validate_phone(params)
         if err:
             return {"success": False, "error": err}
-        message = (params.get("message") or "").strip()
-        if not message:
-            return {"success": False, "error": "Укажите текст сообщения."}
+        message = params.get("message") or ""
+        if not isinstance(message, str) or not message.strip():
+            return {"success": False, "error": "Укажите текст сообщения.", "error_code": "empty_message"}
+        encoding, units, limit = _message_units(message)
+        if units > limit:
+            return {
+                "success": False,
+                "error": f"Сообщение превышает лимит одного SMS: {units}/{limit} единиц ({encoding}).",
+                "error_code": "message_too_long",
+                "encoding": encoding,
+                "units": units,
+                "limit": limit,
+            }
 
         country_code = "+" + (params.get("country_code") or "").strip().lstrip("+")
-        phone_number = (params.get("phone_number") or "").strip().replace(" ", "").replace("-", "")
+        phone_number = "".join(char for char in (params.get("phone_number") or "") if char.isdigit())
         phone = country_code + phone_number
         # Свой ключ с textbelt.com/create-key даёт больше SMS; иначе бесплатный лимит (1/день)
         api_key = (params.get("api_key") or "").strip() or os.environ.get("TEXTBELT_API_KEY") or "textbelt"
@@ -51,7 +75,7 @@ class ToolAnonsms(ToolBase):
             resp = requests.post(
                 "https://textbelt.com/text",
                 json={"phone": phone, "message": message, "key": api_key},
-                timeout=15,
+                timeout=(8, 30),
             )
             data = resp.json()
             service_error = str(data.get("error") or resp.text or f"HTTP {resp.status_code}")
@@ -93,5 +117,31 @@ class ToolAnonsms(ToolBase):
                 next_sms_at = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
             data["nextSmsAt"] = next_sms_at
             return {"success": True, "response": data}
+        except requests.exceptions.ReadTimeout as e:
+            return {
+                "success": False,
+                "error": str(e) or "Textbelt не вернул ответ вовремя.",
+                "error_code": "delivery_result_unknown",
+                "error_category": "timeout_unknown",
+                "user_message": (
+                    "Textbelt не успел вернуть ответ. Запрос мог быть обработан, "
+                    "поэтому результат отправки неизвестен. Не отправляйте сообщение повторно, "
+                    "пока не проверите историю или статус у провайдера."
+                ),
+            }
+        except requests.exceptions.ConnectTimeout as e:
+            return {
+                "success": False,
+                "error": str(e) or "Не удалось установить соединение с Textbelt.",
+                "error_code": "provider_connection_timeout",
+                "error_category": "connection_error",
+                "user_message": "Не удалось установить соединение с Textbelt. SMS, вероятно, не была передана провайдеру.",
+            }
         except requests.exceptions.RequestException as e:
-            return {"success": False, "error": str(e)}
+            return {
+                "success": False,
+                "error": str(e),
+                "error_code": "provider_network_error",
+                "error_category": "network_error",
+                "user_message": "Ошибка сетевого соединения с Textbelt. Проверьте подключение и доступность сервиса.",
+            }
