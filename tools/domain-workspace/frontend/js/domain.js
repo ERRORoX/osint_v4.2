@@ -2,6 +2,7 @@ const API = "/api";
 
 const TOOLS = [
   { id: "domain-search", name: "Информация о домене", desc: "WHOIS, DNS, SSL, crt.sh и Wayback Machine", cat: "Основное", color: "var(--sky)", sources: ["WHOIS", "DNS", "SSL", "crt.sh", "Wayback Machine"] },
+  { id: "photon-crawler", name: "Photon — обход сайта", desc: "Страницы, URL, изображения, файлы, JavaScript endpoints и email", cat: "Сбор данных", color: "var(--emerald)", sources: ["HTML", "robots.txt", "sitemap.xml", "JavaScript", "Wayback"] },
   { id: "theharvester", name: "theHarvester", desc: "Emails, поддомены, хосты", cat: "Сбор данных", color: "var(--amber)", sources: ["DuckDuckGo", "Crt.sh", "RapidDNS", "HackerTarget", "ThreatCrowd", "VirusTotal", "Shodan", "Hunter"] },
   { id: "shodan", name: "Shodan", desc: "Поиск хостов по домену (API)", cat: "Сканирование", color: "var(--red)", sources: ["Shodan API", "InternetDB"] },
   { id: "subfinder", name: "Subfinder", desc: "Пассивный поиск поддоменов", cat: "Обнаружение", color: "var(--violet)", sources: ["CT Logs", "Passive DNS"] },
@@ -34,6 +35,7 @@ const CAT_ICONS = {
 const TOOL_SVG = {
   "domain-search":
     '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+  "photon-crawler": '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.2 2.5 13.8 0 16M12 4c-2.5 2.2-2.5 13.8 0 16"/></svg>',
   theharvester:
     '<svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',
   shodan:
@@ -307,7 +309,7 @@ function isValidDomain(value) {
 async function apiRun(toolId, params) {
   // A network/source that never responds must not leave a card in "анализ..." forever.
   // theHarvester can run several sources sequentially (up to 120 s per source).
-  const timeoutMs = toolId === "theharvester" ? 25 * 60 * 1000 : 90 * 1000;
+  const timeoutMs = toolId === "theharvester" ? 25 * 60 * 1000 : toolId === "photon-crawler" ? 7 * 60 * 1000 : 90 * 1000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -898,7 +900,9 @@ async function runTool(id, session = runSession) {
   try {
     if (!domain.trim()) throw new Error("Пустой домен");
     let data;
-    if (id === "theharvester") {
+    if (id === "photon-crawler") {
+      data = await apiRun("photon-crawler", { domain, max_depth: 2, max_pages: 80, delay: 0.6, request_timeout: 10, wayback: false });
+    } else if (id === "theharvester") {
       const cfg = TOOL_SOURCES_UI.theharvester;
       const allowedSources = new Set(SOURCE_OPTIONS.map((source) => source.id));
       const sources = Array.isArray(cfg.sources) ? cfg.sources.filter((source) => allowedSources.has(source)) : [];
@@ -1316,6 +1320,25 @@ function renderToolParsedTables(tool, d) {
       );
       if (rows.length > 200) html += `<p class="dt-table-note">Показано 200 из ${rows.length}</p>`;
     }
+  }
+  if (tool.id === "photon-crawler") {
+    const sec = d.sections || {};
+    const addList = (title, values, css) => {
+      const list = Array.isArray(values) ? values : [];
+      if (!list.length) return;
+      html += `<div class="section-label">${title} · ${list.length}</div>`;
+      html += renderDataTable(["Найдено"], list.slice(0, 250).map((value) => [value]), css || "dt-table--photon");
+      if (list.length > 250) html += `<p class="dt-table-note">Показано 250 из ${list.length}</p>`;
+    };
+    addList("Страницы сайта", sec.pages, "dt-table--photon-pages");
+    addList("Изображения", sec.images, "dt-table--photon-images");
+    addList("Документы и файлы", sec.documents, "dt-table--photon-files");
+    addList("JavaScript файлы", sec.scripts, "dt-table--photon-js");
+    addList("JavaScript endpoints", sec.endpoints, "dt-table--photon-endpoints");
+    addList("Публичные email", sec.emails, "dt-table--photon-email");
+    addList("Поддомены из ссылок", sec.subdomains, "dt-table--photon-subs");
+    addList("URL с параметрами", sec.parameters, "dt-table--photon-params");
+    addList("Внешние ссылки (не обходились)", sec.external, "dt-table--photon-external");
   }
   if (tool.id === "subfinder") {
     const hosts = parseSubfinderOutput(raw);
