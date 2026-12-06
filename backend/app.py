@@ -4333,8 +4333,7 @@ def api_system_health():
         except Exception:
             configured_key_ids = set()
         optional_key_groups = {
-            "shodan": ["SHODAN_API_KEY"],
-            "theharvester": ["TH_SHODAN_KEY", "TH_VIRUSTOTAL_KEY", "TH_HUNTER_KEY", "TH_SECURITYTRAILS_KEY", "TH_CENSYS_ID", "TH_CENSYS_SECRET"],
+            "theharvester": ["TH_VIRUSTOTAL_KEY", "TH_HUNTER_KEY"],
             "h8mail": ["H8MAIL_HIBP"],
             "ai-agent": ["AI_OPENAI_API_KEY", "OPENROUTER_API_KEY", "OLLAMA_URL"],
             "okru-people-import": ["OKRU_APP_ID", "OKRU_PUBLIC_KEY", "OKRU_SECRET_KEY", "OKRU_ACCESS_TOKEN", "OKRU_REFRESH_TOKEN"],
