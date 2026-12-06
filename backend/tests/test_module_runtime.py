@@ -53,14 +53,14 @@ class ModuleRuntimeTests(unittest.TestCase):
         project_root = BACKEND_DIR.parent
         loaded, issues = load_integrated_tools(project_root)
         loaded_ids = {tool.tool_id for tool in loaded}
-        expected = {"ip-rdap", "domain-search", "dnsx", "subfinder", "shodan", "theharvester", "photo-search", "google-osint", "grabcam", "sherlock", "maigret", "blackbird", "social-analyzer", "spiderfoot", "nmap"}
+        expected = {"ip-rdap", "domain-search", "photon-crawler", "dnsx", "subfinder", "shodan", "theharvester", "photo-search", "google-osint", "sherlock", "maigret", "blackbird", "social-analyzer", "spiderfoot", "nmap"}
         self.assertTrue(expected.issubset(loaded_ids), f"Missing runtime modules: {expected - loaded_ids}")
         self.assertEqual(issues, [])
 
     def test_central_registry_no_longer_imports_migrated_adapters(self):
         registry_source = (BACKEND_DIR / "tools" / "registry.py").read_text(encoding="utf-8")
         migrated = (
-            "grabcam", "photo_search", "google_osint", "theharvester",
+            "photo_search", "google_osint", "theharvester",
             "domain_search", "sherlock", "maigret", "subfinder", "dnsx",
             "social_analyzer", "blackbird", "shodan", "ip_rdap", "spiderfoot",
         )
