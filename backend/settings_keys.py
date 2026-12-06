@@ -29,23 +29,6 @@ KEYS_CONFIG = [
 
 
     {
-        "id": "SHODAN_API_KEY",
-        "label": "Shodan API",
-        "helpText": (
-            "API-ключ Shodan (бесплатный аккаунт на account.shodan.io).\n\n"
-            "Бесплатный план: поиск — только 1-я страница без фильтров (по hostname нужен платный Membership); "
-            "по IP при 403 панель автоматически использует бесплатный InternetDB (можно и без ключа).\n\n"
-            "Тот же ключ можно указать как theHarvester: Shodan."
-        ),
-        "helpUrl": "https://account.shodan.io/",
-    },
-    {
-        "id": "TH_SHODAN_KEY",
-        "label": "theHarvester: Shodan",
-        "helpText": "API-ключ Shodan для theHarvester (поиск хостов, портов). Без ключа модуль shodan недоступен.",
-        "helpUrl": "https://account.shodan.io/",
-    },
-    {
         "id": "VIRUSTOTAL_API_KEY",
         "label": "Link Inspector: VirusTotal",
         "helpText": "API-ключ VirusTotal для проверки репутации конечного домена в Link Inspector. Ключ хранится локально в .env и не передаётся браузеру. Без ключа анализ редиректов и проверка похожих доменов продолжат работать.",
@@ -62,24 +45,6 @@ KEYS_CONFIG = [
         "label": "theHarvester: Hunter.io",
         "helpText": "API-ключ Hunter.io для theHarvester (поиск email по домену). Без ключа модуль hunter недоступен.",
         "helpUrl": "https://hunter.io/api-keys",
-    },
-    {
-        "id": "TH_SECURITYTRAILS_KEY",
-        "label": "theHarvester: SecurityTrails",
-        "helpText": "API-ключ SecurityTrails для theHarvester (поддомены, DNS). Без ключа модуль securityTrails недоступен.",
-        "helpUrl": "https://securitytrails.com/corp/api",
-    },
-    {
-        "id": "TH_CENSYS_ID",
-        "label": "theHarvester: Censys ID",
-        "helpText": "Censys API ID для theHarvester (нужен также Censys Secret). Без ключей модуль censys недоступен.",
-        "helpUrl": "https://search.censys.io/account/api",
-    },
-    {
-        "id": "TH_CENSYS_SECRET",
-        "label": "theHarvester: Censys Secret",
-        "helpText": "Censys API Secret (парный к Censys ID). Сохраняется в .env и подставляется в конфиг theHarvester.",
-        "helpUrl": "https://search.censys.io/account/api",
     },
     {
         "id": "AI_OPENAI_API_KEY",
@@ -146,12 +111,6 @@ KEYS_CONFIG = [
         "label": "Одноклассники (OK.ru): Session Secret Key",
         "helpText": "Секрет сессии, выданный вместе с токеном доступа. Хранится только локально и никогда не публикуется.",
         "helpUrl": "https://apiok.ru/",
-    },
-    {
-        "id": "H8MAIL_HIBP",
-        "label": "h8mail: HaveIBeenPwned",
-        "helpText": "API-ключ HaveIBeenPwned для h8mail (поиск email в утечках). Без ключа h8mail использует только публичные источники (Hunter public, Scylla — часто недоступны).",
-        "helpUrl": "https://haveibeenpwned.com/API/Key",
     },
 ]
 
