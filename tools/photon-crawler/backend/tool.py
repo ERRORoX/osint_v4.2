@@ -75,6 +75,7 @@ def _format_output(sections: dict[str, list[str]]) -> str:
         ("documents", "Документы и файлы"),
         ("scripts", "JavaScript"),
         ("endpoints", "JavaScript endpoints"),
+        ("custom", "Совпадения пользовательского regex"),
         ("emails", "Публичные email"),
         ("intel", "Дополнительные публичные индикаторы"),
         ("social_links", "Ссылки на социальные платформы"),
@@ -178,8 +179,9 @@ class ToolPhotonCrawler(ToolBase):
         external = _unique(raw.get("external"))
         scripts = _unique(raw.get("scripts"))
         endpoints = _unique(raw.get("endpoints"))
+        custom = _unique(raw.get("custom"))
         robots = _unique(raw.get("robots"))
-        parameters = [item for item in internal if "?" in urlsplit(item).query or "=" in urlsplit(item).query]
+        parameters = sorted(set(_unique(raw.get("fuzzable")) + [item for item in internal if urlsplit(item).query]))
         root_host = (urlsplit(url).hostname or "").lower()
         subdomains = set()
         social_hosts = {"facebook.com", "instagram.com", "github.com", "youtube.com", "linkedin.com", "x.com", "twitter.com", "t.me"}
@@ -201,6 +203,7 @@ class ToolPhotonCrawler(ToolBase):
             "files": files,
             "scripts": scripts,
             "endpoints": endpoints,
+            "custom": custom,
             "emails": sorted(emails),
             "intel": safe_intel,
             "social_links": _unique(social_links),
