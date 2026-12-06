@@ -551,6 +551,42 @@ function wireUpdater(){
  });
 }
 
+
+function wireGitHubPush(){
+ const button=document.getElementById("btn-github-push");
+ const status=document.getElementById("update-status");
+ if(!button||!status||button.dataset.syncReady==="1")return;
+ button.dataset.syncReady="1";
+ let timer=null;
+ const finish=message=>{if(timer){clearInterval(timer);timer=null;}button.disabled=false;status.textContent=message;};
+ button.addEventListener("click",async()=>{
+  if(button.disabled)return;
+  button.disabled=true;status.textContent="Подготовка отправки на GitHub…";
+  try{
+   const response=await fetch("/api/system/sync/push",{method:"POST",cache:"no-store",headers:{"Accept":"application/json","X-Requested-With":"OSINT-Panel"}});
+   const started=await response.json();
+   if(!response.ok)throw new Error(started.error||"Не удалось начать отправку");
+   const jobId=started.job_id;
+   if(!jobId)throw new Error("Сервер не вернул идентификатор отправки");
+   const poll=async()=>{
+    try{
+     const result=await fetch("/api/system/update/status?job_id="+encodeURIComponent(jobId),{cache:"no-store",headers:{Accept:"application/json"}});
+     const job=await result.json();
+     if(!result.ok)throw new Error(job.error||"Не удалось получить состояние отправки");
+     status.textContent=(job.stage||"Отправка…")+" · "+(Number(job.progress)||0)+"%";
+     if(job.state==="error"){finish(job.error||"Ошибка отправки на GitHub");return;}
+     if(job.state==="completed"){
+      const message=job.result&&job.result.message?job.result.message:"Изменения отправлены на GitHub.";
+      finish(message);
+     }
+    }catch(error){finish(error.message||"Ошибка синхронизации");}
+   };
+   await poll();
+   if(button.disabled)timer=setInterval(poll,1200);
+  }catch(error){finish(error.message||"Не удалось отправить изменения");}
+ });
+}
+
 function wireHeader(){
   const btn=document.getElementById("btn-user-menu");
   const menu=document.getElementById("user-menu");
