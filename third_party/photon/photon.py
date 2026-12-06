@@ -1,6 +1,6 @@
-# Local OSINT Panel integration changes by ERRORoX, 2026-12-06. See ../INTEGRATION.md.
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Local OSINT Panel integration changes by ERRORoX, 2026-12-06. See INTEGRATION.md.
 """The Photon main part."""
 from __future__ import print_function
 
