@@ -233,8 +233,8 @@ export function initPanel(container) {
     historyEl.innerHTML = filtered.map((item) => {
       const params = item.params && typeof item.params === "object" ? item.params : {};
       const responseData = item.result && typeof item.result === "object" ? item.result : {};
-      const country = String(params.country_code || "").replace(/\\D/g, "");
-      const number = String(params.phone_number || "").replace(/\\D/g, "");
+      const country = String(params.country_code || "").replace(/\D/g, "");
+      const number = String(params.phone_number || "").replace(/\D/g, "");
       const phone = maskPhone("+" + country + number) || "Номер не сохранён";
       const message = String(params.message || "");
       const success = item.status === "success";
