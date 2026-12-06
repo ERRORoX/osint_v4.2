@@ -32,6 +32,63 @@ class UpdateError(RuntimeError):
     """Понятная ошибка обновления, показываемая в интерфейсе."""
 
 
+def _git_index_path() -> Path:
+    git_dir = ROOT / ".git"
+    if git_dir.is_dir():
+        return git_dir / "index"
+    if git_dir.is_file():
+        try:
+            marker = git_dir.read_text(encoding="utf-8").strip()
+            if marker.startswith("gitdir:"):
+                target = Path(marker.split(":", 1)[1].strip())
+                return (ROOT / target).resolve() / "index" if not target.is_absolute() else target / "index"
+        except OSError:
+            pass
+    return git_dir / "index"
+
+
+def _active_git_processes() -> list[str] | None:
+    """Return matching Git processes; None means the process table is unavailable."""
+    proc_root = Path("/proc")
+    if not proc_root.is_dir():
+        return None
+    active = []
+    for entry in proc_root.iterdir():
+        if not entry.name.isdigit() or int(entry.name) == __import__("os").getpid():
+            continue
+        try:
+            command = (entry / "cmdline").read_bytes().replace(b"\\0", b" ").decode("utf-8", "replace")
+            cwd = (entry / "cwd").resolve()
+            if "git" in command.lower() and (cwd == ROOT or str(ROOT) in command):
+                active.append("{}: {}".format(entry.name, command[:180]))
+        except (OSError, PermissionError):
+            continue
+    return active
+
+
+def _prepare_git_index() -> None:
+    """Safely recover a stale index.lock without touching an active Git operation."""
+    index = _git_index_path()
+    lock = index.with_name(index.name + ".lock")
+    if not lock.exists():
+        return
+    active = _active_git_processes()
+    if active is None or active:
+        detail = " ".join(active or [])
+        raise UpdateError(
+            "Git-индекс сейчас заблокирован файлом index.lock. "
+            "Обнаружена активная или непроверяемая Git-операция{}; дождитесь её завершения "
+            "и повторите действие. Файл блокировки не удалён.".format(": " + detail if detail else "")
+        )
+    try:
+        lock.unlink()
+    except OSError as exc:
+        raise UpdateError(
+            "Не удалось убрать устаревшую блокировку Git-индекса: {}. "
+            "Проверь права доступа к папке .git и свободное место на диске.".format(exc)
+        ) from exc
+
+
 def _git(*args: str) -> str:
     try:
         result = subprocess.run(
@@ -40,7 +97,14 @@ def _git(*args: str) -> str:
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError) as exc:
         detail = getattr(exc, "stderr", "") or str(exc)
-        raise UpdateError("Ошибка Git: {}".format(str(detail).strip())) from exc
+        message = str(detail).strip()
+        lowered = message.lower()
+        if "index" in lowered and any(term in lowered for term in ("write", "lock", "permission", "unable")):
+            message += (
+                "\\nПроблема записи Git-индекса. Проверьте свободное место и права на папку .git; "
+                "если существует .git/index.lock, не удаляйте его при работающем Git."
+            )
+        raise UpdateError("Ошибка Git: {}".format(message)) from exc
     return result.stdout.strip()
 
 
@@ -273,6 +337,7 @@ def _install_archive(latest: str, report: Callable[[int, str], None]) -> Path:
 
 
 def _install_git(report: Callable[[int, str], None]) -> dict:
+    _prepare_git_index()
     current_branch = _git("branch", "--show-current")
     if current_branch != BRANCH:
         raise UpdateError(
@@ -359,8 +424,9 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
         if progress:
             progress(percent, stage)
 
-    if not (ROOT / ".git").is_dir():
+    if not (ROOT / ".git").exists():
         raise UpdateError("Эта установка не является Git-клоном. Отправка доступна после клонирования репозитория.")
+    _prepare_git_index()
     branch = _git("branch", "--show-current")
     if branch != BRANCH:
         raise UpdateError("Отправка разрешена только из ветки {}. Текущая ветка: {}.".format(BRANCH, branch or "detached HEAD"))
