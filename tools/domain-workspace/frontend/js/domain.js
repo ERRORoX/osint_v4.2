@@ -75,7 +75,7 @@ let doneSet = new Set();
 let errSet = new Set();
 let collapsedSet = new Set();
 let results = {};
-let selectedTools = new Set(TOOLS.map((t) => t.id));
+let selectedTools = new Set(TOOLS.filter((t) => t.id !== "photon-crawler").map((t) => t.id));
 let filterText = "";
 let lastReport = null;
 let graphSyncStatus = "";
