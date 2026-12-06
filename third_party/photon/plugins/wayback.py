@@ -13,7 +13,7 @@ def time_machine(host, mode):
     	fro = str(now.year) + str(now.day) + str(now.month - 6)
     else:
     	fro = str(now.year - 1) + str(now.day) + str(now.month + 6)
-    url = "http://web.archive.org/cdx/search?url=%s&matchType=%s&collapse=urlkey&fl=original&filter=mimetype:text/html&filter=statuscode:200&output=json&from=%s&to=%s" % (host, mode, fro, to)
+    url = "https://web.archive.org/cdx/search?url=%s&matchType=%s&collapse=urlkey&fl=original&filter=mimetype:text/html&filter=statuscode:200&output=json&from=%s&to=%s" % (host, mode, fro, to)
     response = get(url, timeout=15, verify=True).text
     parsed = json.loads(response)[1:]
     urls = []
