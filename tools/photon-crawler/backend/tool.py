@@ -116,7 +116,16 @@ class ToolPhotonCrawler(ToolBase):
         timeout = max(5, min(15, int(params.get("request_timeout") or 10)))
 
         with tempfile.TemporaryDirectory(prefix="osint-photon-") as output_dir:
-            command = [
+            custom_regex = str(params.get("regex") or "").strip()
+        if len(custom_regex) > 200:
+            return {"success": False, "error": "Пользовательское регулярное выражение слишком длинное (максимум 200 символов)."}
+        if custom_regex:
+            try:
+                re.compile(custom_regex)
+            except re.error as exc:
+                return {"success": False, "error": f"Некорректное регулярное выражение: {exc}"}
+
+        command = [
                 sys.executable, str(_PHOTON_ROOT / "photon.py"),
                 "--url", url,
                 "--level", str(depth),
@@ -127,6 +136,8 @@ class ToolPhotonCrawler(ToolBase):
                 "--output", output_dir,
                 "--export", "json",
             ]
+            if custom_regex:
+                command.extend(["--regex", custom_regex])
             if params.get("wayback") is True:
                 command.append("--wayback")
             env = dict(os.environ)
@@ -155,8 +166,10 @@ class ToolPhotonCrawler(ToolBase):
         images = [item for item in files if Path(urlsplit(item).path).suffix.lower() in _IMAGE_EXTS]
         documents = [item for item in files if Path(urlsplit(item).path).suffix.lower() in _DOCUMENT_EXTS]
         intel = _unique(raw.get("intel"))
+        forbidden_intel = ("CREDIT_CARD", "MD5", "SHA1", "SHA256", "SHA512", "YARA_PARSE")
+        safe_intel = [item for item in intel if not any(marker in item.upper() for marker in forbidden_intel)]
         emails = set()
-        for item in intel:
+        for item in safe_intel:
             emails.update(re.findall(r"(?i)[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}", item))
         internal = _unique(raw.get("internal"))
         external = _unique(raw.get("external"))
@@ -166,10 +179,17 @@ class ToolPhotonCrawler(ToolBase):
         parameters = [item for item in internal if "?" in urlsplit(item).query or "=" in urlsplit(item).query]
         root_host = (urlsplit(url).hostname or "").lower()
         subdomains = set()
+        social_hosts = {"facebook.com", "instagram.com", "github.com", "youtube.com", "linkedin.com", "x.com", "twitter.com", "t.me"}
+        social_links = []
+        cloud_storage = []
         for item in internal + external:
             host = (urlsplit(item).hostname or "").lower()
             if host.endswith("." + root_host):
                 subdomains.add(host)
+            if any(host == candidate or host.endswith("." + candidate) for candidate in social_hosts):
+                social_links.append(item)
+            if host.endswith("s3.amazonaws.com") or host == "storage.googleapis.com" or host.endswith(".blob.core.windows.net"):
+                cloud_storage.append(item)
         sections = {
             "pages": internal,
             "external": external,
@@ -179,6 +199,9 @@ class ToolPhotonCrawler(ToolBase):
             "scripts": scripts,
             "endpoints": endpoints,
             "emails": sorted(emails),
+            "intel": safe_intel,
+            "social_links": _unique(social_links),
+            "cloud_storage": _unique(cloud_storage),
             "subdomains": sorted(subdomains),
             "robots": robots,
             "parameters": parameters,
