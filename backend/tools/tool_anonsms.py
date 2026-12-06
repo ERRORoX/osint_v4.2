@@ -77,7 +77,12 @@ class ToolAnonsms(ToolBase):
                 json={"phone": phone, "message": message, "key": api_key},
                 timeout=(8, 30),
             )
-            data = resp.json()
+            try:
+                data = resp.json()
+            except ValueError:
+                data = {"error": (resp.text or f"HTTP {resp.status_code}")[:500]}
+            if not isinstance(data, dict):
+                data = {"error": "Textbelt вернул ответ неожиданного формата."}
             service_error = str(data.get("error") or resp.text or f"HTTP {resp.status_code}")
             normalized_error = service_error.casefold()
 
@@ -110,9 +115,12 @@ class ToolAnonsms(ToolBase):
                     "raw": data,
                 }
             # Реальный лимит: бесплатный ключ — 1 SMS в 24 часа; платный — по квоте
-            quota = data.get("quotaRemaining", 0)
-            if quota is not None and quota > 0:
-                next_sms_at = None  # можно сразу снова
+            quota = data.get("quotaRemaining")
+            if api_key != "textbelt":
+                # A paid key is governed by the provider's account quota, not our free-key cooldown.
+                next_sms_at = None
+            elif quota is not None and quota > 0:
+                next_sms_at = None
             else:
                 next_sms_at = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
             data["nextSmsAt"] = next_sms_at
