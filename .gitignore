@@ -68,3 +68,9 @@ build/
 
 # Архивы Go в корне (локально; не тащить в репозиторий)
 /go*.tar.gz
+
+
+# Android / Gradle caches are device-local build artifacts
+.gradle/
+**/.gradle/
+**/build/

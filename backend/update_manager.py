@@ -66,6 +66,27 @@ def _active_git_processes() -> list[str] | None:
     return active
 
 
+def _untrack_runtime_artifacts() -> list[str]:
+    """Remove local databases and build caches from Git's index without deleting files."""
+    tracked = _git("ls-files", "-z").split("\0")
+    runtime_paths = []
+    for raw_path in tracked:
+        if not raw_path:
+            continue
+        path = Path(raw_path)
+        parts = {part.lower() for part in path.parts}
+        suffix = path.suffix.lower()
+        is_database = suffix in {".db", ".sqlite", ".sqlite3"} or path.name.lower().endswith(
+            (".db-wal", ".db-shm", ".db-journal", ".sqlite-wal", ".sqlite-shm", ".sqlite-journal")
+        )
+        is_build_cache = ".gradle" in parts or "__pycache__" in parts or ".pytest_cache" in parts
+        if is_database or is_build_cache:
+            runtime_paths.append(raw_path)
+    if runtime_paths:
+        _git("rm", "--cached", "--ignore-unmatch", "--", *runtime_paths)
+    return runtime_paths
+
+
 def _prepare_git_index() -> None:
     """Safely recover a stale index.lock without touching an active Git operation."""
     index = _git_index_path()
@@ -450,9 +471,10 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
         shutil.copy2(database, backup)
 
     report(10, "Подготовка локальных изменений")
+    # Local SQLite files and Android build caches must never be merged as source.
+    # Remove any legacy tracked copies from the index, preserving local files.
+    _untrack_runtime_artifacts()
     _git("add", "--all")
-    if database.is_file():
-        _git("add", "-f", "data/osint_panel.db")
 
     staged = _git("diff", "--cached", "--name-only")
     if staged:
@@ -488,8 +510,8 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
     report(75, "Отправка на GitHub")
     _git("push", "--progress", REMOTE, "{}:refs/heads/{}".format(BRANCH, BRANCH), timeout=900)
     report(100, "Изменения отправлены на GitHub")
-    return {"pushed": True, "message": "Изменения программы и локальная база отправлены на GitHub.",
-            "current": local[:12], "database_included": database.is_file()}
+    return {"pushed": True, "message": "Изменения программы отправлены на GitHub. Локальная SQLite-база остаётся на устройстве до включения построчной синхронизации.",
+            "current": local[:12], "database_included": False}
 
 
 def install_update(progress: Callable[[int, str], None] | None = None) -> dict:
