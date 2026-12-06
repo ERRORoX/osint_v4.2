@@ -1,6 +1,7 @@
 import re
 import requests
 import random
+from urllib.parse import urljoin, urlparse
 
 from core.utils import verb, xml_parser
 from core.colors import run, good
@@ -8,50 +9,61 @@ from plugins.wayback import time_machine
 
 
 def zap(input_url, archive, domain, host, internal, robots, proxies):
-    """Extract links from robots.txt and sitemap.xml."""
+    """Discover same-host seeds without crawling robots.txt disallowed paths."""
+    target_host = (urlparse(input_url).hostname or "").lower()
     if archive:
-        print('%s Fetching URLs from archive.org' % run)
-        if False:
-            archived_urls = time_machine(domain, 'domain')
-        else:
-            archived_urls = time_machine(host, 'host')
-        print('%s Retrieved %i URLs from archive.org' % (
-            good, len(archived_urls) - 1))
-        for url in archived_urls:
-            verb('Internal page', url)
-            internal.add(url)
-    # Makes request to robots.txt
-    response = requests.get(input_url + '/robots.txt',
-                            proxies=random.choice(proxies)).text
-    # Making sure robots.txt isn't some fancy 404 page
-    if '<body' not in response:
-        # If you know it, you know it
-        matches = re.findall(r'Allow: (.*)|Disallow: (.*)', response)
+        print("%s Fetching URLs from archive.org" % run)
+        try:
+            archived_urls = time_machine(host, "host")
+            same_host = [
+                item for item in archived_urls
+                if (urlparse(item).hostname or "").lower() == target_host
+            ]
+            for item in same_host:
+                internal.add(item)
+                verb("Wayback seed", item)
+            print("%s Retrieved %i same-host URLs from archive.org" % (good, len(same_host)))
+        except Exception as exc:
+            print("%s Wayback lookup unavailable: %s" % (good, type(exc).__name__))
+
+    try:
+        response = requests.get(
+            urljoin(input_url.rstrip("/") + "/", "robots.txt"),
+            proxies=random.choice(proxies), timeout=10, verify=True
+        ).text
+    except requests.RequestException:
+        response = ""
+
+    if response and "<body" not in response.lower():
+        matches = re.findall(r"^\s*(Allow|Disallow):\s*(.*?)\s*$", response, re.I | re.M)
+        for directive, path in matches:
+            if not path or "*" in path:
+                continue
+            absolute = urljoin(input_url.rstrip("/") + "/", path.lstrip("/"))
+            if (urlparse(absolute).hostname or "").lower() != target_host:
+                continue
+            robots.add(absolute)
+            # Disallowed paths are recorded as evidence only, never queued.
+            if directive.lower() == "allow":
+                internal.add(absolute)
         if matches:
-            # Iterating over the matches, match is a tuple here
-            for match in matches:
-                # One item in match will always be empty so will combine both
-                # items
-                match = ''.join(match)
-                # If the URL doesn't use a wildcard
-                if '*' not in match:
-                    url = input_url + match
-                    # Add the URL to internal list for crawling
-                    internal.add(url)
-                    # Add the URL to robots list
-                    robots.add(url)
-            print('%s URLs retrieved from robots.txt: %s' % (good, len(robots)))
-    # Makes request to sitemap.xml
-    response = requests.get(input_url + '/sitemap.xml',
-                            proxies=random.choice(proxies)).text
-    # Making sure robots.txt isn't some fancy 404 page
-    if '<body' not in response:
-        matches = xml_parser(response)
-        if matches: # if there are any matches
-            print('%s URLs retrieved from sitemap.xml: %s' % (
-                good, len(matches)))
-            for match in matches:
-                verb('Internal page', match)
-                # Cleaning up the URL and adding it to the internal list for
-                # crawling
-                internal.add(match)
+            print("%s robots.txt paths discovered: %s" % (good, len(matches)))
+
+    try:
+        sitemap = requests.get(
+            urljoin(input_url.rstrip("/") + "/", "sitemap.xml"),
+            proxies=random.choice(proxies), timeout=10, verify=True
+        ).text
+    except requests.RequestException:
+        sitemap = ""
+
+    if sitemap and "<body" not in sitemap.lower():
+        matches = xml_parser(sitemap)
+        same_host = [
+            item for item in matches
+            if (urlparse(item).hostname or "").lower() == target_host
+        ]
+        for item in same_host:
+            internal.add(item)
+        if same_host:
+            print("%s Same-host sitemap URLs retrieved: %s" % (good, len(same_host)))
