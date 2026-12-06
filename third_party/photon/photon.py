@@ -353,7 +353,11 @@ if not only_urls:
     # Step 3. Scan the JavaScript files for endpoints
     print('%s Crawling %i JavaScript files' % (run, len(scripts)))
     js_budget = max(0, max_pages - max(0, len(processed) - 1))
-    flash(jscanner, [item for item in scripts if not _is_disallowed(item)][:js_budget], thread_count)
+    same_host_scripts = [
+        item for item in scripts
+        if (urlparse(item).hostname or '').lower() == target_hostname and not _is_disallowed(item)
+    ]
+    flash(jscanner, same_host_scripts[:js_budget], thread_count)
 
     for url in internal:
         if '=' in url:
