@@ -441,11 +441,6 @@ print('%s Results saved in %s%s%s directory' % (good, green, output_dir, end))
 if args.std:
     for string in datasets[args.std]:
         sys.stdout.write(string + '\n')
-):
-            pattern = pattern[:-2] + '
-    return False
-
-
 def extractor(url):
     """Extract details from the response body."""
     response = requester(url, main_url, delay, cook, headers, timeout, host, proxies, user_agents, failed, processed)
