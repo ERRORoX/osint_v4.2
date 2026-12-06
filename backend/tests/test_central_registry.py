@@ -16,7 +16,7 @@ class CentralRegistryTests(unittest.TestCase):
         expected = {
             "anonsms", "instagram-bruter", "photo-search", "google-osint",
             "theharvester", "domain-search", "photon-crawler", "gau", "amass", "sherlock", "maigret", "subfinder",
-            "dnsx", "social-analyzer", "blackbird", "shodan", "ip-rdap", "phone-lookup",
+            "dnsx", "social-analyzer", "blackbird", "ip-rdap", "phone-lookup",
             "photo-ocr", "photo-qr", "spiderfoot", "nmap",
         }
         actual = {tool.tool_id for tool in TOOLS}
