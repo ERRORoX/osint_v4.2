@@ -68,7 +68,7 @@ def _active_git_processes() -> list[str] | None:
 
 def _untrack_runtime_artifacts() -> list[str]:
     """Remove local databases and build caches from Git's index without deleting files."""
-    tracked = _git("ls-files", "-z").split("\\0")
+    tracked = _git("ls-files", "-z").split("\0")
     runtime_paths = []
     for raw_path in tracked:
         if not raw_path:
