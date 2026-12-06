@@ -19,8 +19,9 @@
     "system": [],
     "optional": [
       "Holehe",
-      "h8mail",
-      "EmailRep public endpoint (no key); optional provider API keys for h8mail"
+      "h8mail free sources",
+      "EmailRep public endpoint (no key)",
+      "Hunter Free plan (optional, 50 credits/month)"
     ]
   },
   "capabilities": [
@@ -41,6 +42,7 @@
   "notes": [
     "Каноническая реализация и вспомогательные адаптеры находятся в backend/ внутри каталога модуля.",
     "Старые backend/tools import paths сохранены для совместимости.",
-    "Внешние проверки выполняются только после явного запуска инструмента с введённым email."
+    "Внешние проверки выполняются только после явного запуска инструмента с введённым email.",
+    "Платный Have I Been Pwned breach-search API не подключается. Бесплатный Pwned Passwords endpoint не используется для поиска email-адресов."
   ]
 }
