@@ -94,7 +94,6 @@
     ["username-tools", "Username", "/modules/username-workspace/"],
     ["photo-search", "Фото", "/modules/photo-workspace/"],
     ["ip-rdap", "IP / RDAP", "/modules/ip-rdap/"],
-    ["grabcam", "GrabCam", "/modules/grabcam/"],
     ["ai-agent", "ИИ", "/modules/ai-agent/"],
     ["google-osint", "Email OSINT", "/modules/google-osint/"],
     ["history", "История", "/modules/history/"],
