@@ -55,6 +55,45 @@
     value("ph-type",m.number_type);value("ph-region",m.region);value("ph-carrier",m.carrier);
     $("ph-flag").textContent=flagFor(m.region);value("ph-valid",m.valid?"✓ Номер соответствует плану нумерации":"⚠ Не подтверждён");
     showDetails(m);
+    renderPhoneInfoga(report.phoneinfoga||{status:"not_requested"});
+  };
+  const renderPhoneInfoga=info=>{
+    const details=$("ph-details");
+    if(!details)return;
+    let section=$("ph-phoneinfoga-result");
+    if(!section){
+      section=document.createElement("section");
+      section.id="ph-phoneinfoga-result";
+      section.style.cssText="margin:0 18px 18px;padding:14px;border:1px solid var(--ph-line);border-radius:11px;background:#0a1521";
+      details.insertAdjacentElement("afterend",section);
+    }
+    section.replaceChildren();
+    const heading=document.createElement("strong");
+    heading.textContent="PHONEINFOGA · ДОПОЛНИТЕЛЬНЫЙ СКАНЕР";
+    heading.style.cssText="display:block;margin-bottom:8px;color:#a9dfff;font-size:.78rem;letter-spacing:.04em";
+    const message=document.createElement("p");
+    message.textContent=info.message||"Нет данных от PhoneInfoga.";
+    message.style.cssText="margin:0 0 8px;color:var(--ph-muted);font-size:.8rem;line-height:1.6";
+    section.append(heading,message);
+    if(info.status==="not_installed"&&info.install_url){
+      const link=document.createElement("a");
+      link.href=info.install_url;link.target="_blank";link.rel="noopener noreferrer";
+      link.textContent="Официальная инструкция по установке";
+      link.style.cssText="color:var(--ph-blue);font-size:.78rem";
+      section.append(link);
+    }
+    if(info.output){
+      const output=document.createElement("pre");
+      output.textContent=String(info.output).slice(0,12000);
+      output.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;margin:10px 0 0;padding:10px;border-radius:8px;background:#050b12;color:#c5d8e9;font:12px/1.55 ui-monospace,monospace";
+      section.append(output);
+    }
+    if(info.privacy_note){
+      const note=document.createElement("small");
+      note.textContent=info.privacy_note;
+      note.style.cssText="display:block;margin-top:9px;color:#8298ad;font-size:.7rem;line-height:1.5";
+      section.append(note);
+    }
   };
   const peopleMatchSection=(()=>{
     const section=document.createElement("section");
@@ -274,9 +313,9 @@
     event.preventDefault();updatePhoneStatus();const phone="+"+normalizePhoneInput(input.value);
     if(!/^\+[0-9().\s-]{6,30}$/.test(phone)){setStatus("Введите номер в международном формате, начиная с +.","error");input.focus();return;}
     const current=++requestId;submit.disabled=true;copy.disabled=true;exportBtn.disabled=true;if(addPersonBtn)addPersonBtn.disabled=true;lastReport=null;peopleLookupId++;peopleMatchSection.list.replaceChildren();peopleMatchSection.message.textContent="Поиск будет выполнен после анализа номера.";
-    setStatus("Шаг 1/2 · анализ номера и технических метаданных…","loading");empty.style.display="block";result.classList.remove("is-visible");
+    setStatus($("phoneinfoga-enable")?.checked?"Шаг 1/2 · локальный анализ и дополнительный запуск PhoneInfoga…":"Шаг 1/2 · анализ номера и технических метаданных…","loading");empty.style.display="block";result.classList.remove("is-visible");
     try{
-      const response=await fetchWithTimeout("/api/tools/phone-lookup/run",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({phone,phoneinfoga:false})},60000);
+      const response=await fetchWithTimeout("/api/tools/phone-lookup/run",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({phone,phoneinfoga:$("phoneinfoga-enable")?.checked===true})},60000);
       const data=await response.json().catch(()=>({}));
       if(!response.ok||!data.success)throw new Error(data.error||"Не удалось проверить номер.");
       if(current!==requestId)return;
