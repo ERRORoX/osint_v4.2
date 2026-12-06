@@ -235,6 +235,15 @@ async function handleGhAction(action, el) {
       if (Number.isFinite(lat) && Number.isFinite(lon)) openFullscreenMap(lat, lon);
       break;
     }
+    case 'open-google-earth': {
+      const lat = Number(el.dataset.lat);
+      const lon = Number(el.dataset.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+        const earthUrl = `https://earth.google.com/web/@${lat},${lon},1000a,0d,35y,0h,0t,0r`;
+        window.open(earthUrl, '_blank', 'noopener,noreferrer');
+      }
+      break;
+    }
     case 'clear':
       clearAll();
       break;
