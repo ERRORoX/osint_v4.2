@@ -30,7 +30,7 @@ except ImportError:
     quit()
 
 import core.config
-from core.config import INTELS
+from core.config import INTELS, DISALLOWED_PATHS
 from core.flash import flash
 from core.mirror import mirror
 from core.prompt import prompt
@@ -180,7 +180,7 @@ if main_inp.startswith('http'):
     main_url = main_inp
 else:
     try:
-        requests.get('https://' + main_inp, proxies=random.choice(proxies))
+        requests.get('https://' + main_inp, proxies=random.choice(proxies), timeout=10, verify=True)
         main_url = 'https://' + main_inp
     except:
         main_url = 'http://' + main_inp
@@ -238,6 +238,21 @@ def remove_file(url):
             return url
     else:
         return url
+
+def _is_disallowed(candidate):
+    parsed = urlparse(candidate)
+    candidate_host = (parsed.hostname or '').lower()
+    candidate_path = parsed.path or '/'
+    for blocked in DISALLOWED_PATHS:
+        blocked_parsed = urlparse(blocked)
+        if (blocked_parsed.hostname or '').lower() != candidate_host:
+            continue
+        blocked_path = blocked_parsed.path or '/'
+        blocked_prefix = blocked_path.rstrip('/')
+        if candidate_path == blocked_path or (blocked_prefix and candidate_path.startswith(blocked_prefix + '/')):
+            return True
+    return False
+
 
 def extractor(url):
     """Extract details from the response body."""
@@ -305,7 +320,7 @@ for level in range(crawl_level):
     # Links to crawl = (all links - already crawled links) - links not to crawl
     links = list(remove_regex(internal - processed, args.exclude))
     remaining_budget = max(0, max_pages - max(0, len(processed) - 1))
-    links = links[:remaining_budget]
+    links = [link for link in links if not _is_disallowed(link)][:remaining_budget]
     # If links to crawl are 0 i.e. all links have been crawled
     if not links:
         break
@@ -331,7 +346,7 @@ if not only_urls:
     # Step 3. Scan the JavaScript files for endpoints
     print('%s Crawling %i JavaScript files' % (run, len(scripts)))
     js_budget = max(0, max_pages - max(0, len(processed) - 1))
-    flash(jscanner, list(scripts)[:js_budget], thread_count)
+    flash(jscanner, [item for item in scripts if not _is_disallowed(item)][:js_budget], thread_count)
 
     for url in internal:
         if '=' in url:
