@@ -30,7 +30,6 @@
 
 
 
-.ph-external-note{color:var(--ph-muted);line-height:1.6}.ph-external-card{margin-top:18px;padding:18px}.ph-external-grid{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}.ph-external-grid a{display:inline-flex;align-items:center;min-height:40px;text-decoration:none}.ph-provider-result{margin-top:13px;padding:11px 12px;border:1px solid var(--ph-line);border-radius:9px;color:var(--ph-muted);font-size:.82rem;line-height:1.5}.ph-provider-result[data-state="success"]{border-color:#2e775a;color:#9be2bd}.ph-provider-result[data-state="error"]{border-color:#875050;color:#ffaaaa}
 </style>  <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
 <link rel="stylesheet" href="/css/geohunter-header.css?v=1.2.0">
 <style>
@@ -69,7 +68,7 @@
 </form>
 <div class="ph-quick"><button class="ph-chip" type="button" data-example="+992" aria-label="Вставить международный код Таджикистана +992">Код Таджикистана +992</button><button class="ph-chip" type="button" data-example="+7" aria-label="Вставить международный код России и Казахстана +7">Код России / Казахстана +7</button><button class="ph-chip" type="button" data-example="+1" aria-label="Вставить код североамериканской зоны нумерации +1">Код +1 · Северная Америка</button><button class="ph-chip" type="button" id="phone-clear">Очистить</button></div>
 <div class="ph-status" id="phone-status" role="status" aria-live="polite" data-state="idle">Ожидание номера · укажите международный код страны</div>
-<small class="ph-external-note">Один запуск выполняет локальный анализ, поиск в базе людей, обновление графа и PhoneInfoga (если установлен). Для PhoneInfoga номер передаётся внешним публичным сканерам; API-ключи панели не передаются.</small>
+<small class="ph-external-note">Один запуск выполняет локальный анализ, поиск в базе людей и обновление графа.</small>
 </section>
 
 <div class="ph-grid">
@@ -91,17 +90,6 @@
 </div>
 
 
-<section class="ph-card ph-external-card" aria-labelledby="ph-external-title">
-  <div class="ph-card-head"><div><div class="ph-eyebrow">EXTERNAL INTELLIGENCE</div><strong id="ph-external-title">ВНЕШНИЕ СЕРВИСЫ</strong></div></div>
-  <p class="ph-external-note">Используются только локальный анализ, PhoneInfoga и бесплатные поисковые системы. Платные и freemium-сервисы в этот раздел не подключаются.</p>
-<div id="ph-phoneinfoga-result" class="ph-provider-result" role="status" aria-live="polite">PhoneInfoga: сканирование не запрашивалось.</div><pre id="ph-phoneinfoga-output" hidden style="white-space:pre-wrap;overflow:auto;max-height:360px;margin:10px 0 0;padding:12px;border:1px solid var(--ph-line);border-radius:9px;color:var(--ph-text);font-size:.78rem"></pre>
-  <div class="ph-external-grid">
-    <a class="ph-btn secondary" data-phone-search="google" href="https://www.google.com/" target="_blank" rel="noopener noreferrer">Google ↗</a>
-    <a class="ph-btn secondary" data-phone-search="bing" href="https://www.bing.com/" target="_blank" rel="noopener noreferrer">Bing ↗</a>
-    <a class="ph-btn secondary" data-phone-search="duckduckgo" href="https://duckduckgo.com/" target="_blank" rel="noopener noreferrer">DuckDuckGo ↗</a>
-    <a class="ph-btn secondary" data-phone-search="yandex" href="https://yandex.com/" target="_blank" rel="noopener noreferrer">Yandex ↗</a>
-  </div>
-</section>
 </main>
 <div class="ph-help-modal" id="phone-help-modal" hidden><div class="ph-help-backdrop" data-help-close></div><section class="ph-help-dialog" role="dialog" aria-modal="true" aria-labelledby="ph-help-title"><header><div><span class="ph-eyebrow">PHONE / HELP</span><h2 id="ph-help-title">Справка по анализу номера</h2></div><button type="button" data-help-close aria-label="Закрыть">×</button></header><div class="ph-help-content"><h3>Что можно узнать</h3><p>Международный и национальный формат, страну, регион и тип номера, справочный оператор исходного диапазона, часовые пояса и соответствие известному плану нумерации. </p><h3>Методология и точность</h3><p>Данные определяются локальной библиотекой libphonenumber. Валидность означает соответствие известному плану нумерации, но не подтверждает активность номера или личность владельца. Географическое описание может быть неполным; оператор может измениться после переноса номера.</p><p>Анализ не раскрывает ФИО владельца, адрес, GPS, местоположение абонента или регистрацию в мессенджерах. Поиск по сырым дампам утечек и чужим телефонным книгам не выполняется.</p></div><footer><button type="button" class="ph-btn" data-help-close>Понятно</button></footer></section></div>
 <div class="ph-person-modal" id="phone-person-modal" hidden><div class="ph-help-backdrop" data-person-close></div><section class="ph-person-dialog" role="dialog" aria-modal="true" aria-labelledby="ph-person-title"><header><div><span class="ph-eyebrow">PEOPLE DATABASE</span><h2 id="ph-person-title">Добавить номер в базу людей</h2></div><button type="button" data-person-close aria-label="Закрыть">×</button></header><div class="ph-person-content"><p id="ph-person-number" class="ph-person-number"></p><label>ФИО для нового профиля<input id="ph-person-name" type="text" maxlength="180" placeholder="Введите имя человека"></label><button class="ph-btn" id="ph-person-create" type="button">Создать профиль с номером</button><div class="ph-person-divider">или прикрепить к существующему</div><label>Найти профиль<input id="ph-person-query" type="search" placeholder="Введите ФИО или часть имени"></label><div id="ph-person-matches" class="ph-person-matches">Введите запрос для поиска профиля.</div><p id="ph-person-status" role="status" aria-live="polite"></p></div></section></div><footer class="app-footer"><span><a href="/" style="color:inherit;text-decoration:none">OSINT Panel</a></span><span class="footer-hint">Phone · 2.13.0</span></footer>
