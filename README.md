@@ -26,12 +26,6 @@ OSINT Panel — локально разворачиваемая веб-пане�
 
 ## Визуальный обзор
 
-Ниже — существующий визуальный материал проекта. Он показывает интерфейс Grabcam, а не весь набор страниц панели.
-
-<p align="center">
-  <img src="designs/osint_panel_grabcam_view.png" alt="OSINT Panel — пример интерфейса модуля Grabcam" width="900">
-</p>
-
 В репозитории также находятся дополнительные материалы по отдельным инструментам и GeoHunter. Они относятся к соответствующим компонентам и не должны восприниматься как скриншоты главной панели.
 
 ### Видео и GIF-демонстрации
@@ -194,7 +188,7 @@ python backend/module_cli.py runtime-check
 | Домен | `/domain/` | WHOIS, DNS, поддомены и др. |
 | Username | `/username/` | Sherlock, Maigret, Social Analyzer, Blackbird и др. |
 | Фото | `/photo/` | Поиск, OCR, QR, AI (по настройке) |
-| Вкладки инструментов | `/p/<id>/` | `google-osint`, `ai-agent`, `instagram-bruter`, `anonsms`, `grabcam`, `history`, `settings` |
+| Вкладки инструментов | `/p/<id>/` | `google-osint`, `ai-agent`, `instagram-bruter`, `anonsms`, `history`, `settings` |
 | История | `/p/history/` | Сохранённые запуски |
 | Настройки | `/p/settings/` | API-ключи (не хранить в Git) |
 | База людей | `/modules/people-database/` | Единая база профилей текущего расследования |
@@ -356,11 +350,9 @@ OSINT/
 │   ├── p/<tool_id>/       # index.html + page.js
 │   ├── css/tools/packs/   # Токены и панели для бандлов
 │   └── js/                # app-hub.js, app-core.js, header-*.js, tools/*.js
-├── tools/                 # Maigret, grabcam, subfinder, dnsx, …
+├── tools/                 # Maigret, subfinder, dnsx, …
 └── scripts/push-github.sh
 ```
-
-Статика панели **Grabcam** дополнительно отдаётся из `tools/grabcam/panel/` (см. маршруты в `app.py`).
 
 ---
 
@@ -372,7 +364,6 @@ OSINT/
 |---------|------------|
 | **tesseract-ocr** (+ `eng`, `rus`) | OCR; переменная `TESSERACT_CMD` при нестандартном пути |
 | **exiftool** | Метаданные изображений (в цепочке фото) |
-| **php** | Часть сценариев Grabcam |
 | **go** | Сборка Subfinder / dnsx |
 
 Пример (Debian/Kali):
@@ -488,7 +479,7 @@ theHarvester, Holehe, h8mail, Social Analyzer, Blackbird уже завязаны
 
 ## 13. Git и GitHub
 
-**Не коммитить:** `.env`, ключи API, `tools/grabcam/Photo/`, `data/`, `venv/`, `*.db`, захваты форм — см. **`.gitignore`**.
+**Не коммитить:** `.env`, ключи API, `data/`, `venv/`, `*.db`, захваты форм — см. **`.gitignore`**.
 
 **Вложенные репозитории:** если в `tools/<имя>/` остался `.git` от отдельного клона, удалите его для единого репозитория панели (если не используете submodule).
 
