@@ -5,12 +5,8 @@ import base64
 import io
 import json
 import logging
-import math
-import re
-from datetime import datetime
-from typing import Any
-import requests
-from flask import jsonify, request, Response, send_file
+import mathfrom datetime import datetime
+from typing import Anyfrom flask import jsonify, request, Response, send_file
 from PIL import Image
 
 from .config import settings
@@ -426,70 +422,6 @@ def register_routes(app) -> None:
             logger.exception("Automatic shadow analysis failed")
             return jsonify({"success": False, "error": str(e)}), 200
 
-
-    @app.route("/api/geonames/search", methods=["POST"])
-    def api_geonames_search():
-        """Search public geographic features via GeoNames (user-supplied free username)."""
-        data = request.get_json(silent=True) or {}
-        query = data.get("query")
-        username = data.get("username")
-        if not isinstance(query, str):
-            raise ValidationError("Введите название места (от 2 до 120 символов).")
-        query = query.strip()
-        if not 2 <= len(query) <= 120:
-            raise ValidationError("Введите название места (от 2 до 120 символов).")
-        if not isinstance(username, str):
-            raise ValidationError("Укажите имя пользователя GeoNames (бесплатный аккаунт).")
-        username = username.strip()
-        if not 3 <= len(username) <= 40:
-            raise ValidationError("Укажите имя пользователя GeoNames (бесплатный аккаунт).")
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", username):
-            raise ValidationError("Имя пользователя GeoNames содержит недопустимые символы.")
-        try:
-            response = requests.get(
-                "https://api.geonames.org/searchJSON",
-                params={"q": query, "maxRows": 12, "style": "SHORT", "username": username},
-                headers={"User-Agent": settings.user_agent},
-                timeout=12,
-            )
-            response.raise_for_status()
-            payload = response.json()
-        except requests.RequestException:
-            raise ProcessingError("GeoNames недоступен. Проверьте подключение к интернету и повторите запрос.")
-        except ValueError:
-            raise ProcessingError("GeoNames вернул некорректный ответ.")
-        if not isinstance(payload, dict):
-            raise ProcessingError("GeoNames вернул неожиданный формат данных.")
-        if payload.get("status"):
-            status_data = payload.get("status")
-            message = (
-                status_data.get("message")
-                if isinstance(status_data, dict)
-                else str(status_data)
-            )
-            raise ProcessingError(str(message or "Ошибка GeoNames")[:240])
-        rows = payload.get("geonames") if isinstance(payload.get("geonames"), list) else []
-        results = []
-        for item in rows[:12]:
-            if not isinstance(item, dict):
-                continue
-            try:
-                lat, lon = float(item["lat"]), float(item["lng"])
-            except (KeyError, TypeError, ValueError):
-                continue
-            results.append({
-                "id": item.get("geonameId"),
-                "name": item.get("name") or "",
-                "toponym": item.get("toponymName") or "",
-                "feature": item.get("fclName") or item.get("fcodeName") or "",
-                "admin": item.get("adminName1") or "",
-                "country": item.get("countryName") or "",
-                "country_code": item.get("countryCode") or "",
-                "latitude": lat,
-                "longitude": lon,
-                "population": item.get("population") or 0,
-            })
-        return jsonify({"success": True, "query": query, "count": len(results), "results": results})
 
     @app.route("/api/ui/host-os")
     def api_host_os():
