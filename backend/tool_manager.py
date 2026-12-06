@@ -33,6 +33,7 @@ PACKAGE_NAMES = {
     "whois": {"apt": "whois", "dnf": "whois", "pacman": "whois", "zypper": "whois", "apk": "whois"},
     "subfinder": {"apt": "subfinder", "dnf": "subfinder", "pacman": "subfinder", "zypper": "subfinder", "apk": "subfinder"},
     "dnsx": {"apt": "dnsx", "dnf": "dnsx", "pacman": "dnsx", "zypper": "dnsx", "apk": "dnsx"},
+    "gau": {"apt": "getallurls", "dnf": "gau", "pacman": "gau", "zypper": "gau", "apk": "gau", "brew": "gau"},
     "nmap": {"apt": "nmap", "dnf": "nmap", "pacman": "nmap", "zypper": "nmap", "apk": "nmap"},
     "exiftool": {"apt": "libimage-exiftool-perl", "dnf": "perl-Image-ExifTool", "pacman": "perl-image-exiftool", "zypper": "perl-Image-ExifTool", "apk": "perl-image-exiftool"},
     "tesseract": {"apt": "tesseract-ocr", "dnf": "tesseract", "pacman": "tesseract", "zypper": "tesseract-ocr", "apk": "tesseract-ocr"},
@@ -262,6 +263,8 @@ def inspect_tools():
         missing_bins = []
         for binary in declared_system:
             available = bool(ctypes.util.find_library("zbar")) if binary == "libzbar" else bool(shutil.which(binary))
+            if binary == "gau" and not available:
+                available = bool(shutil.which("getallurls"))
             if not available:
                 missing_bins.append(binary)
         manager, _, _ = _package_manager()
