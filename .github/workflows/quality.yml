@@ -72,6 +72,18 @@ jobs:
 
       - name: Check domain workspace JavaScript syntax
         run: node --check tools/domain-workspace/frontend/js/domain.js
+      - name: Check local email generator JavaScript syntax
+        run: |
+          python -c "from pathlib import Path; s=Path('tools/domain-workspace/frontend/index.html').read_text(); Path('/tmp/email-permutator.js').write_text(s.split('<script>', 1)[1].split('</script>', 1)[0])"
+          node --check /tmp/email-permutator.js
+
+      - name: Check GeoNames frontend JavaScript syntax
+        run: |
+          python -c "from pathlib import Path; s=Path('static/photo/index.html').read_text(); Path('/tmp/geonames.js').write_text(s.split('<script>', 1)[1].split('</script>', 1)[0])"
+          node --check /tmp/geonames.js
+
+      - name: Compile GeoHunter API
+        run: python -m py_compile backend/geohunter/routes.py
 
       - name: Check Data Center search JavaScript syntax
         run: node --check tools/intelligence-center/frontend/data-center.js
