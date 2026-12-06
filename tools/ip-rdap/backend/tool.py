@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import socket
 import urllib.error
 import urllib.request
 from typing import Any
@@ -10,6 +11,34 @@ from typing import Any
 from tools.base import ToolBase
 
 RDAP_URL = "https://rdap.org/ip/"
+
+
+def _team_cymru_lookup(ip: str) -> dict[str, str]:
+    """Free community BGP origin ASN lookup; one request, no account or API key."""
+    with socket.create_connection(("whois.cymru.com", 43), timeout=5) as connection:
+        connection.settimeout(5)
+        connection.sendall(f" -v {ip}\r\n".encode("ascii"))
+        chunks = []
+        total = 0
+        while total < 8192:
+            chunk = connection.recv(min(2048, 8192 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+    response = b"".join(chunks).decode("utf-8", errors="replace")
+    for line in response.splitlines():
+        columns = [item.strip() for item in line.split("|")]
+        if len(columns) >= 7 and columns[0].isdigit():
+            return {
+                "asn": "AS" + columns[0],
+                "bgp_prefix": columns[2],
+                "country": columns[3],
+                "registry": columns[4],
+                "allocated": columns[5],
+                "name": columns[6],
+            }
+    return {}
 
 
 class ToolIPRDAP(ToolBase):
@@ -80,4 +109,22 @@ class ToolIPRDAP(ToolBase):
             f"Изменено: {dates.get('last changed', '—')}",
             "Источник: RDAP",
         ]
-        return {"success": True, "output": "\n".join(lines), "source": "RDAP"}
+        # Team Cymru is a free community BGP lookup. Its failure must not
+        # invalidate the authoritative RDAP result.
+        try:
+            asn = _team_cymru_lookup(address.compressed)
+        except (OSError, TimeoutError, socket.timeout):
+            asn = {}
+        if asn:
+            lines.extend([
+                f"ASN: {asn.get('asn', '—')}",
+                f"BGP-префикс: {asn.get('bgp_prefix', '—')}",
+                f"ASN-страна: {asn.get('country', '—')}",
+                f"ASN-реестр: {asn.get('registry', '—')}",
+                f"ASN-регистрация: {asn.get('allocated', '—')}",
+                f"ASN-организация: {asn.get('name', '—')}",
+                "Источник ASN: Team Cymru IP-to-ASN Mapping",
+            ])
+        else:
+            lines.append("ASN: недоступно (Team Cymru)")
+        return {"success": True, "output": "\n".join(lines), "source": "RDAP + Team Cymru"}
