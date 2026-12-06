@@ -1300,7 +1300,7 @@ function renderToolParsedTables(tool, d) {
     const p = parseDomainSearchOutput(raw);
     if (p.ip) {
       html += `<div class="section-label" style="color:var(--sky)">${IC.pin} IP из сводки</div>`;
-      html += renderDataTable(["Поле", "Значение"], [["IP", p.ip], ["Shodan host", `https://www.shodan.io/host/${p.ip}`]], "dt-table--compact");
+      html += renderDataTable(["Поле", "Значение"], [["IP", p.ip], ["InternetDB", `https://internetdb.shodan.io/${p.ip}`]], "dt-table--compact");
     }
     if (p.dnsRows.length) {
       html += `<div class="section-label">${IC.db} DNS (из блока)</div>`;
