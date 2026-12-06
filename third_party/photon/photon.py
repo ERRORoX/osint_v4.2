@@ -618,11 +618,6 @@ if args.std:
     for string in datasets[args.std]:
         sys.stdout.write(string + '\n')
 
-        else:
-            pattern = pattern + '(?:/.*)?
-    return False
-
-
 def extractor(url):
     """Extract details from the response body."""
     response = requester(url, main_url, delay, cook, headers, timeout, host, proxies, user_agents, failed, processed)
