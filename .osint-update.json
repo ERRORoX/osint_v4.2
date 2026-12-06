@@ -1,6 +1,6 @@
 {
-  "commit": "f926854b7b171374a3d3f2acd7da4725a1e01a6a",
-  "updated_at": "2026-12-06T01:35:47.758556+00:00",
+  "commit": "6c3e03dca95c485fdfa230c5cc80181c2924a885",
+  "updated_at": "2026-12-06T01:49:07.957104+00:00",
   "branch": "feature/panel-4.2-osint-expansion",
   "method": "git",
   "requirements_sha256": "d07095e8164cd2968c2e7a00c6345c8b0de8d043031f36314f6e92fba381c015"
