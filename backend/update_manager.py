@@ -13,7 +13,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from db.sync import (create_device_snapshot, merge_repository_snapshots, sync_from_repository,\n                    create_device_media_snapshot, merge_repository_media_snapshots)
+from db.sync import (
+    create_device_snapshot,
+    merge_repository_snapshots,
+    sync_from_repository,
+    create_device_media_snapshot,
+    merge_repository_media_snapshots,
+)
 
 import requests
 
