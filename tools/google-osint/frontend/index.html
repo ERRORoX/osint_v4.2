@@ -11,6 +11,19 @@
   <link rel="stylesheet" href="/css/shared-profile.css?v=1.0.0">
 <link rel="stylesheet" href="/css/geohunter-header.css?v=1.2.6">
 
+<style>
+.go-permutator-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:9px;align-items:end;margin:14px 0 10px}
+.go-permutator-form label{display:grid;gap:5px;color:var(--text-muted,#91a5bd);font-size:11px}
+.go-permutator-form input{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--border,#34516f);border-radius:7px;background:var(--surface-2,#081321);color:var(--text,#e5eefb)}
+.go-permutator-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--text-muted,#91a5bd);font-size:11px}
+.go-permutator-toolbar>div{display:flex;gap:7px;flex-wrap:wrap}
+.go-permutator-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:7px;margin-top:10px}
+.go-permutator-item{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;padding:8px 10px;border:1px solid var(--border,#263d58);border-radius:8px;background:var(--surface-2,#091525)}
+.go-permutator-item code{min-width:0;overflow-wrap:anywhere;color:var(--text,#dcecff);font-size:11px}
+.go-permutator-item button{flex:none;padding:6px 8px;font-size:10px}
+@media(max-width:900px){.go-permutator-form{grid-template-columns:repeat(2,minmax(0,1fr))}.go-permutator-form>button{grid-column:span 2}}
+@media(max-width:560px){.go-permutator-form{grid-template-columns:1fr}.go-permutator-form>button{grid-column:auto}.go-permutator-toolbar{align-items:flex-start;flex-direction:column}}
+</style>
 </head>
 <body>
   <div class="osint-bg cyber-grid" aria-hidden="true">
