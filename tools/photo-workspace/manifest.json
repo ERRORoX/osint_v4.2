@@ -48,8 +48,7 @@
     "face-detection",
     "markdown-export",
     "json-export",
-    "free-public-geospatial-source-shortcuts",
-    "geonames-search"
+    "free-public-geospatial-source-shortcuts"
   ],
   "legacy_paths": [],
   "notes": [
@@ -58,6 +57,5 @@
     "Backend API зарегистрирован в основном Flask-приложении и использует префикс /api/geohunter/.",
     "Анализы запускаются вручную по команде пользователя.",
     "В интерфейсе доступны ручные ссылки на бесплатные OpenStreetMap, Overpass Turbo, KartaView, Copernicus Browser и Google Earth Pro; автоматическая отправка пользовательских фото/координат не выполняется.",
-    "GeoNames доступен как отдельный поиск географических объектов по бесплатному username; запрос выполняется по команде пользователя."
   ]
 }
