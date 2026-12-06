@@ -40,15 +40,20 @@ class ToolGau(ToolBase):
             return {"success": False, "error": "Укажите корректный домен, например example.com."}
 
         binary = shutil.which("gau")
+        use_getallurls = False
+        if not binary:
+            binary = shutil.which("getallurls")
+            use_getallurls = bool(binary)
         if not binary:
             return {
                 "success": False,
-                "error": "gau не установлен. Установите официальный бинарный файл lc/gau и повторите проверку зависимостей.",
+                "error": "gau/getallurls не установлен. В Kali пакет называется getallurls; установите его через Settings → Зависимости.",
             }
 
+        command = [binary, "-subs", domain] if use_getallurls else [binary, "--subs", "--threads", "2", domain]
         try:
             proc = subprocess.run(
-                [binary, "--subs", "--threads", "2", domain],
+                command,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
