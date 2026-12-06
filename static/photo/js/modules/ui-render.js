@@ -1,7 +1,7 @@
 import { IC, CAT_ICONS, TOOL_ICONS } from './icons.js';
 import { TOOLS, CATEGORIES } from './tools-config.js';
 import { state, hasImg } from './state.js';
-import { renderToolContent, getToolCardSummary } from './tool-render.js';
+import { renderToolContent, getToolCardSummary } from './tool-render.js?v=20261206-google-earth-1';
 import { esc } from './utils.js';
 import {
   destroyPhotoMaps,
