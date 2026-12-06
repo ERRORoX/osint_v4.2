@@ -271,7 +271,7 @@ export function initPanel(container) {
     if (message && !isSuccess) lines.push(String(message));
     if (!lines.length) lines.push(isSuccess ? "Запрос принят сервисом." : "Результат сохранён в истории отправок.");
     resultEl.className = "anonsms-result-content " + (isSuccess ? "success" : "error");
-    resultEl.textContent = lines.join("\\n");
+    resultEl.textContent = lines.join("\n");
   }
 
   async function renderHistory({ append = false } = {}) {
