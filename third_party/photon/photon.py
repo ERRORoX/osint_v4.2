@@ -248,10 +248,17 @@ def _is_disallowed(candidate):
         if (blocked_parsed.hostname or '').lower() != candidate_host:
             continue
         blocked_path = blocked_parsed.path or '/'
-        pattern = '^' + re.escape(blocked_path).replace(r'\\*', '.*')
-        if blocked_path.endswith('
+        if blocked_path == '/':
+            pattern = '^/.*' + chr(36)
+        else:
+            pattern = '^' + re.escape(blocked_path).replace(chr(92) + '*', '.*')
+            if blocked_path.endswith(chr(36)):
+                pattern = pattern[:-2] + chr(36)
+            else:
+                pattern += '(?:/.*)?' + chr(36)
+        if re.match(pattern, candidate_path):
+            return True
     return False
-
 
 def extractor(url):
     """Extract details from the response body."""
