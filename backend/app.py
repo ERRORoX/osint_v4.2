@@ -96,6 +96,30 @@ def _audit_person_change(conn, person_id, action, old_value=None, new_value=None
 _UPDATE_JOB_LOCK = threading.Lock()
 _UPDATE_JOB = None
 
+# Background dependency installation state for live Settings progress.
+_DEPENDENCY_JOB_LOCK = threading.Lock()
+_DEPENDENCY_JOB = None
+
+
+def _run_dependency_job(job_id, admin_password):
+    global _DEPENDENCY_JOB
+    def report(percent, stage):
+        with _DEPENDENCY_JOB_LOCK:
+            if _DEPENDENCY_JOB and _DEPENDENCY_JOB.get("id") == job_id:
+                _DEPENDENCY_JOB.update({"progress": int(percent), "stage": str(stage)})
+    try:
+        result = install_missing_tools(admin_password=admin_password, progress=report)
+        with _DEPENDENCY_JOB_LOCK:
+            if _DEPENDENCY_JOB and _DEPENDENCY_JOB.get("id") == job_id:
+                _DEPENDENCY_JOB.update({"state": "completed", "progress": 100,
+                                        "stage": "Установка завершена", "tools": result})
+    except Exception as exc:
+        app.logger.exception("Dependency installation job failed")
+        with _DEPENDENCY_JOB_LOCK:
+            if _DEPENDENCY_JOB and _DEPENDENCY_JOB.get("id") == job_id:
+                _DEPENDENCY_JOB.update({"state": "error", "stage": "Ошибка установки", "error": str(exc)})
+
+
 # Короткоживущие state-токены OAuth OK.ru (не сохраняются в .env).
 _OKRU_OAUTH_STATES = {}
 _OKRU_OAUTH_STATE_LOCK = threading.Lock()
@@ -4269,20 +4293,38 @@ def api_tools_admin_check():
 
 @app.route("/api/tools/dependencies", methods=["GET", "POST"])
 def api_tools_dependencies():
-    """Проверка и установка Python-зависимостей инструментов; только локальный интерфейс."""
+    """Проверка зависимостей и запуск фоновой установки с отслеживанием прогресса."""
+    global _DEPENDENCY_JOB
     if not _local_update_request():
-        return jsonify({"error": "Доступ разрешён только с этого компьютера."}), 403
+        return jsonify({"success": False, "error": "Доступ разрешён только с этого компьютера."}), 403
     try:
         if request.method == "POST":
             payload = request.get_json(silent=True) or {}
             admin_password = payload.get("admin_password")
             if admin_password is not None and (not isinstance(admin_password, str) or len(admin_password) > 512):
                 return jsonify({"success": False, "error": "Некорректный пароль администратора."}), 400
-            return jsonify({"success": True, "tools": install_missing_tools(admin_password=admin_password)})
+            with _DEPENDENCY_JOB_LOCK:
+                if _DEPENDENCY_JOB and _DEPENDENCY_JOB.get("state") == "running":
+                    return jsonify({"success": False, "error": "Установка зависимостей уже выполняется."}), 409
+                job_id = uuid.uuid4().hex
+                _DEPENDENCY_JOB = {"id": job_id, "state": "running", "progress": 0, "stage": "Подготовка установки"}
+            threading.Thread(target=_run_dependency_job, args=(job_id, admin_password), daemon=True).start()
+            return jsonify({"success": True, "job_id": job_id, "state": "running"}), 202
         return jsonify({"success": True, "tools": inspect_tools()})
     except Exception as exc:
         app.logger.exception("Tool dependency manager failed")
         return jsonify({"success": False, "error": str(exc)}), 500
+
+
+@app.route("/api/tools/dependencies/jobs/<job_id>", methods=["GET"])
+def api_tools_dependencies_job(job_id):
+    if not _local_update_request():
+        return jsonify({"success": False, "error": "Доступ разрешён только с этого компьютера."}), 403
+    with _DEPENDENCY_JOB_LOCK:
+        job = dict(_DEPENDENCY_JOB) if _DEPENDENCY_JOB and _DEPENDENCY_JOB.get("id") == job_id else None
+    if not job:
+        return jsonify({"success": False, "error": "Задача установки не найдена или устарела."}), 404
+    return jsonify({"success": True, **job})
 
 
 
