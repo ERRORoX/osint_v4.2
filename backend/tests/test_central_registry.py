@@ -14,7 +14,7 @@ class CentralRegistryTests(unittest.TestCase):
     def test_all_expected_tool_ids_are_registered(self):
         expected = {
             "anonsms", "instagram-bruter", "photo-search", "google-osint",
-            "theharvester", "domain-search", "sherlock", "maigret", "subfinder",
+            "theharvester", "domain-search", "photon-crawler", "sherlock", "maigret", "subfinder",
             "dnsx", "social-analyzer", "blackbird", "shodan", "ip-rdap", "phone-lookup",
             "photo-ocr", "photo-qr", "spiderfoot", "nmap",
         }
@@ -24,7 +24,7 @@ class CentralRegistryTests(unittest.TestCase):
 
     def test_integrated_modules_are_loaded_from_manifest_runtime(self):
         integrated = {
-            "photo-search", "google-osint", "theharvester", "domain-search",
+            "photo-search", "google-osint", "theharvester", "domain-search", "photon-crawler",
             "sherlock", "maigret", "subfinder", "dnsx", "social-analyzer",
             "blackbird", "shodan", "ip-rdap", "spiderfoot", "nmap",
         }
