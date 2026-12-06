@@ -360,8 +360,17 @@ export function initPanel(container) {
         else await refreshStatus();
       } else {
         resultEl.className = "anonsms-result-content error";
-        resultEl.textContent = (data && data.error) || "Textbelt не подтвердил отправку. Квота могла быть затронута — обновляем её статус.";
-        await refreshStatus();
+        if (data && data.error_code === "country_free_sms_disabled") {
+          const explanation = data.user_message || "Textbelt отключил бесплатную отправку для этой страны.";
+          resultEl.textContent = explanation;
+          quotaEl.className = "anonsms-quota-note blocked";
+          quotaEl.textContent = "Ограничение страны: бесплатная отправка через Textbelt недоступна. Смена номера на этой странице не снимает ограничение; платный ключ проверяется отдельно.";
+          quotaCaption.textContent = "Бесплатный режим отключён Textbelt для выбранного направления.";
+          // Не помечаем суточную квоту израсходованной: это отдельное ограничение направления.
+        } else {
+          resultEl.textContent = (data && (data.user_message || data.error)) || "Textbelt не подтвердил отправку. Обновляем статус квоты.";
+          await refreshStatus();
+        }
       }
       await renderHistory();
     } catch (error) {
