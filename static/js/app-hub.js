@@ -2232,6 +2232,7 @@ async function init(){
  // Keep the header and updater usable if a catalogue endpoint is temporarily unavailable.
  wireHeader();
  wireUpdater();
+ wireGitHubPush();
  document.getElementById("hub-search")?.addEventListener("input",renderHubCards);
  document.getElementById("saved-materials-search")?.addEventListener("input",renderSavedMaterials);
  wireFilters();
