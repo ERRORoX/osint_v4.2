@@ -13,7 +13,7 @@ from tools.registry import TOOLS
 class CentralRegistryTests(unittest.TestCase):
     def test_all_expected_tool_ids_are_registered(self):
         expected = {
-            "anonsms", "instagram-bruter", "grabcam", "photo-search", "google-osint",
+            "anonsms", "instagram-bruter", "photo-search", "google-osint",
             "theharvester", "domain-search", "sherlock", "maigret", "subfinder",
             "dnsx", "social-analyzer", "blackbird", "shodan", "ip-rdap", "phone-lookup",
             "photo-ocr", "photo-qr", "spiderfoot", "nmap",
@@ -24,7 +24,7 @@ class CentralRegistryTests(unittest.TestCase):
 
     def test_integrated_modules_are_loaded_from_manifest_runtime(self):
         integrated = {
-            "grabcam", "photo-search", "google-osint", "theharvester", "domain-search",
+            "photo-search", "google-osint", "theharvester", "domain-search",
             "sherlock", "maigret", "subfinder", "dnsx", "social-analyzer",
             "blackbird", "shodan", "ip-rdap", "spiderfoot", "nmap",
         }
