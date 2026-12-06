@@ -27,7 +27,7 @@ const HUB_CARDS=[
  {id:"username-tools",href:"/username/",title:"Поиск username",desc:"Проверка публичных профилей по имени пользователя.",category:"recon",icon:"＠"},
  {id:"google-osint",href:"/p/google-osint/",title:"Email OSINT",desc:"Публичные сигналы и проверка доступных источников по email.",category:"identity",icon:"✉"},
  {id:"phone-lookup",href:"/modules/phone-lookup/",title:"Поиск по номеру телефона",desc:"Анализ телефонного номера и доступных публичных сведений.",category:"identity",icon:"☎"},
- {id:"anonsms",href:"/p/anonsms/",title:"AnonSMS",desc:"Отправка SMS через Textbelt адресатам, согласившимся получать сообщения.",category:"analysis",icon:"SMS"},
+ {id:"anonsms",href:"/p/anonsms/",title:"AnonSMS",desc:"Отправка SMS через Textbelt адресатам, согласившимся получать сообщения.",category:"laboratory",icon:"SMS",lab:true,badge:"SMS"},
  {id:"person-intelligence",href:"/modules/person-intelligence/",title:"Поиск по ФИО",desc:"Поиск человека в локальной базе по полному ФИО, имени, фамилии, отчеству или части строки.",category:"identity",icon:"⌕"},
  {id:"photo-workspace",href:"/modules/photo-workspace/",title:"GeoHunter",desc:"Расширенная фоторазведка: EXIF/GPS, карта, OCR/QR, форензика и обнаружение лиц.",category:"media",icon:"⌖"},
  {id:"grabcam",href:"/p/grabcam/",title:"GrabCam",desc:"Демонстрация разрешений браузера и получения снимка только после явного согласия пользователя.",category:"laboratory",icon:"◉",lab:true,badge:"CONSENT DEMO"},
@@ -101,7 +101,7 @@ function renderNav(tools){
   {label:"РАЗВЕДКА",ids:["domain-tools","ip-rdap","nmap","spiderfoot"],cards:["domain-tools","ip-rdap","nmap","spiderfoot"]},
   {label:"ИДЕНТИФИКАТОРЫ",ids:["username-tools","google-osint","phone-lookup","person-intelligence"],cards:["username-tools","google-osint","phone-lookup","person-intelligence"]},
   {label:"МЕДИА",ids:["photo-workspace"],cards:["photo-workspace"]},
-  {label:"ЛАБОРАТОРИЯ",ids:["grabcam","link-inspector"],cards:["grabcam","link-inspector"]},
+  {label:"СОЦИАЛЬНАЯ ИНЖЕНЕРИЯ",ids:["anonsms","grabcam","link-inspector"],cards:["anonsms","grabcam","link-inspector"]},
  ];
  const cardById=new Map(HUB_CARDS.map(card=>[card.id,card]));
  const workspaceHrefs={
@@ -121,7 +121,7 @@ function renderNav(tools){
   if(links)chunks.push('<div class="sidebar-group"><div class="sidebar-group-label">'+group.label+'</div>'+links+'</div>');
  });
  const known=new Set(groups.flatMap(group=>group.ids));
- const extras=tools.filter(tool=>!known.has(tool.id)&&!["instagram-bruter","anonsms","formgrab","grabcam","history","settings","admin"].includes(tool.id));
+ const extras=tools.filter(tool=>!known.has(tool.id)&&!["instagram-bruter","formgrab","grabcam","history","settings","admin"].includes(tool.id));
  if(extras.length)chunks.push('<div class="sidebar-group"><div class="sidebar-group-label">ДОПОЛНИТЕЛЬНО</div>'+extras.map(tool=>makeLink(tool.id,displayToolName(tool.name,tool.id),"/p/"+encodeURIComponent(tool.id)+"/", "◈")).join("")+'</div>');
  nav.innerHTML=chunks.join("");
  nav.querySelectorAll(".tool-link").forEach(link=>{
@@ -138,7 +138,7 @@ function renderHubCards(){
  if(!mainHost||!labHost)return;
  const query=(document.getElementById("hub-search")?.value||"").trim().toLocaleLowerCase("ru");
  const favorites=getFavorites();
- const categoryLabels={recon:"РАЗВЕДКА",identity:"ИДЕНТИФИКАТОРЫ",media:"МЕДИА",analysis:"АНАЛИЗ",workspace:"РАБОЧЕЕ МЕСТО",laboratory:"ЛАБОРАТОРИЯ"};
+ const categoryLabels={recon:"РАЗВЕДКА",identity:"ИДЕНТИФИКАТОРЫ",media:"МЕДИА",analysis:"АНАЛИЗ",workspace:"РАБОЧЕЕ МЕСТО",laboratory:"СОЦИАЛЬНАЯ ИНЖЕНЕРИЯ"};
  const catalogIds=new Set(["domain-tools","ip-rdap","nmap","spiderfoot","username-tools","google-osint","phone-lookup","anonsms","person-intelligence","photo-workspace","grabcam","link-inspector"]);
  const catalog=HUB_CARDS.filter(card=>catalogIds.has(card.id));
  const matches=card=>{
