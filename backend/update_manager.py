@@ -57,7 +57,7 @@ def _active_git_processes() -> list[str] | None:
         if not entry.name.isdigit() or int(entry.name) == __import__("os").getpid():
             continue
         try:
-            command = (entry / "cmdline").read_bytes().replace(b"\\0", b" ").decode("utf-8", "replace")
+            command = (entry / "cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace")
             cwd = (entry / "cwd").resolve()
             if "git" in command.lower() and (cwd == ROOT or str(ROOT) in command):
                 active.append("{}: {}".format(entry.name, command[:180]))
@@ -101,7 +101,7 @@ def _git(*args: str) -> str:
         lowered = message.lower()
         if "index" in lowered and any(term in lowered for term in ("write", "lock", "permission", "unable")):
             message += (
-                "\\nПроблема записи Git-индекса. Проверьте свободное место и права на папку .git; "
+                "\nПроблема записи Git-индекса. Проверьте свободное место и права на папку .git; "
                 "если существует .git/index.lock, не удаляйте его при работающем Git."
             )
         raise UpdateError("Ошибка Git: {}".format(message)) from exc
