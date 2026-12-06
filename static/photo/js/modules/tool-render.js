@@ -179,6 +179,7 @@ function renderLocationMapBlock(gps) {
   const gMaps = gps.googleMapsUrl || `https://www.google.com/maps?q=${lat},${lon}`;
   const yMaps = gps.yandexMapsUrl || `https://yandex.ru/maps/?pt=${lon},${lat}&z=15&l=map`;
   const osm = gps.openStreetMapUrl || `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}`;
+  const earth = `https://earth.google.com/web/@${lat},${lon},1000a,0d,35y,0h,0t,0r`;
   return `<div class="gps-box gps-box-map-slot geo-location-map-card">
     <div class="geo-location-map-heading"><span class="gps-coord-key">🛰️ GEOINT / WGS84</span><span class="geo-location-map-status">📡 GPS координаты</span></div>
     <div class="gps-map photo-cyber-map photo-map--exif" aria-label="Карта местоположения"><div id="${mapId}" class="photo-leaflet-root"></div></div>
@@ -186,9 +187,11 @@ function renderLocationMapBlock(gps) {
       <span class="gps-coord-val">${lat6}, ${lon6}</span>
       <button type="button" class="upload-toggle" data-gh="copy-text" data-copy="${lat6}, ${lon6}">Копировать</button>
       <button type="button" class="upload-toggle" data-gh="open-full-map" data-lat="${lat}" data-lon="${lon}">На весь экран</button>
+      <button type="button" class="upload-toggle" data-gh="open-google-earth" data-lat="${lat}" data-lon="${lon}">Google Earth ↗</button>
     </div>
     <div class="gps-links geo-map-links">
-      <a href="${esc(gMaps)}" target="_blank" rel="noopener">${IC.ext} Google Maps</a>
+      <a href="${esc(gMaps)}" target="_blank" rel="noopener noreferrer">${IC.ext} Google Maps</a>
+      <a href="${esc(earth)}" target="_blank" rel="noopener noreferrer">${IC.ext} Google Earth 3D</a>
       <a href="${esc(yMaps)}" target="_blank" rel="noopener">${IC.ext} Яндекс</a>
       <a href="${esc(osm)}" target="_blank" rel="noopener">${IC.ext} OpenStreetMap</a>
     </div>
