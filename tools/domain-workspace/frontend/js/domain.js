@@ -1358,6 +1358,7 @@ function renderToolParsedTables(tool, d) {
     addList("Документы и файлы", sec.documents, "dt-table--photon-files");
     addList("JavaScript файлы", sec.scripts, "dt-table--photon-js");
     addList("JavaScript endpoints", sec.endpoints, "dt-table--photon-endpoints");
+    addList("Совпадения пользовательского regex", sec.custom, "dt-table--photon-custom");
     addList("Публичные email", sec.emails, "dt-table--photon-email");
     addList("Дополнительные индикаторы", sec.intel, "dt-table--photon-intel");
     addList("Социальные платформы", sec.social_links, "dt-table--photon-social");
