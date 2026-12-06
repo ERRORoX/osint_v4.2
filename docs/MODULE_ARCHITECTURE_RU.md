@@ -14,15 +14,6 @@
 
 ```text
 tools/
-  grabcam/
-    manifest.json
-    README.md
-    frontend/
-    backend/
-    config/
-    tests/
-    demo/
-    vendor/          # только если внутри есть сторонний исходный проект
   domain/
     manifest.json
     README.md
@@ -123,7 +114,7 @@ python backend/module_cli.py runtime-check
 - `tools/ip-rdap/` — самостоятельный frontend/backend-модуль с README и тестами; старый адрес и API сохранены через compatibility layer.
 - `/api/navigation` строится из валидных включённых integrated manifests. Перед выдачей ссылки backend дополнительно проверяет, что точный URL `/modules/<id>/` зарегистрирован в Flask и что frontend-файл существует.
 - `tools/domain-workspace/` — frontend workspace доменного анализа; собственные CSS/JS и HTML обслуживаются из каталога модуля, backend-инструменты вызываются через прежние API.
-- В репозитории 20 manifests: 18 `integrated` и 2 `legacy`. Среди интегрированных backend-инструментов — Domain Search, DNS-инструменты, username-инструменты, Shodan, theHarvester, Google OSINT, Photo Search, GrabCam и IP/RDAP.
+- В репозитории 19 manifests: 17 `integrated` и 2 `legacy`. Среди интегрированных backend-инструментов — Domain Search, DNS-инструменты, username-инструменты, Shodan, theHarvester, Google OSINT, Photo Search и IP/RDAP.
 - Самостоятельные frontend workspaces: Domain Workspace, Photo Workspace, Username Workspace, AI Agent и History; Google OSINT также имеет собственную страницу в каталоге модуля.
 - `anonsms` и `instagram-bruter` оставлены в `legacy` и ручной регистрации до отдельной проверки их назначения, сетевого поведения и рисков. Не переводить их в `integrated` только ради формального завершения миграции.
 - Общие CSS, JavaScript и часть API пока остаются в `static/` и `backend/`. Перенос shared-кода в отдельный `core/` — отдельная работа; сначала нужны публичные контракты и регрессионные тесты.
