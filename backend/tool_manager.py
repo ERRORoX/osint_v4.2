@@ -323,16 +323,29 @@ def _run_system_install(packages, timeout=1200, admin_password=None):
         return False, str(exc)[:1800]
 
 
-def install_missing_tools(admin_password=None):
+def install_missing_tools(admin_password=None, progress=None):
+    def report(percent, stage):
+        if callable(progress):
+            try:
+                progress(percent, stage)
+            except Exception:
+                pass
+    report(3, "Проверяем текущие зависимости")
     initial = inspect_tools()
     # Install all missing OS packages in one privileged transaction so the
     # desktop authentication dialog appears only once per user action.
     all_system_packages = sorted({p for row in initial for p in row.get("missing_system_packages", [])})
     system_install_ok, system_install_message = (True, "")
     if all_system_packages:
+        report(12, "Устанавливаем системные пакеты: " + ", ".join(all_system_packages))
         system_install_ok, system_install_message = _run_system_install(all_system_packages, admin_password=admin_password)
+        report(48, "Системные пакеты: " + ("готово" if system_install_ok else "ошибка установки"))
+    else:
+        report(15, "Системные пакеты уже установлены")
     results = []
-    for row in initial:
+    total_rows = max(1, len(initial))
+    for row_index, row in enumerate(initial):
+        report(50 + int(38 * row_index / total_rows), "Проверяем и устанавливаем: " + row.get("name", row.get("id", "инструмент")))
         messages = []
         action = "none"
         if row["missing_packages"]:
@@ -369,6 +382,7 @@ def install_missing_tools(admin_password=None):
 
         results.append({**row, "action": action, "message": " ".join(messages) or "Зависимости уже установлены."})
 
+    report(91, "Повторно проверяем все зависимости")
     final = {r["id"]: r for r in inspect_tools()}
     for row in results:
         current = final.get(row["id"])
@@ -376,4 +390,5 @@ def install_missing_tools(admin_password=None):
             row.update({k: current[k] for k in ("status", "missing_packages", "missing_binaries", "missing_system_packages", "package_manager")})
             if current["status"] == "ready" and row["action"] != "failed":
                 row["message"] = (row.get("message", "") + " Проверка после установки пройдена.").strip()
+    report(100, "Установка и контрольная проверка завершены")
     return results
