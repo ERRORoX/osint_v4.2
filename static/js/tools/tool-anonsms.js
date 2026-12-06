@@ -29,16 +29,34 @@ function isGsm7(text) {
   return true;
 }
 
-function countSmsSegments(text) {
-  if (!text) return { chars: 0, segments: 0, encoding: "—", limit: 0 };
+function getSmsCapacity(text) {
   if (isGsm7(text)) {
     const units = Array.from(text).reduce((sum, char) => sum + ("^{}\\\\[~]|€".includes(char) ? 2 : 1), 0);
-    const single = 160, multipart = 153;
-    return { chars: Array.from(text).length, segments: units <= single ? 1 : Math.ceil(units / multipart), encoding: "GSM-7", limit: units <= single ? single : multipart, units };
+    return { encoding: "GSM-7", units, limit: 160 };
   }
   const units = Array.from(text).reduce((sum, char) => sum + (char.codePointAt(0) > 0xffff ? 2 : 1), 0);
-  const single = 70, multipart = 67;
-  return { chars: Array.from(text).length, segments: units <= single ? 1 : Math.ceil(units / multipart), encoding: "Unicode", limit: units <= single ? single : multipart, units };
+  return { encoding: "Unicode", units, limit: 70 };
+}
+
+function truncateToSingleSms(text) {
+  const gsm = isGsm7(text);
+  const limit = gsm ? 160 : 70;
+  const extension = "^{}\\\\[~]|€";
+  let units = 0;
+  let result = "";
+  for (const char of Array.from(text)) {
+    const cost = gsm ? (extension.includes(char) ? 2 : 1) : (char.codePointAt(0) > 0xffff ? 2 : 1);
+    if (units + cost > limit) break;
+    result += char;
+    units += cost;
+  }
+  return result;
+}
+
+function countSmsSegments(text) {
+  if (!text) return { chars: 0, segments: 0, encoding: "—", limit: 160, units: 0 };
+  const capacity = getSmsCapacity(text);
+  return { chars: Array.from(text).length, segments: 1, ...capacity };
 }
 
 function readHistory() {
@@ -99,14 +117,14 @@ export function initPanel(container) {
               <small>Введите номер получателя без международного префикса.</small>
             </div>
             <div class="anonsms-field">
-              <div class="anonsms-label-row"><label for="anonsms-message">Текст сообщения</label><span id="anonsms-char-count">0 символов</span></div>
-              <textarea id="anonsms-message" name="message" rows="5" maxlength="2000" placeholder="Введите текст SMS…" required></textarea>
-              <div class="anonsms-message-meta"><span id="anonsms-encoding">Кодировка: —</span><strong id="anonsms-segments">0 SMS-сегментов</strong></div>
+              <div class="anonsms-label-row"><label for="anonsms-message">Текст сообщения</label><span id="anonsms-char-count">0 / 160 единиц</span></div>
+              <textarea id="anonsms-message" name="message" rows="5" maxlength="160" placeholder="Введите текст SMS…" required></textarea>
+              <div class="anonsms-message-meta"><span id="anonsms-encoding">Кодировка: —</span><strong id="anonsms-segments">0 / 160 единиц</strong></div><small id="anonsms-limit-hint">Одно SMS: до 160 единиц GSM-7 или до 70 единиц Unicode. При достижении лимита ввод остановится.</small>
             </div>
             <div id="countdown-anonsms" class="anonsms-quota-note" role="status" aria-live="polite"><span class="anonsms-spinner"></span> Проверяем доступность бесплатной квоты…</div>
             <div id="form-error-anonsms" class="anonsms-error" role="alert" hidden></div>
             <button type="submit" id="anonsms-submit" class="anonsms-submit"><span>Отправить SMS</span><span aria-hidden="true">→</span></button>
-            <p class="anonsms-submit-hint">Перед отправкой проверьте номер и текст. Длинное сообщение может состоять из нескольких SMS.</p>
+            <p class="anonsms-submit-hint">Одно сообщение ограничено 160 единицами GSM-7 или 70 единицами Unicode. Лишние символы не принимаются.</p>
           </form>
         </section>
 
@@ -121,8 +139,8 @@ export function initPanel(container) {
           <section class="anonsms-card anonsms-guide">
             <span class="anonsms-eyebrow">BEFORE SENDING</span><h3>Полезно знать</h3>
             <ul>
-              <li><b>GSM-7</b><span>До 160 символов в одном SMS.</span></li>
-              <li><b>Unicode</b><span>Русские и другие Unicode-символы: обычно до 70 символов.</span></li>
+              <li><b>GSM-7</b><span>До 160 единиц. Некоторые специальные символы занимают 2 единицы.</span></li>
+              <li><b>Unicode</b><span>Русский текст и другие Unicode-символы: до 70 единиц.</span></li>
               <li><b>Лимит</b><span>Бесплатная квота контролируется Textbelt, а не браузером.</span></li>
             </ul>
           </section>
@@ -177,11 +195,29 @@ export function initPanel(container) {
   }
 
   function renderMessageStats() {
+    const before = messageEl.value;
+    const limited = truncateToSingleSms(before);
+    if (limited !== before) {
+      const cursor = messageEl.selectionStart;
+      messageEl.value = limited;
+      const nextCursor = Math.min(cursor, limited.length);
+      try { messageEl.setSelectionRange(nextCursor, nextCursor); } catch (_) {}
+      const hint = container.querySelector("#anonsms-limit-hint");
+      hint.textContent = "Достигнут предел одного SMS. Лишние символы не добавлены.";
+      hint.style.color = "#e9c58f";
+    }
     const text = messageEl.value;
     const info = countSmsSegments(text);
-    container.querySelector("#anonsms-char-count").textContent = info.chars + (info.chars === 1 ? " символ" : info.chars < 5 ? " символа" : " символов");
+    container.querySelector("#anonsms-char-count").textContent = info.chars + " символов";
     container.querySelector("#anonsms-encoding").textContent = "Кодировка: " + info.encoding;
-    container.querySelector("#anonsms-segments").textContent = info.segments + (info.segments === 1 ? " SMS-сегмент" : info.segments < 5 ? " SMS-сегмента" : " SMS-сегментов");
+    container.querySelector("#anonsms-segments").textContent = info.units + " / " + info.limit + " единиц";
+    if (limited === before) {
+      const hint = container.querySelector("#anonsms-limit-hint");
+      hint.textContent = info.encoding === "Unicode"
+        ? "Лимит одного SMS: 70 Unicode-единиц."
+        : "Лимит одного SMS: 160 GSM-7 единиц.";
+      hint.style.color = "";
+    }
   }
 
   function renderHistory() {
@@ -288,7 +324,7 @@ export function initPanel(container) {
     if (!/^\d{1,4}$/.test(phone.country)) { setError("Укажите корректный код страны."); countryEl.focus(); return; }
     if (!/^\d{6,15}$/.test(phone.number) || !/^\d{7,15}$/.test(phone.international)) { setError("Проверьте номер телефона и код страны."); phoneEl.focus(); return; }
     if (!message) { setError("Введите текст сообщения."); messageEl.focus(); return; }
-    if (message.length > 2000) { setError("Сообщение слишком длинное. Сократите текст."); return; }
+    const messageInfo = countSmsSegments(message);\n    if (message !== truncateToSingleSms(message) || messageInfo.units > messageInfo.limit) { setError("Сообщение превышает лимит одного SMS. Сократите текст."); return; }
 
     const stats = countSmsSegments(message);
     const params = { country_code: phone.country, phone_number: phone.number, message };
