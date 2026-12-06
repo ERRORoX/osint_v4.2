@@ -3970,6 +3970,25 @@ def api_anonsms_status():
     """Return local cooldown and configured key mode; provider/country acceptance is checked on send."""
     configured_key = bool((os.environ.get("TEXTBELT_API_KEY") or "").strip())
     mode = "paid" if configured_key else "free"
+
+    # A read timeout may happen after Textbelt accepted the SMS. Hold a new send
+    # for 24 hours to reduce the risk of sending a duplicate message.
+    recent = get_run_history(tool_id="anonsms", limit=1)
+    if recent:
+        recent_result = recent[0].get("result") or {}
+        if recent_result.get("error_code") == "delivery_result_unknown":
+            try:
+                attempted = datetime.strptime(recent[0]["created_at"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            except (ValueError, TypeError, KeyError):
+                attempted = datetime.now(timezone.utc)
+            hold_until = attempted + timedelta(hours=24)
+            if datetime.now(timezone.utc) < hold_until:
+                return jsonify({
+                    "canSend": False, "nextSmsAt": hold_until.isoformat(),
+                    "mode": mode, "blockReason": "unknown_result",
+                    "message": "Предыдущий запрос завершился тайм-аутом. SMS могла быть принята Textbelt; повторная отправка временно заблокирована, чтобы не создать дубль.",
+                })
+
     if configured_key:
         return jsonify({
             "canSend": True, "nextSmsAt": None, "mode": mode,
