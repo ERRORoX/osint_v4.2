@@ -1,3 +1,4 @@
+# Local OSINT Panel integration changes by ERRORoX, 2026-12-06. See ../INTEGRATION.md.
 """Configuration options for Photon."""
 
 VERBOSE = False
