@@ -89,11 +89,11 @@ def _prepare_git_index() -> None:
         ) from exc
 
 
-def _git(*args: str) -> str:
+def _git(*args: str, timeout: int = 180) -> str:
     try:
         result = subprocess.run(
-            ["git", "-c", "http.version=HTTP/1.1", "-C", str(ROOT), *args],
-            check=True, capture_output=True, text=True, timeout=180,
+            ["git", "-c", "http.version=HTTP/1.1", "-c", "http.lowSpeedLimit=0", "-C", str(ROOT), *args],
+            check=True, capture_output=True, text=True, timeout=timeout,
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError) as exc:
         detail = getattr(exc, "stderr", "") or str(exc)
@@ -486,7 +486,7 @@ def publish_changes(progress: Callable[[int, str], None] | None = None) -> dict:
         )
 
     report(75, "Отправка на GitHub")
-    _git("push", REMOTE, "{}:refs/heads/{}".format(BRANCH, BRANCH))
+    _git("push", "--progress", REMOTE, "{}:refs/heads/{}".format(BRANCH, BRANCH), timeout=900)
     report(100, "Изменения отправлены на GitHub")
     return {"pushed": True, "message": "Изменения программы и локальная база отправлены на GitHub.",
             "current": local[:12], "database_included": database.is_file()}
