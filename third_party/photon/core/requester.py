@@ -55,7 +55,8 @@ def requester(
                 stream=True,
                 proxies=random.choice(proxies)
             )
-        except TooManyRedirects:
+        except (TooManyRedirects, requests.RequestException):
+            failed.add(url)
             return 'dummy'
 
         if (urlparse(response.url).hostname or '').lower() != (urlparse(url).hostname or '').lower():
@@ -64,7 +65,7 @@ def requester(
             return 'dummy'
         content_type = response.headers.get('content-type', '').lower()
         if 'text/html' in content_type or 'text/plain' in content_type:
-            if response.status_code != '404':
+            if response.status_code != 404:
                 return response.text
             else:
                 response.close()
