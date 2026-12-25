@@ -5669,6 +5669,21 @@ def api_corporate_intelligence_company_search():
             label = (labels.get("ru") or labels.get("en") or {}).get("value") or hit.get("label") or qid
             description = (descriptions.get("ru") or descriptions.get("en") or {}).get("value") or hit.get("description") or ""
             claims = entity.get("claims") if isinstance(entity.get("claims"), dict) else {}
+            instance_ids = []
+            for claim in claims.get("P31", [])[:12] if isinstance(claims.get("P31"), list) else []:
+                try:
+                    instance_id = str(claim["mainsnak"]["datavalue"]["value"]["id"])
+                    if re.fullmatch(r"Q[0-9]+", instance_id):
+                        instance_ids.append(instance_id)
+                except (KeyError, TypeError):
+                    continue
+            organization_classes = {
+                "Q43229": "организация", "Q4830453": "предприятие",
+                "Q783794": "компания", "Q891723": "публичная компания",
+                "Q1589009": "частная компания", "Q167037": "корпорация",
+                "Q1762059": "компания с ограниченной ответственностью",
+            }
+            matched_classes = [organization_classes[x] for x in instance_ids if x in organization_classes]
             websites = []
             for claim in claims.get("P856", [])[:5] if isinstance(claims.get("P856"), list) else []:
                 try:
@@ -5687,6 +5702,9 @@ def api_corporate_intelligence_company_search():
                 "wikidata_url": "https://www.wikidata.org/wiki/" + qid,
                 "wikipedia_url": "https://en.wikipedia.org/wiki/" + quote(str(wiki.get("title"))) if wiki.get("title") else "",
                 "websites": websites,
+                "instance_of": instance_ids,
+                "entity_kind": matched_classes[0] if matched_classes else "не классифицировано как компания/организация",
+                "likely_organization": bool(matched_classes),
                 "source": "Wikidata",
                 "source_note": "Запись Wikidata — отправная точка для проверки, не подтверждение юридического лица.",
             })
