@@ -5774,6 +5774,58 @@ def api_corporate_intelligence_lei_search():
         return jsonify({"success": False, "error": "Не удалось обработать ответ реестра GLEIF."}), 502
 
 
+
+@app.route("/api/corporate-intelligence/lei-relations", methods=["GET"])
+def api_corporate_intelligence_lei_relations():
+    """Retrieve GLEIF-reported direct parent and child legal entities for one LEI."""
+    lei = str(request.args.get("lei") or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{20}", lei):
+        return jsonify({"success": False, "error": "Укажи корректный 20-символьный LEI."}), 400
+
+    def parse_records(payload):
+        parsed = []
+        records = payload.get("data") if isinstance(payload, dict) else []
+        for record in records if isinstance(records, list) else []:
+            if not isinstance(record, dict):
+                continue
+            attrs = record.get("attributes") if isinstance(record.get("attributes"), dict) else {}
+            entity = attrs.get("entity") if isinstance(attrs.get("entity"), dict) else {}
+            legal_name = entity.get("legalName") if isinstance(entity.get("legalName"), dict) else {}
+            legal_address = entity.get("legalAddress") if isinstance(entity.get("legalAddress"), dict) else {}
+            parsed.append({
+                "lei": str(record.get("id") or ""),
+                "name": str(legal_name.get("name") or record.get("id") or "")[:250],
+                "country": str(legal_address.get("country") or "")[:10],
+                "status": str(entity.get("status") or ""),
+                "api_url": "https://api.gleif.org/api/v1/lei-records/" + str(record.get("id") or ""),
+            })
+        return parsed
+
+    headers = {"Accept": "application/vnd.api+json",
+               "User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0"}
+    output = {"parents": [], "children": []}
+    try:
+        for direction, filter_name in (("parents", "owns"), ("children", "ownedBy")):
+            response = requests.get(
+                "https://api.gleif.org/api/v1/lei-records",
+                params={"filter[" + filter_name + "]": lei, "page[number]": 1, "page[size]": 20},
+                headers=headers, timeout=(5, 20),
+            )
+            if response.status_code == 404:
+                continue
+            response.raise_for_status()
+            output[direction] = parse_records(response.json())
+        return jsonify({"success": True, "lei": lei, **output,
+                        "source": "GLEIF Level 2 relationship data",
+                        "note": "Отражаются только отношения консолидации, сообщённые в GLEIF; это не полный список акционеров, поставщиков или коммерческих партнёров."})
+    except requests.RequestException as exc:
+        app.logger.warning("Corporate GLEIF relationship lookup failed: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Данные о корпоративной структуре GLEIF временно недоступны."}), 502
+    except (ValueError, TypeError, KeyError) as exc:
+        app.logger.warning("Corporate GLEIF relationship response invalid: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Не удалось обработать сведения о корпоративной структуре."}), 502
+
+
 @app.route("/api/corporate-intelligence/graph", methods=["POST"])
 def api_corporate_intelligence_graph():
     """Merge saved company profiles and sourced business links into the active OSINT graph."""
