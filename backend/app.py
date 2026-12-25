@@ -5618,6 +5618,107 @@ def api_corporate_intelligence_state_put():
     return jsonify({"success": True, "updated_at": updated_at})
 
 
+
+@app.route("/api/corporate-intelligence/report.pdf", methods=["GET"])
+def api_corporate_intelligence_report_pdf():
+    """Build a source-aware PDF report from the saved Corporate Intelligence portfolio."""
+    try:
+        from reportlab.lib import colors
+        from reportlab.lib.enums import TA_LEFT
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import mm
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
+        from xml.sax.saxutils import escape
+    except ImportError:
+        return jsonify({"success": False, "error": "Для PDF-отчёта требуется пакет reportlab."}), 503
+
+    state = get_corporate_state()
+    companies = state.get("companies") if isinstance(state.get("companies"), list) else []
+    relations = state.get("relations") if isinstance(state.get("relations"), list) else []
+    buffer = io.BytesIO()
+
+    font_name = "Helvetica"
+    font_bold = "Helvetica-Bold"
+    font_candidates = (
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+        ("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+         "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"),
+    )
+    for regular_path, bold_path in font_candidates:
+        if os.path.isfile(regular_path) and os.path.isfile(bold_path):
+            try:
+                pdfmetrics.registerFont(TTFont("CorporateUnicode", regular_path))
+                pdfmetrics.registerFont(TTFont("CorporateUnicode-Bold", bold_path))
+                font_name, font_bold = "CorporateUnicode", "CorporateUnicode-Bold"
+                break
+            except Exception:
+                continue
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="CI_Title", parent=styles["Title"], fontName=font_bold, fontSize=19, leading=24, textColor=colors.HexColor("#153452"), alignment=TA_LEFT, spaceAfter=8))
+    styles.add(ParagraphStyle(name="CI_Heading", parent=styles["Heading2"], fontName=font_bold, fontSize=12, leading=16, textColor=colors.HexColor("#1c5278"), spaceBefore=12, spaceAfter=5))
+    styles.add(ParagraphStyle(name="CI_Body", parent=styles["BodyText"], fontName=font_name, fontSize=9, leading=13, spaceAfter=4))
+    styles.add(ParagraphStyle(name="CI_Small", parent=styles["BodyText"], fontName=font_name, fontSize=7.5, leading=10, textColor=colors.HexColor("#526477"), spaceAfter=3))
+    story = [
+        Paragraph("Corporate Intelligence — аналитический отчёт", styles["CI_Title"]),
+        Paragraph("Сформирован: " + escape(datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")), styles["CI_Small"]),
+        Paragraph("Методология: в отчёт включены сведения, введённые аналитиком, и результаты пассивного анализа доменов. Технические совпадения не доказывают владение или деловое партнёрство. Каждая связь требует проверки первичного источника.", styles["CI_Body"]),
+        Spacer(1, 4 * mm),
+        Paragraph("Сводка", styles["CI_Heading"]),
+        Paragraph("Компаний: %d · Зафиксированных публичных связей: %d" % (len(companies), len(relations)), styles["CI_Body"]),
+    ]
+
+    for index, company in enumerate(companies, 1):
+        if not isinstance(company, dict):
+            continue
+        name = escape(str(company.get("name") or "Без названия")[:160])
+        details = [company.get("country"), company.get("sector"), company.get("domain")]
+        details_text = " · ".join(escape(str(item)[:253]) for item in details if item)
+        section = [Paragraph("%d. %s" % (index, name), styles["CI_Heading"])]
+        if details_text:
+            section.append(Paragraph(details_text, styles["CI_Body"]))
+        if company.get("notes"):
+            section.append(Paragraph("Заметки: " + escape(str(company.get("notes"))[:2000]), styles["CI_Body"]))
+        analysis = company.get("analysis") if isinstance(company.get("analysis"), dict) else None
+        if analysis:
+            output = str(analysis.get("output") or "")[:5000]
+            if output:
+                section.append(Paragraph("Результат доменного анализа:", styles["CI_Small"]))
+                section.append(Paragraph(escape(output).replace("\n", "<br/>"), styles["CI_Small"]))
+        story.append(KeepTogether(section))
+
+    story.append(Paragraph("Публичные деловые связи", styles["CI_Heading"]))
+    if not relations:
+        story.append(Paragraph("Связи не зафиксированы.", styles["CI_Body"]))
+    else:
+        for relation in relations:
+            if not isinstance(relation, dict):
+                continue
+            company_a = next((x.get("name") for x in companies if isinstance(x, dict) and x.get("id") == relation.get("a")), "Компания не найдена")
+            company_b = next((x.get("name") for x in companies if isinstance(x, dict) and x.get("id") == relation.get("b")), "Компания не найдена")
+            story.append(Paragraph(
+                escape(str(company_a)[:160]) + " → " + escape(str(company_b)[:160]) +
+                " · " + escape(str(relation.get("type") or "Связь")) +
+                " · статус: требует проверки",
+                styles["CI_Body"],
+            ))
+            if relation.get("evidence"):
+                story.append(Paragraph("Основание: " + escape(str(relation.get("evidence"))[:1500]), styles["CI_Small"]))
+            if relation.get("url"):
+                story.append(Paragraph("Источник: " + escape(str(relation.get("url"))[:2048]), styles["CI_Small"]))
+
+    story.append(Spacer(1, 5 * mm))
+    story.append(Paragraph("Ограничения: отчёт отражает состояние локального портфеля на момент формирования. Отсутствие сведений не означает отсутствие деловых отношений. Перед передачей заказчику необходимо проверить источники, даты и юридические наименования.", styles["CI_Small"]))
+    document = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=18 * mm, leftMargin=18 * mm, topMargin=16 * mm, bottomMargin=16 * mm, title="Corporate Intelligence Report")
+    document.build(story)
+    buffer.seek(0)
+    return send_file(buffer, mimetype="application/pdf", as_attachment=True, download_name="corporate-intelligence-report.pdf")
+
+
 @app.route("/modules/spiderfoot/", methods=["GET"])
 def spiderfoot_module_page():
     response = send_from_directory(_SPIDERFOOT_FRONTEND_DIR, "index.html")
