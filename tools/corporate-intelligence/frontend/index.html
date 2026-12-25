@@ -1,319 +1,63 @@
 <!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#070e1a"><title>Corporate Intelligence — OSINT Panel</title>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070e1a"><title>Corporate Intelligence — OSINT Panel</title>
 <link rel="stylesheet" href="/css/variables.css"><link rel="stylesheet" href="/css/layout.css"><link rel="stylesheet" href="/css/proba-theme.css">
 <style>
-:root{color-scheme:dark;--ci-bg:#070e1a;--ci-card:#0c1628;--ci-line:#20334c;--ci-text:#e5edf8;--ci-muted:#91a4ba;--ci-blue:#62b9f4;--ci-green:#67d5a0;--ci-warn:#e7bd72}
-*{box-sizing:border-box}body{margin:0;background:var(--ci-bg);color:var(--ci-text);font:14px/1.5 Inter,system-ui,sans-serif}
-header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--ci-line);background:#091321}
-header a{color:var(--ci-blue);text-decoration:none}header strong{font:700 13px ui-monospace,monospace;letter-spacing:.1em}header small{display:block;color:var(--ci-muted);font-size:10px}
-main{width:min(1280px,calc(100% - 32px));margin:22px auto 60px}.hero,.panel{border:1px solid var(--ci-line);border-radius:12px;background:var(--ci-card);padding:18px;margin-bottom:13px}
-.hero{background:linear-gradient(120deg,#10243a,#0c1628 70%)}.kicker{color:var(--ci-blue);font:700 10px ui-monospace,monospace;letter-spacing:.14em}
-h1{font-size:26px;margin:6px 0}h2{font-size:14px;margin:0 0 13px}.muted{color:var(--ci-muted);font-size:11px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-label{display:grid;gap:5px;color:#b9c9da;font-size:10px}input,textarea,select{width:100%;border:1px solid #2a405b;border-radius:7px;background:#081321;color:var(--ci-text);padding:10px;font:12px inherit;outline:none}textarea{min-height:70px;resize:vertical}
-button{border:1px solid #315779;border-radius:7px;background:#123452;color:#eaf6ff;padding:9px 13px;font-size:11px;cursor:pointer}button.secondary{background:#101d2d;border-color:#2b4058}button:disabled{opacity:.5;cursor:wait}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.status{min-height:20px;margin-top:9px;color:var(--ci-muted);font-size:11px}.company{border:1px solid #263d57;border-radius:9px;padding:12px;background:#091523;margin-top:9px}.company-head{display:flex;justify-content:space-between;gap:12px}.company h3{margin:0;font-size:13px}.tag{display:inline-block;border:1px solid #31516d;border-radius:5px;padding:2px 6px;color:#9bd4ff;font-size:9px}.result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#07101b;border:1px solid #1e3249;border-radius:7px;padding:10px;font:10px/1.5 ui-monospace,monospace;margin-top:10px}
-table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:left;padding:8px;border-bottom:1px solid #20334a;vertical-align:top}th{color:#9db2c9}.empty{padding:20px;border:1px dashed #29405a;border-radius:8px;color:var(--ci-muted);text-align:center;font-size:11px}
-.notice{padding:10px 12px;border:1px solid #5b4b2c;border-radius:8px;background:#1a1711;color:#d4c29d;font-size:10px;margin-top:12px}
-@media(max-width:720px){.grid,.fields{grid-template-columns:1fr}main{width:calc(100% - 18px);margin-top:12px}header{padding:12px}}
-</style></head>
-<body>
-<header><a href="/">← OSINT PANEL</a><div><strong>CORPORATE INTELLIGENCE</strong><small>Публичная корпоративная аналитика</small></div></header>
+:root{color-scheme:dark;--bg:#070e1a;--card:#0c1628;--line:#20334c;--text:#e5edf8;--muted:#91a4ba;--blue:#62b9f4;--green:#67d5a0;--warn:#e7bd72}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,sans-serif}header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);background:#091321}header a{color:var(--blue);text-decoration:none}header strong{font:700 13px ui-monospace,monospace;letter-spacing:.1em}header small{display:block;color:var(--muted);font-size:10px}
+main{width:min(1100px,calc(100% - 28px));margin:28px auto 60px}.hero,.panel{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:20px;margin-bottom:14px}.hero{background:linear-gradient(120deg,#10243a,#0c1628 70%)}.kicker{color:var(--blue);font:700 10px ui-monospace,monospace;letter-spacing:.14em}h1{font-size:25px;margin:6px 0}h2{font-size:15px;margin:0 0 12px}.muted{color:var(--muted);font-size:11px}
+.search{display:flex;gap:10px;margin-top:16px}.search input{flex:1;min-width:0;border:1px solid #2a405b;border-radius:8px;background:#081321;color:var(--text);padding:13px;font-size:15px}.search button,button{border:1px solid #315779;border-radius:8px;background:#123452;color:#eaf6ff;padding:11px 16px;font-size:12px;cursor:pointer}.search button:disabled,button:disabled{opacity:.5;cursor:wait}.status{margin-top:12px;color:var(--muted);font-size:12px}.source{border:1px solid #263d57;border-radius:9px;padding:13px;background:#091523;margin-top:10px}.source h3{margin:0 0 5px;font-size:13px}.source a{color:#8dccff;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:10px;margin-top:5px}.pill{display:inline-block;border:1px solid #31516d;border-radius:5px;padding:2px 6px;color:#9bd4ff;font-size:9px}.warning{padding:10px 12px;border:1px solid #5b4b2c;border-radius:8px;background:#1a1711;color:#d4c29d;font-size:11px;margin-top:12px}.summary{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.metric{border:1px solid var(--line);border-radius:8px;padding:8px 11px;background:#091523}.metric b{display:block;font-size:18px}.metric span{font-size:10px;color:var(--muted)}.empty{padding:18px;border:1px dashed #29405a;border-radius:8px;color:var(--muted);text-align:center;font-size:12px}
+@media(max-width:620px){main{width:calc(100% - 18px);margin-top:12px}.search{flex-direction:column}.search button{width:100%}header{padding:12px}}
+</style></head><body>
+<header><a href="/">← OSINT PANEL</a><div><strong>CORPORATE INTELLIGENCE</strong><small>Автоматический поиск публичных деловых связей</small></div></header>
 <main>
-<section class="hero"><div class="kicker">BUSINESS RESEARCH WORKSPACE</div><h1>Анализ компаний и конкурентов</h1><div class="muted">Профили компаний · пассивный анализ доменов · источники деловых связей · сравнительные отчёты</div></section>
-
-<section class="panel" id="autoResearch">
-<h2>Комплексное исследование компании — один запуск</h2>
-<div class="fields">
-<label>Название компании<input id="autoCompany" maxlength="120" value="MB KAMITEKA" placeholder="Название компании"></label>
-<label>Официальный домен<input id="autoDomain" maxlength="253" value="kamiteka.eu" placeholder="example.com"></label>
-</div>
-<div class="actions"><button id="runAutoResearch">Запустить комплексный поиск</button><button class="secondary" id="downloadAutoResearch" disabled>Скачать сводку JSON</button></div>
-<div class="muted">Параллельный сбор кандидатов по публикациям GDELT, партнёрам/поставщикам/клиентам на официальном сайте и юридическим записям GLEIF. Одинаковые URL объединяются. Упоминания не являются автоматическим подтверждением коммерческой связи.</div>
-<div id="autoResearchStatus" class="status" aria-live="polite"></div>
-<div id="autoResearchSummary"></div><div id="autoResearchResults"></div>
-</section>
-<section class="panel">
-<h2>Поиск публичных сведений о компании</h2>
-<div class="fields"><label>Название компании<input id="companyQuery" maxlength="120" placeholder="Например, Siemens"></label><div class="actions" style="align-items:end"><button id="companySearch">Искать в Wikidata</button></div></div>
-<div class="muted">Запрос отправляется в публичный справочник Wikidata. Найденная запись — только ориентир для проверки, а не подтверждение юридического лица.</div>
-<div id="companySearchResults" class="status"></div>
-</section>
-<section class="panel">
-<h2>Проверка юридического лица — GLEIF / LEI</h2>
-<div class="fields"><label>Юридическое название<input id="leiQuery" maxlength="120" placeholder="Например, Siemens AG"></label><div class="actions" style="align-items:end"><button id="leiSearch">Искать в GLEIF</button></div></div>
-<div class="muted">Глобальный индекс LEI: официальное зарегистрированное наименование, страна, адрес и статус записи — если организация имеет LEI. Отсутствие результата не означает, что компания не зарегистрирована.</div>
-<div id="leiSearchResults" class="status"></div>
-<div id="leiRelationsResults" class="status"></div>
-</section>
-<section class="panel">
-<h2>Новости и публичные публикации о компании</h2>
-<div class="fields"><label>Название / точная фраза<input id="newsQuery" maxlength="120" placeholder="Например, Siemens AG"></label><div class="actions" style="align-items:end"><button id="newsSearch">Искать публикации</button></div></div>
-<div class="muted">GDELT DOC 2.0: публикации СМИ за последние три месяца. Упоминания нужно читать и проверять по первоисточнику; это не подтверждение фактов или деловых отношений.</div>
-<div id="newsResults" class="status"></div>
-</section>
-<section class="panel">
-<h2>Поиск потенциальных поставщиков, клиентов и партнёров</h2>
-<div class="fields">
-<label>Компания для поиска<input id="relationshipCompany" maxlength="120" placeholder="Например, Siemens AG"></label>
-<label>Что ищем<select id="relationshipKind"><option value="partner">Партнёров и альянсы</option><option value="supplier">Поставщиков</option><option value="customer">Клиентов и заказчиков</option></select></label>
-</div>
-<div class="actions"><button id="relationshipSearch">Искать деловые упоминания</button></div>
-<div class="muted">Поиск GDELT за последние 12 месяцев по публикациям СМИ. Кнопка у результата перенесёт URL и описание в форму «Публичная деловая связь» — вторую компанию и характер связи нужно проверить и указать вручную.</div>
-<div id="relationshipResults" class="status"></div>
-</section>
-<section class="panel">
-<h2>Поиск на официальном сайте компании</h2>
-<div class="fields">
-<label>Название компании<input id="officialCompany" maxlength="120" placeholder="Например, Siemens AG"></label>
-<label>Официальный домен<input id="officialDomain" maxlength="253" placeholder="siemens.com"></label>
-<label>Тип деловой связи<select id="officialKind"><option value="partner">Партнёры</option><option value="supplier">Поставщики</option><option value="customer">Клиенты</option></select></label>
-</div>
-<div class="actions"><button id="officialSearch">Проверить публичные страницы</button></div>
-<div class="muted">Проверяются robots.txt, sitemap.xml и ограниченное число публичных страниц только указанного домена. Закрытые разделы и внешние домены не обходятся.</div>
-<div id="officialResults" class="status"></div>
-</section>
-<section class="panel">
-<h2>Реестр публичных компаний США — SEC EDGAR</h2>
-<div class="fields"><label>Название или тикер<input id="secQuery" maxlength="120" placeholder="Например, Apple или AAPL"></label><div class="actions" style="align-items:end"><button id="secSearch">Искать в SEC</button></div></div>
-<div class="muted">Официальный справочник SEC: название, тикер и CIK. По найденной компании можно загрузить недавние формы и раскрытия EDGAR.</div>
-<div id="secSearchResults" class="status"></div>
-<div id="secFilingsResults" class="status"></div>
-</section>
-<div class="grid">
-<section class="panel">
-<h2>Добавить компанию</h2>
-<div class="fields">
-<label>Название компании<input id="name" maxlength="160" placeholder="Название организации"></label>
-<label>Официальный домен<input id="domain" maxlength="253" placeholder="example.com"></label>
-<label>Страна<input id="country" maxlength="100" placeholder="Германия"></label>
-<label>Отрасль<input id="sector" maxlength="120" placeholder="Телекоммуникации"></label>
-</div>
-<label style="margin-top:9px">Заметки<textarea id="notes" maxlength="2000" placeholder="Публичные сведения, направление деятельности, контекст…"></textarea></label>
-<div class="actions"><button id="add">Сохранить профиль</button><button class="secondary" id="analyze">Сохранить и проанализировать домен</button></div><div class="status" id="status"></div>
-</section>
-<section class="panel">
-<h2>Публичная деловая связь</h2>
-<div class="fields">
-<label>Компания A<select id="relA"></select></label><label>Компания B<select id="relB"></select></label>
-<label>Тип связи<select id="relType"><option>Партнёр</option><option>Поставщик</option><option>Клиент</option><option>Дистрибьютор</option><option>Инвестор</option><option>Другое</option></select></label>
-<label>URL публичного источника<input id="relUrl" type="url" placeholder="https://..."></label>
-</div>
-<label style="margin-top:9px">Что именно подтверждает источник<textarea id="relEvidence" maxlength="1500" placeholder="Краткое описание публикации или документа"></textarea></label>
-<div class="actions"><button id="addRel">Добавить связь</button></div><div class="muted">Связь будет отмечена как заявленная/проверяемая, пока аналитик не проверит первичный источник.</div>
-</section>
-</div>
-<section class="panel"><div class="company-head"><h2>Портфель компаний</h2><span class="tag" id="count">0 компаний</span></div><div id="companies" class="empty">Пока нет компаний. Добавь первую организацию.</div></section>
-<section class="panel"><div class="company-head"><h2>Деловые связи и источники</h2><span class="tag" id="relCount">0 связей</span></div><div id="relations" class="empty">Пока нет зафиксированных связей.</div></section>
-<section class="panel">
-<h2>Финансовое сравнение конкурентов — SEC XBRL</h2>
-<div class="fields">
-<label>Компания A<select id="financialCompanyA"></select></label>
-<label>Компания B<select id="financialCompanyB"></select></label>
-</div>
-<div class="muted">Сравнение годовой выручки, чистой прибыли, активов, обязательств и собственного капитала по публичным данным SEC. Доступно для компаний с CIK в портфеле.</div>
-<div class="actions"><button id="financialCompare">Сравнить финансовые показатели</button><button class="secondary" id="financialCsv" disabled>Экспорт сравнения CSV</button></div>
-<div id="financialComparison" class="status"></div>
-</section>
-<section class="panel"><h2>Сравнительный анализ</h2><div class="muted">Сравнение основано на профилях и результатах доменного анализа. Технические совпадения не трактуются как доказательство делового партнёрства.</div><div class="actions"><button id="compare">Сформировать сравнение</button><button class="secondary" id="graph">Добавить в OSINT-граф</button><button class="secondary" id="pdf">Скачать PDF-отчёт</button><button class="secondary" id="json">Экспорт JSON</button><button class="secondary" id="html">Экспорт HTML-отчёта</button></div><div id="comparison" class="status"></div></section>
-<div class="notice">Используй только публичные сведения и источники, доступные на законных основаниях. Не пытайся получать закрытые документы, коммерческие тайны, учётные данные или персональные данные сотрудников. Перед отправкой заказчику проверяй каждый источник вручную.</div>
+<section class="hero"><div class="kicker">ONE-INPUT COMPANY RESEARCH</div><h1>Полное исследование компании</h1><div class="muted">Введи название. Программа сама определит доступный официальный домен и запустит поиск по публичным источникам.</div>
+<div class="search"><input id="company" maxlength="120" value="MB KAMITEKA" placeholder="Название компании" autocomplete="organization"><button id="run">Начать полный анализ</button></div>
+<div id="status" class="status" aria-live="polite">Готов к запуску.</div></section>
+<section class="panel" id="report" hidden><h2>Результаты исследования</h2><div id="summary" class="summary"></div><div id="resolved" class="muted"></div><div class="actions"><button id="download" disabled>Скачать полный отчёт JSON</button></div><div id="results"></div><div class="warning">Найденные упоминания — кандидаты на деловые связи, а не автоматическое доказательство партнёрства. Открой первоисточники и проверь контекст, дату и юридические названия сторон. Недоступность одного источника не отменяет результаты остальных.</div></section>
 </main>
 <script>
-(function(){
-"use strict";
-const KEY="osint_corporate_intelligence_v1";
-let db={companies:[],relations:[],updated_at:null};
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-async function load(){try{const response=await fetch("/api/corporate-intelligence/state",{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"API unavailable");if(payload.state&&Array.isArray(payload.state.companies)&&Array.isArray(payload.state.relations)){const serverState=payload.state;let localState=null;try{localState=JSON.parse(localStorage.getItem(KEY)||"null");}catch(ignore){}if(serverState.companies.length===0&&serverState.relations.length===0&&localState&&Array.isArray(localState.companies)&&localState.companies.length){db=localState;await save();$("status").textContent="Локальные профили перенесены в SQLite.";return;}db=serverState;localStorage.setItem(KEY,JSON.stringify(db));return;}}catch(e){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");if(Array.isArray(x.companies)&&Array.isArray(x.relations))db=x;}catch(ignore){} $("status").textContent="Серверное хранилище недоступно: показана локальная копия браузера.";}}
-async function save(){db.updated_at=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(db));render();try{const response=await fetch("/api/corporate-intelligence/state",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({companies:db.companies,relations:db.relations})});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка сохранения");db.updated_at=payload.updated_at||db.updated_at;localStorage.setItem(KEY,JSON.stringify(db));}catch(e){$("status").textContent="Не удалось сохранить в SQLite: "+e.message+" Локальная копия оставлена в браузере.";}}
-function normalizeDomain(v){try{const u=new URL(v.includes("://")?v:"https://"+v);if(!["http:","https:"].includes(u.protocol)||u.username||u.password)return "";return u.hostname.toLowerCase().replace(/^www\./,"").replace(/\.$/,"");}catch(e){return "";}}
-function render(){
- $("count").textContent=db.companies.length+" компаний";$("relCount").textContent=db.relations.length+" связей";
- $("financialCompanyA").innerHTML=db.companies.filter(c=>c.cik).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("");
- $("financialCompanyB").innerHTML=db.companies.filter(c=>c.cik).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("");
- const financialOptions=db.companies.filter(c=>c.cik);
- if(financialOptions.length>1&&$("financialCompanyA").value===$("financialCompanyB").value)$("financialCompanyB").value=financialOptions[1].id;
- $("relA").innerHTML=db.companies.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("");
- $("relB").innerHTML=db.companies.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("");
- $("companies").className=db.companies.length?"":"empty";
- $("companies").innerHTML=db.companies.length?db.companies.map(c=>'<article class="company"><div class="company-head"><div><h3>'+esc(c.name)+'</h3><div class="muted">'+esc([c.country,c.sector].filter(Boolean).join(" · "))+'</div><div class="muted">'+esc(c.domain||"Домен не указан")+'</div></div><span class="tag">'+(c.analysis?"Анализ сохранён":"Профиль")+'</span></div>'+(c.notes?'<p class="muted">'+esc(c.notes)+'</p>':"")+(c.analysis?'<details><summary class="muted">Результаты анализа домена</summary><pre class="result">'+esc(c.analysis.output||"")+'</pre></details>':"")+'<div class="actions"><button class="secondary" data-analyze="'+esc(c.id)+'">Анализировать домен</button><button class="secondary" data-company-news="'+esc(c.id)+'">Новости</button>'+(c.cik?'<button class="secondary" data-company-financials="'+esc(c.id)+'">Финансы SEC</button>':"")+'<button class="secondary" data-remove="'+esc(c.id)+'">Удалить</button></div></article>').join(""):'Пока нет компаний. Добавь первую организацию.';
- $("relations").className=db.relations.length?"":"empty";
- $("relations").innerHTML=db.relations.length?'<table><thead><tr><th>Компании</th><th>Тип</th><th>Источник</th><th>Статус</th></tr></thead><tbody>'+db.relations.map(r=>{const a=db.companies.find(c=>c.id===r.a),b=db.companies.find(c=>c.id===r.b);return '<tr><td>'+esc(a?.name||"Удалена")+' → '+esc(b?.name||"Удалена")+'</td><td>'+esc(r.type)+'</td><td><a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">Открыть источник</a><div class="muted">'+esc(r.evidence)+'</div></td><td><span class="tag">Требует проверки</span></td></tr>'}).join("")+'</tbody></table>':'Пока нет зафиксированных связей.';
-}
-
-
-let leiStructureCache=null;
-$("leiSearchResults").addEventListener("click",async e=>{const button=e.target.closest("[data-structure-lei]");if(!button)return;const item=leiSearchResults[Number(button.dataset.structureLei)];if(!item)return;button.disabled=true;button.textContent="Загрузка…";$("leiRelationsResults").textContent="Запрашиваем заявленные отношения консолидации в GLEIF…";try{const response=await fetch("/api/corporate-intelligence/lei-relations?lei="+encodeURIComponent(item.lei),{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка структуры");leiStructureCache={root:item,payload};const parents=payload.parents||[],children=payload.children||[];const renderRows=(items,direction)=>items.length?items.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.lei)+'</td><td>'+esc(x.country||"—")+'</td><td>'+esc(x.status||"—")+'</td></tr>').join(""):'<tr><td colspan="4">Не опубликовано / не найдено</td></tr>';$("leiRelationsResults").innerHTML='<article class="company"><h3>Корпоративная структура: '+esc(item.name)+'</h3><div class="muted">Материнские организации: '+parents.length+' · Дочерние организации: '+children.length+'</div><h3 style="margin-top:12px">Материнские организации</h3><table><thead><tr><th>Название</th><th>LEI</th><th>Страна</th><th>Статус</th></tr></thead><tbody>'+renderRows(parents,"parents")+'</tbody></table><h3 style="margin-top:12px">Дочерние организации</h3><table><thead><tr><th>Название</th><th>LEI</th><th>Страна</th><th>Статус</th></tr></thead><tbody>'+renderRows(children,"children")+'</tbody></table><div class="muted" style="margin-top:8px">'+esc(payload.note||"")+'</div><div class="actions"><button class="secondary" id="importLeiStructure" '+((parents.length+children.length)?"":"disabled")+'>Добавить структуру в портфель и OSINT-граф</button></div></article>';}catch(err){$("leiRelationsResults").textContent="Не удалось получить структуру: "+err.message;}finally{button.disabled=false;button.textContent="Структура группы";}});
-$("leiRelationsResults").addEventListener("click",async e=>{if(e.target.id!=="importLeiStructure"||!leiStructureCache)return;const {root,payload}=leiStructureCache;const all=[...(payload.parents||[]),root,...(payload.children||[])];const byLei={};for(const item of all){let company=db.companies.find(c=>c.lei===item.lei);if(!company){company={id:crypto.randomUUID(),name:String(item.name||item.lei).slice(0,160),domain:"",country:item.country||"",sector:"",notes:"GLEIF LEI: "+item.lei+"\nСтатус организации: "+(item.status||"не указан")+"\nИсточник: "+item.api_url+"\nСвязь получена из Level 2 GLEIF; требуется сверка с первичными документами.",created_at:new Date().toISOString(),analysis:null,lei:item.lei,external_source:{id:item.lei,url:item.api_url,provider:"GLEIF"}};db.companies.push(company);}byLei[item.lei]=company;}const rootCompany=byLei[root.lei];for(const parent of payload.parents||[]){const a=byLei[parent.lei];const url="https://api.gleif.org/api/v1/lei-records?filter%5Bowns%5D="+encodeURIComponent(root.lei);if(!db.relations.some(r=>r.a===a.id&&r.b===rootCompany.id&&r.type==="Материнская организация (GLEIF)"))db.relations.push({id:crypto.randomUUID(),a:a.id,b:rootCompany.id,type:"Материнская организация (GLEIF)",url,evidence:"GLEIF Level 2: запись об отношении IS_DIRECTLY_CONSOLIDATED_BY; статус и период проверять в источнике.",created_at:new Date().toISOString(),status:"unverified"});}for(const child of payload.children||[]){const b=byLei[child.lei];const url="https://api.gleif.org/api/v1/lei-records?filter%5BownedBy%5D="+encodeURIComponent(root.lei);if(!db.relations.some(r=>r.a===rootCompany.id&&r.b===b.id&&r.type==="Дочерняя организация (GLEIF)"))db.relations.push({id:crypto.randomUUID(),a:rootCompany.id,b:b.id,type:"Дочерняя организация (GLEIF)",url,evidence:"GLEIF Level 2: запись о дочерней организации; характер и период консолидации проверять в источнике.",created_at:new Date().toISOString(),status:"unverified"});}await save();$("status").textContent="Организации и связи GLEIF добавлены в портфель. Теперь нажми «Добавить в OSINT-граф» для переноса в общий граф.";$("leiRelationsResults").insertAdjacentHTML("beforeend",'<div class="muted">Структура сохранена в SQLite и готова к переносу в OSINT-граф.</div>');});
-let leiSearchResults=[];
-async function searchLei(){const q=$("leiQuery").value.trim();if(q.length<2){$("leiSearchResults").textContent="Введи не менее двух символов.";return;}const button=$("leiSearch");button.disabled=true;button.textContent="Поиск…";$("leiSearchResults").textContent="Запрашиваем глобальный индекс LEI…";try{const response=await fetch("/api/corporate-intelligence/lei-search?q="+encodeURIComponent(q),{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка поиска");leiSearchResults=payload.results||[];$("leiSearchResults").innerHTML=leiSearchResults.length?leiSearchResults.map((item,index)=>'<article class="company"><div class="company-head"><div><h3>'+esc(item.name||"Без названия")+'</h3><div class="muted">LEI: '+esc(item.lei)+' · '+esc(item.country||"Страна не указана")+' · '+esc(item.city||"")+'</div><div class="muted">Форма: '+esc(item.legal_form||"не указана")+' · Статус организации: '+esc(item.entity_status||"не указан")+' · Статус LEI: '+esc(item.registration_status||"не указан")+'</div><div class="muted">'+esc(item.address||"Адрес не указан")+'</div></div><span class="tag">Запись GLEIF</span></div><div class="muted">Регистрация LEI: '+esc(item.initial_registration_date||"—")+' · Обновление: '+esc(item.last_update||"—")+'</div><div class="actions"><a target="_blank" rel="noopener noreferrer" href="'+esc(item.api_url)+'">Открыть запись GLEIF</a><button class="secondary" data-import-lei="'+index+'">Добавить в портфель</button><button class="secondary" data-structure-lei="'+index+'">Структура группы</button></div></article>').join(""):'В GLEIF не найдено совпадений. Проверь написание или используй Wikidata/национальный реестр.';if(payload.total!==null&&payload.total!==undefined)$("leiSearchResults").insertAdjacentHTML("afterbegin",'<div class="muted">Всего совпадений в реестре: '+esc(payload.total)+' · показаны первые '+leiSearchResults.length+'</div>');}catch(e){$("leiSearchResults").textContent="Поиск недоступен: "+e.message;}finally{button.disabled=false;button.textContent="Искать в GLEIF";}}
-$("leiSearch").addEventListener("click",searchLei);
-$("leiQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchLei();});
-$("leiSearchResults").addEventListener("click",async e=>{const button=e.target.closest("[data-import-lei]");if(!button)return;const item=leiSearchResults[Number(button.dataset.importLei)];if(!item)return;if(db.companies.some(x=>x.lei===item.lei)){ $("status").textContent="Эта запись LEI уже есть в портфеле.";return;}db.companies.push({id:crypto.randomUUID(),name:String(item.name||item.lei).slice(0,160),domain:"",country:item.country||"",sector:"",notes:"GLEIF LEI: "+item.lei+"\nЮридическая форма: "+(item.legal_form||"не указана")+"\nАдрес: "+(item.address||"не указан")+"\nСтатус организации: "+(item.entity_status||"не указан")+"\nСтатус регистрации LEI: "+(item.registration_status||"не указан")+"\nИсточник: "+item.api_url+"\n"+item.source_note,created_at:new Date().toISOString(),analysis:null,lei:item.lei,external_source:{id:item.lei,url:item.api_url,provider:"GLEIF"}});await save();$("status").textContent="Юридическое лицо добавлено в портфель с идентификатором LEI. Проверь актуальность записи и национальный реестр.";});
-
-let companyNewsResults=[];
-async function searchCompanyNews(query){const q=String(query||$("newsQuery").value||"").trim();if(q.length<2){$("newsResults").textContent="Введи не менее двух символов.";return;}$("newsQuery").value=q;const button=$("newsSearch");button.disabled=true;button.textContent="Поиск…";$("newsResults").textContent="Ищем публикации за последние три месяца…";try{const response=await fetch("/api/corporate-intelligence/news-search?q="+encodeURIComponent(q),{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка поиска");companyNewsResults=payload.results||[];$("newsResults").innerHTML=companyNewsResults.length?'<div class="muted">Найдено: '+companyNewsResults.length+' · источник: GDELT DOC 2.0</div>'+companyNewsResults.map(item=>'<article class="company"><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(item.url)+'">'+esc(item.title)+'</a></h3><div class="muted">'+esc(item.domain)+' · '+esc(item.published_at||"Дата не указана")+' · '+esc(item.language||"")+' · '+esc(item.source_country||"")+'</div></article>').join(""):'Публикации не найдены за выбранный период.';$("newsResults").insertAdjacentHTML("beforeend",'<div class="muted" style="margin-top:8px">'+esc(payload.note||"")+'</div>');}catch(e){$("newsResults").textContent="Поиск недоступен: "+e.message;}finally{button.disabled=false;button.textContent="Искать публикации";}}
-$("newsSearch").addEventListener("click",()=>searchCompanyNews());
-$("newsQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchCompanyNews();});
-$("companies").addEventListener("click",e=>{const button=e.target.closest("[data-company-news]");if(!button)return;const company=db.companies.find(c=>c.id===button.dataset.companyNews);if(company)searchCompanyNews(company.name);});
-let relationshipLeadResults=[];
-const relationshipLabels={supplier:"Поставщик",customer:"Клиент",partner:"Партнёр"};
-async function searchRelationshipLeads(){
- const company=$("relationshipCompany").value.trim(),kind=$("relationshipKind").value;
- if(company.length<2){$("relationshipResults").textContent="Введи название компании.";return;}
- const button=$("relationshipSearch");button.disabled=true;button.textContent="Поиск…";
- $("relationshipResults").textContent="Ищем публикации-кандидаты за последние 12 месяцев…";
- try{
-  const response=await fetch("/api/corporate-intelligence/relationship-leads?company="+encodeURIComponent(company)+"&kind="+encodeURIComponent(kind),{cache:"no-store"});
-  const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка поиска");
-  relationshipLeadResults=payload.results||[];
-  $("relationshipResults").innerHTML=relationshipLeadResults.length?'<div class="muted">Кандидатов: '+relationshipLeadResults.length+' · '+esc(payload.kind_label)+' · GDELT</div>'+relationshipLeadResults.map((item,index)=>'<article class="company"><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(item.url)+'">'+esc(item.title)+'</a></h3><div class="muted">'+esc(item.domain)+' · '+esc(item.published_at||"Дата не указана")+' · '+esc(item.language||"")+' · '+esc(item.source_country||"")+'</div><div class="actions"><button class="secondary" data-use-relationship-lead="'+index+'">Перенести источник в форму связи</button></div></article>').join(""):'Кандидаты не найдены. Попробуй юридическое название, бренд или другой тип связи.';
-  $("relationshipResults").insertAdjacentHTML("beforeend",'<div class="muted" style="margin-top:8px">'+esc(payload.note||"")+'</div>');
- }catch(e){$("relationshipResults").textContent="Поиск недоступен: "+e.message;}
- finally{button.disabled=false;button.textContent="Искать деловые упоминания";}
-}
-$("relationshipSearch").addEventListener("click",searchRelationshipLeads);
-$("relationshipCompany").addEventListener("keydown",e=>{if(e.key==="Enter")searchRelationshipLeads();});
-$("relationshipResults").addEventListener("click",e=>{
- const button=e.target.closest("[data-use-relationship-lead]");if(!button)return;
- const item=relationshipLeadResults[Number(button.dataset.useRelationshipLead)];if(!item)return;
- $("relUrl").value=item.url;
- $("relEvidence").value="Поисковый кандидат из GDELT: "+item.title+" | Дата: "+(item.published_at||"не указана")+" | Домен: "+item.domain+". Необходимо открыть материал и проверить фактическую связь.";
- const type=relationshipLabels[item.lead_type]||"Другое";
- for(const option of $("relType").options){if(option.text===type){$("relType").value=option.value;break;}}
- const match=db.companies.find(c=>c.name.toLowerCase()===String($("relationshipCompany").value).trim().toLowerCase());
- if(match)$("relA").value=match.id;
- $("status").textContent="Источник перенесён в форму связи. Выбери вторую компанию и проверь публикацию перед сохранением.";
- $("relB").focus();
-});
-
-let officialSiteResults=[];
-async function searchOfficialSite(){
- const company=$("officialCompany").value.trim(),domain=$("officialDomain").value.trim(),kind=$("officialKind").value;
- if(company.length<2||!domain){$("officialResults").textContent="Укажи название компании и официальный домен.";return;}
- const button=$("officialSearch");button.disabled=true;button.textContent="Проверка…";
- $("officialResults").textContent="Читаем robots.txt, sitemap и публичные страницы. Это может занять некоторое время…";
- try{
-  const query=new URLSearchParams({company,domain,kind});
-  const response=await fetch("/api/corporate-intelligence/official-site-leads?"+query.toString(),{cache:"no-store"});
-  const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка проверки сайта");
-  officialSiteResults=payload.results||[];
-  $("officialResults").innerHTML=officialSiteResults.length?'<div class="muted">Страниц проверено: '+esc(payload.pages_checked)+' · кандидатов: '+officialSiteResults.length+'</div>'+officialSiteResults.map((item,index)=>'<article class="company"><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(item.url)+'">'+esc(item.title)+'</a></h3><div class="muted">'+esc(item.domain)+' · совпадения: '+esc((item.matched_terms||[]).join(", "))+'</div><p class="muted">'+esc(item.excerpt||"")+'</p><div class="actions"><button class="secondary" data-use-official-lead="'+index+'">Перенести источник в форму связи</button></div></article>').join(""):'Совпадений не найдено. Проверь домен или выбери другой тип связи.';
-  $("officialResults").insertAdjacentHTML("beforeend",'<div class="muted" style="margin-top:8px">'+esc(payload.note||"")+'</div>');
- }catch(e){$("officialResults").textContent="Проверка недоступна: "+e.message;}
- finally{button.disabled=false;button.textContent="Проверить публичные страницы";}
-}
-$("officialSearch").addEventListener("click",searchOfficialSite);
-$("officialDomain").addEventListener("keydown",e=>{if(e.key==="Enter")searchOfficialSite();});
-$("officialResults").addEventListener("click",e=>{
- const button=e.target.closest("[data-use-official-lead]");if(!button)return;
- const item=officialSiteResults[Number(button.dataset.useOfficialLead)];if(!item)return;
- $("relUrl").value=item.url;
- $("relEvidence").value="Кандидат с официального сайта: "+item.title+" | Совпавшие термины: "+(item.matched_terms||[]).join(", ")+" | Фрагмент: "+(item.excerpt||"")+" | Требуется ручная проверка контекста и характера связи.";
- const type=relationshipLabels[item.kind]||"Другое";
- for(const option of $("relType").options){if(option.text===type){$("relType").value=option.value;break;}}
- const match=db.companies.find(c=>c.name.toLowerCase()===String($("officialCompany").value).trim().toLowerCase());
- if(match)$("relA").value=match.id;
- $("status").textContent="Источник официального сайта перенесён в форму. Выбери вторую компанию и проверь материал перед сохранением.";
- $("relB").focus();
-});
-
-
-
-
-let lastFinancialComparison=null;
-function exportFinancialCsv(){if(!lastFinancialComparison||!lastFinancialComparison.length)return;const quoteCsv=value=>'"'+String(value??"").replace(/"/g,'""')+'"';const headers=["Company","CIK","Period end","Revenue USD","Net income USD","Assets USD","Liabilities USD","Equity USD","Cash USD","Current assets USD","Current liabilities USD","Operating cash flow USD","Capital expenditure USD","Revenue growth %","Net margin %","Current ratio","Operating cash flow margin %"];const rows=lastFinancialComparison.map(p=>{const m=p.metrics||{},years=Object.keys(m.revenue?.values||{}).sort().reverse(),year=years[0]||"",get=k=>m[k]?.values?.[year]?.value,previous=String(Number(year)-1),revenue=Number(get("revenue")),income=Number(get("net_income")),currentAssets=Number(get("current_assets")),currentLiabilities=Number(get("current_liabilities")),cashFlow=Number(get("operating_cash_flow")),prior=Number(m.revenue?.values?.[previous]?.value);return [p.company,p.cik,m.revenue?.values?.[year]?.end,get("revenue"),get("net_income"),get("assets"),get("liabilities"),get("equity"),get("cash"),get("current_assets"),get("current_liabilities"),get("operating_cash_flow"),get("capital_expenditure"),Number.isFinite(revenue)&&Number.isFinite(prior)&&prior!==0?(revenue/prior-1)*100:"",Number.isFinite(revenue)&&revenue!==0&&Number.isFinite(income)?income/revenue*100:"",Number.isFinite(currentAssets)&&Number.isFinite(currentLiabilities)&&currentLiabilities!==0?currentAssets/currentLiabilities:"",Number.isFinite(revenue)&&revenue!==0&&Number.isFinite(cashFlow)?cashFlow/revenue*100:""];});const csv=[headers,...rows].map(row=>row.map(quoteCsv).join(",")).join("\r\n");download("corporate-financial-comparison.csv","text/csv;charset=utf-8","\uFEFF"+csv);}
-function formatUsd(value){if(value===null||value===undefined||!Number.isFinite(Number(value)))return "—";const n=Number(value);const abs=Math.abs(n);if(abs>=1e12)return (n/1e12).toFixed(2)+" трлн $";if(abs>=1e9)return (n/1e9).toFixed(2)+" млрд $";if(abs>=1e6)return (n/1e6).toFixed(2)+" млн $";return n.toLocaleString("ru-RU",{maximumFractionDigits:0})+" $";}
-async function fetchSecFinancials(cik){const response=await fetch("/api/corporate-intelligence/sec-financials?cik="+encodeURIComponent(cik),{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка загрузки финансов");return payload;}
-function renderFinancialTable(payload){const metrics=payload.metrics||{};const keys=["revenue","net_income","assets","liabilities","equity","cash","current_assets","current_liabilities","operating_cash_flow","capital_expenditure"];const years=(payload.years||[]).slice(0,5);const value=(key,year)=>metrics[key]?.values?.[year]?.value;const margin=year=>{const r=Number(value("revenue",year)),n=Number(value("net_income",year));return Number.isFinite(r)&&r!==0&&Number.isFinite(n)?(n/r*100).toFixed(1)+"%":"—";};const growth=year=>{const prev=String(Number(year)-1),current=Number(value("revenue",year)),prior=Number(value("revenue",prev));return Number.isFinite(current)&&Number.isFinite(prior)&&prior!==0?((current/prior-1)*100).toFixed(1)+"%":"—";};const cell=(key,year)=>{const fact=metrics[key]?.values?.[year];if(!fact||fact.value===null||fact.value===undefined)return "—";const acc=String(fact.accession||"");const href=/^[0-9]{10}-[0-9]{2}-[0-9]{6}$/.test(acc)?"https://www.sec.gov/Archives/edgar/data/"+String(payload.cik).replace(/^0+/,"")+"/"+acc.replace(/-/g,"")+"/":"";return '<div>'+formatUsd(fact.value)+'</div><div class="muted">'+esc(fact.form||"")+" · "+esc(fact.filed||"")+(href?' · <a target="_blank" rel="noopener noreferrer" href="'+esc(href)+'">отчёт</a>':"")+'</div>';};return '<article class="company"><h3>'+esc(payload.company||payload.cik)+'</h3><div class="muted">CIK '+esc(payload.cik)+' · Источник: SEC EDGAR Company Facts</div><table><thead><tr><th>Показатель</th>'+years.map(y=>'<th>'+esc(y)+'</th>').join("")+'</tr></thead><tbody>'+keys.map(k=>'<tr><td>'+esc(metrics[k]?.label||k)+'</td>'+years.map(y=>'<td>'+cell(k,y)+'</td>').join("")+'</tr>').join("")+'<tr><td>Рост выручки год к году</td>'+years.map(y=>'<td>'+growth(y)+'</td>').join("")+'</tr><tr><td>Рентабельность по чистой прибыли</td>'+years.map(y=>'<td>'+margin(y)+'</td>').join("")+'</tr></tbody></table><div class="muted">Теги XBRL: '+keys.map(k=>esc(metrics[k]?.tag||"нет данных")).join(" · ")+'</div><div class="muted"><a target="_blank" rel="noopener noreferrer" href="'+esc(payload.source_url)+'">Открыть исходные данные SEC</a></div></article>';}async function compareSecFinancials(){const a=db.companies.find(c=>c.id===$("financialCompanyA").value),b=db.companies.find(c=>c.id===$("financialCompanyB").value);if(!a||!b||!a.cik||!b.cik){$("financialComparison").textContent="Добавь в портфель две компании с CIK из SEC EDGAR.";return;}if(a.cik===b.cik){$("financialComparison").textContent="Выбери две разные компании.";return;}const button=$("financialCompare");lastFinancialComparison=null;$("financialCsv").disabled=true;button.disabled=true;button.textContent="Загружаем данные…";$("financialComparison").textContent="Получаем годовые XBRL-показатели обеих компаний из SEC…";try{const results=await Promise.all([fetchSecFinancials(a.cik),fetchSecFinancials(b.cik)]);lastFinancialComparison=results;$("financialCsv").disabled=false;const summary=results.map(p=>{const m=p.metrics||{},years=Object.keys(m.revenue?.values||{}).sort().reverse(),year=years[0]||"",get=k=>Number(m[k]?.values?.[year]?.value),revenue=get("revenue"),income=get("net_income"),assets=get("assets"),liabilities=get("liabilities"),previous=String(Number(year)-1),prior=Number(m.revenue?.values?.[previous]?.value);const currentAssets=get("current_assets"),currentLiabilities=get("current_liabilities"),operatingCashFlow=get("operating_cash_flow");return {name:p.company||p.cik,year,revenue,income,assets,liabilities,equity:get("equity"),cash:get("cash"),currentAssets,currentLiabilities,operatingCashFlow,margin:Number.isFinite(revenue)&&revenue!==0&&Number.isFinite(income)?income/revenue*100:null,growth:Number.isFinite(revenue)&&Number.isFinite(prior)&&prior!==0?(revenue/prior-1)*100:null,liabilitiesAssets:Number.isFinite(assets)&&assets!==0&&Number.isFinite(liabilities)?liabilities/assets*100:null,currentRatio:Number.isFinite(currentAssets)&&Number.isFinite(currentLiabilities)&&currentLiabilities!==0?currentAssets/currentLiabilities:null,cashFlowMargin:Number.isFinite(revenue)&&revenue!==0&&Number.isFinite(operatingCashFlow)?operatingCashFlow/revenue*100:null};});$("financialComparison").innerHTML='<h3>Сводка по последнему доступному годовому периоду</h3><table><thead><tr><th>Компания</th><th>Год</th><th>Выручка</th><th>Чистая прибыль</th><th>Маржа</th><th>Активы</th><th>Обязательства</th><th>Обязательства / активы</th><th>Рост выручки</th><th>Текущая ликвидность</th><th>Опер. денежный поток</th><th>Маржа денежного потока</th><th>Денежные средства</th></tr></thead><tbody>'+summary.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.year||"—")+'</td><td>'+formatUsd(x.revenue)+'</td><td>'+formatUsd(x.income)+'</td><td>'+(x.margin===null?"—":x.margin.toFixed(1)+"%")+'</td><td>'+formatUsd(x.assets)+'</td><td>'+formatUsd(x.liabilities)+'</td><td>'+(x.liabilitiesAssets===null?"—":x.liabilitiesAssets.toFixed(1)+"%")+'</td><td>'+(x.growth===null?"—":x.growth.toFixed(1)+"%")+'</td><td>'+(x.currentRatio===null?"—":x.currentRatio.toFixed(2))+'</td><td>'+formatUsd(x.operatingCashFlow)+'</td><td>'+(x.cashFlowMargin===null?"—":x.cashFlowMargin.toFixed(1)+"%")+'</td><td>'+formatUsd(x.cash)+'</td></tr>').join("")+'</tbody></table><div class="notice">Сравниваются последние доступные отчётные годы, которые могут не совпадать по датам окончания финансового года. Коэффициенты рассчитаны автоматически и требуют проверки в первичной отчётности.</div><h3 style="margin-top:16px">Детализация по годам</h3><div class="grid">'+results.map(renderFinancialTable).join("")+'</div><div class="muted">'+esc(results[0].note||"")+'</div>';}catch(e){$("financialComparison").textContent="Сравнение не удалось: "+e.message;}finally{button.disabled=false;button.textContent="Сравнить финансовые показатели";}}
-$("financialCompare").addEventListener("click",compareSecFinancials);
-$("financialCsv").addEventListener("click",exportFinancialCsv);
-$("secSearchResults").addEventListener("click",async e=>{const button=e.target.closest("[data-sec-financials]");if(!button)return;const item=secSearchResults[Number(button.dataset.secFinancials)];if(!item)return;button.disabled=true;button.textContent="Загрузка…";$("secFilingsResults").textContent="Получаем финансовые показатели из SEC XBRL…";try{const payload=await fetchSecFinancials(item.cik);$("secFilingsResults").innerHTML=renderFinancialTable(payload)+'<div class="notice">'+esc(payload.note||"")+'</div>';}catch(err){$("secFilingsResults").textContent="Не удалось загрузить показатели: "+err.message;}finally{button.disabled=false;button.textContent="Финансовые показатели";}});
-$("companies").addEventListener("click",async e=>{const button=e.target.closest("[data-company-financials]");if(!button)return;const company=db.companies.find(c=>c.id===button.dataset.companyFinancials);if(!company?.cik)return;button.disabled=true;button.textContent="Загрузка…";$("financialComparison").textContent="Загружаем показатели "+company.name+"…";try{const payload=await fetchSecFinancials(company.cik);$("financialComparison").innerHTML=renderFinancialTable(payload)+'<div class="notice">'+esc(payload.note||"")+'</div>';}catch(err){$("financialComparison").textContent="Не удалось загрузить показатели: "+err.message;}finally{button.disabled=false;button.textContent="Финансы SEC";}});
-let secSearchResults=[];
-async function searchSec(){const q=$("secQuery").value.trim();if(q.length<1){$("secSearchResults").textContent="Введи название или тикер.";return;}const button=$("secSearch");button.disabled=true;button.textContent="Поиск…";$("secSearchResults").textContent="Запрашиваем справочник SEC EDGAR…";try{const response=await fetch("/api/corporate-intelligence/sec-search?q="+encodeURIComponent(q),{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка поиска");secSearchResults=payload.results||[];$("secSearchResults").innerHTML=secSearchResults.length?secSearchResults.map((item,index)=>'<article class="company"><div class="company-head"><div><h3>'+esc(item.name)+'</h3><div class="muted">Тикер: '+esc(item.ticker||"—")+' · CIK: '+esc(item.cik)+'</div></div><span class="tag">SEC EDGAR</span></div><div class="actions"><a target="_blank" rel="noopener noreferrer" href="'+esc(item.sec_url)+'">Профиль SEC</a><button class="secondary" data-import-sec="'+index+'">Добавить в портфель</button><button class="secondary" data-sec-filings="'+index+'">История раскрытий</button><button class="secondary" data-sec-financials="'+index+'">Финансовые показатели</button></div></article>').join(""):'Совпадений в справочнике SEC не найдено.';$("secSearchResults").insertAdjacentHTML("beforeend",'<div class="muted">'+esc(payload.note||"")+'</div>');}catch(e){$("secSearchResults").textContent="Поиск недоступен: "+e.message;}finally{button.disabled=false;button.textContent="Искать в SEC";}}
-$("secSearch").addEventListener("click",searchSec);
-$("secQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchSec();});
-$("secSearchResults").addEventListener("click",async e=>{const importButton=e.target.closest("[data-import-sec]"),filingsButton=e.target.closest("[data-sec-filings]");if(importButton){const item=secSearchResults[Number(importButton.dataset.importSec)];if(!item)return;if(db.companies.some(c=>c.cik===item.cik)){ $("status").textContent="Эта компания SEC уже есть в портфеле.";return;}db.companies.push({id:crypto.randomUUID(),name:String(item.name||item.cik).slice(0,160),domain:"",country:"US",sector:"",notes:"SEC EDGAR CIK: "+item.cik+"\nТикер: "+(item.ticker||"не указан")+"\nИсточник: "+item.sec_url,created_at:new Date().toISOString(),analysis:null,cik:item.cik,ticker:item.ticker,external_source:{id:item.cik,url:item.sec_url,provider:"SEC EDGAR"}});await save();$("status").textContent="Профиль SEC добавлен в портфель.";}if(filingsButton){const item=secSearchResults[Number(filingsButton.dataset.secFilings)];if(!item)return;filingsButton.disabled=true;filingsButton.textContent="Загрузка…";$("secFilingsResults").textContent="Загружаем публичные раскрытия…";try{const response=await fetch("/api/corporate-intelligence/sec-filings?cik="+encodeURIComponent(item.cik),{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка загрузки");$("secFilingsResults").innerHTML='<article class="company"><h3>'+esc(payload.company||item.name)+'</h3><div class="muted">CIK: '+esc(payload.cik)+' · '+esc(payload.sic_description||"Отрасль SEC не указана")+' · Биржи: '+esc((payload.exchanges||[]).join(", ")||"—")+'</div><table><thead><tr><th>Форма</th><th>Дата</th><th>Документ</th></tr></thead><tbody>'+(payload.filings||[]).map(x=>'<tr><td>'+esc(x.form)+'</td><td>'+esc(x.filing_date)+'</td><td><a target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">Открыть EDGAR</a></td></tr>').join("")+'</tbody></table><div class="muted">Показаны последние '+(payload.filings||[]).length+' записей. Официальный источник SEC EDGAR.</div></article>';}catch(err){$("secFilingsResults").textContent="Не удалось загрузить раскрытия: "+err.message;}finally{filingsButton.disabled=false;filingsButton.textContent="История раскрытий";}}});
-let companySearchResults=[];
-async function searchCompanies(){const q=$("companyQuery").value.trim();if(q.length<2){$("companySearchResults").textContent="Введи не менее двух символов.";return;}const button=$("companySearch");button.disabled=true;button.textContent="Поиск…";$("companySearchResults").textContent="Запрашиваем публичный справочник Wikidata…";try{const response=await fetch("/api/corporate-intelligence/company-search?q="+encodeURIComponent(q),{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка поиска");companySearchResults=payload.results||[];$("companySearchResults").innerHTML=companySearchResults.length?companySearchResults.map((item,index)=>'<article class="company"><div class="company-head"><div><h3>'+esc(item.name)+'</h3><div class="muted">'+esc(item.description||"Описание отсутствует")+'</div><div class="muted">'+esc(item.id)+' · Wikidata</div></div><span class="tag">'+(item.likely_organization?"Организация по P31":"Тип не подтверждён")+'</span></div><div class="muted">Классификация Wikidata: '+esc(item.entity_kind||"неизвестно")+'</div><div class="actions"><a target="_blank" rel="noopener noreferrer" href="'+esc(item.wikidata_url)+'">Wikidata</a>'+(item.wikipedia_url?'<a target="_blank" rel="noopener noreferrer" href="'+esc(item.wikipedia_url)+'">Wikipedia</a>':"")+(item.websites||[]).map(url=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Официальный сайт (заявлен)</a>').join("")+'<button class="secondary" data-import-company="'+index+'">Добавить в портфель</button></div></article>').join(""):'Совпадений не найдено.';}catch(e){$("companySearchResults").textContent="Поиск недоступен: "+e.message;}finally{button.disabled=false;button.textContent="Искать в Wikidata";}}
-$("companySearch").addEventListener("click",searchCompanies);
-$("companyQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchCompanies();});
-$("companySearchResults").addEventListener("click",async e=>{const button=e.target.closest("[data-import-company]");if(!button)return;const item=companySearchResults[Number(button.dataset.importCompany)];if(!item)return;const domain=normalizeDomain((item.websites||[])[0]||"");if(db.companies.some(x=>x.name.toLowerCase()===item.name.toLowerCase()||(domain&&x.domain===domain))){$("status").textContent="Эта компания уже есть в портфеле.";return;}db.companies.push({id:crypto.randomUUID(),name:String(item.name||item.id).slice(0,160),domain,country:"",sector:"",notes:"Публичная запись Wikidata: "+item.wikidata_url+"\nКлассификация: "+(item.entity_kind||"неизвестно")+"\nПроверка P31: "+(item.likely_organization?"похоже на организацию":"не подтверждена")+(item.description?"\nОписание: "+item.description:"")+"\nПроверить юридическое наименование, официальный домен и актуальность сведений.",created_at:new Date().toISOString(),analysis:null,external_source:{id:item.id,url:item.wikidata_url}});await save();$("status").textContent="Профиль добавлен. Проверь юридическое лицо и официальный домен по первоисточникам.";});
-function readCompany(){return {id:crypto.randomUUID(),name:$("name").value.trim(),domain:normalizeDomain($("domain").value.trim()),country:$("country").value.trim(),sector:$("sector").value.trim(),notes:$("notes").value.trim(),created_at:new Date().toISOString(),analysis:null};}
-function addCompany(){const c=readCompany();if(!c.name){$("status").textContent="Укажи название компании.";return null;}if($("domain").value.trim()&&!c.domain){$("status").textContent="Проверь формат домена.";return null;}const exists=db.companies.some(x=>x.name.toLowerCase()===c.name.toLowerCase()|| (c.domain&&x.domain===c.domain));if(exists){$("status").textContent="Такая компания уже есть в портфеле.";return null;}db.companies.push(c);save();$("status").textContent="Профиль сохранён локально.";return c;}
-async function analyze(c){if(!c?.domain){$("status").textContent="Для анализа укажи официальный домен компании.";return;} $("status").textContent="Выполняется пассивный анализ домена…";const btn=$("analyze");btn.disabled=true;try{const res=await fetch("/api/tools/domain-search/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({domain:c.domain})});const data=await res.json();if(!res.ok||data.success===false)throw new Error(data.error||data.message||"Ошибка domain-search");c.analysis={created_at:new Date().toISOString(),success:true,output:String(data.output||""),sections:data.sections||{}};save();$("status").textContent="Анализ завершён. Результат привязан к профилю "+c.name+".";}catch(e){$("status").textContent="Не удалось выполнить анализ: "+e.message;}finally{btn.disabled=false;}}
-$("add").addEventListener("click",()=>addCompany());
-$("analyze").addEventListener("click",async()=>{const c=addCompany();if(c)await analyze(c);});
-$("companies").addEventListener("click",async e=>{const a=e.target.closest("[data-analyze]"),r=e.target.closest("[data-remove]");if(a){const c=db.companies.find(x=>x.id===a.dataset.analyze);await analyze(c);}if(r){if(!confirm("Удалить профиль компании?"))return;db.companies=db.companies.filter(x=>x.id!==r.dataset.remove);db.relations=db.relations.filter(x=>x.a!==r.dataset.remove&&x.b!==r.dataset.remove);save();}});
-$("addRel").addEventListener("click",()=>{const a=$("relA").value,b=$("relB").value,url=$("relUrl").value.trim(),evidence=$("relEvidence").value.trim();if(!a||!b||a===b){$("status").textContent="Выбери две разные компании.";return;}try{const u=new URL(url);if(!["http:","https:"].includes(u.protocol))throw 0;}catch(e){$("status").textContent="Нужен корректный публичный URL источника.";return;}if(!evidence){$("status").textContent="Опиши, что подтверждает источник.";return;}db.relations.push({id:crypto.randomUUID(),a,b,type:$("relType").value,url,evidence,created_at:new Date().toISOString(),status:"unverified"});save();$("status").textContent="Связь сохранена как требующая проверки.";});
-$("compare").addEventListener("click",()=>{const rows=db.companies.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.country)+'</td><td>'+esc(c.sector)+'</td><td>'+esc(c.domain)+'</td><td>'+((c.analysis?.success)?"Домен проанализирован":"Нет анализа")+'</td><td>'+db.relations.filter(r=>r.a===c.id||r.b===c.id).length+'</td></tr>').join("");$("comparison").innerHTML=db.companies.length?'<table><thead><tr><th>Компания</th><th>Страна</th><th>Отрасль</th><th>Домен</th><th>Технический анализ</th><th>Публичные связи</th></tr></thead><tbody>'+rows+'</tbody></table>':'Добавь компании для сравнения.';});
-function report(){return {report_type:"Corporate Intelligence",version:1,generated_at:new Date().toISOString(),methodology:"Публичные сведения; технические наблюдения не подтверждают коммерческие отношения.",...db};}
-function download(name,type,content){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
-$("graph").addEventListener("click",async()=>{const button=$("graph");button.disabled=true;button.textContent="Добавление…";$("comparison").textContent="Переносим профили компаний и источники в активный OSINT-граф…";try{const response=await fetch("/api/corporate-intelligence/graph",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка интеграции с графом");$("comparison").textContent=payload.message+" Узлов: "+payload.added_nodes+"; связей: "+payload.submitted_edges+".";}catch(e){$("comparison").textContent="Не удалось обновить граф: "+e.message;}finally{button.disabled=false;button.textContent="Добавить в OSINT-граф";}});
-$("pdf").addEventListener("click",()=>{const a=document.createElement("a");a.href="/api/corporate-intelligence/report.pdf";a.download="corporate-intelligence-report.pdf";a.click();});
-$("json").addEventListener("click",()=>download("corporate-intelligence-report.json","application/json;charset=utf-8",JSON.stringify(report(),null,2)));
-$("html").addEventListener("click",()=>{const r=report(),body='<h1>Corporate Intelligence Report</h1><p>Создано: '+esc(r.generated_at)+'</p><p>'+esc(r.methodology)+'</p><h2>Компании</h2><pre>'+esc(JSON.stringify(r.companies,null,2))+'</pre><h2>Публичные связи</h2><pre>'+esc(JSON.stringify(r.relations,null,2))+'</pre>';download("corporate-intelligence-report.html","text/html;charset=utf-8","<!doctype html><meta charset=utf-8><title>Corporate Intelligence</title><style>body{font:14px Arial;max-width:1000px;margin:40px auto;padding:0 20px;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f8;padding:14px}</style>"+body);});
-
-let autoResearchReport=null;
-async function autoResearchGet(path,params){
- const query=new URLSearchParams(params);
- const response=await fetch(path+"?"+query.toString(),{cache:"no-store"});
- const payload=await response.json();
- if(!response.ok||payload.success===false)throw new Error(payload.error||("HTTP "+response.status));
- return payload;
-}
-function autoResearchEscape(value){return esc(String(value??""));}
-function autoResearchSection(title,payload){
- const rows=Array.isArray(payload.results)?payload.results:[];
- const body=rows.map(item=>{
-  const url=String(item.url||item.wikidata_url||item.sec_url||"");
-  const link=/^https?:\/\//i.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+autoResearchEscape(url)+'">Открыть источник</a>':"";
-  const heading=item.title||item.name||item.company||item.domain||"Найденная запись";
-  const detail=item.excerpt||item.description||item.lead_label||item.published_at||item.status||"Проверь первоисточник";
-  return '<article class="company"><div class="company-head"><div><h3>'+autoResearchEscape(heading)+'</h3><div class="muted">'+autoResearchEscape(detail)+'</div><div class="muted">'+autoResearchEscape(item.domain||item.source||"")+'</div></div><span class="tag">'+autoResearchEscape(item.status||"КАНДИДАТ")+'</span></div><div class="actions">'+link+'</div></article>';
- }).join("");
- return '<section class="company"><h3>'+autoResearchEscape(title)+'</h3><div class="muted">Записей: '+rows.length+(payload.pages_checked!==undefined?' · Проверено страниц: '+payload.pages_checked:"")+'</div>'+(body||'<div class="muted">Совпадений не найдено.</div>')+'</section>';
-}
-async function runAutoResearch(){
- const company=$("autoCompany").value.trim();
- const domain=$("autoDomain").value.trim().replace(/^https?:\/\//i,"").replace(/\/$/,"");
- if(company.length<2||!domain||domain.includes("/")||domain.includes("@")){$("autoResearchStatus").textContent="Укажи название компании и домен без протокола и пути.";return;}
- const button=$("runAutoResearch"),downloadButton=$("downloadAutoResearch");
- button.disabled=true;downloadButton.disabled=true;button.textContent="Исследование…";
- $("autoResearchStatus").textContent="Выполняется сбор из восьми независимых запросов. Недоступность одного источника не остановит остальные.";
- $("autoResearchSummary").innerHTML="";$("autoResearchResults").innerHTML="";
+(()=>{"use strict";
+const $=id=>document.getElementById(id),esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let lastReport=null;
+const get=async(path,params)=>{const u=new URLSearchParams(params);const r=await fetch(path+"?"+u,{cache:"no-store"});let d;try{d=await r.json()}catch(e){throw Error("Некорректный ответ сервера ("+r.status+")")}if(!r.ok||d.success===false)throw Error(d.error||("HTTP "+r.status));return d};
+const domainFrom=u=>{try{const x=new URL(u.startsWith("http")?u:"https://"+u);return x.hostname.toLowerCase().replace(/^www\./,"")}catch(e){return ""}};
+function rowsOf(d){return Array.isArray(d?.results)?d.results:[]}
+function renderSource(job){if(!job.ok)return '<article class="source"><h3>'+esc(job.name)+' <span class="pill">НЕДОСТУПЕН</span></h3><div class="meta">'+esc(job.error)+'</div></article>';
+const rows=job.rows||[];return '<article class="source"><h3>'+esc(job.name)+' <span class="pill">'+rows.length+' записей</span></h3>'+(rows.length?rows.map(x=>{const title=x.title||x.name||x.company||x.legal_name||x.domain||"Найденная запись";const url=x.url||x.api_url||x.wikidata_url||x.sec_url||"";const desc=x.excerpt||x.description||x.lead_label||x.address||x.country||x.published_at||x.status||x.lei||"";return '<div style="padding:9px 0;border-top:1px solid #20334c"><b>'+esc(title)+'</b><div class="meta">'+esc(desc)+'</div>'+(url&&/^https?:\/\//i.test(url)?'<div class="meta"><a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(url)+'</a></div>':"")+'</div>'}).join(""):'<div class="meta">Совпадений не найдено.</div>')+'</article>'}
+async function run(){const company=$("company").value.trim();if(company.length<2){$("status").textContent="Введи название компании.";return}
+const btn=$("run");btn.disabled=true;btn.textContent="Собираю данные…";$("report").hidden=false;$("summary").innerHTML="";$("resolved").textContent="Определяю официальный домен и юридическую запись…";$("results").innerHTML="";$("download").disabled=true;
+try{
+ let domain="",identity={};
+ const identityJob=await get("/api/corporate-intelligence/company-search",{q:company}).catch(e=>({success:false,error:e.message,results:[]}));
+ const candidates=rowsOf(identityJob);
+ const match=candidates.find(x=>x.likely_organization)||candidates[0];
+ if(match){identity=match;domain=domainFrom((match.websites||[])[0]||"");}
+ $("resolved").textContent="Компания: "+company+(domain?" · предполагаемый официальный домен: "+domain:" · официальный домен автоматически не установлен");
  const jobs=[
-  ["GLEIF — юридические записи",()=>autoResearchGet("/api/corporate-intelligence/lei-search",{q:company})],
-  ["GDELT — публикации СМИ",()=>autoResearchGet("/api/corporate-intelligence/news-search",{q:company})],
-  ["GDELT — потенциальные партнёры",()=>autoResearchGet("/api/corporate-intelligence/relationship-leads",{company,kind:"partner"})],
-  ["GDELT — потенциальные поставщики",()=>autoResearchGet("/api/corporate-intelligence/relationship-leads",{company,kind:"supplier"})],
-  ["GDELT — потенциальные клиенты",()=>autoResearchGet("/api/corporate-intelligence/relationship-leads",{company,kind:"customer"})],
-  ["Официальный сайт — партнёры",()=>autoResearchGet("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"partner"})],
-  ["Официальный сайт — поставщики",()=>autoResearchGet("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"supplier"})],
-  ["Официальный сайт — клиенты",()=>autoResearchGet("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"customer"})]
+  ["Юридические записи GLEIF",()=>get("/api/corporate-intelligence/lei-search",{q:company})],
+  ["Публикации СМИ GDELT",()=>get("/api/corporate-intelligence/news-search",{q:company})],
+  ["Партнёры — публикации СМИ",()=>get("/api/corporate-intelligence/relationship-leads",{company,kind:"partner"})],
+  ["Поставщики — публикации СМИ",()=>get("/api/corporate-intelligence/relationship-leads",{company,kind:"supplier"})],
+  ["Клиенты — публикации СМИ",()=>get("/api/corporate-intelligence/relationship-leads",{company,kind:"customer"})],
+  ["Партнёры — официальный сайт",()=>domain?get("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"partner"}):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
+  ["Поставщики — официальный сайт",()=>domain?get("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"supplier"}):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
+  ["Клиенты — официальный сайт",()=>domain?get("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"customer"}):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
+  ["Публичные эмитенты SEC EDGAR",()=>get("/api/corporate-intelligence/sec-search",{q:company})]
  ];
- const results=await Promise.all(jobs.map(async job=>{try{return {name:job[0],ok:true,data:await job[1]()};}catch(error){return {name:job[0],ok:false,error:error.message};}}));
- const seen=new Set();let uniqueTotal=0;
- for(const result of results){
-  if(!result.ok)continue;
-  const sourceRows=Array.isArray(result.data.results)?result.data.results:[];
-  const uniqueRows=sourceRows.filter(item=>{const url=String(item.url||item.wikidata_url||"").toLowerCase();if(!url)return true;if(seen.has(url))return false;seen.add(url);return true;});
-  result.unique_count=uniqueRows.length;uniqueTotal+=uniqueRows.length;result.display_data={...result.data,results:uniqueRows};
- }
- autoResearchReport={report_type:"Corporate Intelligence — consolidated public-source research",schema_version:1,company,domain,generated_at:new Date().toISOString(),methodology:"Parallel collection from configured public endpoints. Search hits are leads, not verified commercial relationships. Each source must be opened and assessed independently.",source_jobs:results};
- $("autoResearchSummary").innerHTML='<div class="company"><h3>Сводка сбора</h3><div class="muted">Источников: '+results.length+' · Успешно: '+results.filter(x=>x.ok).length+' · Ошибок: '+results.filter(x=>!x.ok).length+' · Уникальных записей: '+uniqueTotal+'</div><div class="notice">Количество записей не равно количеству подтверждённых партнёров. URL дедуплицированы между источниками; каждую связь нужно подтвердить по контексту и первоисточнику.</div></div>';
- $("autoResearchResults").innerHTML=results.map(result=>result.ok?autoResearchSection(result.name,result.display_data):'<section class="company"><h3>'+autoResearchEscape(result.name)+'</h3><div class="muted">Источник недоступен: '+autoResearchEscape(result.error)+'</div></section>').join("");
- $("autoResearchStatus").textContent="Сбор завершён. Проверь источники и контекст каждого совпадения.";
- downloadButton.disabled=false;button.disabled=false;button.textContent="Запустить комплексный поиск";
+ $("status").textContent="Запущено "+(jobs.length+1)+" источников. Результаты собираются независимо.";
+ const settled=await Promise.all(jobs.map(async([name,fn])=>{try{const data=await fn();return{name,ok:true,data,rows:rowsOf(data)}}catch(e){return{name,ok:false,error:e.message,rows:[]}}}));
+ const all=[{name:"Идентификация компании — Wikidata",ok:!identityJob.error,data:identityJob,rows:candidates},...settled];
+ const seen=new Set();let unique=0;
+ for(const j of all){j.rows=j.rows.filter(x=>{const u=String(x.url||x.api_url||x.wikidata_url||x.sec_url||"").toLowerCase();if(!u)return true;if(seen.has(u))return false;seen.add(u);return true});unique+=j.rows.length}
+ const successful=all.filter(x=>x.ok).length,failed=all.length-successful;
+ lastReport={report_type:"Corporate Intelligence — consolidated public-source research",schema_version:2,company,discovered_domain:domain||null,generated_at:new Date().toISOString(),methodology:"Parallel research across available public company directories, legal-entity records, press mentions, the identified official website, and SEC EDGAR. Results are leads and require source verification.",sources:all.map(j=>({name:j.name,ok:j.ok,error:j.error||null,count:j.rows.length,results:j.rows}))};
+ $("summary").innerHTML='<div class="metric"><b>'+all.length+'</b><span>источников</span></div><div class="metric"><b>'+successful+'</b><span>ответили</span></div><div class="metric"><b>'+failed+'</b><span>ошибок</span></div><div class="metric"><b>'+unique+'</b><span>уникальных записей</span></div>';
+ $("results").innerHTML=all.map(renderSource).join("");$("download").disabled=false;
+ $("status").textContent="Сбор завершён. Ошибки отдельных источников не помешали обработать остальные.";
+}catch(e){$("status").textContent="Ошибка запуска: "+e.message}
+finally{btn.disabled=false;btn.textContent="Начать полный анализ"}
 }
-$("runAutoResearch").addEventListener("click",runAutoResearch);
-$("downloadAutoResearch").addEventListener("click",()=>{if(!autoResearchReport)return;download("corporate-intelligence-research.json","application/json;charset=utf-8",JSON.stringify(autoResearchReport,null,2));});
-
-load().then(render);
+$("run").addEventListener("click",run);$("company").addEventListener("keydown",e=>{if(e.key==="Enter")run()});
+$("download").addEventListener("click",()=>{if(!lastReport)return;const blob=new Blob([JSON.stringify(lastReport,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="corporate-intelligence-"+Date.now()+".json";a.click();URL.revokeObjectURL(url)});
 })();
 </script></body></html>
