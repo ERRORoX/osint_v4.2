@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070e1a"><title>Corporate Intelligence — OSINT Panel</title>
+<link rel="stylesheet" href="/css/variables.css"><link rel="stylesheet" href="/css/layout.css"><link rel="stylesheet" href="/css/proba-theme.css">
+<style>
+:root{color-scheme:dark;--ci-bg:#070e1a;--ci-card:#0c1628;--ci-line:#20334c;--ci-text:#e5edf8;--ci-muted:#91a4ba;--ci-blue:#62b9f4;--ci-green:#67d5a0;--ci-warn:#e7bd72}
+*{box-sizing:border-box}body{margin:0;background:var(--ci-bg);color:var(--ci-text);font:14px/1.5 Inter,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--ci-line);background:#091321}
+header a{color:var(--ci-blue);text-decoration:none}header strong{font:700 13px ui-monospace,monospace;letter-spacing:.1em}header small{display:block;color:var(--ci-muted);font-size:10px}
+main{width:min(1280px,calc(100% - 32px));margin:22px auto 60px}.hero,.panel{border:1px solid var(--ci-line);border-radius:12px;background:var(--ci-card);padding:18px;margin-bottom:13px}
+.hero{background:linear-gradient(120deg,#10243a,#0c1628 70%)}.kicker{color:var(--ci-blue);font:700 10px ui-monospace,monospace;letter-spacing:.14em}
+h1{font-size:26px;margin:6px 0}h2{font-size:14px;margin:0 0 13px}.muted{color:var(--ci-muted);font-size:11px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+label{display:grid;gap:5px;color:#b9c9da;font-size:10px}input,textarea,select{width:100%;border:1px solid #2a405b;border-radius:7px;background:#081321;color:var(--ci-text);padding:10px;font:12px inherit;outline:none}textarea{min-height:70px;resize:vertical}
+button{border:1px solid #315779;border-radius:7px;background:#123452;color:#eaf6ff;padding:9px 13px;font-size:11px;cursor:pointer}button.secondary{background:#101d2d;border-color:#2b4058}button:disabled{opacity:.5;cursor:wait}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.status{min-height:20px;margin-top:9px;color:var(--ci-muted);font-size:11px}.company{border:1px solid #263d57;border-radius:9px;padding:12px;background:#091523;margin-top:9px}.company-head{display:flex;justify-content:space-between;gap:12px}.company h3{margin:0;font-size:13px}.tag{display:inline-block;border:1px solid #31516d;border-radius:5px;padding:2px 6px;color:#9bd4ff;font-size:9px}.result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#07101b;border:1px solid #1e3249;border-radius:7px;padding:10px;font:10px/1.5 ui-monospace,monospace;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:left;padding:8px;border-bottom:1px solid #20334a;vertical-align:top}th{color:#9db2c9}.empty{padding:20px;border:1px dashed #29405a;border-radius:8px;color:var(--ci-muted);text-align:center;font-size:11px}
+.notice{padding:10px 12px;border:1px solid #5b4b2c;border-radius:8px;background:#1a1711;color:#d4c29d;font-size:10px;margin-top:12px}
+@media(max-width:720px){.grid,.fields{grid-template-columns:1fr}main{width:calc(100% - 18px);margin-top:12px}header{padding:12px}}
+</style></head>
+<body>
+<header><a href="/">← OSINT PANEL</a><div><strong>CORPORATE INTELLIGENCE</strong><small>Публичная корпоративная аналитика</small></div></header>
+<main>
+<section class="hero"><div class="kicker">BUSINESS RESEARCH WORKSPACE</div><h1>Анализ компаний и конкурентов</h1><div class="muted">Профили компаний · пассивный анализ доменов · источники деловых связей · сравнительные отчёты</div></section>
+<div class="grid">
+<section class="panel">
+<h2>Добавить компанию</h2>
+<div class="fields">
+<label>Название компании<input id="name" maxlength="160" placeholder="Название организации"></label>
+<label>Официальный домен<input id="domain" maxlength="253" placeholder="example.com"></label>
+<label>Страна<input id="country" maxlength="100" placeholder="Германия"></label>
+<label>Отрасль<input id="sector" maxlength="120" placeholder="Телекоммуникации"></label>
+</div>
+<label style="margin-top:9px">Заметки<textarea id="notes" maxlength="2000" placeholder="Публичные сведения, направление деятельности, контекст…"></textarea></label>
+<div class="actions"><button id="add">Сохранить профиль</button><button class="secondary" id="analyze">Сохранить и проанализировать домен</button></div><div class="status" id="status"></div>
+</section>
+<section class="panel">
+<h2>Публичная деловая связь</h2>
+<div class="fields">
+<label>Компания A<select id="relA"></select></label><label>Компания B<select id="relB"></select></label>
+<label>Тип связи<select id="relType"><option>Партнёр</option><option>Поставщик</option><option>Клиент</option><option>Дистрибьютор</option><option>Инвестор</option><option>Другое</option></select></label>
+<label>URL публичного источника<input id="relUrl" type="url" placeholder="https://..."></label>
+</div>
+<label style="margin-top:9px">Что именно подтверждает источник<textarea id="relEvidence" maxlength="1500" placeholder="Краткое описание публикации или документа"></textarea></label>
+<div class="actions"><button id="addRel">Добавить связь</button></div><div class="muted">Связь будет отмечена как заявленная/проверяемая, пока аналитик не проверит первичный источник.</div>
+</section>
+</div>
+<section class="panel"><div class="company-head"><h2>Портфель компаний</h2><span class="tag" id="count">0 компаний</span></div><div id="companies" class="empty">Пока нет компаний. Добавь первую организацию.</div></section>
+<section class="panel"><div class="company-head"><h2>Деловые связи и источники</h2><span class="tag" id="relCount">0 связей</span></div><div id="relations" class="empty">Пока нет зафиксированных связей.</div></section>
+<section class="panel"><h2>Сравнительный анализ</h2><div class="muted">Сравнение основано на профилях и результатах доменного анализа. Технические совпадения не трактуются как доказательство делового партнёрства.</div><div class="actions"><button id="compare">Сформировать сравнение</button><button class="secondary" id="json">Экспорт JSON</button><button class="secondary" id="html">Экспорт HTML-отчёта</button></div><div id="comparison" class="status"></div></section>
+<div class="notice">Используй только публичные сведения и источники, доступные на законных основаниях. Не пытайся получать закрытые документы, коммерческие тайны, учётные данные или персональные данные сотрудников. Перед отправкой заказчику проверяй каждый источник вручную.</div>
+</main>
+<script>
+(function(){
+"use strict";
+const KEY="osint_corporate_intelligence_v1";
+let db={companies:[],relations:[],updated_at:null};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");if(Array.isArray(x.companies)&&Array.isArray(x.relations))db=x;}catch(e){}}
+function save(){db.updated_at=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(db));render();}
+function normalizeDomain(v){try{const u=new URL(v.includes("://")?v:"https://"+v);if(!["http:","https:"].includes(u.protocol)||u.username||u.password)return "";return u.hostname.toLowerCase().replace(/^www\./,"").replace(/\.$/,"");}catch(e){return "";}}
+function render(){
+ $("count").textContent=db.companies.length+" компаний";$("relCount").textContent=db.relations.length+" связей";
+ $("relA").innerHTML=db.companies.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("");
+ $("relB").innerHTML=db.companies.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("");
+ $("companies").className=db.companies.length?"":"empty";
+ $("companies").innerHTML=db.companies.length?db.companies.map(c=>'<article class="company"><div class="company-head"><div><h3>'+esc(c.name)+'</h3><div class="muted">'+esc([c.country,c.sector].filter(Boolean).join(" · "))+'</div><div class="muted">'+esc(c.domain||"Домен не указан")+'</div></div><span class="tag">'+(c.analysis?"Анализ сохранён":"Профиль")+'</span></div>'+(c.notes?'<p class="muted">'+esc(c.notes)+'</p>':"")+(c.analysis?'<details><summary class="muted">Результаты анализа домена</summary><pre class="result">'+esc(c.analysis.output||"")+'</pre></details>':"")+'<div class="actions"><button class="secondary" data-analyze="'+esc(c.id)+'">Анализировать домен</button><button class="secondary" data-remove="'+esc(c.id)+'">Удалить</button></div></article>').join(""):'Пока нет компаний. Добавь первую организацию.';
+ $("relations").className=db.relations.length?"":"empty";
+ $("relations").innerHTML=db.relations.length?'<table><thead><tr><th>Компании</th><th>Тип</th><th>Источник</th><th>Статус</th></tr></thead><tbody>'+db.relations.map(r=>{const a=db.companies.find(c=>c.id===r.a),b=db.companies.find(c=>c.id===r.b);return '<tr><td>'+esc(a?.name||"Удалена")+' → '+esc(b?.name||"Удалена")+'</td><td>'+esc(r.type)+'</td><td><a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">Открыть источник</a><div class="muted">'+esc(r.evidence)+'</div></td><td><span class="tag">Требует проверки</span></td></tr>'}).join("")+'</tbody></table>':'Пока нет зафиксированных связей.';
+}
+function readCompany(){return {id:crypto.randomUUID(),name:$("name").value.trim(),domain:normalizeDomain($("domain").value.trim()),country:$("country").value.trim(),sector:$("sector").value.trim(),notes:$("notes").value.trim(),created_at:new Date().toISOString(),analysis:null};}
+function addCompany(){const c=readCompany();if(!c.name){$("status").textContent="Укажи название компании.";return null;}if($("domain").value.trim()&&!c.domain){$("status").textContent="Проверь формат домена.";return null;}const exists=db.companies.some(x=>x.name.toLowerCase()===c.name.toLowerCase()|| (c.domain&&x.domain===c.domain));if(exists){$("status").textContent="Такая компания уже есть в портфеле.";return null;}db.companies.push(c);save();$("status").textContent="Профиль сохранён локально.";return c;}
+async function analyze(c){if(!c?.domain){$("status").textContent="Для анализа укажи официальный домен компании.";return;} $("status").textContent="Выполняется пассивный анализ домена…";const btn=$("analyze");btn.disabled=true;try{const res=await fetch("/api/tools/domain-search/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({domain:c.domain})});const data=await res.json();if(!res.ok||data.success===false)throw new Error(data.error||data.message||"Ошибка domain-search");c.analysis={created_at:new Date().toISOString(),success:true,output:String(data.output||""),sections:data.sections||{}};save();$("status").textContent="Анализ завершён. Результат привязан к профилю "+c.name+".";}catch(e){$("status").textContent="Не удалось выполнить анализ: "+e.message;}finally{btn.disabled=false;}}
+$("add").addEventListener("click",()=>addCompany());
+$("analyze").addEventListener("click",async()=>{const c=addCompany();if(c)await analyze(c);});
+$("companies").addEventListener("click",async e=>{const a=e.target.closest("[data-analyze]"),r=e.target.closest("[data-remove]");if(a){const c=db.companies.find(x=>x.id===a.dataset.analyze);await analyze(c);}if(r){if(!confirm("Удалить профиль компании?"))return;db.companies=db.companies.filter(x=>x.id!==r.dataset.remove);db.relations=db.relations.filter(x=>x.a!==r.dataset.remove&&x.b!==r.dataset.remove);save();}});
+$("addRel").addEventListener("click",()=>{const a=$("relA").value,b=$("relB").value,url=$("relUrl").value.trim(),evidence=$("relEvidence").value.trim();if(!a||!b||a===b){$("status").textContent="Выбери две разные компании.";return;}try{const u=new URL(url);if(!["http:","https:"].includes(u.protocol))throw 0;}catch(e){$("status").textContent="Нужен корректный публичный URL источника.";return;}if(!evidence){$("status").textContent="Опиши, что подтверждает источник.";return;}db.relations.push({id:crypto.randomUUID(),a,b,type:$("relType").value,url,evidence,created_at:new Date().toISOString(),status:"unverified"});save();$("status").textContent="Связь сохранена как требующая проверки.";});
+$("compare").addEventListener("click",()=>{const rows=db.companies.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.country)+'</td><td>'+esc(c.sector)+'</td><td>'+esc(c.domain)+'</td><td>'+((c.analysis?.success)?"Домен проанализирован":"Нет анализа")+'</td><td>'+db.relations.filter(r=>r.a===c.id||r.b===c.id).length+'</td></tr>').join("");$("comparison").innerHTML=db.companies.length?'<table><thead><tr><th>Компания</th><th>Страна</th><th>Отрасль</th><th>Домен</th><th>Технический анализ</th><th>Публичные связи</th></tr></thead><tbody>'+rows+'</tbody></table>':'Добавь компании для сравнения.';});
+function report(){return {report_type:"Corporate Intelligence",version:1,generated_at:new Date().toISOString(),methodology:"Публичные сведения; технические наблюдения не подтверждают коммерческие отношения.",...db};}
+function download(name,type,content){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
+$("json").addEventListener("click",()=>download("corporate-intelligence-report.json","application/json;charset=utf-8",JSON.stringify(report(),null,2)));
+$("html").addEventListener("click",()=>{const r=report(),body='<h1>Corporate Intelligence Report</h1><p>Создано: '+esc(r.generated_at)+'</p><p>'+esc(r.methodology)+'</p><h2>Компании</h2><pre>'+esc(JSON.stringify(r.companies,null,2))+'</pre><h2>Публичные связи</h2><pre>'+esc(JSON.stringify(r.relations,null,2))+'</pre>';download("corporate-intelligence-report.html","text/html;charset=utf-8","<!doctype html><meta charset=utf-8><title>Corporate Intelligence</title><style>body{font:14px Arial;max-width:1000px;margin:40px auto;padding:0 20px;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f8;padding:14px}</style>"+body);});
+load();render();
+})();
+</script></body></html>
