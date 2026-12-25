@@ -44,6 +44,16 @@ table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:left;p
 <div id="newsResults" class="status"></div>
 </section>
 <section class="panel">
+<h2>Поиск потенциальных поставщиков, клиентов и партнёров</h2>
+<div class="fields">
+<label>Компания для поиска<input id="relationshipCompany" maxlength="120" placeholder="Например, Siemens AG"></label>
+<label>Что ищем<select id="relationshipKind"><option value="partner">Партнёров и альянсы</option><option value="supplier">Поставщиков</option><option value="customer">Клиентов и заказчиков</option></select></label>
+</div>
+<div class="actions"><button id="relationshipSearch">Искать деловые упоминания</button></div>
+<div class="muted">Поиск GDELT за последние 12 месяцев по публикациям СМИ. Кнопка у результата перенесёт URL и описание в форму «Публичная деловая связь» — вторую компанию и характер связи нужно проверить и указать вручную.</div>
+<div id="relationshipResults" class="status"></div>
+</section>
+<section class="panel">
 <h2>Реестр публичных компаний США — SEC EDGAR</h2>
 <div class="fields"><label>Название или тикер<input id="secQuery" maxlength="120" placeholder="Например, Apple или AAPL"></label><div class="actions" style="align-items:end"><button id="secSearch">Искать в SEC</button></div></div>
 <div class="muted">Официальный справочник SEC: название, тикер и CIK. По найденной компании можно загрузить недавние формы и раскрытия EDGAR.</div>
@@ -127,6 +137,37 @@ async function searchCompanyNews(query){const q=String(query||$("newsQuery").val
 $("newsSearch").addEventListener("click",()=>searchCompanyNews());
 $("newsQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchCompanyNews();});
 $("companies").addEventListener("click",e=>{const button=e.target.closest("[data-company-news]");if(!button)return;const company=db.companies.find(c=>c.id===button.dataset.companyNews);if(company)searchCompanyNews(company.name);});
+let relationshipLeadResults=[];
+const relationshipLabels={supplier:"Поставщик",customer:"Клиент",partner:"Партнёр"};
+async function searchRelationshipLeads(){
+ const company=$("relationshipCompany").value.trim(),kind=$("relationshipKind").value;
+ if(company.length<2){$("relationshipResults").textContent="Введи название компании.";return;}
+ const button=$("relationshipSearch");button.disabled=true;button.textContent="Поиск…";
+ $("relationshipResults").textContent="Ищем публикации-кандидаты за последние 12 месяцев…";
+ try{
+  const response=await fetch("/api/corporate-intelligence/relationship-leads?company="+encodeURIComponent(company)+"&kind="+encodeURIComponent(kind),{cache:"no-store"});
+  const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка поиска");
+  relationshipLeadResults=payload.results||[];
+  $("relationshipResults").innerHTML=relationshipLeadResults.length?'<div class="muted">Кандидатов: '+relationshipLeadResults.length+' · '+esc(payload.kind_label)+' · GDELT</div>'+relationshipLeadResults.map((item,index)=>'<article class="company"><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(item.url)+'">'+esc(item.title)+'</a></h3><div class="muted">'+esc(item.domain)+' · '+esc(item.published_at||"Дата не указана")+' · '+esc(item.language||"")+' · '+esc(item.source_country||"")+'</div><div class="actions"><button class="secondary" data-use-relationship-lead="'+index+'">Перенести источник в форму связи</button></div></article>').join(""):'Кандидаты не найдены. Попробуй юридическое название, бренд или другой тип связи.';
+  $("relationshipResults").insertAdjacentHTML("beforeend",'<div class="muted" style="margin-top:8px">'+esc(payload.note||"")+'</div>');
+ }catch(e){$("relationshipResults").textContent="Поиск недоступен: "+e.message;}
+ finally{button.disabled=false;button.textContent="Искать деловые упоминания";}
+}
+$("relationshipSearch").addEventListener("click",searchRelationshipLeads);
+$("relationshipCompany").addEventListener("keydown",e=>{if(e.key==="Enter")searchRelationshipLeads();});
+$("relationshipResults").addEventListener("click",e=>{
+ const button=e.target.closest("[data-use-relationship-lead]");if(!button)return;
+ const item=relationshipLeadResults[Number(button.dataset.useRelationshipLead)];if(!item)return;
+ $("relUrl").value=item.url;
+ $("relEvidence").value="Поисковый кандидат из GDELT: "+item.title+" | Дата: "+(item.published_at||"не указана")+" | Домен: "+item.domain+". Необходимо открыть материал и проверить фактическую связь.";
+ const type=relationshipLabels[item.lead_type]||"Другое";
+ for(const option of $("relType").options){if(option.text===type){$("relType").value=option.value;break;}}
+ const match=db.companies.find(c=>c.name.toLowerCase()===String($("relationshipCompany").value).trim().toLowerCase());
+ if(match)$("relA").value=match.id;
+ $("status").textContent="Источник перенесён в форму связи. Выбери вторую компанию и проверь публикацию перед сохранением.";
+ $("relB").focus();
+});
+
 
 
 let lastFinancialComparison=null;
