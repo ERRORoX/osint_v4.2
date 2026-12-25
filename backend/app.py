@@ -5699,6 +5699,63 @@ def api_corporate_intelligence_company_search():
         return jsonify({"success": False, "error": "Не удалось обработать ответ публичного источника."}), 502
 
 
+
+@app.route("/api/corporate-intelligence/lei-search", methods=["GET"])
+def api_corporate_intelligence_lei_search():
+    """Search the public GLEIF Global LEI Index for registered legal entities."""
+    query = str(request.args.get("q") or "").strip()
+    if len(query) < 2 or len(query) > 120:
+        return jsonify({"success": False, "error": "Введи название длиной от 2 до 120 символов."}), 400
+    try:
+        response = requests.get(
+            "https://api.gleif.org/api/v1/lei-records",
+            params={"filter[entity.legalName]": query, "page[number]": 1, "page[size]": 10},
+            headers={"Accept": "application/vnd.api+json",
+                     "User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0"},
+            timeout=(5, 20),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        records = payload.get("data") if isinstance(payload, dict) else []
+        results = []
+        for record in records if isinstance(records, list) else []:
+            if not isinstance(record, dict):
+                continue
+            attrs = record.get("attributes") if isinstance(record.get("attributes"), dict) else {}
+            entity = attrs.get("entity") if isinstance(attrs.get("entity"), dict) else {}
+            registration = attrs.get("registration") if isinstance(attrs.get("registration"), dict) else {}
+            legal_name = entity.get("legalName") if isinstance(entity.get("legalName"), dict) else {}
+            legal_address = entity.get("legalAddress") if isinstance(entity.get("legalAddress"), dict) else {}
+            legal_form = entity.get("legalForm") if isinstance(entity.get("legalForm"), dict) else {}
+            address_lines = legal_address.get("addressLines") if isinstance(legal_address.get("addressLines"), list) else []
+            results.append({
+                "lei": str(record.get("id") or ""),
+                "name": str(legal_name.get("name") or "")[:250],
+                "country": str(legal_address.get("country") or "")[:10],
+                "city": str(legal_address.get("city") or "")[:120],
+                "address": ", ".join(str(x)[:120] for x in address_lines[:3]),
+                "legal_form": str(legal_form.get("name") or "")[:120],
+                "entity_status": str(entity.get("status") or ""),
+                "registration_status": str(registration.get("status") or ""),
+                "initial_registration_date": str(registration.get("initialRegistrationDate") or ""),
+                "last_update": str(registration.get("lastUpdateDate") or ""),
+                "lei_url": "https://www.gleif.org/en/lei/search/" + str(record.get("id") or ""),
+                "api_url": "https://api.gleif.org/api/v1/lei-records/" + str(record.get("id") or ""),
+                "source": "GLEIF Global LEI Index",
+                "source_note": "Запись LEI подтверждает наличие записи в глобальном индексе, но не заменяет проверку национального реестра и актуальных документов.",
+            })
+        meta = payload.get("meta") if isinstance(payload.get("meta"), dict) else {}
+        pagination = meta.get("pagination") if isinstance(meta.get("pagination"), dict) else {}
+        return jsonify({"success": True, "query": query, "source": "GLEIF", "count": len(results),
+                        "total": pagination.get("total"), "results": results})
+    except requests.RequestException as exc:
+        app.logger.warning("Corporate GLEIF search failed: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Реестр GLEIF временно недоступен."}), 502
+    except (ValueError, TypeError, KeyError) as exc:
+        app.logger.warning("Corporate GLEIF response invalid: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Не удалось обработать ответ реестра GLEIF."}), 502
+
+
 @app.route("/api/corporate-intelligence/graph", methods=["POST"])
 def api_corporate_intelligence_graph():
     """Merge saved company profiles and sourced business links into the active OSINT graph."""
