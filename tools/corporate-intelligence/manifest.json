@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "corporate-intelligence",
   "name": "Corporate Intelligence",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "category": "workspace",
   "description": "Публичный поиск компаний, профили, пассивная доменная аналитика, связи с источниками, OSINT-граф и отчёты.",
   "status": "integrated",
@@ -39,7 +39,11 @@
     "revenue-growth-and-net-margin",
     "sec-xbrl-liquidity-analysis",
     "operating-cash-flow-analysis",
-    "financial-comparison-csv-export"
+    "financial-comparison-csv-export",
+    "public-supplier-lead-discovery",
+    "public-customer-lead-discovery",
+    "public-partner-lead-discovery",
+    "relationship-evidence-prefill"
   ],
   "notes": [
     "Использует существующий API инструмента domain-search; отдельная база данных не создаётся.",
@@ -51,6 +55,7 @@
     "SEC EDGAR API: только публичные организации/файлинги в охвате SEC; User-Agent идентифицирует приложение, соблюдай fair-access правила SEC.",
     "Импортируемые названия организаций нормализуются под ограничения схемы портфеля.",
     "Финансовые показатели извлекаются из стандартных US-GAAP/IFRS XBRL фактов в USD; охват и сопоставимость зависят от раскрытий конкретного эмитента.",
-    "Показатели ликвидности и денежного потока отображаются только при наличии соответствующих стандартных XBRL-фактов в USD."
+    "Показатели ликвидности и денежного потока отображаются только при наличии соответствующих стандартных XBRL-фактов в USD.",
+    "Поиск GDELT формирует кандидатов по публичным публикациям; отношения не подтверждаются автоматически и требуют ручной проверки."
   ]
 }
