@@ -6108,6 +6108,157 @@ def api_corporate_intelligence_relationship_leads():
         return jsonify({"success": False, "error": "Не удалось обработать результаты поиска."}), 502
 
 
+@app.route("/api/corporate-intelligence/official-site-leads", methods=["GET"])
+def api_corporate_intelligence_official_site_leads():
+    """Inspect a company's public website sitemap and selected public pages for relationship evidence leads."""
+    company = str(request.args.get("company") or "").strip()[:120]
+    domain_raw = str(request.args.get("domain") or "").strip()
+    kind = str(request.args.get("kind") or "partner").strip().lower()
+    terms = {
+        "supplier": ["supplier", "suppliers", "vendor", "vendors", "supply chain", "procurement", "поставщик", "поставщики", "закупк"],
+        "customer": ["customer", "customers", "client", "clients", "case study", "customer story", "клиент", "заказчик"],
+        "partner": ["partner", "partners", "partnership", "alliance", "ecosystem", "партнёр", "партнер", "сотруднич"],
+    }
+    if len(company) < 2 or not domain_raw or len(domain_raw) > 253:
+        return jsonify({"success": False, "error": "Укажи название компании и её официальный домен."}), 400
+    if kind not in terms:
+        return jsonify({"success": False, "error": "Допустимые типы: supplier, customer, partner."}), 400
+    if "://" in domain_raw or "/" in domain_raw or "@" in domain_raw:
+        return jsonify({"success": False, "error": "Укажи только домен, без протокола и пути."}), 400
+    parsed = urlparse("https://" + domain_raw)
+    host = (parsed.hostname or "").rstrip(".").lower()
+    if not host or parsed.port not in (None, 443) or not _is_public_host(host):
+        return jsonify({"success": False, "error": "Домен некорректен, не разрешается или ведёт на непубличный адрес."}), 400
+    allowed_hosts = {host}
+    session = requests.Session()
+    session.headers.update({"User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0 (+public-site-research)", "Accept": "text/html,application/xml,text/xml;q=0.9,*/*;q=0.5"})
+    fetched = {}
+    blocked = []
+    def fetch_public(url, max_bytes=1800000):
+        current = url
+        for _ in range(4):
+            p = urlparse(current)
+            h = (p.hostname or "").rstrip(".").lower()
+            if p.scheme not in {"http", "https"} or h not in allowed_hosts or p.username or p.password or p.port not in (None, 80, 443) or not _is_public_host(h):
+                blocked.append(current[:300])
+                return None
+            try:
+                response = session.get(current, timeout=(5, 12), allow_redirects=False, stream=True)
+                if response.status_code in {301, 302, 303, 307, 308}:
+                    location = response.headers.get("Location")
+                    response.close()
+                    if not location:
+                        return None
+                    current = urljoin(current, location)
+                    continue
+                if response.status_code >= 400:
+                    response.close()
+                    return None
+                content_type = str(response.headers.get("Content-Type") or "").lower()
+                if not any(t in content_type for t in ("text/html", "xml", "text/plain", "application/xhtml")):
+                    response.close()
+                    return None
+                chunks, total = [], 0
+                for chunk in response.iter_content(65536):
+                    if not chunk:
+                        continue
+                    total += len(chunk)
+                    if total > max_bytes:
+                        response.close()
+                        return None
+                    chunks.append(chunk)
+                response.close()
+                return b"".join(chunks), current, content_type
+            except requests.RequestException:
+                return None
+        return None
+    try:
+        base = "https://" + host
+        sitemap_urls = [base + "/sitemap.xml"]
+        robots = fetch_public(base + "/robots.txt", 250000)
+        if robots:
+            for line in robots[0].decode("utf-8", "ignore").splitlines():
+                if line.lower().startswith("sitemap:"):
+                    candidate = line.split(":", 1)[1].strip()
+                    cp = urlparse(candidate)
+                    if cp.scheme in {"http", "https"} and (cp.hostname or "").rstrip(".").lower() == host:
+                        sitemap_urls.append(candidate)
+        page_candidates = []
+        seen_sitemaps = set()
+        for sitemap_url in sitemap_urls[:4]:
+            if sitemap_url in seen_sitemaps:
+                continue
+            seen_sitemaps.add(sitemap_url)
+            result = fetch_public(sitemap_url, 1500000)
+            if not result:
+                continue
+            soup = BeautifulSoup(result[0], "html.parser")
+            for loc in soup.find_all("loc")[:150]:
+                candidate = (loc.get_text(" ", strip=True) or "").strip()
+                cp = urlparse(candidate)
+                if cp.scheme in {"http", "https"} and (cp.hostname or "").rstrip(".").lower() == host:
+                    if candidate.lower().endswith(".xml") and "sitemap" in candidate.lower() and len(seen_sitemaps) < 8:
+                        seen_sitemaps.add(candidate)
+                        nested = fetch_public(candidate, 1500000)
+                        if nested:
+                            nested_soup = BeautifulSoup(nested[0], "html.parser")
+                            for nested_loc in nested_soup.find_all("loc")[:150]:
+                                nested_url = nested_loc.get_text(" ", strip=True)
+                                np = urlparse(nested_url)
+                                if np.scheme in {"http", "https"} and (np.hostname or "").rstrip(".").lower() == host:
+                                    page_candidates.append(nested_url)
+                    else:
+                        page_candidates.append(candidate)
+        if not page_candidates:
+            home = fetch_public(base, 1000000)
+            if home:
+                home_soup = BeautifulSoup(home[0], "html.parser")
+                for link in home_soup.find_all("a", href=True):
+                    candidate = urljoin(base, str(link.get("href") or ""))
+                    cp = urlparse(candidate)
+                    if cp.scheme in {"http", "https"} and (cp.hostname or "").rstrip(".").lower() == host:
+                        page_candidates.append(candidate)
+        unique = list(dict.fromkeys(page_candidates))
+        selected = sorted(unique, key=lambda u: (0 if any(t in u.lower() for t in terms[kind]) else 1, len(u)))[:40]
+        results, visited = [], set()
+        for page_url in selected:
+            if page_url in visited or len(results) >= 20:
+                continue
+            visited.add(page_url)
+            page = fetch_public(page_url, 1200000)
+            if not page:
+                continue
+            soup = BeautifulSoup(page[0], "html.parser")
+            for node in soup(["script", "style", "noscript", "svg"]):
+                node.decompose()
+            title = soup.title.get_text(" ", strip=True) if soup.title else ""
+            text_content = re.sub(r"\\s+", " ", soup.get_text(" ", strip=True))
+            lowered = text_content.casefold()
+            matched = [term for term in terms[kind] if term.casefold() in lowered]
+            if not matched:
+                continue
+            term = matched[0]
+            pos = lowered.find(term.casefold())
+            excerpt = text_content[max(0, pos - 220):min(len(text_content), pos + 420)]
+            results.append({
+                "company": company, "domain": host, "title": title[:300] or page_url,
+                "url": page[1][:2048], "matched_terms": matched[:8],
+                "excerpt": excerpt[:700], "kind": kind, "status": "candidate",
+                "source": "Официальный публичный сайт (страницы/sitemap)",
+            })
+        return jsonify({
+            "success": True, "company": company, "domain": host, "kind": kind,
+            "pages_checked": len(visited), "count": len(results), "results": results,
+            "source": "Официальный публичный сайт",
+            "note": "Найдены только текстовые совпадения на публичных страницах сайта. Это поисковые зацепки, а не доказательство коммерческой связи. Проверь контекст, дату, стороны и документы. Обход ограничен указанным доменом; внешние перенаправления блокируются."
+        })
+    except Exception as exc:
+        app.logger.warning("Official-site relationship research failed: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Не удалось обработать публичный сайт компании."}), 502
+    finally:
+        session.close()
+
+
 _SEC_TICKER_CACHE = {"expires_at": 0.0, "records": []}
 _SEC_TICKER_CACHE_LOCK = threading.Lock()
 _SEC_USER_AGENT = "OSINT-Panel/4.2 (contact: ERRORoX@users.noreply.github.com)"
