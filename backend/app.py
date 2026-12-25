@@ -59,6 +59,7 @@ from db.people_store import init_people_schema, list_people, get_person, create_
 from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
 from db.database import get_db, DB_PATH
+from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
 from tools import get_all_tools, get_tool, run_tool as _run_tool
@@ -176,6 +177,7 @@ ensure_storage_dirs()
 
 # Инициализация БД и загрузка ключей из .env при старте
 init_db()
+init_corporate_store()
 init_people_schema()
 try:
     load_private_people_seed()
@@ -5579,6 +5581,49 @@ def api_okru_test_connection():
 
 def _spiderfoot_local_request():
     return request.remote_addr in {"127.0.0.1", "::1"}
+
+
+
+@app.route("/modules/corporate-intelligence/", methods=["GET"])
+def corporate_intelligence_module_page():
+    response = send_from_directory(_CORPORATE_INTELLIGENCE_FRONTEND_DIR, "index.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+@app.route("/modules/corporate-intelligence/<path:filename>", methods=["GET"])
+def corporate_intelligence_module_assets(filename):
+    response = send_from_directory(_CORPORATE_INTELLIGENCE_FRONTEND_DIR, filename)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+@app.route("/api/corporate-intelligence/state", methods=["GET"])
+def api_corporate_intelligence_state_get():
+    return jsonify({"success": True, "state": get_corporate_state()})
+
+
+@app.route("/api/corporate-intelligence/state", methods=["PUT"])
+def api_corporate_intelligence_state_put():
+    data = request.get_json(silent=True) or {}
+    companies = data.get("companies")
+    relations = data.get("relations")
+    if not isinstance(companies, list) or not isinstance(relations, list):
+        return jsonify({"success": False, "error": "Ожидаются массивы companies и relations."}), 400
+    if len(companies) > 2000 or len(relations) > 10000:
+        return jsonify({"success": False, "error": "Превышен допустимый размер портфеля."}), 413
+    for company in companies:
+        if not isinstance(company, dict) or not str(company.get("name") or "").strip():
+            return jsonify({"success": False, "error": "Каждая компания должна иметь название."}), 400
+        if len(str(company.get("name") or "")) > 160 or len(str(company.get("notes") or "")) > 2000:
+            return jsonify({"success": False, "error": "Поле компании превышает допустимую длину."}), 400
+    for relation in relations:
+        if not isinstance(relation, dict) or not relation.get("a") or not relation.get("b"):
+            return jsonify({"success": False, "error": "Некорректная деловая связь."}), 400
+        if len(str(relation.get("url") or "")) > 2048 or len(str(relation.get("evidence") or "")) > 1500:
+            return jsonify({"success": False, "error": "Источник или описание связи слишком длинные."}), 400
+    updated_at = save_corporate_state({"companies": companies, "relations": relations})
+    return jsonify({"success": True, "updated_at": updated_at})
 
 
 @app.route("/modules/spiderfoot/", methods=["GET"])
