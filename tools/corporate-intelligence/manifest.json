@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "corporate-intelligence",
   "name": "Corporate Intelligence",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "category": "workspace",
   "description": "Публичный поиск компаний, профили, пассивная доменная аналитика, связи с источниками, OSINT-граф и отчёты.",
   "status": "integrated",
@@ -38,7 +38,8 @@
     "competitor-financial-comparison",
     "revenue-growth-and-net-margin",
     "sec-xbrl-liquidity-analysis",
-    "operating-cash-flow-analysis"
+    "operating-cash-flow-analysis",
+    "financial-comparison-csv-export"
   ],
   "notes": [
     "Использует существующий API инструмента domain-search; отдельная база данных не создаётся.",
