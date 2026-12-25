@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "corporate-intelligence",
   "name": "Corporate Intelligence",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "category": "workspace",
   "description": "Публичный поиск компаний, профили, пассивная доменная аналитика, связи с источниками, OSINT-граф и отчёты.",
   "status": "integrated",
@@ -25,11 +25,14 @@
     "source-provenance",
     "report-export",
     "public-company-search",
-    "osint-graph-export"
+    "osint-graph-export",
+    "gleif-legal-entity-search",
+    "wikidata-entity-classification"
   ],
   "notes": [
     "Использует существующий API инструмента domain-search; отдельная база данных не создаётся.",
     "Партнёры и коммерческие связи добавляются только с публичным URL-источником и не объявляются подтверждёнными без проверки.",
-    "Публичный поиск использует Wikidata; найденные записи требуют проверки юридического лица и официального сайта."
+    "Публичный поиск использует Wikidata; найденные записи требуют проверки юридического лица и официального сайта.",
+    "GLEIF LEI Search: открытые юридические записи; наличие LEI и статус записи не заменяют проверку национального реестра."
   ]
 }
