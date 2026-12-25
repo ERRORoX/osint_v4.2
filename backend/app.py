@@ -5620,6 +5620,85 @@ def api_corporate_intelligence_state_put():
 
 
 
+
+@app.route("/api/corporate-intelligence/company-search", methods=["GET"])
+def api_corporate_intelligence_company_search():
+    """Search public Wikidata company records; never infer legal identity from name alone."""
+    query = str(request.args.get("q") or "").strip()
+    if len(query) < 2 or len(query) > 120:
+        return jsonify({"success": False, "error": "Введи название длиной от 2 до 120 символов."}), 400
+    try:
+        search_response = requests.get(
+            "https://www.wikidata.org/w/api.php",
+            params={
+                "action": "wbsearchentities", "search": query,
+                "language": "ru", "uselang": "ru", "type": "item",
+                "limit": 10, "format": "json",
+            },
+            headers={"User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0 (public company research)"},
+            timeout=(5, 15),
+        )
+        search_response.raise_for_status()
+        search_data = search_response.json()
+        hits = search_data.get("search") if isinstance(search_data, dict) else []
+        ids = [str(item.get("id")) for item in hits if isinstance(item, dict) and re.fullmatch(r"Q[0-9]+", str(item.get("id") or ""))]
+        entities = {}
+        if ids:
+            entity_response = requests.get(
+                "https://www.wikidata.org/w/api.php",
+                params={
+                    "action": "wbgetentities", "ids": "|".join(ids),
+                    "props": "labels|descriptions|claims|sitelinks",
+                    "languages": "ru|en", "format": "json",
+                },
+                headers={"User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0 (public company research)"},
+                timeout=(5, 20),
+            )
+            entity_response.raise_for_status()
+            payload = entity_response.json()
+            entities = payload.get("entities") if isinstance(payload, dict) else {}
+        results = []
+        for hit in hits:
+            if not isinstance(hit, dict):
+                continue
+            qid = str(hit.get("id") or "")
+            entity = entities.get(qid) if isinstance(entities, dict) else {}
+            entity = entity if isinstance(entity, dict) else {}
+            labels = entity.get("labels") if isinstance(entity.get("labels"), dict) else {}
+            descriptions = entity.get("descriptions") if isinstance(entity.get("descriptions"), dict) else {}
+            label = (labels.get("ru") or labels.get("en") or {}).get("value") or hit.get("label") or qid
+            description = (descriptions.get("ru") or descriptions.get("en") or {}).get("value") or hit.get("description") or ""
+            claims = entity.get("claims") if isinstance(entity.get("claims"), dict) else {}
+            websites = []
+            for claim in claims.get("P856", [])[:5] if isinstance(claims.get("P856"), list) else []:
+                try:
+                    website = str(claim["mainsnak"]["datavalue"]["value"]).strip()
+                    parsed = urlparse(website)
+                    if parsed.scheme in {"http", "https"} and parsed.netloc and website not in websites:
+                        websites.append(website[:500])
+                except (KeyError, TypeError):
+                    continue
+            sitelinks = entity.get("sitelinks") if isinstance(entity.get("sitelinks"), dict) else {}
+            wiki = sitelinks.get("enwiki") or sitelinks.get("ruwiki") or {}
+            results.append({
+                "id": qid,
+                "name": str(label)[:180],
+                "description": str(description)[:500],
+                "wikidata_url": "https://www.wikidata.org/wiki/" + qid,
+                "wikipedia_url": "https://en.wikipedia.org/wiki/" + quote(str(wiki.get("title"))) if wiki.get("title") else "",
+                "websites": websites,
+                "source": "Wikidata",
+                "source_note": "Запись Wikidata — отправная точка для проверки, не подтверждение юридического лица.",
+            })
+        return jsonify({"success": True, "query": query, "source": "Wikidata", "count": len(results), "results": results})
+    except requests.RequestException as exc:
+        app.logger.warning("Corporate company search failed: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Публичный источник Wikidata временно недоступен."}), 502
+    except (ValueError, TypeError) as exc:
+        app.logger.warning("Corporate company search returned invalid data: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Не удалось обработать ответ публичного источника."}), 502
+
+
 @app.route("/api/corporate-intelligence/graph", methods=["POST"])
 def api_corporate_intelligence_graph():
     """Merge saved company profiles and sourced business links into the active OSINT graph."""
