@@ -5826,6 +5826,55 @@ def api_corporate_intelligence_lei_relations():
         return jsonify({"success": False, "error": "Не удалось обработать сведения о корпоративной структуре."}), 502
 
 
+
+@app.route("/api/corporate-intelligence/news-search", methods=["GET"])
+def api_corporate_intelligence_news_search():
+    """Search recent public news coverage via GDELT DOC 2.0."""
+    query = str(request.args.get("q") or "").strip()
+    if len(query) < 2 or len(query) > 120:
+        return jsonify({"success": False, "error": "Введи название длиной от 2 до 120 символов."}), 400
+    try:
+        response = requests.get(
+            "https://api.gdeltproject.org/api/v2/doc/doc",
+            params={"query": '"' + query + '"', "mode": "ArtList", "format": "json",
+                    "maxrecords": 25, "timespan": "3months", "sort": "HybridRel"},
+            headers={"User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0"},
+            timeout=(5, 25),
+        )
+        response.raise_for_status()
+        if "json" not in str(response.headers.get("Content-Type") or "").lower():
+            app.logger.warning("GDELT returned non-JSON response for corporate news search")
+            return jsonify({"success": False, "error": "Публичный поисковый сервис вернул некорректный ответ."}), 502
+        payload = response.json()
+        articles = payload.get("articles") if isinstance(payload, dict) else []
+        results = []
+        for article in articles if isinstance(articles, list) else []:
+            if not isinstance(article, dict):
+                continue
+            url = str(article.get("url") or "").strip()
+            parsed = urlparse(url)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                continue
+            results.append({
+                "title": str(article.get("title") or "Без заголовка")[:500],
+                "url": url[:2048],
+                "domain": str(article.get("domain") or parsed.netloc)[:180],
+                "published_at": str(article.get("seendate") or "")[:40],
+                "language": str(article.get("language") or "")[:40],
+                "source_country": str(article.get("sourcecountry") or "")[:80],
+                "source": "GDELT DOC 2.0",
+            })
+        return jsonify({"success": True, "query": query, "source": "GDELT DOC 2.0",
+                        "timespan": "3months", "count": len(results), "results": results,
+                        "note": "Поиск по публикациям СМИ за последние три месяца. Упоминание компании не доказывает достоверность материала или деловую связь."})
+    except requests.RequestException as exc:
+        app.logger.warning("Corporate GDELT news search failed: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Поиск публикаций GDELT временно недоступен."}), 502
+    except (ValueError, TypeError, KeyError) as exc:
+        app.logger.warning("Corporate GDELT response invalid: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Не удалось обработать публикации GDELT."}), 502
+
+
 @app.route("/api/corporate-intelligence/graph", methods=["POST"])
 def api_corporate_intelligence_graph():
     """Merge saved company profiles and sourced business links into the active OSINT graph."""
