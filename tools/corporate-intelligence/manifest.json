@@ -2,9 +2,9 @@
   "schema_version": 1,
   "id": "corporate-intelligence",
   "name": "Corporate Intelligence",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "category": "workspace",
-  "description": "Публичный поиск компаний, профили, пассивная доменная аналитика, связи с источниками, OSINT-граф и отчёты.",
+  "description": "Публичный поиск компаний, профили, пассивная доменная аналитика, комплексный сбор кандидатов на деловые связи, OSINT-граф и отчёты.",
   "status": "integrated",
   "enabled": true,
   "entrypoints": {
@@ -46,7 +46,11 @@
     "relationship-evidence-prefill",
     "official-website-public-page-discovery",
     "official-site-sitemap-analysis",
-    "same-domain-relationship-evidence"
+    "same-domain-relationship-evidence",
+    "one-click-multi-source-company-research",
+    "parallel-relationship-lead-collection",
+    "consolidated-source-report-json",
+    "cross-source-url-deduplication"
   ],
   "notes": [
     "Использует существующий API инструмента domain-search; отдельная база данных не создаётся.",
