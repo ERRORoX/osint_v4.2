@@ -5875,6 +5875,119 @@ def api_corporate_intelligence_news_search():
         return jsonify({"success": False, "error": "Не удалось обработать публикации GDELT."}), 502
 
 
+
+_SEC_TICKER_CACHE = {"expires_at": 0.0, "records": []}
+_SEC_TICKER_CACHE_LOCK = threading.Lock()
+_SEC_USER_AGENT = "OSINT-Panel/4.2 (https://github.com/ERRORoX/osint_v4.2)"
+
+
+@app.route("/api/corporate-intelligence/sec-search", methods=["GET"])
+def api_corporate_intelligence_sec_search():
+    """Search SEC EDGAR company/ticker/CIK associations for US filers."""
+    query = str(request.args.get("q") or "").strip()
+    if len(query) < 1 or len(query) > 120:
+        return jsonify({"success": False, "error": "Введи запрос длиной от 1 до 120 символов."}), 400
+    now = datetime.now(timezone.utc).timestamp()
+    try:
+        with _SEC_TICKER_CACHE_LOCK:
+            if now >= float(_SEC_TICKER_CACHE.get("expires_at") or 0):
+                response = requests.get(
+                    "https://www.sec.gov/files/company_tickers.json",
+                    headers={"User-Agent": _SEC_USER_AGENT, "Accept-Encoding": "gzip, deflate"},
+                    timeout=(5, 25),
+                )
+                response.raise_for_status()
+                payload = response.json()
+                records = list(payload.values()) if isinstance(payload, dict) else []
+                _SEC_TICKER_CACHE["records"] = [x for x in records if isinstance(x, dict)]
+                _SEC_TICKER_CACHE["expires_at"] = now + 21600
+            records = list(_SEC_TICKER_CACHE.get("records") or [])
+        q = query.casefold()
+        results = []
+        for item in records:
+            name = str(item.get("title") or "")
+            ticker = str(item.get("ticker") or "")
+            if q not in name.casefold() and q != ticker.casefold():
+                continue
+            try:
+                cik = str(int(item.get("cik_str"))).zfill(10)
+            except (TypeError, ValueError):
+                continue
+            results.append({
+                "cik": cik, "ticker": ticker, "name": name[:250],
+                "sec_url": "https://www.sec.gov/edgar/browse/?CIK=" + cik,
+                "source": "U.S. SEC EDGAR company_tickers.json",
+            })
+            if len(results) >= 20:
+                break
+        return jsonify({"success": True, "query": query, "source": "SEC EDGAR",
+                        "count": len(results), "results": results,
+                        "note": "Справочник SEC охватывает организации, представленные в EDGAR; отсутствие результата не означает отсутствие регистрации в другой стране."})
+    except requests.RequestException as exc:
+        app.logger.warning("SEC company search failed: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Справочник SEC EDGAR временно недоступен."}), 502
+    except (ValueError, TypeError) as exc:
+        app.logger.warning("SEC company ticker response invalid: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Не удалось обработать справочник SEC."}), 502
+
+
+@app.route("/api/corporate-intelligence/sec-filings", methods=["GET"])
+def api_corporate_intelligence_sec_filings():
+    """Retrieve recent public SEC EDGAR filing metadata for a CIK."""
+    cik_raw = str(request.args.get("cik") or "").strip()
+    if not re.fullmatch(r"[0-9]{1,10}", cik_raw):
+        return jsonify({"success": False, "error": "Укажи CIK из 1–10 цифр."}), 400
+    cik = cik_raw.zfill(10)
+    try:
+        response = requests.get(
+            "https://data.sec.gov/submissions/CIK" + cik + ".json",
+            headers={"User-Agent": _SEC_USER_AGENT, "Accept-Encoding": "gzip, deflate"},
+            timeout=(5, 25),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        recent = ((payload.get("filings") or {}).get("recent") or {}) if isinstance(payload, dict) else {}
+        forms = recent.get("form") or []
+        dates = recent.get("filingDate") or []
+        accessions = recent.get("accessionNumber") or []
+        documents = recent.get("primaryDocument") or []
+        count = min(len(forms), len(dates), len(accessions), len(documents), 30)
+        filings = []
+        for index in range(count):
+            accession = str(accessions[index] or "")
+            document = str(documents[index] or "")
+            if not re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession):
+                continue
+            accession_path = accession.replace("-", "")
+            filing_url = ""
+            if document and not document.startswith("/") and ".." not in document:
+                filing_url = "https://www.sec.gov/Archives/edgar/data/" + str(int(cik)) + "/" + accession_path + "/" + quote(document)
+            filings.append({
+                "form": str(forms[index] or ""),
+                "filing_date": str(dates[index] or ""),
+                "accession": accession,
+                "document": document[:250],
+                "url": filing_url or ("https://www.sec.gov/edgar/browse/?CIK=" + cik),
+            })
+        return jsonify({
+            "success": True, "cik": cik,
+            "company": str(payload.get("name") or "")[:250],
+            "tickers": payload.get("tickers") or [],
+            "exchanges": payload.get("exchanges") or [],
+            "sic": str(payload.get("sic") or ""),
+            "sic_description": str(payload.get("sicDescription") or "")[:250],
+            "fiscal_year_end": str(payload.get("fiscalYearEnd") or ""),
+            "filings": filings,
+            "source": "SEC EDGAR submissions API",
+        })
+    except requests.RequestException as exc:
+        app.logger.warning("SEC submissions lookup failed: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "История раскрытий SEC временно недоступна."}), 502
+    except (ValueError, TypeError, KeyError) as exc:
+        app.logger.warning("SEC submissions response invalid: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Не удалось обработать историю раскрытий SEC."}), 502
+
+
 @app.route("/api/corporate-intelligence/graph", methods=["POST"])
 def api_corporate_intelligence_graph():
     """Merge saved company profiles and sourced business links into the active OSINT graph."""
