@@ -5827,6 +5827,123 @@ def api_corporate_intelligence_lei_relations():
 
 
 
+
+@app.route("/api/corporate-intelligence/sec-financials", methods=["GET"])
+def api_corporate_intelligence_sec_financials():
+    """Extract comparable annual USD metrics from SEC standard XBRL company facts."""
+    cik_raw = str(request.args.get("cik") or "").strip()
+    if not re.fullmatch(r"[0-9]{1,10}", cik_raw):
+        return jsonify({"success": False, "error": "Укажи CIK из 1–10 цифр."}), 400
+    cik = cik_raw.zfill(10)
+    annual_forms = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}
+    metric_specs = {
+        "revenue": {
+            "label": "Выручка",
+            "tags": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet", "SalesRevenueGoodsNet"],
+            "duration": True,
+        },
+        "net_income": {
+            "label": "Чистая прибыль",
+            "tags": ["NetIncomeLoss", "ProfitLoss"],
+            "duration": True,
+        },
+        "assets": {
+            "label": "Активы",
+            "tags": ["Assets"],
+            "duration": False,
+        },
+        "liabilities": {
+            "label": "Обязательства",
+            "tags": ["Liabilities"],
+            "duration": False,
+        },
+        "equity": {
+            "label": "Собственный капитал",
+            "tags": ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
+            "duration": False,
+        },
+    }
+    try:
+        response = requests.get(
+            "https://data.sec.gov/api/xbrl/companyfacts/CIK" + cik + ".json",
+            headers={"User-Agent": _SEC_USER_AGENT, "Accept-Encoding": "gzip, deflate"},
+            timeout=(5, 35),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        us_gaap = ((payload.get("facts") or {}).get("us-gaap") or {}) if isinstance(payload, dict) else {}
+        series = {}
+        selected_tags = {}
+        for metric, spec in metric_specs.items():
+            tag_name = next((tag for tag in spec["tags"] if tag in us_gaap), None)
+            selected_tags[metric] = tag_name
+            if not tag_name:
+                series[metric] = {}
+                continue
+            units = (us_gaap.get(tag_name) or {}).get("units") or {}
+            observations = units.get("USD") or []
+            best = {}
+            for fact in observations:
+                if not isinstance(fact, dict) or fact.get("form") not in annual_forms:
+                    continue
+                end_date = str(fact.get("end") or "")
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", end_date):
+                    continue
+                start_date = str(fact.get("start") or "")
+                if spec["duration"]:
+                    if not start_date:
+                        continue
+                    try:
+                        duration_days = (datetime.strptime(end_date, "%Y-%m-%d") - datetime.strptime(start_date, "%Y-%m-%d")).days
+                    except ValueError:
+                        continue
+                    if not 330 <= duration_days <= 400:
+                        continue
+                elif start_date:
+                    continue
+                year = end_date[:4]
+                filed = str(fact.get("filed") or "")
+                key = (year, start_date, end_date)
+                current = best.get(key)
+                if current is None or filed > str(current.get("filed") or ""):
+                    best[key] = fact
+            by_year = {}
+            for fact in best.values():
+                year = str(fact.get("end") or "")[:4]
+                current = by_year.get(year)
+                if current is None or str(fact.get("filed") or "") > str(current.get("filed") or ""):
+                    by_year[year] = fact
+            series[metric] = {
+                year: {
+                    "value": fact.get("val"),
+                    "end": fact.get("end"),
+                    "start": fact.get("start"),
+                    "filed": fact.get("filed"),
+                    "form": fact.get("form"),
+                    "accession": fact.get("accn"),
+                }
+                for year, fact in sorted(by_year.items(), key=lambda item: item[0], reverse=True)[:6]
+            }
+        years = sorted({year for values in series.values() for year in values}, reverse=True)
+        return jsonify({
+            "success": True,
+            "cik": cik,
+            "company": str(payload.get("entityName") or "")[:250],
+            "years": years,
+            "metrics": {key: {"label": metric_specs[key]["label"], "tag": selected_tags[key], "values": series[key]} for key in metric_specs},
+            "source": "SEC EDGAR Company Facts / us-gaap",
+            "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK" + cik + ".json",
+            "filing_base_url": "https://www.sec.gov/Archives/edgar/data/" + str(int(cik)) + "/",
+            "note": "Показаны только стандартные us-gaap факты в USD из годовых 10-K/20-F/40-F. Отсутствие значения означает, что показатель не найден в выбранных тегах; это не ноль. Сверяй цифры с исходной отчётностью и учитывай изменения учётной политики.",
+        })
+    except requests.RequestException as exc:
+        app.logger.warning("SEC company facts lookup failed: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Финансовые факты SEC EDGAR временно недоступны."}), 502
+    except (ValueError, TypeError, KeyError) as exc:
+        app.logger.warning("SEC company facts response invalid: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Не удалось обработать финансовые факты SEC."}), 502
+
+
 @app.route("/api/corporate-intelligence/news-search", methods=["GET"])
 def api_corporate_intelligence_news_search():
     """Search recent public news coverage via GDELT DOC 2.0."""
