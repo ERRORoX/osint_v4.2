@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "corporate-intelligence",
+  "name": "Corporate Intelligence",
+  "version": "0.1.0",
+  "category": "workspace",
+  "description": "Рабочая область корпоративной аналитики: профили компаний, сравнение доменной инфраструктуры, публичные деловые связи и отчёты с источниками.",
+  "status": "integrated",
+  "enabled": true,
+  "entrypoints": {
+    "page_url": "/modules/corporate-intelligence/",
+    "frontend": "tools/corporate-intelligence/frontend/index.html",
+    "manifest_readme": "tools/corporate-intelligence/README.md"
+  },
+  "dependencies": {
+    "python": [],
+    "system": [],
+    "optional": []
+  },
+  "capabilities": [
+    "company-profiles",
+    "competitor-comparison",
+    "passive-domain-intelligence",
+    "public-partner-evidence",
+    "source-provenance",
+    "report-export"
+  ],
+  "notes": [
+    "Использует существующий API инструмента domain-search; отдельная база данных не создаётся.",
+    "Партнёры и коммерческие связи добавляются только с публичным URL-источником и не объявляются подтверждёнными без проверки."
+  ]
+}
