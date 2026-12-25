@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "corporate-intelligence",
   "name": "Corporate Intelligence",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "category": "workspace",
   "description": "Публичный поиск компаний, профили, пассивная доменная аналитика, связи с источниками, OSINT-граф и отчёты.",
   "status": "integrated",
@@ -33,7 +33,10 @@
     "public-news-search",
     "company-news-monitoring",
     "sec-edgar-company-search",
-    "sec-edgar-filings"
+    "sec-edgar-filings",
+    "sec-xbrl-financial-analysis",
+    "competitor-financial-comparison",
+    "revenue-growth-and-net-margin"
   ],
   "notes": [
     "Использует существующий API инструмента domain-search; отдельная база данных не создаётся.",
@@ -43,6 +46,7 @@
     "GLEIF Level 2 сообщает отношения консолидации; не интерпретировать их как полный список владельцев, поставщиков или клиентов.",
     "Публичные публикации получаются через GDELT DOC 2.0; совпадение названия и упоминание компании требуют ручной проверки.",
     "SEC EDGAR API: только публичные организации/файлинги в охвате SEC; User-Agent идентифицирует приложение, соблюдай fair-access правила SEC.",
-    "Импортируемые названия организаций нормализуются под ограничения схемы портфеля."
+    "Импортируемые названия организаций нормализуются под ограничения схемы портфеля.",
+    "Финансовые показатели извлекаются из стандартных US-GAAP/IFRS XBRL фактов в USD; охват и сопоставимость зависят от раскрытий конкретного эмитента."
   ]
 }
