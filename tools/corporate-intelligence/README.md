@@ -27,7 +27,8 @@
 - Поиск юридических лиц в GLEIF: `GET /api/corporate-intelligence/lei-search?q=...`
 - Корпоративная структура GLEIF: `GET /api/corporate-intelligence/lei-relations?lei=...`
 - Публичные публикации: `GET /api/corporate-intelligence/news-search?q=...`
-- Поиск кандидатов на поставщиков, клиентов и партнёров по публикациям СМИ за 12 месяцев: `GET /api/corporate-intelligence/relationship-leads?company=...&kind=supplier|customer|partner`.\n- Поиск кандидатов на официальном сайте компании по `robots.txt`, `sitemap.xml` и публичным HTML-страницам: `GET /api/corporate-intelligence/official-site-leads?company=...&domain=...&kind=supplier|customer|partner`. Обход ограничен указанным доменом, перенаправления на другие домены блокируются; найденные фрагменты можно перенести в форму связи.
+- Поиск кандидатов на поставщиков, клиентов и партнёров по публикациям СМИ за 12 месяцев: `GET /api/corporate-intelligence/relationship-leads?company=...&kind=supplier|customer|partner`.
+- Поиск кандидатов на официальном сайте компании по `robots.txt`, `sitemap.xml` и публичным HTML-страницам: `GET /api/corporate-intelligence/official-site-leads?company=...&domain=...&kind=supplier|customer|partner`. Обход ограничен указанным доменом, перенаправления на другие домены блокируются; найденные фрагменты можно перенести в форму связи.
 - Поиск SEC EDGAR: `GET /api/corporate-intelligence/sec-search?q=...`
 - История раскрытий SEC: `GET /api/corporate-intelligence/sec-filings?cik=...`
 - Финансовые показатели SEC XBRL: `GET /api/corporate-intelligence/sec-financials?cik=...`
