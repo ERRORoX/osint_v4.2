@@ -6043,6 +6043,71 @@ def api_corporate_intelligence_news_search():
 
 
 
+@app.route("/api/corporate-intelligence/relationship-leads", methods=["GET"])
+def api_corporate_intelligence_relationship_leads():
+    """Find public-press leads for supplier, customer, or partner relationship research."""
+    company = str(request.args.get("company") or "").strip()
+    kind = str(request.args.get("kind") or "partner").strip().lower()
+    if len(company) < 2 or len(company) > 120:
+        return jsonify({"success": False, "error": "Название компании должно содержать от 2 до 120 символов."}), 400
+    searches = {
+        "supplier": ("Поставщик / снабжение", 'supplier OR suppliers OR vendor OR vendors OR "supply agreement" OR "selected as supplier"'),
+        "customer": ("Клиент / заказчик", 'customer OR customers OR client OR clients OR "customer story" OR "case study"'),
+        "partner": ("Партнёрство / альянс", 'partner OR partners OR partnership OR alliance OR "strategic collaboration"'),
+    }
+    if kind not in searches:
+        return jsonify({"success": False, "error": "Допустимые типы: supplier, customer, partner."}), 400
+    label, terms = searches[kind]
+    expression = '"' + company.replace('"', ' ') + '" (' + terms + ')'
+    try:
+        response = requests.get(
+            "https://api.gdeltproject.org/api/v2/doc/doc",
+            params={"query": expression, "mode": "ArtList", "format": "json",
+                    "maxrecords": 30, "timespan": "1year", "sort": "HybridRel"},
+            headers={"User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0"},
+            timeout=(5, 30),
+        )
+        response.raise_for_status()
+        if "json" not in str(response.headers.get("Content-Type") or "").lower():
+            app.logger.warning("GDELT returned non-JSON relationship lead response")
+            return jsonify({"success": False, "error": "Публичный поисковый сервис вернул некорректный ответ."}), 502
+        payload = response.json()
+        articles = payload.get("articles") if isinstance(payload, dict) else []
+        results, seen = [], set()
+        for article in articles if isinstance(articles, list) else []:
+            if not isinstance(article, dict):
+                continue
+            url = str(article.get("url") or "").strip()
+            parsed = urlparse(url)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc or url in seen:
+                continue
+            seen.add(url)
+            results.append({
+                "title": str(article.get("title") or "Без заголовка")[:500],
+                "url": url[:2048],
+                "domain": str(article.get("domain") or parsed.netloc)[:180],
+                "published_at": str(article.get("seendate") or "")[:40],
+                "language": str(article.get("language") or "")[:40],
+                "source_country": str(article.get("sourcecountry") or "")[:80],
+                "source": "GDELT DOC 2.0",
+                "lead_type": kind,
+                "lead_label": label,
+                "status": "candidate",
+            })
+        return jsonify({
+            "success": True, "company": company, "kind": kind, "kind_label": label,
+            "source": "GDELT DOC 2.0", "timespan": "1year",
+            "search_expression": expression, "count": len(results), "results": results,
+            "note": "Это поисковые кандидаты по публикациям СМИ, а не подтверждённые деловые связи. Открой материал, проверь контекст, дату, стороны и первоисточник; только после этого фиксируй связь."
+        })
+    except requests.RequestException as exc:
+        app.logger.warning("Corporate relationship lead search failed: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Поиск кандидатов временно недоступен."}), 502
+    except (ValueError, TypeError, KeyError) as exc:
+        app.logger.warning("Corporate relationship lead response invalid: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Не удалось обработать результаты поиска."}), 502
+
+
 _SEC_TICKER_CACHE = {"expires_at": 0.0, "records": []}
 _SEC_TICKER_CACHE_LOCK = threading.Lock()
 _SEC_USER_AGENT = "OSINT-Panel/4.2 (contact: ERRORoX@users.noreply.github.com)"
