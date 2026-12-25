@@ -5878,7 +5878,7 @@ def api_corporate_intelligence_news_search():
 
 _SEC_TICKER_CACHE = {"expires_at": 0.0, "records": []}
 _SEC_TICKER_CACHE_LOCK = threading.Lock()
-_SEC_USER_AGENT = "OSINT-Panel/4.2 (https://github.com/ERRORoX/osint_v4.2)"
+_SEC_USER_AGENT = "OSINT-Panel/4.2 (contact: ERRORoX@users.noreply.github.com)"
 
 
 @app.route("/api/corporate-intelligence/sec-search", methods=["GET"])
