@@ -24,6 +24,18 @@ table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:left;p
 <header><a href="/">← OSINT PANEL</a><div><strong>CORPORATE INTELLIGENCE</strong><small>Публичная корпоративная аналитика</small></div></header>
 <main>
 <section class="hero"><div class="kicker">BUSINESS RESEARCH WORKSPACE</div><h1>Анализ компаний и конкурентов</h1><div class="muted">Профили компаний · пассивный анализ доменов · источники деловых связей · сравнительные отчёты</div></section>
+
+<section class="panel" id="autoResearch">
+<h2>Комплексное исследование компании — один запуск</h2>
+<div class="fields">
+<label>Название компании<input id="autoCompany" maxlength="120" value="MB KAMITEKA" placeholder="Название компании"></label>
+<label>Официальный домен<input id="autoDomain" maxlength="253" value="kamiteka.eu" placeholder="example.com"></label>
+</div>
+<div class="actions"><button id="runAutoResearch">Запустить комплексный поиск</button><button class="secondary" id="downloadAutoResearch" disabled>Скачать сводку JSON</button></div>
+<div class="muted">Параллельный сбор кандидатов по публикациям GDELT, партнёрам/поставщикам/клиентам на официальном сайте и юридическим записям GLEIF. Одинаковые URL объединяются. Упоминания не являются автоматическим подтверждением коммерческой связи.</div>
+<div id="autoResearchStatus" class="status" aria-live="polite"></div>
+<div id="autoResearchSummary"></div><div id="autoResearchResults"></div>
+</section>
 <section class="panel">
 <h2>Поиск публичных сведений о компании</h2>
 <div class="fields"><label>Название компании<input id="companyQuery" maxlength="120" placeholder="Например, Siemens"></label><div class="actions" style="align-items:end"><button id="companySearch">Искать в Wikidata</button></div></div>
@@ -246,6 +258,62 @@ $("graph").addEventListener("click",async()=>{const button=$("graph");button.dis
 $("pdf").addEventListener("click",()=>{const a=document.createElement("a");a.href="/api/corporate-intelligence/report.pdf";a.download="corporate-intelligence-report.pdf";a.click();});
 $("json").addEventListener("click",()=>download("corporate-intelligence-report.json","application/json;charset=utf-8",JSON.stringify(report(),null,2)));
 $("html").addEventListener("click",()=>{const r=report(),body='<h1>Corporate Intelligence Report</h1><p>Создано: '+esc(r.generated_at)+'</p><p>'+esc(r.methodology)+'</p><h2>Компании</h2><pre>'+esc(JSON.stringify(r.companies,null,2))+'</pre><h2>Публичные связи</h2><pre>'+esc(JSON.stringify(r.relations,null,2))+'</pre>';download("corporate-intelligence-report.html","text/html;charset=utf-8","<!doctype html><meta charset=utf-8><title>Corporate Intelligence</title><style>body{font:14px Arial;max-width:1000px;margin:40px auto;padding:0 20px;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f8;padding:14px}</style>"+body);});
+
+let autoResearchReport=null;
+async function autoResearchGet(path,params){
+ const query=new URLSearchParams(params);
+ const response=await fetch(path+"?"+query.toString(),{cache:"no-store"});
+ const payload=await response.json();
+ if(!response.ok||payload.success===false)throw new Error(payload.error||("HTTP "+response.status));
+ return payload;
+}
+function autoResearchEscape(value){return esc(String(value??""));}
+function autoResearchSection(title,payload){
+ const rows=Array.isArray(payload.results)?payload.results:[];
+ const body=rows.map(item=>{
+  const url=String(item.url||item.wikidata_url||item.sec_url||"");
+  const link=/^https?:\/\//i.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+autoResearchEscape(url)+'">Открыть источник</a>':"";
+  const heading=item.title||item.name||item.company||item.domain||"Найденная запись";
+  const detail=item.excerpt||item.description||item.lead_label||item.published_at||item.status||"Проверь первоисточник";
+  return '<article class="company"><div class="company-head"><div><h3>'+autoResearchEscape(heading)+'</h3><div class="muted">'+autoResearchEscape(detail)+'</div><div class="muted">'+autoResearchEscape(item.domain||item.source||"")+'</div></div><span class="tag">'+autoResearchEscape(item.status||"КАНДИДАТ")+'</span></div><div class="actions">'+link+'</div></article>';
+ }).join("");
+ return '<section class="company"><h3>'+autoResearchEscape(title)+'</h3><div class="muted">Записей: '+rows.length+(payload.pages_checked!==undefined?' · Проверено страниц: '+payload.pages_checked:"")+'</div>'+(body||'<div class="muted">Совпадений не найдено.</div>')+'</section>';
+}
+async function runAutoResearch(){
+ const company=$("autoCompany").value.trim();
+ const domain=$("autoDomain").value.trim().replace(/^https?:\/\//i,"").replace(/\/$/,"");
+ if(company.length<2||!domain||domain.includes("/")||domain.includes("@")){$("autoResearchStatus").textContent="Укажи название компании и домен без протокола и пути.";return;}
+ const button=$("runAutoResearch"),downloadButton=$("downloadAutoResearch");
+ button.disabled=true;downloadButton.disabled=true;button.textContent="Исследование…";
+ $("autoResearchStatus").textContent="Выполняется сбор из восьми независимых запросов. Недоступность одного источника не остановит остальные.";
+ $("autoResearchSummary").innerHTML="";$("autoResearchResults").innerHTML="";
+ const jobs=[
+  ["GLEIF — юридические записи",()=>autoResearchGet("/api/corporate-intelligence/lei-search",{q:company})],
+  ["GDELT — публикации СМИ",()=>autoResearchGet("/api/corporate-intelligence/news-search",{q:company})],
+  ["GDELT — потенциальные партнёры",()=>autoResearchGet("/api/corporate-intelligence/relationship-leads",{company,kind:"partner"})],
+  ["GDELT — потенциальные поставщики",()=>autoResearchGet("/api/corporate-intelligence/relationship-leads",{company,kind:"supplier"})],
+  ["GDELT — потенциальные клиенты",()=>autoResearchGet("/api/corporate-intelligence/relationship-leads",{company,kind:"customer"})],
+  ["Официальный сайт — партнёры",()=>autoResearchGet("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"partner"})],
+  ["Официальный сайт — поставщики",()=>autoResearchGet("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"supplier"})],
+  ["Официальный сайт — клиенты",()=>autoResearchGet("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"customer"})]
+ ];
+ const results=await Promise.all(jobs.map(async job=>{try{return {name:job[0],ok:true,data:await job[1]()};}catch(error){return {name:job[0],ok:false,error:error.message};}}));
+ const seen=new Set();let uniqueTotal=0;
+ for(const result of results){
+  if(!result.ok)continue;
+  const sourceRows=Array.isArray(result.data.results)?result.data.results:[];
+  const uniqueRows=sourceRows.filter(item=>{const url=String(item.url||item.wikidata_url||"").toLowerCase();if(!url)return true;if(seen.has(url))return false;seen.add(url);return true;});
+  result.unique_count=uniqueRows.length;uniqueTotal+=uniqueRows.length;result.display_data={...result.data,results:uniqueRows};
+ }
+ autoResearchReport={report_type:"Corporate Intelligence — consolidated public-source research",schema_version:1,company,domain,generated_at:new Date().toISOString(),methodology:"Parallel collection from configured public endpoints. Search hits are leads, not verified commercial relationships. Each source must be opened and assessed independently.",source_jobs:results};
+ $("autoResearchSummary").innerHTML='<div class="company"><h3>Сводка сбора</h3><div class="muted">Источников: '+results.length+' · Успешно: '+results.filter(x=>x.ok).length+' · Ошибок: '+results.filter(x=>!x.ok).length+' · Уникальных записей: '+uniqueTotal+'</div><div class="notice">Количество записей не равно количеству подтверждённых партнёров. URL дедуплицированы между источниками; каждую связь нужно подтвердить по контексту и первоисточнику.</div></div>';
+ $("autoResearchResults").innerHTML=results.map(result=>result.ok?autoResearchSection(result.name,result.display_data):'<section class="company"><h3>'+autoResearchEscape(result.name)+'</h3><div class="muted">Источник недоступен: '+autoResearchEscape(result.error)+'</div></section>').join("");
+ $("autoResearchStatus").textContent="Сбор завершён. Проверь источники и контекст каждого совпадения.";
+ downloadButton.disabled=false;button.disabled=false;button.textContent="Запустить комплексный поиск";
+}
+$("runAutoResearch").addEventListener("click",runAutoResearch);
+$("downloadAutoResearch").addEventListener("click",()=>{if(!autoResearchReport)return;download("corporate-intelligence-research.json","application/json;charset=utf-8",JSON.stringify(autoResearchReport,null,2));});
+
 load().then(render);
 })();
 </script></body></html>
