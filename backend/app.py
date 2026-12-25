@@ -6232,7 +6232,7 @@ def api_corporate_intelligence_official_site_leads():
             for node in soup(["script", "style", "noscript", "svg"]):
                 node.decompose()
             title = soup.title.get_text(" ", strip=True) if soup.title else ""
-            text_content = re.sub(r"\\s+", " ", soup.get_text(" ", strip=True))
+            text_content = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
             lowered = text_content.casefold()
             matched = [term for term in terms[kind] if term.casefold() in lowered]
             if not matched:
