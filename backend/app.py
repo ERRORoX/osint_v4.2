@@ -5619,6 +5619,116 @@ def api_corporate_intelligence_state_put():
 
 
 
+
+@app.route("/api/corporate-intelligence/graph", methods=["POST"])
+def api_corporate_intelligence_graph():
+    """Merge saved company profiles and sourced business links into the active OSINT graph."""
+    state = get_corporate_state()
+    companies = state.get("companies") if isinstance(state.get("companies"), list) else []
+    relations = state.get("relations") if isinstance(state.get("relations"), list) else []
+    if not companies:
+        return jsonify({"success": False, "error": "В портфеле пока нет компаний."}), 400
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    nodes = []
+    edges = []
+    company_node_ids = {}
+    for company in companies:
+        if not isinstance(company, dict):
+            continue
+        company_id = str(company.get("id") or "")
+        name = str(company.get("name") or "").strip()
+        if not company_id or not name:
+            continue
+        node_id = "ci-org-" + re.sub(r"[^a-zA-Z0-9_-]", "", company_id)[:64]
+        company_node_ids[company_id] = node_id
+        domain = str(company.get("domain") or "").strip().lower()
+        details = " | ".join(
+            item for item in (
+                "Страна: " + str(company.get("country")) if company.get("country") else "",
+                "Отрасль: " + str(company.get("sector")) if company.get("sector") else "",
+                "Домен: " + domain if domain else "",
+                "Заметки: " + str(company.get("notes"))[:500] if company.get("notes") else "",
+            ) if item
+        )
+        nodes.append({
+            "id": node_id, "type": "organization", "label": name[:180],
+            "details": details[:1200],
+            "provenance": {
+                "source": "Corporate Intelligence profile",
+                "tool_id": "corporate-intelligence",
+                "observed_at": now,
+                "evidence": "Профиль компании создан аналитиком; поля требуют независимой проверки.",
+                "confidence": 0.5,
+            },
+        })
+        if domain:
+            domain_id = "ci-domain-" + re.sub(r"[^a-zA-Z0-9_-]", "", company_id)[:64]
+            nodes.append({
+                "id": domain_id, "type": "domain", "label": domain[:180],
+                "details": "Указан как официальный домен в профиле компании " + name[:150],
+                "provenance": {
+                    "source": "Corporate Intelligence profile",
+                    "tool_id": "corporate-intelligence",
+                    "observed_at": now,
+                    "evidence": "Домен указан аналитиком; владение компанией не подтверждено.",
+                    "confidence": 0.5,
+                },
+            })
+            edges.append({
+                "source": node_id, "target": domain_id, "label": "Указанный официальный домен",
+                "directed": True,
+                "provenance": {
+                    "source": "Corporate Intelligence profile",
+                    "tool_id": "corporate-intelligence",
+                    "observed_at": now,
+                    "evidence": "Связь внесена вручную и требует проверки.",
+                    "confidence": 0.5,
+                },
+            })
+
+    for relation in relations:
+        if not isinstance(relation, dict):
+            continue
+        source_id = company_node_ids.get(str(relation.get("a") or ""))
+        target_id = company_node_ids.get(str(relation.get("b") or ""))
+        if not source_id or not target_id or source_id == target_id:
+            continue
+        source_url = str(relation.get("url") or "").strip()
+        parsed = urlparse(source_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            continue
+        evidence = str(relation.get("evidence") or "").strip()[:1000]
+        relation_type = str(relation.get("type") or "Публичная деловая связь").strip()[:80]
+        edges.append({
+            "source": source_id, "target": target_id,
+            "label": relation_type + " (требует проверки)",
+            "directed": True,
+            "provenance": {
+                "source": "Public source supplied by analyst",
+                "tool_id": "corporate-intelligence",
+                "observed_at": now,
+                "source_url": source_url,
+                "evidence": evidence,
+                "confidence": 0.5,
+            },
+        })
+
+    if not nodes:
+        return jsonify({"success": False, "error": "Не найдено корректных профилей для графа."}), 400
+    try:
+        graph = merge_graph_data({"nodes": nodes, "edges": edges})
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    return jsonify({
+        "success": True,
+        "added_nodes": len(nodes),
+        "submitted_edges": len(edges),
+        "graph": graph,
+        "message": "Компании и источники добавлены в активный OSINT-граф. Связи помечены как требующие проверки.",
+    })
+
+
 @app.route("/api/corporate-intelligence/report.pdf", methods=["GET"])
 def api_corporate_intelligence_report_pdf():
     """Build a source-aware PDF report from the saved Corporate Intelligence portfolio."""
