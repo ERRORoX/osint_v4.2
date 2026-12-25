@@ -5839,27 +5839,33 @@ def api_corporate_intelligence_sec_financials():
     metric_specs = {
         "revenue": {
             "label": "Выручка",
-            "tags": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet", "SalesRevenueGoodsNet"],
+            "tags": {
+                "us-gaap": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet", "SalesRevenueGoodsNet"],
+                "ifrs-full": ["Revenue", "RevenueFromContractsWithCustomers"],
+            },
             "duration": True,
         },
         "net_income": {
             "label": "Чистая прибыль",
-            "tags": ["NetIncomeLoss", "ProfitLoss"],
+            "tags": {"us-gaap": ["NetIncomeLoss", "ProfitLoss"], "ifrs-full": ["ProfitLoss"]},
             "duration": True,
         },
         "assets": {
             "label": "Активы",
-            "tags": ["Assets"],
+            "tags": {"us-gaap": ["Assets"], "ifrs-full": ["Assets"]},
             "duration": False,
         },
         "liabilities": {
             "label": "Обязательства",
-            "tags": ["Liabilities"],
+            "tags": {"us-gaap": ["Liabilities"], "ifrs-full": ["Liabilities"]},
             "duration": False,
         },
         "equity": {
             "label": "Собственный капитал",
-            "tags": ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
+            "tags": {
+                "us-gaap": ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
+                "ifrs-full": ["Equity"],
+            },
             "duration": False,
         },
     }
@@ -5871,17 +5877,27 @@ def api_corporate_intelligence_sec_financials():
         )
         response.raise_for_status()
         payload = response.json()
-        us_gaap = ((payload.get("facts") or {}).get("us-gaap") or {}) if isinstance(payload, dict) else {}
+        facts = payload.get("facts") if isinstance(payload, dict) else {}
         series = {}
         selected_tags = {}
         for metric, spec in metric_specs.items():
-            tag_name = next((tag for tag in spec["tags"] if tag in us_gaap), None)
-            selected_tags[metric] = tag_name
-            if not tag_name:
+            selected = None
+            observations = []
+            for taxonomy in ("us-gaap", "ifrs-full"):
+                concepts = (facts.get(taxonomy) or {}) if isinstance(facts, dict) else {}
+                for tag_name in spec["tags"].get(taxonomy, []):
+                    units = (concepts.get(tag_name) or {}).get("units") or {}
+                    candidate = units.get("USD") or []
+                    if candidate:
+                        selected = (taxonomy, tag_name)
+                        observations = candidate
+                        break
+                if selected:
+                    break
+            selected_tags[metric] = (selected[0] + ":" + selected[1]) if selected else None
+            if not selected:
                 series[metric] = {}
                 continue
-            units = (us_gaap.get(tag_name) or {}).get("units") or {}
-            observations = units.get("USD") or []
             best = {}
             for fact in observations:
                 if not isinstance(fact, dict) or fact.get("form") not in annual_forms:
@@ -5931,10 +5947,10 @@ def api_corporate_intelligence_sec_financials():
             "company": str(payload.get("entityName") or "")[:250],
             "years": years,
             "metrics": {key: {"label": metric_specs[key]["label"], "tag": selected_tags[key], "values": series[key]} for key in metric_specs},
-            "source": "SEC EDGAR Company Facts / us-gaap",
+            "source": "SEC EDGAR Company Facts / us-gaap + ifrs-full",
             "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK" + cik + ".json",
             "filing_base_url": "https://www.sec.gov/Archives/edgar/data/" + str(int(cik)) + "/",
-            "note": "Показаны только стандартные us-gaap факты в USD из годовых 10-K/20-F/40-F. Отсутствие значения означает, что показатель не найден в выбранных тегах; это не ноль. Сверяй цифры с исходной отчётностью и учитывай изменения учётной политики.",
+            "note": "Показаны только стандартные us-gaap/ifrs-full факты в USD из годовых 10-K/20-F/40-F. Отсутствие значения означает, что показатель не найден в выбранных тегах; это не ноль. Сверяй цифры с исходной отчётностью и учитывай изменения учётной политики.",
         })
     except requests.RequestException as exc:
         app.logger.warning("SEC company facts lookup failed: %s", type(exc).__name__)
