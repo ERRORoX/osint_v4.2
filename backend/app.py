@@ -34,6 +34,7 @@ _PERSON_INTELLIGENCE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "person
 _PEOPLE_DATABASE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "people-database", "frontend")
 _INTELLIGENCE_CENTER_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "intelligence-center", "frontend")
 _DOMAIN_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "domain-workspace", "frontend")
+_CORPORATE_INTELLIGENCE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "corporate-intelligence", "frontend")
 _USERNAME_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "username-workspace", "frontend")
 _AI_AGENT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ai-agent", "frontend")
 _HISTORY_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "history", "frontend")
@@ -360,6 +361,19 @@ def domain_page_no_slash():
 def domain_page():
     """Compatibility URL for the canonical Domain Workspace module."""
     return redirect("/modules/domain-workspace/", code=302)
+
+
+@app.route("/modules/corporate-intelligence/", methods=["GET"])
+def corporate_intelligence_module_page():
+    """Serve the Corporate Intelligence workspace."""
+    response = send_from_directory(_CORPORATE_INTELLIGENCE_FRONTEND_DIR, "index.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+@app.route("/modules/corporate-intelligence/<path:filename>", methods=["GET"])
+def corporate_intelligence_module_assets(filename):
+    return send_from_directory(_CORPORATE_INTELLIGENCE_FRONTEND_DIR, filename)
 
 
 @app.route("/modules/domain-workspace/", methods=["GET"])
