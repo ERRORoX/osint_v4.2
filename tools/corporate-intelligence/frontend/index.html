@@ -59,8 +59,8 @@ const KEY="osint_corporate_intelligence_v1";
 let db={companies:[],relations:[],updated_at:null};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");if(Array.isArray(x.companies)&&Array.isArray(x.relations))db=x;}catch(e){}}
-function save(){db.updated_at=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(db));render();}
+async function load(){try{const response=await fetch("/api/corporate-intelligence/state",{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"API unavailable");if(payload.state&&Array.isArray(payload.state.companies)&&Array.isArray(payload.state.relations)){db=payload.state;localStorage.setItem(KEY,JSON.stringify(db));return;}}catch(e){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");if(Array.isArray(x.companies)&&Array.isArray(x.relations))db=x;}catch(ignore){} $("status").textContent="Серверное хранилище недоступно: показана локальная копия браузера.";}}
+async function save(){db.updated_at=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(db));render();try{const response=await fetch("/api/corporate-intelligence/state",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({companies:db.companies,relations:db.relations})});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка сохранения");db.updated_at=payload.updated_at||db.updated_at;localStorage.setItem(KEY,JSON.stringify(db));}catch(e){$("status").textContent="Не удалось сохранить в SQLite: "+e.message+" Локальная копия оставлена в браузере.";}}
 function normalizeDomain(v){try{const u=new URL(v.includes("://")?v:"https://"+v);if(!["http:","https:"].includes(u.protocol)||u.username||u.password)return "";return u.hostname.toLowerCase().replace(/^www\./,"").replace(/\.$/,"");}catch(e){return "";}}
 function render(){
  $("count").textContent=db.companies.length+" компаний";$("relCount").textContent=db.relations.length+" связей";
@@ -83,6 +83,6 @@ function report(){return {report_type:"Corporate Intelligence",version:1,generat
 function download(name,type,content){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
 $("json").addEventListener("click",()=>download("corporate-intelligence-report.json","application/json;charset=utf-8",JSON.stringify(report(),null,2)));
 $("html").addEventListener("click",()=>{const r=report(),body='<h1>Corporate Intelligence Report</h1><p>Создано: '+esc(r.generated_at)+'</p><p>'+esc(r.methodology)+'</p><h2>Компании</h2><pre>'+esc(JSON.stringify(r.companies,null,2))+'</pre><h2>Публичные связи</h2><pre>'+esc(JSON.stringify(r.relations,null,2))+'</pre>';download("corporate-intelligence-report.html","text/html;charset=utf-8","<!doctype html><meta charset=utf-8><title>Corporate Intelligence</title><style>body{font:14px Arial;max-width:1000px;margin:40px auto;padding:0 20px;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f8;padding:14px}</style>"+body);});
-load();render();
+load().then(render);
 })();
 </script></body></html>
