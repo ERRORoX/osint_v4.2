@@ -5584,20 +5584,6 @@ def _spiderfoot_local_request():
 
 
 
-@app.route("/modules/corporate-intelligence/", methods=["GET"])
-def corporate_intelligence_module_page():
-    response = send_from_directory(_CORPORATE_INTELLIGENCE_FRONTEND_DIR, "index.html")
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    return response
-
-
-@app.route("/modules/corporate-intelligence/<path:filename>", methods=["GET"])
-def corporate_intelligence_module_assets(filename):
-    response = send_from_directory(_CORPORATE_INTELLIGENCE_FRONTEND_DIR, filename)
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    return response
-
-
 @app.route("/api/corporate-intelligence/state", methods=["GET"])
 def api_corporate_intelligence_state_get():
     return jsonify({"success": True, "state": get_corporate_state()})
@@ -5605,6 +5591,8 @@ def api_corporate_intelligence_state_get():
 
 @app.route("/api/corporate-intelligence/state", methods=["PUT"])
 def api_corporate_intelligence_state_put():
+    if request.content_length and request.content_length > 5 * 1024 * 1024:
+        return jsonify({"success": False, "error": "Размер данных превышает 5 МБ."}), 413
     data = request.get_json(silent=True) or {}
     companies = data.get("companies")
     relations = data.get("relations")
@@ -5620,7 +5608,11 @@ def api_corporate_intelligence_state_put():
     for relation in relations:
         if not isinstance(relation, dict) or not relation.get("a") or not relation.get("b"):
             return jsonify({"success": False, "error": "Некорректная деловая связь."}), 400
-        if len(str(relation.get("url") or "")) > 2048 or len(str(relation.get("evidence") or "")) > 1500:
+        source_url = str(relation.get("url") or "").strip()
+        parsed_source = urlparse(source_url)
+        if parsed_source.scheme not in {"http", "https"} or not parsed_source.netloc:
+            return jsonify({"success": False, "error": "Источник должен быть публичным HTTP(S)-адресом."}), 400
+        if len(source_url) > 2048 or len(str(relation.get("evidence") or "")) > 1500:
             return jsonify({"success": False, "error": "Источник или описание связи слишком длинные."}), 400
     updated_at = save_corporate_state({"companies": companies, "relations": relations})
     return jsonify({"success": True, "updated_at": updated_at})
