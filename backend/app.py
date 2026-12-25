@@ -5860,6 +5860,40 @@ def api_corporate_intelligence_sec_financials():
             "tags": {"us-gaap": ["Liabilities"], "ifrs-full": ["Liabilities"]},
             "duration": False,
         },
+        "cash": {
+            "label": "Денежные средства",
+            "tags": {
+                "us-gaap": ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
+                "ifrs-full": ["CashAndCashEquivalents"],
+            },
+            "duration": False,
+        },
+        "current_assets": {
+            "label": "Оборотные активы",
+            "tags": {"us-gaap": ["AssetsCurrent"], "ifrs-full": ["CurrentAssets"]},
+            "duration": False,
+        },
+        "current_liabilities": {
+            "label": "Краткосрочные обязательства",
+            "tags": {"us-gaap": ["LiabilitiesCurrent"], "ifrs-full": ["CurrentLiabilities"]},
+            "duration": False,
+        },
+        "operating_cash_flow": {
+            "label": "Операционный денежный поток",
+            "tags": {
+                "us-gaap": ["NetCashProvidedByUsedInOperatingActivities"],
+                "ifrs-full": ["CashFlowsFromUsedInOperatingActivities"],
+            },
+            "duration": True,
+        },
+        "capital_expenditure": {
+            "label": "Капитальные затраты",
+            "tags": {
+                "us-gaap": ["PaymentsToAcquirePropertyPlantAndEquipment"],
+                "ifrs-full": ["PurchaseOfPropertyPlantAndEquipment"],
+            },
+            "duration": True,
+        },
         "equity": {
             "label": "Собственный капитал",
             "tags": {
