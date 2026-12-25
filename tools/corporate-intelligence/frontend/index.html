@@ -54,6 +54,17 @@ table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:left;p
 <div id="relationshipResults" class="status"></div>
 </section>
 <section class="panel">
+<h2>Поиск на официальном сайте компании</h2>
+<div class="fields">
+<label>Название компании<input id="officialCompany" maxlength="120" placeholder="Например, Siemens AG"></label>
+<label>Официальный домен<input id="officialDomain" maxlength="253" placeholder="siemens.com"></label>
+<label>Тип деловой связи<select id="officialKind"><option value="partner">Партнёры</option><option value="supplier">Поставщики</option><option value="customer">Клиенты</option></select></label>
+</div>
+<div class="actions"><button id="officialSearch">Проверить публичные страницы</button></div>
+<div class="muted">Проверяются robots.txt, sitemap.xml и ограниченное число публичных страниц только указанного домена. Закрытые разделы и внешние домены не обходятся.</div>
+<div id="officialResults" class="status"></div>
+</section>
+<section class="panel">
 <h2>Реестр публичных компаний США — SEC EDGAR</h2>
 <div class="fields"><label>Название или тикер<input id="secQuery" maxlength="120" placeholder="Например, Apple или AAPL"></label><div class="actions" style="align-items:end"><button id="secSearch">Искать в SEC</button></div></div>
 <div class="muted">Официальный справочник SEC: название, тикер и CIK. По найденной компании можно загрузить недавние формы и раскрытия EDGAR.</div>
@@ -167,6 +178,38 @@ $("relationshipResults").addEventListener("click",e=>{
  $("status").textContent="Источник перенесён в форму связи. Выбери вторую компанию и проверь публикацию перед сохранением.";
  $("relB").focus();
 });
+
+let officialSiteResults=[];
+async function searchOfficialSite(){
+ const company=$("officialCompany").value.trim(),domain=$("officialDomain").value.trim(),kind=$("officialKind").value;
+ if(company.length<2||!domain){$("officialResults").textContent="Укажи название компании и официальный домен.";return;}
+ const button=$("officialSearch");button.disabled=true;button.textContent="Проверка…";
+ $("officialResults").textContent="Читаем robots.txt, sitemap и публичные страницы. Это может занять некоторое время…";
+ try{
+  const query=new URLSearchParams({company,domain,kind});
+  const response=await fetch("/api/corporate-intelligence/official-site-leads?"+query.toString(),{cache:"no-store"});
+  const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||"Ошибка проверки сайта");
+  officialSiteResults=payload.results||[];
+  $("officialResults").innerHTML=officialSiteResults.length?'<div class="muted">Страниц проверено: '+esc(payload.pages_checked)+' · кандидатов: '+officialSiteResults.length+'</div>'+officialSiteResults.map((item,index)=>'<article class="company"><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(item.url)+'">'+esc(item.title)+'</a></h3><div class="muted">'+esc(item.domain)+' · совпадения: '+esc((item.matched_terms||[]).join(", "))+'</div><p class="muted">'+esc(item.excerpt||"")+'</p><div class="actions"><button class="secondary" data-use-official-lead="'+index+'">Перенести источник в форму связи</button></div></article>').join(""):'Совпадений не найдено. Проверь домен или выбери другой тип связи.';
+  $("officialResults").insertAdjacentHTML("beforeend",'<div class="muted" style="margin-top:8px">'+esc(payload.note||"")+'</div>');
+ }catch(e){$("officialResults").textContent="Проверка недоступна: "+e.message;}
+ finally{button.disabled=false;button.textContent="Проверить публичные страницы";}
+}
+$("officialSearch").addEventListener("click",searchOfficialSite);
+$("officialDomain").addEventListener("keydown",e=>{if(e.key==="Enter")searchOfficialSite();});
+$("officialResults").addEventListener("click",e=>{
+ const button=e.target.closest("[data-use-official-lead]");if(!button)return;
+ const item=officialSiteResults[Number(button.dataset.useOfficialLead)];if(!item)return;
+ $("relUrl").value=item.url;
+ $("relEvidence").value="Кандидат с официального сайта: "+item.title+" | Совпавшие термины: "+(item.matched_terms||[]).join(", ")+" | Фрагмент: "+(item.excerpt||"")+" | Требуется ручная проверка контекста и характера связи.";
+ const type=relationshipLabels[item.kind]||"Другое";
+ for(const option of $("relType").options){if(option.text===type){$("relType").value=option.value;break;}}
+ const match=db.companies.find(c=>c.name.toLowerCase()===String($("officialCompany").value).trim().toLowerCase());
+ if(match)$("relA").value=match.id;
+ $("status").textContent="Источник официального сайта перенесён в форму. Выбери вторую компанию и проверь материал перед сохранением.";
+ $("relB").focus();
+});
+
 
 
 
