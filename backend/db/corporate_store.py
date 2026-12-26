@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import uuid
 from datetime import datetime, timezone
 from .database import get_db
 
@@ -217,7 +218,7 @@ def save_research_report(report):
     if not company_name:
         raise ValueError("Название компании обязательно.")
     now = _now()
-    run_id = str(report.get("run_id") or hashlib.sha256((company_name + now).encode("utf-8")).hexdigest()[:24])
+    run_id = str(report.get("run_id") or uuid.uuid4().hex[:24])
     normalized = _normal(company_name)
     company_id = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
     domain = str(report.get("discovered_domain") or "").strip() or None
@@ -339,3 +340,14 @@ def get_research_run(run_id):
         report["manual_tasks"].append({"id": task["id"], "task_type": task["task_type"], "title": task["title"],
                                        "instructions": task["instructions"], "queries": queries, "status": task["status"]})
     return report
+
+
+def update_manual_task_status(task_id, status):
+    if status not in {"open", "in_progress", "completed", "dismissed"}:
+        raise ValueError("Недопустимый статус задачи.")
+    with get_db() as conn:
+        cur = conn.execute(
+            "UPDATE ci_manual_tasks SET status=?, updated_at=? WHERE id=?",
+            (status, _now(), int(task_id)),
+        )
+        return cur.rowcount > 0
