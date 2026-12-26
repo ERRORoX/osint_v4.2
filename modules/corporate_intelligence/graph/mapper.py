@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib
 from urllib.parse import urlparse
+from ..core.normalization import strip_legal_form
 
 _ALLOWED = {"organization", "domain", "person", "location"}
 
@@ -37,7 +38,7 @@ def finding_to_graph(company_name: str, finding: dict) -> dict:
                            "observed_at": finding.get("observed_at"), "confidence": confidence}
         }],
         "edges": [{
-            "source": "ci-company-" + hashlib.sha256(company_name.casefold().encode()).hexdigest()[:24],
+            "source": "ci-research-company-" + hashlib.sha256(" ".join(strip_legal_form(company_name).split()).casefold().encode()).hexdigest()[:24],
             "target": node_id, "label": (str(finding.get("role") or "Упоминание") + " · кандидат")[:100],
             "directed": False,
             "provenance": {"source": source, "tool_id": "corporate-intelligence",
