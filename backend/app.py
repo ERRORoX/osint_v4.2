@@ -5735,6 +5735,62 @@ def api_corporate_intelligence_ted_search():
 
 
 
+
+
+@app.route("/api/corporate-intelligence/latvia-registry", methods=["GET"])
+def api_corporate_intelligence_latvia_registry():
+    """Search Latvia's official Enterprise Register open-data datastore (CKAN)."""
+    query = str(request.args.get("q") or "").strip()
+    if len(query) < 2 or len(query) > 120:
+        return jsonify({"success": False, "error": "Введи название компании длиной от 2 до 120 символов."}), 400
+    endpoint = "https://data.gov.lv/dati/api/3/action/datastore_search"
+    resource_id = "25e80bf3-f107-4ab4-89ef-251b5b9374e9"
+    try:
+        response = requests.get(
+            endpoint,
+            params={"resource_id": resource_id, "q": query, "limit": 25},
+            headers={"Accept": "application/json", "User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0"},
+            timeout=(5, 30),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict) or payload.get("success") is not True:
+            raise ValueError("Latvian CKAN API returned an unsuccessful response")
+        result = payload.get("result") if isinstance(payload.get("result"), dict) else {}
+        records = result.get("records") if isinstance(result.get("records"), list) else []
+        results = []
+        for record in records:
+            if not isinstance(record, dict):
+                continue
+            name = str(record.get("name") or record.get("company_name") or record.get("title") or "").strip()
+            code = str(record.get("regcode") or record.get("registration_number") or "").strip()
+            if not name and not code:
+                continue
+            results.append({
+                "name": name[:300] or ("Регистрационная запись " + code),
+                "title": name[:300] or ("Регистрационная запись " + code),
+                "company_number": code,
+                "jurisdiction_code": "lv",
+                "country": "Latvia",
+                "legal_form": str(record.get("type_text") or record.get("legal_form") or "")[:160],
+                "status": str(record.get("status") or record.get("closed") or "")[:120],
+                "incorporation_date": str(record.get("registered") or record.get("registration_date") or "")[:40],
+                "address": str(record.get("address") or "")[:500],
+                "url": "https://info.ur.gov.lv/#/data-search",
+                "source": "Latvian Enterprise Register — Uzņēmumu reģistrs / data.gov.lv",
+                "source_note": "Официальный открытый набор коммерческого регистра Латвии; сверяй найденную запись в первичном реестре.",
+            })
+        return jsonify({
+            "success": True, "query": query, "source": "Latvian Enterprise Register open data",
+            "count": len(results), "results": results,
+            "note": "Публичный набор данных государственного регистра Латвии. Для текущих и исторических юридических фактов проверь официальный информационный портал.",
+        })
+    except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
+        app.logger.warning("Latvian Enterprise Register search failed: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Открытый реестр компаний Латвии временно недоступен."}), 502
+
+
+
 @app.route("/api/corporate-intelligence/lithuania-registry", methods=["GET"])
 def api_corporate_intelligence_lithuania_registry():
     """Search Lithuania's official JAR open-data dataset (Registru Centras via data.gov.lt)."""
