@@ -5588,8 +5588,23 @@ def _spiderfoot_local_request():
 
 
 
+def _corporate_same_origin_write_allowed():
+    origin = str(request.headers.get("Origin") or "").strip()
+    referer = str(request.headers.get("Referer") or "").strip()
+    candidate = origin or referer
+    if not candidate:
+        return False
+    try:
+        parsed = urlparse(candidate)
+        return parsed.scheme in {"http", "https"} and parsed.netloc.lower() == str(request.host or "").lower()
+    except Exception:
+        return False
+
+
 @app.route("/api/corporate-intelligence/manual-tasks/<int:task_id>", methods=["PUT"])
 def api_corporate_intelligence_manual_task_update(task_id):
+    if not _corporate_same_origin_write_allowed():
+        return jsonify({"success": False, "error": "Запрос отклонён: требуется same-origin запрос из интерфейса панели."}), 403
     data = request.get_json(silent=True) or {}
     status = str(data.get("status") or "").strip()
     try:
@@ -5604,6 +5619,8 @@ def api_corporate_intelligence_manual_task_update(task_id):
 
 @app.route("/api/corporate-intelligence/research-runs", methods=["POST"])
 def api_corporate_intelligence_research_save():
+    if not _corporate_same_origin_write_allowed():
+        return jsonify({"success": False, "error": "Запрос отклонён: требуется same-origin запрос из интерфейса панели."}), 403
     if request.content_length and request.content_length > 12 * 1024 * 1024:
         return jsonify({"success": False, "error": "Отчёт превышает лимит 12 МБ."}), 413
     data = request.get_json(silent=True) or {}
