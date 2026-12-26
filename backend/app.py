@@ -6748,6 +6748,89 @@ def api_corporate_intelligence_sec_filings():
         return jsonify({"success": False, "error": "Не удалось обработать историю раскрытий SEC."}), 502
 
 
+
+@app.route("/api/corporate-intelligence/research-runs/<run_id>/graph", methods=["POST"])
+def api_corporate_research_run_graph(run_id):
+    """Merge every saved research finding and its source provenance into the shared OSINT graph."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", str(run_id or "")):
+        return jsonify({"success": False, "error": "Некорректный идентификатор исследования."}), 400
+    report = get_research_run(run_id)
+    if not report:
+        return jsonify({"success": False, "error": "Исследование не найдено в SQLite."}), 404
+    company = str(report.get("company") or report.get("query") or "Неизвестная компания").strip()
+    company_id = str(report.get("company_id") or "")
+    root_id = "ci-research-company-" + (company_id or hashlib.sha256(company.casefold().encode("utf-8")).hexdigest()[:20])
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    nodes = [{
+        "id": root_id, "type": "organization", "label": company[:180],
+        "details": "Корневая компания исследования Corporate Intelligence. Запуск: " + run_id,
+        "provenance": {"source": "Corporate Intelligence / SQLite", "tool_id": "corporate-intelligence",
+                       "observed_at": now, "evidence": "Название поискового запроса; юридическая идентичность требует подтверждения.",
+                       "confidence": 0.5}
+    }]
+    edges = []
+    seen = {root_id}
+    sources = report.get("sources") if isinstance(report.get("sources"), list) else []
+    for source in sources:
+        if not isinstance(source, dict):
+            continue
+        source_name = str(source.get("name") or "Публичный источник")[:160]
+        rows = source.get("results") if isinstance(source.get("results"), list) else []
+        for index, row in enumerate(rows):
+            if not isinstance(row, dict):
+                continue
+            label = str(row.get("company_name") or row.get("organization") or row.get("counterparty") or
+                        row.get("entity_name") or row.get("name") or row.get("title") or "").strip()
+            url = str(row.get("url") or row.get("source_url") or row.get("api_url") or
+                      row.get("wikidata_url") or row.get("sec_url") or "").strip()
+            parsed = urlparse(url) if url else None
+            if parsed and (parsed.scheme not in {"http", "https"} or not parsed.netloc):
+                url = ""
+            if not label and not url:
+                continue
+            if label.casefold() == company.casefold() and not url:
+                continue
+            key = hashlib.sha256((label.casefold() + "|" + url.casefold()).encode("utf-8")).hexdigest()[:24]
+            node_id = "ci-finding-" + key
+            if node_id in seen:
+                continue
+            seen.add(node_id)
+            role = str(row.get("role") or row.get("relationship") or row.get("kind") or "").strip()
+            entity_type = "organization" if any(k in row for k in ("company_number", "jurisdiction_code", "lei", "cik", "organization")) or role else "entity"
+            excerpt = str(row.get("description") or row.get("excerpt") or row.get("snippet") or row.get("evidence") or "")[:900]
+            details = "Источник: " + source_name
+            if role:
+                details += " | Тип связи/роль: " + role[:120]
+            if excerpt:
+                details += " | " + excerpt
+            nodes.append({
+                "id": node_id, "type": entity_type, "label": (label or (parsed.netloc if parsed else "Источник"))[:180],
+                "details": details[:1400],
+                "provenance": {"source": source_name, "tool_id": "corporate-intelligence",
+                               "observed_at": now, "source_url": url or None,
+                               "evidence": excerpt or "Публичная запись получена автоматическим поиском; контекст требует проверки.",
+                               "confidence": 0.35 if role else 0.25}
+            })
+            edges.append({
+                "source": root_id, "target": node_id,
+                "label": (role or "Упоминание в источнике")[:100] + " · кандидат",
+                "directed": False,
+                "provenance": {"source": source_name, "tool_id": "corporate-intelligence",
+                               "observed_at": now, "source_url": url or None,
+                               "evidence": excerpt or "Упоминание найдено в источнике; деловая связь не доказана.",
+                               "confidence": 0.35 if role else 0.25}
+            })
+    if len(nodes) == 1:
+        return jsonify({"success": False, "error": "В отчёте нет записей с пригодными названиями или ссылками для графа."}), 422
+    try:
+        graph = merge_graph_data({"nodes": nodes, "edges": edges})
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    return jsonify({"success": True, "run_id": run_id, "added_nodes": len(nodes),
+                    "submitted_edges": len(edges), "graph": graph,
+                    "message": "Данные исследования и происхождение записей добавлены в общий граф. Все связи помечены как кандидаты и требуют проверки."})
+
+
 @app.route("/api/corporate-intelligence/graph", methods=["POST"])
 def api_corporate_intelligence_graph():
     """Merge saved company profiles and sourced business links into the active OSINT graph."""
