@@ -5733,6 +5733,139 @@ def api_corporate_intelligence_ted_search():
 
 
 
+
+
+@app.route("/api/corporate-intelligence/lithuania-registry", methods=["GET"])
+def api_corporate_intelligence_lithuania_registry():
+    """Search Lithuania's official JAR open-data dataset (Registru Centras via data.gov.lt)."""
+    query = str(request.args.get("q") or "").strip()
+    if len(query) < 2 or len(query) > 120:
+        return jsonify({"success": False, "error": "Введи название компании длиной от 2 до 120 символов."}), 400
+
+    endpoint = "https://get.data.gov.lt/datasets/gov/rc/jar/iregistruoti/JuridinisAsmuo"
+    headers = {"Accept": "application/json", "User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0"}
+    # Search by the distinctive final word as well as the full input: legal names
+    # in JAR often include a translated legal-form prefix (e.g. MB / mažoji bendrija).
+    tokens = re.findall(r"[0-9A-Za-zĄČĘĖĮŠŲŪŽąčęėįšųūž-]{2,}", query)
+    terms = [query]
+    if tokens and tokens[-1].casefold() != query.casefold():
+        terms.append(tokens[-1])
+    results, seen = [], set()
+    errors = []
+    for term in terms[:2]:
+        try:
+            response = requests.get(
+                endpoint,
+                params={
+                    "ja_pavadinimas._contains": term,
+                    "_limit": 15,
+                    "_select": "ja_kodas,ja_pavadinimas,pilnas_adresas,reg_data,isreg_data,stat_data",
+                },
+                headers=headers,
+                timeout=(5, 25),
+            )
+            response.raise_for_status()
+            payload = response.json()
+            rows = payload.get("_data") if isinstance(payload, dict) else None
+            if not isinstance(rows, list):
+                raise ValueError("JAR вернул неожиданный формат")
+            for item in rows:
+                if not isinstance(item, dict):
+                    continue
+                code = str(item.get("ja_kodas") or "").strip()
+                name = str(item.get("ja_pavadinimas") or "").strip()
+                key = code or name.casefold()
+                if not name or key in seen:
+                    continue
+                seen.add(key)
+                deregistered = item.get("isreg_data")
+                results.append({
+                    "name": name[:300],
+                    "title": name[:300],
+                    "company_number": code,
+                    "jurisdiction_code": "lt",
+                    "country": "Lithuania",
+                    "address": str(item.get("pilnas_adresas") or "")[:500],
+                    "incorporation_date": str(item.get("reg_data") or "")[:40],
+                    "deregistration_date": str(deregistered or "")[:40],
+                    "status": "deregistered" if deregistered else "recorded in register; verify current status",
+                    "url": "https://www.registrucentras.lt/jar/p/index.php" if code else "https://data.gov.lt/datasets/1484/",
+                    "source": "Lithuanian Register of Legal Entities (JAR) — Registrų centras / data.gov.lt",
+                    "source_note": "Официальный открытый набор JAR; обновляется по графику набора данных. Проверь актуальный статус в первичном реестре.",
+                })
+        except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
+            app.logger.warning("Lithuanian JAR search failed: %s", type(exc).__name__)
+            errors.append(type(exc).__name__)
+
+    if errors and not results and len(errors) == len(terms[:2]):
+        return jsonify({"success": False, "error": "Официальный открытый реестр Литвы временно недоступен."}), 502
+    return jsonify({
+        "success": True, "query": query, "source": "Lithuanian JAR / Registrų centras",
+        "count": len(results), "partial": bool(errors), "warnings": errors,
+        "results": results,
+        "note": "Это записи официального открытого набора JAR. Данные могут обновляться с задержкой; отсутствие совпадения не доказывает отсутствие регистрации.",
+    })
+
+
+@app.route("/api/corporate-intelligence/opencorporates-search", methods=["GET"])
+def api_corporate_intelligence_opencorporates_search():
+    """Search OpenCorporates when the operator has configured an API token."""
+    query = str(request.args.get("q") or "").strip()
+    if len(query) < 2 or len(query) > 120:
+        return jsonify({"success": False, "error": "Введи название компании длиной от 2 до 120 символов."}), 400
+    token = str(os.environ.get("OPENCORPORATES_API_TOKEN") or "").strip()
+    if not token:
+        return jsonify({
+            "success": False,
+            "configured": False,
+            "error": "Не задан OPENCORPORATES_API_TOKEN. Получи API-токен OpenCorporates и добавь его в переменные окружения OSINT Panel.",
+        }), 503
+    try:
+        response = requests.get(
+            "https://api.opencorporates.com/v0.4/companies/search",
+            params={"q": query, "api_token": token, "per_page": 20, "order": "score"},
+            headers={"Accept": "application/json", "User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0"},
+            timeout=(5, 25),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        root = payload.get("results") if isinstance(payload, dict) else {}
+        companies = root.get("companies") if isinstance(root, dict) else []
+        results = []
+        for wrapper in companies if isinstance(companies, list) else []:
+            company = wrapper.get("company") if isinstance(wrapper, dict) else None
+            if not isinstance(company, dict):
+                continue
+            jurisdiction = str(company.get("jurisdiction_code") or "")
+            number = str(company.get("company_number") or "")
+            url = str(company.get("opencorporates_url") or "")
+            results.append({
+                "name": str(company.get("name") or "")[:300],
+                "title": str(company.get("name") or "")[:300],
+                "company_number": number,
+                "jurisdiction_code": jurisdiction,
+                "country": str(company.get("jurisdiction_code") or "")[:40],
+                "status": str(company.get("current_status") or ""),
+                "incorporation_date": str(company.get("incorporation_date") or "")[:40],
+                "address": str(company.get("registered_address_in_full") or "")[:500],
+                "url": url if url.startswith("https://") else "",
+                "source": "OpenCorporates",
+                "source_note": "Агрегатор корпоративных записей с указанием источников; сверяй запись с национальным реестром.",
+            })
+        return jsonify({
+            "success": True, "query": query, "source": "OpenCorporates",
+            "count": len(results), "results": results,
+            "note": "Совпадения — кандидаты на идентификацию. Юрисдикцию и номер компании необходимо сверить с национальным реестром.",
+        })
+    except requests.RequestException as exc:
+        app.logger.warning("OpenCorporates search failed: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "OpenCorporates API временно недоступен или отклонил запрос."}), 502
+    except (ValueError, TypeError, KeyError) as exc:
+        app.logger.warning("OpenCorporates response invalid: %s", type(exc).__name__)
+        return jsonify({"success": False, "error": "Не удалось обработать ответ OpenCorporates."}), 502
+
+
+
 @app.route("/api/corporate-intelligence/company-search", methods=["GET"])
 def api_corporate_intelligence_company_search():
     """Search public Wikidata company records; never infer legal identity from name alone."""
