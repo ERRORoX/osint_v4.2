@@ -219,7 +219,7 @@ def save_research_report(report):
         raise ValueError("Название компании обязательно.")
     now = _now()
     run_id = str(report.get("run_id") or uuid.uuid4().hex[:24])
-    base_name = re.sub(r"^(?:MB|UAB|AB|AS|SIA|OÜ|OU|SA|BV|NV|GmbH|Ltd\\.?|Limited|Inc\\.?|LLC|PLC)\\s+", "", company_name, flags=re.IGNORECASE).strip() or company_name
+    base_name = re.sub(r"^(?:MB|UAB|AB|AS|SIA|OÜ|OU|SA|BV|NV|GmbH|Ltd\.?|Limited|Inc\.?|LLC|PLC)\s+", "", company_name, flags=re.IGNORECASE).strip() or company_name
     normalized = _normal(base_name)
     company_id = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
     domain = str(report.get("discovered_domain") or "").strip() or None
