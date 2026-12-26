@@ -26,6 +26,7 @@
 - `GET /api/corporate-intelligence/company-search?q=...`
 - `GET /api/corporate-intelligence/lei-search?q=...`
 - `GET /api/corporate-intelligence/lithuania-registry?q=...`
+- `GET /api/corporate-intelligence/latvia-registry?q=...`
 - `GET /api/corporate-intelligence/opencorporates-search?q=...`
 - `GET /api/corporate-intelligence/news-search?q=...`
 - `GET /api/corporate-intelligence/relationship-leads?company=...&kind=supplier|customer|partner`
