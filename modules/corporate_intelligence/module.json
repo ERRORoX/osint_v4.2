@@ -1,0 +1,20 @@
+{
+  "id": "corporate_intelligence",
+  "name": "Corporate Intelligence component pack",
+  "version": "0.1.0",
+  "status": "scaffolded",
+  "description": "Разделённый на независимые компоненты пакет публичной корпоративной разведки.",
+  "entrypoint": "modules.corporate_intelligence",
+  "integrates_with": {
+    "research_ui": "tools/corporate-intelligence",
+    "persistence": "backend/db/corporate_store.py",
+    "graph": "backend/db/graph_store.py"
+  },
+  "components": ["core", "connectors", "discovery", "procurement", "documents", "graph", "tests"],
+  "security": {
+    "public_sources_only": true,
+    "secrets_from_environment": true,
+    "bounded_http": true,
+    "unverified_relationships_are_candidates": true
+  }
+}
