@@ -10,7 +10,7 @@ main{width:min(1100px,calc(100% - 28px));margin:28px auto 60px}.hero,.panel{bord
 </style></head><body>
 <header><a href="/">← OSINT PANEL</a><div><strong>CORPORATE INTELLIGENCE</strong><small>Автоматический поиск публичных деловых связей</small></div></header>
 <main>
-<section class="hero"><div class="kicker">ONE-INPUT COMPANY RESEARCH</div><h1>Полное исследование компании</h1><div class="muted">Введи название. Программа сама определит доступный официальный домен и запустит поиск по публичным источникам.</div>
+<section class="hero"><div class="kicker">ONE-INPUT COMPANY RESEARCH</div><h1>Полное исследование компании</h1><div class="muted">Введи бренд или юридическое название. Поиск автоматически повторяется с распространённой организационно-правовой формой и без неё. Результаты, источники и ручные задачи сохраняются в SQLite.</div>
 <div class="search"><input id="company" maxlength="120" value="KAMITEKA" placeholder="Название компании" autocomplete="organization"><button id="run">Начать полный анализ</button></div>
 <div id="status" class="status" aria-live="polite">Готов к запуску.</div></section>
 <section class="panel" id="report" hidden><h2>Результаты исследования</h2><div id="summary" class="summary"></div><div id="resolved" class="muted"></div><div class="actions"><button id="download" disabled>Скачать полный отчёт JSON</button></div><div id="results"></div><div id="manualTasks"></div><div class="warning">Найденные упоминания — кандидаты на деловые связи, а не автоматическое доказательство партнёрства. Открой первоисточники и проверь контекст, дату и юридические названия сторон. Недоступность одного источника не отменяет результаты остальных.</div></section>
