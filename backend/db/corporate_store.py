@@ -287,11 +287,13 @@ def save_research_report(report):
                     all_rows.append(row)
         hints = _manual_hints(company_name, domain, sources, len(all_rows))
         for hint in hints:
-            conn.execute("""
+            cur = conn.execute("""
                 INSERT INTO ci_manual_tasks
                   (company_id, run_id, task_type, title, instructions, query_suggestions_json, status, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)
             """, (company_id, run_id, hint["task_type"], hint["title"], hint["instructions"], _json(hint["queries"]), now, now))
+            hint["id"] = cur.lastrowid
+            hint["status"] = "open"
     return {"run_id": run_id, "company_id": company_id, "saved_at": now, "findings_saved": len(all_rows), "manual_tasks": hints}
 
 
