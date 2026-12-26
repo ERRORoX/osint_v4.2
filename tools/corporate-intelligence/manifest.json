@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "corporate-intelligence",
   "name": "Corporate Intelligence",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "category": "workspace",
   "description": "Однополевая автоматическая корпоративная разведка по публичным источникам с параллельным сбором кандидатов на деловые связи и экспортом отчёта.",
   "status": "integrated",
@@ -58,7 +58,8 @@
     "eu-ted-public-procurement-search",
     "tenderer-and-buyer-role-discovery",
     "lithuania-official-jar-registry-search",
-    "opencorporates-api-integration"
+    "opencorporates-api-integration",
+    "latvia-official-enterprise-register-search"
   ],
   "notes": [
     "Использует существующий API инструмента domain-search; отдельная база данных не создаётся.",
@@ -76,6 +77,7 @@
     "Интерфейс сведён к одному полю ввода и одному запуску полного исследования; домен пытается определяться по публичной записи Wikidata.",
     "Источники запускаются независимо; недоступность GDELT или другого провайдера не блокирует результаты остальных источников.",
     "TED Search API добавлен как независимый источник публичных закупочных уведомлений ЕС; поиск различает заказчика и участника/поставщика торгов, результаты остаются кандидатами и не подтверждают полный перечень коммерческих связей.",
-    "Официальный открытый набор JAR Литвы подключён через data.gov.lt Spinta API. OpenCorporates подключается при наличии OPENCORPORATES_API_TOKEN; токен хранится только в переменной окружения и не передаётся во frontend."
+    "Официальный открытый набор JAR Литвы подключён через data.gov.lt Spinta API. OpenCorporates подключается при наличии OPENCORPORATES_API_TOKEN; токен хранится только в переменной окружения и не передаётся во frontend.",
+    "Официальный открытый набор коммерческого регистра Латвии подключён через CKAN datastore API на data.gov.lv без API-ключа. Для расширенных текущих/исторических фактов требуется сверка на портале UR."
   ]
 }
