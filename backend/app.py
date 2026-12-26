@@ -6751,7 +6751,7 @@ def api_corporate_intelligence_sec_filings():
 
 @app.route("/api/corporate-intelligence/research-runs/<run_id>/graph", methods=["POST"])
 def api_corporate_research_run_graph(run_id):
-    """Merge every saved research finding and its source provenance into the shared OSINT graph."""
+    """Merge named findings and source-domain evidence from a saved research run."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", str(run_id or "")):
         return jsonify({"success": False, "error": "Некорректный идентификатор исследования."}), 400
     report = get_research_run(run_id)
@@ -6759,9 +6759,9 @@ def api_corporate_research_run_graph(run_id):
         return jsonify({"success": False, "error": "Исследование не найдено в SQLite."}), 404
     report["run_id"] = run_id
     company = str(report.get("company") or report.get("query") or "Неизвестная компания").strip()
-    base_company = re.sub(r"^(?:MB|UAB|AB|AS|SIA|OÜ|OU|SA|BV|NV|GmbH|Ltd\.?|Limited|Inc\.?|LLC|PLC)\s+", "", company, flags=re.IGNORECASE).strip() or company
-    company_id = hashlib.sha256(re.sub(r"\s+", " ", base_company).casefold().encode("utf-8")).hexdigest()[:24]
-    root_id = "ci-research-company-" + (company_id or hashlib.sha256(company.casefold().encode("utf-8")).hexdigest()[:20])
+    base_company = re.sub(r"^(?:MB|UAB|AB|AS|SIA|OÜ|OU|SA|BV|NV|GmbH|Ltd\\.?|Limited|Inc\\.?|LLC|PLC)\\s+", "", company, flags=re.IGNORECASE).strip() or company
+    company_id = hashlib.sha256(re.sub(r"\\s+", " ", base_company).casefold().encode("utf-8")).hexdigest()[:24]
+    root_id = "ci-research-company-" + company_id
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     nodes = [{
         "id": root_id, "type": "organization", "label": company[:180],
@@ -6772,41 +6772,56 @@ def api_corporate_research_run_graph(run_id):
     }]
     edges = []
     seen = {root_id}
+    skipped = 0
     sources = report.get("sources") if isinstance(report.get("sources"), list) else []
+    # Keep imports bounded so a large news/registry response cannot exceed graph-store limits.
+    max_nodes = 900
     for source in sources:
         if not isinstance(source, dict):
             continue
         source_name = str(source.get("name") or "Публичный источник")[:160]
         rows = source.get("results") if isinstance(source.get("results"), list) else []
-        for index, row in enumerate(rows):
+        for row in rows:
             if not isinstance(row, dict):
+                skipped += 1
                 continue
             label = str(row.get("company_name") or row.get("organization") or row.get("counterparty") or
-                        row.get("entity_name") or row.get("name") or row.get("title") or "").strip()
+                        row.get("entity_name") or row.get("company") or row.get("legal_name") or row.get("name") or "").strip()
             url = str(row.get("url") or row.get("source_url") or row.get("api_url") or
                       row.get("wikidata_url") or row.get("sec_url") or "").strip()
             parsed = urlparse(url) if url else None
             if parsed and (parsed.scheme not in {"http", "https"} or not parsed.netloc):
                 url = ""
-            if not label and not url:
+                parsed = None
+            # Article headlines are not organizations. If no named entity exists,
+            # represent only the source host as a domain node.
+            entity_type = "organization" if label else "domain"
+            if not label and parsed:
+                label = parsed.netloc.lower()
+            if not label:
+                skipped += 1
                 continue
             if label.casefold() == company.casefold() and not url:
                 continue
-            key = hashlib.sha256((label.casefold() + "|" + url.casefold()).encode("utf-8")).hexdigest()[:24]
+            key = hashlib.sha256((entity_type + "|" + label.casefold() + "|" + url.casefold()).encode("utf-8")).hexdigest()[:24]
             node_id = "ci-finding-" + key
             if node_id in seen:
                 continue
+            if len(nodes) >= max_nodes:
+                skipped += 1
+                continue
             seen.add(node_id)
             role = str(row.get("role") or row.get("relationship") or row.get("kind") or "").strip()
-            entity_type = "organization" if label else "domain"
             excerpt = str(row.get("description") or row.get("excerpt") or row.get("snippet") or row.get("evidence") or "")[:900]
             details = "Источник: " + source_name
             if role:
                 details += " | Тип связи/роль: " + role[:120]
             if excerpt:
                 details += " | " + excerpt
+            if entity_type == "domain":
+                details += " | Это домен источника, не установленная организация."
             nodes.append({
-                "id": node_id, "type": entity_type, "label": (label or (parsed.netloc if parsed else "Источник"))[:180],
+                "id": node_id, "type": entity_type, "label": label[:180],
                 "details": details[:1400],
                 "provenance": {"source": source_name, "tool_id": "corporate-intelligence",
                                "observed_at": now, "source_url": url or None,
@@ -6815,7 +6830,7 @@ def api_corporate_research_run_graph(run_id):
             })
             edges.append({
                 "source": root_id, "target": node_id,
-                "label": (role or "Упоминание в источнике")[:100] + " · кандидат",
+                "label": (role or ("Источник публикации" if entity_type == "domain" else "Упоминание в источнике"))[:100] + " · кандидат",
                 "directed": False,
                 "provenance": {"source": source_name, "tool_id": "corporate-intelligence",
                                "observed_at": now, "source_url": url or None,
@@ -6828,9 +6843,10 @@ def api_corporate_research_run_graph(run_id):
         graph = merge_graph_data({"nodes": nodes, "edges": edges})
     except ValueError as exc:
         return jsonify({"success": False, "error": str(exc)}), 400
-    return jsonify({"success": True, "run_id": run_id, "added_nodes": len(nodes),
-                    "submitted_edges": len(edges), "graph": graph,
-                    "message": "Данные исследования и происхождение записей добавлены в общий граф. Все связи помечены как кандидаты и требуют проверки."})
+    return jsonify({"success": True, "run_id": run_id, "added_nodes": len(nodes) - 1,
+                    "submitted_edges": len(edges), "skipped_records": skipped,
+                    "truncated": skipped > 0, "graph": graph,
+                    "message": "Сущности и домены источников добавлены в общий граф. Заголовки публикаций не классифицируются как организации; связи-кандидаты требуют проверки."})
 
 
 @app.route("/api/corporate-intelligence/graph", methods=["POST"])
