@@ -224,8 +224,10 @@ def save_research_report(report):
     domain = str(report.get("discovered_domain") or "").strip() or None
     sources = report.get("sources") if isinstance(report.get("sources"), list) else []
     identity = report.get("identity") if isinstance(report.get("identity"), dict) else {}
-    legal_name = str(identity.get("legal_name") or identity.get("name") or "").strip() or None
+    legal_name = str(identity.get("legal_name") or "").strip() or None
     brand_name = str(identity.get("brand_name") or company_name).strip()
+    aliases = report.get("name_variants") if isinstance(report.get("name_variants"), list) else [company_name]
+    aliases = list(dict.fromkeys(str(x).strip() for x in aliases if str(x).strip()))[:20]
     registration = str(identity.get("registration_number") or identity.get("company_number") or "").strip() or None
     jurisdiction = str(identity.get("jurisdiction") or identity.get("jurisdiction_code") or "").strip() or None
     summary = report.get("summary") if isinstance(report.get("summary"), dict) else {}
@@ -241,7 +243,7 @@ def save_research_report(report):
               jurisdiction=COALESCE(excluded.jurisdiction, ci_companies.jurisdiction),
               website=COALESCE(excluded.website, ci_companies.website),
               updated_at=excluded.updated_at
-        """, (company_id, legal_name or company_name, brand_name, legal_name, registration, jurisdiction, domain, _json([company_name]), now, now))
+        """, (company_id, legal_name or company_name, brand_name, legal_name, registration, jurisdiction, domain, _json(aliases or [company_name]), now, now))
         conn.execute("""
             INSERT INTO ci_research_runs
               (id, company_id, query, discovered_domain, status, started_at, completed_at, summary_json, report_json)
