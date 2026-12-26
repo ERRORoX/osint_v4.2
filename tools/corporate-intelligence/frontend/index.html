@@ -21,6 +21,8 @@ main{width:min(1100px,calc(100% - 28px));margin:28px auto 60px}.hero,.panel{bord
 const $=id=>document.getElementById(id),esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let lastReport=null;
 const get=async(path,params)=>{const u=new URLSearchParams(params);const r=await fetch(path+"?"+u,{cache:"no-store"});let d;try{d=await r.json()}catch(e){throw Error("Некорректный ответ сервера ("+r.status+")")}if(!r.ok||d.success===false)throw Error(d.error||("HTTP "+r.status));return d};
+const nameVariants=value=>{const original=String(value||"").trim();const stripped=original.replace(/^(?:MB|UAB|AB|AS|SIA|OÜ|OU|SA|BV|NV|GmbH|Ltd\.?|Limited|Inc\.?|LLC|PLC)\\s+/i,"").trim();return [...new Set([original,stripped].filter(Boolean))]};
+const getVariants=async(path,params,field="q")=>{const variants=nameVariants(params[field]||params.company||"");const settled=await Promise.all(variants.map(async v=>{try{return await get(path,{...params,[field]:v})}catch(e){return {success:false,error:e.message,results:[]}}}));const good=settled.filter(x=>x.success!==false);if(!good.length)throw Error(settled.map(x=>x.error).filter(Boolean).join("; ")||"Все варианты поиска завершились ошибкой");const seen=new Set(),results=[];for(const d of good)for(const row of rowsOf(d)){const key=String(row.url||row.wikidata_url||row.api_url||row.company_number||row.name||row.title||JSON.stringify(row)).toLowerCase();if(!seen.has(key)){seen.add(key);results.push({...row,matched_query:row.matched_query||undefined})}}return {success:true,results,variants,partial:good.length!==settled.length}};
 const domainFrom=u=>{try{const x=new URL(u.startsWith("http")?u:"https://"+u);return x.hostname.toLowerCase().replace(/^www\./,"")}catch(e){return ""}};
 function rowsOf(d){return Array.isArray(d?.results)?d.results:[]}
 function renderSource(job){if(!job.ok)return '<article class="source"><h3>'+esc(job.name)+' <span class="pill">НЕДОСТУПЕН</span></h3><div class="meta">'+esc(job.error)+'</div></article>';
@@ -32,25 +34,25 @@ async function run(){const company=$("company").value.trim();if(company.length<2
 const btn=$("run");btn.disabled=true;btn.textContent="Собираю данные…";$("report").hidden=false;$("summary").innerHTML="";$("resolved").textContent="Определяю официальный домен и юридическую запись…";$("results").innerHTML="";$("download").disabled=true;
 try{
  let domain="",identity={};
- const identityJob=await get("/api/corporate-intelligence/company-search",{q:company}).catch(e=>({success:false,error:e.message,results:[]}));
+ const identityJob=await getVariants("/api/corporate-intelligence/company-search",{q:company}).catch(e=>({success:false,error:e.message,results:[]}));
  const candidates=rowsOf(identityJob);
  const match=candidates.find(x=>x.likely_organization)||candidates[0];
  if(match){identity=match;domain=domainFrom((match.websites||[])[0]||"");}
  $("resolved").textContent="Компания: "+company+(domain?" · предполагаемый официальный домен: "+domain:" · официальный домен автоматически не установлен");
  const jobs=[
-  ["Юридические записи GLEIF",()=>get("/api/corporate-intelligence/lei-search",{q:company})],
-  ["Официальный реестр компаний Литвы — JAR",()=>get("/api/corporate-intelligence/lithuania-registry",{q:company})],
-  ["Официальный реестр компаний Латвии — UR",()=>get("/api/corporate-intelligence/latvia-registry",{q:company})],
-  ["Глобальный реестр компаний — OpenCorporates",()=>get("/api/corporate-intelligence/opencorporates-search",{q:company})],
-  ["Публикации СМИ GDELT",()=>get("/api/corporate-intelligence/news-search",{q:company})],
-  ["Партнёры — публикации СМИ",()=>get("/api/corporate-intelligence/relationship-leads",{company,kind:"partner"})],
-  ["Поставщики — публикации СМИ",()=>get("/api/corporate-intelligence/relationship-leads",{company,kind:"supplier"})],
-  ["Клиенты — публикации СМИ",()=>get("/api/corporate-intelligence/relationship-leads",{company,kind:"customer"})],
-  ["Партнёры — официальный сайт",()=>domain?get("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"partner"}):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
-  ["Поставщики — официальный сайт",()=>domain?get("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"supplier"}):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
-  ["Клиенты — официальный сайт",()=>domain?get("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"customer"}):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
-  ["Публичные эмитенты SEC EDGAR",()=>get("/api/corporate-intelligence/sec-search",{q:company})],
-  ["Государственные закупки ЕС — TED",()=>get("/api/corporate-intelligence/ted-search",{q:company})]
+  ["Юридические записи GLEIF",()=>getVariants("/api/corporate-intelligence/lei-search",{q:company})],
+  ["Официальный реестр компаний Литвы — JAR",()=>getVariants("/api/corporate-intelligence/lithuania-registry",{q:company})],
+  ["Официальный реестр компаний Латвии — UR",()=>getVariants("/api/corporate-intelligence/latvia-registry",{q:company})],
+  ["Глобальный реестр компаний — OpenCorporates",()=>getVariants("/api/corporate-intelligence/opencorporates-search",{q:company})],
+  ["Публикации СМИ GDELT",()=>getVariants("/api/corporate-intelligence/news-search",{q:company})],
+  ["Партнёры — публикации СМИ",()=>getVariants("/api/corporate-intelligence/relationship-leads",{company,kind:"partner"},"company")],
+  ["Поставщики — публикации СМИ",()=>getVariants("/api/corporate-intelligence/relationship-leads",{company,kind:"supplier"},"company")],
+  ["Клиенты — публикации СМИ",()=>getVariants("/api/corporate-intelligence/relationship-leads",{company,kind:"customer"},"company")],
+  ["Партнёры — официальный сайт",()=>domain?getVariants("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"partner"},"company"):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
+  ["Поставщики — официальный сайт",()=>domain?getVariants("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"supplier"},"company"):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
+  ["Клиенты — официальный сайт",()=>domain?getVariants("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"customer"},"company"):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
+  ["Публичные эмитенты SEC EDGAR",()=>getVariants("/api/corporate-intelligence/sec-search",{q:company})],
+  ["Государственные закупки ЕС — TED",()=>getVariants("/api/corporate-intelligence/ted-search",{q:company})]
  ];
  $("status").textContent="Запущено "+(jobs.length+1)+" источников. Результаты собираются независимо.";
  const settled=await Promise.all(jobs.map(async([name,fn])=>{try{const data=await fn();return{name,ok:true,data,rows:rowsOf(data)}}catch(e){return{name,ok:false,error:e.message,rows:[]}}}));
@@ -58,7 +60,7 @@ try{
  const seen=new Set();let unique=0;
  for(const j of all){j.rows=j.rows.filter(x=>{const u=String(x.url||x.api_url||x.wikidata_url||x.sec_url||"").toLowerCase();if(!u)return true;if(seen.has(u))return false;seen.add(u);return true});unique+=j.rows.length}
  const successful=all.filter(x=>x.ok).length,failed=all.length-successful;
- lastReport={report_type:"Corporate Intelligence — consolidated public-source research",schema_version:3,company,discovered_domain:domain||null,generated_at:new Date().toISOString(),started_at:new Date(Date.now()-1).toISOString(),identity,summary:{sources:all.length,successful,failed,unique_records:unique},methodology:"Parallel research across available public company directories, legal-entity records, press mentions, procurement notices and other configured public sources. Results are leads and require source verification.",sources:all.map(j=>({name:j.name,ok:j.ok,error:j.error||null,count:j.rows.length,results:j.rows}))};
+ lastReport={report_type:"Corporate Intelligence — consolidated public-source research",schema_version:3,company,discovered_domain:domain||null,generated_at:new Date().toISOString(),started_at:new Date(Date.now()-1).toISOString(),identity,summary:{sources:all.length,successful,failed,unique_records:unique},name_variants:nameVariants(company),methodology:"Search is repeated for the entered name and a version with common legal-form prefixes removed. Public-source results remain leads and require source verification.",sources:all.map(j=>({name:j.name,ok:j.ok,error:j.error||null,count:j.rows.length,results:j.rows}))};
  let saved=null;try{const sr=await fetch("/api/corporate-intelligence/research-runs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(lastReport)});const sd=await sr.json();if(!sr.ok||!sd.success)throw Error(sd.error||("HTTP "+sr.status));saved=sd;lastReport.run_id=sd.run_id;lastReport.manual_tasks=sd.manual_tasks||[];$("status").textContent="Сбор завершён. Сохранено в SQLite: "+sd.findings_saved+" записей; подготовлено ручных задач: "+lastReport.manual_tasks.length+".";}catch(saveError){$("status").textContent="Сбор завершён, но сохранить в SQLite не удалось: "+saveError.message;}
  renderManualTasks(lastReport.manual_tasks||[]);loadHistory();
  $("summary").innerHTML='<div class="metric"><b>'+all.length+'</b><span>источников</span></div><div class="metric"><b>'+successful+'</b><span>ответили</span></div><div class="metric"><b>'+failed+'</b><span>ошибок</span></div><div class="metric"><b>'+unique+'</b><span>уникальных записей</span></div>';
