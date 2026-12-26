@@ -35,6 +35,8 @@ try{
  $("resolved").textContent="Компания: "+company+(domain?" · предполагаемый официальный домен: "+domain:" · официальный домен автоматически не установлен");
  const jobs=[
   ["Юридические записи GLEIF",()=>get("/api/corporate-intelligence/lei-search",{q:company})],
+  ["Официальный реестр компаний Литвы — JAR",()=>get("/api/corporate-intelligence/lithuania-registry",{q:company})],
+  ["Глобальный реестр компаний — OpenCorporates",()=>get("/api/corporate-intelligence/opencorporates-search",{q:company})],
   ["Публикации СМИ GDELT",()=>get("/api/corporate-intelligence/news-search",{q:company})],
   ["Партнёры — публикации СМИ",()=>get("/api/corporate-intelligence/relationship-leads",{company,kind:"partner"})],
   ["Поставщики — публикации СМИ",()=>get("/api/corporate-intelligence/relationship-leads",{company,kind:"supplier"})],
