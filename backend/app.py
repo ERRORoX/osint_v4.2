@@ -5823,8 +5823,8 @@ def api_corporate_intelligence_opencorporates_search():
     try:
         response = requests.get(
             "https://api.opencorporates.com/v0.4/companies/search",
-            params={"q": query, "api_token": token, "per_page": 20, "order": "score"},
-            headers={"Accept": "application/json", "User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0"},
+            params={"q": query, "per_page": 20, "order": "score"},
+            headers={"Accept": "application/json", "X-API-TOKEN": token, "User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0"},
             timeout=(5, 25),
         )
         response.raise_for_status()
