@@ -6759,8 +6759,8 @@ def api_corporate_research_run_graph(run_id):
         return jsonify({"success": False, "error": "Исследование не найдено в SQLite."}), 404
     report["run_id"] = run_id
     company = str(report.get("company") or report.get("query") or "Неизвестная компания").strip()
-    base_company = re.sub(r"^(?:MB|UAB|AB|AS|SIA|OÜ|OU|SA|BV|NV|GmbH|Ltd\\.?|Limited|Inc\\.?|LLC|PLC)\\s+", "", company, flags=re.IGNORECASE).strip() or company
-    company_id = hashlib.sha256(re.sub(r"\\s+", " ", base_company).casefold().encode("utf-8")).hexdigest()[:24]
+    base_company = re.sub(r"^(?:MB|UAB|AB|AS|SIA|OÜ|OU|SA|BV|NV|GmbH|Ltd\.?|Limited|Inc\.?|LLC|PLC)\s+", "", company, flags=re.IGNORECASE).strip() or company
+    company_id = hashlib.sha256(re.sub(r"\s+", " ", base_company).casefold().encode("utf-8")).hexdigest()[:24]
     root_id = "ci-research-company-" + company_id
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     nodes = [{
