@@ -5621,6 +5621,118 @@ def api_corporate_intelligence_state_put():
 
 
 
+
+
+@app.route("/api/corporate-intelligence/ted-search", methods=["GET"])
+def api_corporate_intelligence_ted_search():
+    """Search public EU TED procurement notices for a company as buyer or tenderer."""
+    company = str(request.args.get("q") or "").strip()
+    if len(company) < 2 or len(company) > 120:
+        return jsonify({"success": False, "error": "Введи название компании длиной от 2 до 120 символов."}), 400
+
+    endpoint = "https://api.ted.europa.eu/v3/notices/search"
+    headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0",
+    }
+    fields = [
+        "publication-number", "notice-type", "publication-date", "notice-title",
+        "buyer-name", "buyer-country", "organisation-name-tenderer",
+        "organisation-identifier-tenderer", "links",
+    ]
+
+    def first_text(value):
+        if isinstance(value, str):
+            return value.strip()
+        if isinstance(value, list):
+            return next((str(item).strip() for item in value if item), "")
+        if isinstance(value, dict):
+            for lang in ("eng", "en", "lit", "pol", "deu", "fra"):
+                item = value.get(lang)
+                if isinstance(item, list) and item:
+                    return str(item[0]).strip()
+                if isinstance(item, str) and item.strip():
+                    return item.strip()
+            for item in value.values():
+                if isinstance(item, list) and item:
+                    return str(item[0]).strip()
+                if isinstance(item, str) and item.strip():
+                    return item.strip()
+        return ""
+
+    searches = [
+        ("organisation-name-tenderer", "Потенциальный поставщик / участник торгов"),
+        ("buyer-name", "Потенциальный заказчик"),
+    ]
+    results, seen, errors = [], set(), []
+    for field, role in searches:
+        body = {
+            "query": field + '~"' + company.replace('"', " ") + '"',
+            "fields": fields,
+            "page": 1,
+            "limit": 25,
+            "scope": "ALL",
+            "paginationMode": "PAGE_NUMBER",
+            "checkQuerySyntax": False,
+        }
+        try:
+            response = requests.post(endpoint, json=body, headers=headers, timeout=(5, 35))
+            response.raise_for_status()
+            payload = response.json()
+            notices = payload.get("notices") if isinstance(payload, dict) else None
+            if not isinstance(notices, list):
+                raise ValueError("TED вернул ответ без списка notices")
+            for notice in notices:
+                if not isinstance(notice, dict):
+                    continue
+                number = str(notice.get("publication-number") or "").strip()
+                if not number:
+                    continue
+                key = (number, role)
+                if key in seen:
+                    continue
+                seen.add(key)
+                buyer = first_text(notice.get("buyer-name"))
+                tenderer = first_text(notice.get("organisation-name-tenderer"))
+                title = first_text(notice.get("notice-title")) or ("Закупка TED " + number)
+                links = notice.get("links") if isinstance(notice.get("links"), dict) else {}
+                url = "https://ted.europa.eu/en/notice/-/detail/" + number
+                if isinstance(links.get("html"), str) and links.get("html").startswith("https://"):
+                    url = links["html"]
+                results.append({
+                    "title": title[:500],
+                    "url": url,
+                    "publication_number": number,
+                    "published_at": str(notice.get("publication-date") or "")[:40],
+                    "notice_type": str(notice.get("notice-type") or "")[:80],
+                    "buyer": buyer[:300],
+                    "tenderer": tenderer[:300],
+                    "role": role,
+                    "description": "Роль в записи TED: " + role + ". Заказчик: " + (buyer or "не указан") + ". Участник/поставщик: " + (tenderer or "не указан"),
+                    "source": "TED — Tenders Electronic Daily",
+                    "status": "candidate",
+                })
+        except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
+            app.logger.warning("TED company search failed for %s: %s", field, type(exc).__name__)
+            errors.append(role + ": " + type(exc).__name__)
+
+    if errors and not results and len(errors) == len(searches):
+        return jsonify({"success": False, "error": "Поиск TED временно недоступен. " + "; ".join(errors)}), 502
+
+    return jsonify({
+        "success": True,
+        "query": company,
+        "source": "TED Search API",
+        "count": len(results),
+        "partial": bool(errors),
+        "warnings": errors,
+        "results": results,
+        "note": "TED отражает опубликованные закупочные уведомления и роли заказчика/участника торгов. Это не полный список клиентов или поставщиков и не доказательство действующего коммерческого контракта.",
+    })
+
+
+
 @app.route("/api/corporate-intelligence/company-search", methods=["GET"])
 def api_corporate_intelligence_company_search():
     """Search public Wikidata company records; never infer legal identity from name alone."""
