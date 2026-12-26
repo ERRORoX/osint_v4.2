@@ -36,6 +36,7 @@ try{
  const jobs=[
   ["Юридические записи GLEIF",()=>get("/api/corporate-intelligence/lei-search",{q:company})],
   ["Официальный реестр компаний Литвы — JAR",()=>get("/api/corporate-intelligence/lithuania-registry",{q:company})],
+  ["Официальный реестр компаний Латвии — UR",()=>get("/api/corporate-intelligence/latvia-registry",{q:company})],
   ["Глобальный реестр компаний — OpenCorporates",()=>get("/api/corporate-intelligence/opencorporates-search",{q:company})],
   ["Публикации СМИ GDELT",()=>get("/api/corporate-intelligence/news-search",{q:company})],
   ["Партнёры — публикации СМИ",()=>get("/api/corporate-intelligence/relationship-leads",{company,kind:"partner"})],
