@@ -42,7 +42,8 @@ try{
   ["Партнёры — официальный сайт",()=>domain?get("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"partner"}):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
   ["Поставщики — официальный сайт",()=>domain?get("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"supplier"}):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
   ["Клиенты — официальный сайт",()=>domain?get("/api/corporate-intelligence/official-site-leads",{company,domain,kind:"customer"}):Promise.reject(Error("Официальный домен не определён по публичной записи"))],
-  ["Публичные эмитенты SEC EDGAR",()=>get("/api/corporate-intelligence/sec-search",{q:company})]
+  ["Публичные эмитенты SEC EDGAR",()=>get("/api/corporate-intelligence/sec-search",{q:company})],
+  ["Государственные закупки ЕС — TED",()=>get("/api/corporate-intelligence/ted-search",{q:company})]
  ];
  $("status").textContent="Запущено "+(jobs.length+1)+" источников. Результаты собираются независимо.";
  const settled=await Promise.all(jobs.map(async([name,fn])=>{try{const data=await fn();return{name,ok:true,data,rows:rowsOf(data)}}catch(e){return{name,ok:false,error:e.message,rows:[]}}}));
