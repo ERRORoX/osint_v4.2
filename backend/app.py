@@ -6798,7 +6798,7 @@ def api_corporate_research_run_graph(run_id):
                 continue
             seen.add(node_id)
             role = str(row.get("role") or row.get("relationship") or row.get("kind") or "").strip()
-            entity_type = "organization" if any(k in row for k in ("company_number", "jurisdiction_code", "lei", "cik", "organization")) or role else "entity"
+            entity_type = "organization" if label else "domain"
             excerpt = str(row.get("description") or row.get("excerpt") or row.get("snippet") or row.get("evidence") or "")[:900]
             details = "Источник: " + source_name
             if role:
