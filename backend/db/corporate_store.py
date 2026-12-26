@@ -1,7 +1,21 @@
-"""SQLite persistence for the Corporate Intelligence workspace."""
+"""SQLite persistence for Corporate Intelligence research, evidence and follow-up tasks."""
+import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from .database import get_db
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _json(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str)
+
+
+def _normal(value):
+    return re.sub(r"\s+", " ", str(value or "").strip()).casefold()
 
 
 def init_corporate_store():
@@ -15,8 +29,100 @@ def init_corporate_store():
         """)
         conn.execute(
             "INSERT OR IGNORE INTO corporate_intelligence_state (id, state_json, updated_at) VALUES (1, ?, ?)",
-            (json.dumps({"companies": [], "relations": []}, ensure_ascii=False), datetime.now(timezone.utc).isoformat()),
+            (_json({"companies": [], "relations": []}), _now()),
         )
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS ci_companies (
+                id TEXT PRIMARY KEY,
+                canonical_name TEXT NOT NULL,
+                brand_name TEXT,
+                legal_name TEXT,
+                registration_number TEXT,
+                jurisdiction TEXT,
+                website TEXT,
+                aliases_json TEXT NOT NULL DEFAULT '[]',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS ci_research_runs (
+                id TEXT PRIMARY KEY,
+                company_id TEXT NOT NULL,
+                query TEXT NOT NULL,
+                discovered_domain TEXT,
+                status TEXT NOT NULL,
+                started_at TEXT,
+                completed_at TEXT NOT NULL,
+                summary_json TEXT NOT NULL,
+                report_json TEXT NOT NULL,
+                FOREIGN KEY(company_id) REFERENCES ci_companies(id)
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_ci_runs_company_date ON ci_research_runs(company_id, completed_at DESC)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS ci_source_results (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                status TEXT NOT NULL,
+                result_count INTEGER NOT NULL DEFAULT 0,
+                error_text TEXT,
+                payload_json TEXT NOT NULL,
+                fetched_at TEXT NOT NULL,
+                FOREIGN KEY(run_id) REFERENCES ci_research_runs(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_ci_source_run ON ci_source_results(run_id)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS ci_findings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                company_id TEXT NOT NULL,
+                entity_key TEXT NOT NULL,
+                entity_type TEXT NOT NULL,
+                name TEXT NOT NULL,
+                role TEXT,
+                confidence TEXT NOT NULL DEFAULT 'unassessed',
+                verification_status TEXT NOT NULL DEFAULT 'unverified',
+                first_seen TEXT NOT NULL,
+                last_seen TEXT NOT NULL,
+                UNIQUE(company_id, entity_key),
+                FOREIGN KEY(company_id) REFERENCES ci_companies(id)
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_ci_findings_company ON ci_findings(company_id)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS ci_evidence (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                finding_id INTEGER NOT NULL,
+                run_id TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                source_url TEXT,
+                evidence_text TEXT,
+                payload_json TEXT NOT NULL,
+                captured_at TEXT NOT NULL,
+                FOREIGN KEY(finding_id) REFERENCES ci_findings(id) ON DELETE CASCADE,
+                FOREIGN KEY(run_id) REFERENCES ci_research_runs(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_ci_evidence_finding ON ci_evidence(finding_id)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS ci_manual_tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                company_id TEXT NOT NULL,
+                run_id TEXT NOT NULL,
+                task_type TEXT NOT NULL,
+                title TEXT NOT NULL,
+                instructions TEXT NOT NULL,
+                query_suggestions_json TEXT NOT NULL DEFAULT '[]',
+                status TEXT NOT NULL DEFAULT 'open',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY(company_id) REFERENCES ci_companies(id),
+                FOREIGN KEY(run_id) REFERENCES ci_research_runs(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_ci_tasks_company_status ON ci_manual_tasks(company_id, status)")
 
 
 def get_corporate_state():
@@ -38,14 +144,198 @@ def get_corporate_state():
 
 def save_corporate_state(state):
     payload = {"companies": state["companies"], "relations": state["relations"]}
-    updated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    updated_at = _now()
     with get_db() as conn:
         conn.execute(
             """INSERT INTO corporate_intelligence_state (id, state_json, updated_at)
                VALUES (1, ?, ?)
                ON CONFLICT(id) DO UPDATE SET state_json = excluded.state_json,
                                              updated_at = excluded.updated_at""",
-            (encoded, updated_at),
+            (_json(payload), updated_at),
         )
     return updated_at
+
+
+def _manual_hints(company, domain, sources, result_count):
+    hints = []
+    successful = {str(s.get("name") or ""): s for s in sources if s.get("ok")}
+    failed = [str(s.get("name") or "Источник") for s in sources if not s.get("ok")]
+    if not domain:
+        hints.append({
+            "task_type": "identity",
+            "title": "Установить официальный сайт компании",
+            "instructions": "Сверь юридическое название и регистрационный номер в национальном реестре. Затем проверь сайт по контактам, адресу, телефону и корпоративной почте. Не принимай одноимённый домен без подтверждения.",
+            "queries": [company + " официальный сайт", '"' + company + '" контакты', '"' + company + '" company registration'],
+        })
+    if not any(("реестр" in n.lower() or "gleif" in n.lower() or "opencorporates" in n.lower()) for n in successful):
+        hints.append({
+            "task_type": "registry",
+            "title": "Проверить юридическую запись вручную",
+            "instructions": "Найди компанию в официальном реестре страны регистрации. Сохрани регистрационный номер, юридический статус, адрес и прежние названия.",
+            "queries": ['"' + company + '" company register', '"' + company + '" registration number', '"' + company + '" legal entity'],
+        })
+    hints.extend([
+        {
+            "task_type": "suppliers",
+            "title": "Проверить производителей и поставщиков",
+            "instructions": "Проверь страницы официальных дистрибьюторов и дилеров у производителей, каталоги продукции, сертификаты, выставочные каталоги и совместные пресс-релизы. Отделяй продажу бренда от подтверждённого договора поставки.",
+            "queries": ['"' + company + '" distributor', '"' + company + '" supplier', '"' + company + '" authorized partner', '"' + company + '" дилер OR дистрибьютор'],
+        },
+        {
+            "task_type": "customers",
+            "title": "Найти публичные свидетельства клиентов",
+            "instructions": "Ищи опубликованные кейсы внедрения, отзывы клиентов, тендеры, референс-листы, фото/видео поставок и публичные проекты. Не выводи список клиентов только из факта посещения сайта или покупки товара.",
+            "queries": ['"' + company + '" customer case', '"' + company + '" client reference', '"' + company + '" project supplied', '"' + company + '" поставка заказчик'],
+        },
+        {
+            "task_type": "ownership",
+            "title": "Проверить собственников и связанные юридические лица",
+            "instructions": "Используй доступные официальные реестры и раскрытия бенефициарного владения. Учитывай ограничения доступа и дату актуальности; не подменяй бенефициара директором.",
+            "queries": ['"' + company + '" beneficial owner', '"' + company + '" shareholders', '"' + company + '" director company register'],
+        },
+    ])
+    if failed:
+        hints.append({
+            "task_type": "source_retry",
+            "title": "Повторить поиск по недоступным источникам",
+            "instructions": "Следующие источники не ответили в последнем запуске: " + ", ".join(failed[:12]) + ". Проверь сетевой доступ, лимиты API и доступность провайдера; повторный запуск не должен стирать уже сохранённые результаты.",
+            "queries": [company + " " + name for name in failed[:8]],
+        })
+    if result_count == 0:
+        hints.append({
+            "task_type": "name_variants",
+            "title": "Расширить поиск по вариантам названия",
+            "instructions": "Проверь короткое название, полное юридическое название, прежние названия, транслитерацию, местный алфавит и варианты с/без организационно-правовой формы.",
+            "queries": [company, '"' + company.replace("MB ", "").replace("UAB ", "").replace("AS ", "") + '"', '"' + company + '" partner OR supplier OR customer'],
+        })
+    return hints
+
+
+def save_research_report(report):
+    """Persist a complete research run, per-source responses, normalized findings and manual follow-ups."""
+    company_name = str(report.get("company") or "").strip()
+    if not company_name:
+        raise ValueError("Название компании обязательно.")
+    now = _now()
+    run_id = str(report.get("run_id") or hashlib.sha256((company_name + now).encode("utf-8")).hexdigest()[:24])
+    normalized = _normal(company_name)
+    company_id = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
+    domain = str(report.get("discovered_domain") or "").strip() or None
+    sources = report.get("sources") if isinstance(report.get("sources"), list) else []
+    identity = report.get("identity") if isinstance(report.get("identity"), dict) else {}
+    legal_name = str(identity.get("legal_name") or identity.get("name") or "").strip() or None
+    brand_name = str(identity.get("brand_name") or company_name).strip()
+    registration = str(identity.get("registration_number") or identity.get("company_number") or "").strip() or None
+    jurisdiction = str(identity.get("jurisdiction") or identity.get("jurisdiction_code") or "").strip() or None
+    summary = report.get("summary") if isinstance(report.get("summary"), dict) else {}
+    all_rows = []
+    with get_db() as conn:
+        conn.execute("""
+            INSERT INTO ci_companies
+              (id, canonical_name, brand_name, legal_name, registration_number, jurisdiction, website, aliases_json, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              legal_name=COALESCE(excluded.legal_name, ci_companies.legal_name),
+              registration_number=COALESCE(excluded.registration_number, ci_companies.registration_number),
+              jurisdiction=COALESCE(excluded.jurisdiction, ci_companies.jurisdiction),
+              website=COALESCE(excluded.website, ci_companies.website),
+              updated_at=excluded.updated_at
+        """, (company_id, legal_name or company_name, brand_name, legal_name, registration, jurisdiction, domain, _json([company_name]), now, now))
+        conn.execute("""
+            INSERT INTO ci_research_runs
+              (id, company_id, query, discovered_domain, status, started_at, completed_at, summary_json, report_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (run_id, company_id, company_name, domain, str(report.get("status") or "completed"), report.get("started_at"), now, _json(summary), _json(report)))
+        for source in sources:
+            if not isinstance(source, dict):
+                continue
+            source_name = str(source.get("name") or "Unknown source")[:200]
+            rows = source.get("results") if isinstance(source.get("results"), list) else []
+            ok = bool(source.get("ok"))
+            conn.execute("""
+                INSERT INTO ci_source_results
+                  (run_id, source_name, status, result_count, error_text, payload_json, fetched_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (run_id, source_name, "success" if ok else "error", len(rows), str(source.get("error") or "")[:1000] or None, _json(source), now))
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                name = str(row.get("name") or row.get("title") or row.get("company") or row.get("legal_name") or row.get("domain") or "").strip()
+                if not name:
+                    continue
+                url = str(row.get("url") or row.get("api_url") or row.get("wikidata_url") or row.get("sec_url") or "").strip()
+                role = str(row.get("role") or row.get("lead_label") or source_name).strip()[:160]
+                entity_type = str(row.get("entity_type") or row.get("type") or "organization").strip()[:80]
+                entity_key = hashlib.sha256((_normal(name) + "|" + _normal(entity_type)).encode("utf-8")).hexdigest()[:32]
+                conn.execute("""
+                    INSERT INTO ci_findings
+                      (company_id, entity_key, entity_type, name, role, confidence, verification_status, first_seen, last_seen)
+                    VALUES (?, ?, ?, ?, ?, 'unassessed', 'unverified', ?, ?)
+                    ON CONFLICT(company_id, entity_key) DO UPDATE SET
+                      role=COALESCE(excluded.role, ci_findings.role),
+                      last_seen=excluded.last_seen
+                """, (company_id, entity_key, entity_type, name[:500], role, now, now))
+                finding = conn.execute("SELECT id FROM ci_findings WHERE company_id=? AND entity_key=?", (company_id, entity_key)).fetchone()
+                if finding:
+                    evidence_text = str(row.get("description") or row.get("excerpt") or row.get("snippet") or row.get("evidence") or "")[:4000]
+                    conn.execute("""
+                        INSERT INTO ci_evidence
+                          (finding_id, run_id, source_name, source_url, evidence_text, payload_json, captured_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, (finding["id"], run_id, source_name, url or None, evidence_text, _json(row), now))
+                    all_rows.append(row)
+        hints = _manual_hints(company_name, domain, sources, len(all_rows))
+        for hint in hints:
+            conn.execute("""
+                INSERT INTO ci_manual_tasks
+                  (company_id, run_id, task_type, title, instructions, query_suggestions_json, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)
+            """, (company_id, run_id, hint["task_type"], hint["title"], hint["instructions"], _json(hint["queries"]), now, now))
+    return {"run_id": run_id, "company_id": company_id, "saved_at": now, "findings_saved": len(all_rows), "manual_tasks": hints}
+
+
+def list_research_runs(limit=30, query=None):
+    limit = max(1, min(int(limit or 30), 100))
+    sql = """SELECT r.id, r.query, r.discovered_domain, r.status, r.completed_at,
+                    r.summary_json, c.canonical_name
+             FROM ci_research_runs r JOIN ci_companies c ON c.id=r.company_id"""
+    params = []
+    if query:
+        sql += " WHERE r.query LIKE ? OR c.canonical_name LIKE ?"
+        params.extend(["%" + str(query)[:120] + "%"] * 2)
+    sql += " ORDER BY r.completed_at DESC LIMIT ?"
+    params.append(limit)
+    with get_db() as conn:
+        rows = conn.execute(sql, params).fetchall()
+    result = []
+    for row in rows:
+        try:
+            summary = json.loads(row["summary_json"] or "{}")
+        except ValueError:
+            summary = {}
+        result.append({"run_id": row["id"], "company": row["canonical_name"], "query": row["query"],
+                       "domain": row["discovered_domain"], "status": row["status"],
+                       "completed_at": row["completed_at"], "summary": summary})
+    return result
+
+
+def get_research_run(run_id):
+    with get_db() as conn:
+        row = conn.execute("SELECT report_json FROM ci_research_runs WHERE id=?", (str(run_id),)).fetchone()
+        tasks = conn.execute("""SELECT id, task_type, title, instructions, query_suggestions_json, status
+                                FROM ci_manual_tasks WHERE run_id=? ORDER BY id""", (str(run_id),)).fetchall()
+    if not row:
+        return None
+    try:
+        report = json.loads(row["report_json"])
+    except ValueError:
+        report = {}
+    report["manual_tasks"] = []
+    for task in tasks:
+        try:
+            queries = json.loads(task["query_suggestions_json"] or "[]")
+        except ValueError:
+            queries = []
+        report["manual_tasks"].append({"id": task["id"], "task_type": task["task_type"], "title": task["title"],
+                                       "instructions": task["instructions"], "queries": queries, "status": task["status"]})
+    return report
