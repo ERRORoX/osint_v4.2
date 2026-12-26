@@ -219,31 +219,42 @@ def save_research_report(report):
         raise ValueError("Название компании обязательно.")
     now = _now()
     run_id = str(report.get("run_id") or uuid.uuid4().hex[:24])
-    normalized = _normal(company_name)
+    base_name = re.sub(r"^(?:MB|UAB|AB|AS|SIA|OÜ|OU|SA|BV|NV|GmbH|Ltd\\.?|Limited|Inc\\.?|LLC|PLC)\\s+", "", company_name, flags=re.IGNORECASE).strip() or company_name
+    normalized = _normal(base_name)
     company_id = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
     domain = str(report.get("discovered_domain") or "").strip() or None
     sources = report.get("sources") if isinstance(report.get("sources"), list) else []
     identity = report.get("identity") if isinstance(report.get("identity"), dict) else {}
     legal_name = str(identity.get("legal_name") or "").strip() or None
-    brand_name = str(identity.get("brand_name") or company_name).strip()
+    brand_name = str(identity.get("brand_name") or base_name).strip()
     aliases = report.get("name_variants") if isinstance(report.get("name_variants"), list) else [company_name]
-    aliases = list(dict.fromkeys(str(x).strip() for x in aliases if str(x).strip()))[:20]
+    aliases = list(dict.fromkeys([*(str(x).strip() for x in aliases if str(x).strip()), company_name, base_name]))[:20]
     registration = str(identity.get("registration_number") or identity.get("company_number") or "").strip() or None
     jurisdiction = str(identity.get("jurisdiction") or identity.get("jurisdiction_code") or "").strip() or None
     summary = report.get("summary") if isinstance(report.get("summary"), dict) else {}
     all_rows = []
     with get_db() as conn:
+        existing = conn.execute("SELECT aliases_json FROM ci_companies WHERE id=?", (company_id,)).fetchone()
+        if existing:
+            try:
+                previous_aliases = json.loads(existing["aliases_json"] or "[]")
+            except ValueError:
+                previous_aliases = []
+            aliases = list(dict.fromkeys([*(str(x).strip() for x in previous_aliases if str(x).strip()), *aliases]))[:30]
         conn.execute("""
             INSERT INTO ci_companies
               (id, canonical_name, brand_name, legal_name, registration_number, jurisdiction, website, aliases_json, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
+              canonical_name=COALESCE(excluded.legal_name, ci_companies.canonical_name),
+              brand_name=excluded.brand_name,
               legal_name=COALESCE(excluded.legal_name, ci_companies.legal_name),
               registration_number=COALESCE(excluded.registration_number, ci_companies.registration_number),
               jurisdiction=COALESCE(excluded.jurisdiction, ci_companies.jurisdiction),
               website=COALESCE(excluded.website, ci_companies.website),
+              aliases_json=excluded.aliases_json,
               updated_at=excluded.updated_at
-        """, (company_id, legal_name or company_name, brand_name, legal_name, registration, jurisdiction, domain, _json(aliases or [company_name]), now, now))
+        """, (company_id, legal_name or brand_name, brand_name, legal_name, registration, jurisdiction, domain, _json(aliases or [company_name]), now, now))
         conn.execute("""
             INSERT INTO ci_research_runs
               (id, company_id, query, discovered_domain, status, started_at, completed_at, summary_json, report_json)
