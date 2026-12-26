@@ -59,7 +59,7 @@ from db.people_store import init_people_schema, list_people, get_person, create_
 from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
 from db.database import get_db, DB_PATH
-from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state
+from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state, save_research_report, list_research_runs, get_research_run
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
 from tools import get_all_tools, get_tool, run_tool as _run_tool
@@ -5581,6 +5581,49 @@ def api_okru_test_connection():
 
 def _spiderfoot_local_request():
     return request.remote_addr in {"127.0.0.1", "::1"}
+
+
+
+
+
+@app.route("/api/corporate-intelligence/research-runs", methods=["POST"])
+def api_corporate_intelligence_research_save():
+    if request.content_length and request.content_length > 12 * 1024 * 1024:
+        return jsonify({"success": False, "error": "Отчёт превышает лимит 12 МБ."}), 413
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "Ожидается JSON-объект отчёта."}), 400
+    sources = data.get("sources")
+    if not isinstance(sources, list) or len(sources) > 100:
+        return jsonify({"success": False, "error": "Некорректный список источников."}), 400
+    try:
+        saved = save_research_report(data)
+    except (ValueError, TypeError) as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Corporate Intelligence report persistence failed")
+        return jsonify({"success": False, "error": "Не удалось сохранить исследование в SQLite."}), 500
+    return jsonify({"success": True, **saved})
+
+
+@app.route("/api/corporate-intelligence/research-runs", methods=["GET"])
+def api_corporate_intelligence_research_list():
+    query = str(request.args.get("q") or "").strip()
+    try:
+        return jsonify({"success": True, "runs": list_research_runs(limit=50, query=query or None)})
+    except Exception:
+        app.logger.exception("Corporate Intelligence research history read failed")
+        return jsonify({"success": False, "error": "Не удалось прочитать историю исследований."}), 500
+
+
+@app.route("/api/corporate-intelligence/research-runs/<run_id>", methods=["GET"])
+def api_corporate_intelligence_research_get(run_id):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", str(run_id or "")):
+        return jsonify({"success": False, "error": "Некорректный идентификатор исследования."}), 400
+    report = get_research_run(run_id)
+    if report is None:
+        return jsonify({"success": False, "error": "Исследование не найдено."}), 404
+    return jsonify({"success": True, "report": report})
 
 
 
