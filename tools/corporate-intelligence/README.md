@@ -78,3 +78,12 @@ API:
 - \`PUT /api/corporate-intelligence/manual-tasks/<task_id>\` — update task status.
 
 The UI searches both the entered name and a variant with common legal-form prefixes removed (e.g. \`MB KAMITEKA\` and \`KAMITEKA\`). A short brand name is not treated as a verified legal name. Findings are retained with source provenance; unverified mentions are not presented as proven commercial relationships. Manual follow-up tasks and their completion status are stored in SQLite.
+
+
+## Shared OSINT graph integration (0.17.0)
+
+After a report is saved to SQLite, the Corporate Intelligence UI offers **Add all data to shared graph**. It calls \`POST /api/corporate-intelligence/research-runs/<run_id>/graph\`, converts the saved source records into graph entities and candidate edges, and merges them into the existing shared graph store through \`merge_graph_data\`.
+
+Each generated node and edge carries source name, source URL when available, captured timestamp, excerpt/evidence, tool identifier and a conservative confidence value. Stable IDs allow the shared graph store to deduplicate repeat imports. Mentions and inferred roles are explicitly labelled as candidates, not verified partnerships. The existing \`POST /api/corporate-intelligence/graph\` route for manually curated portfolio relationships remains available.
+
+The graph export uses the saved report as its source of truth; an unsaved report cannot be exported. After importing, open the panel's existing Graph/OSINT Graph view to explore the merged network. Runtime rendering and end-to-end testing still need confirmation on the local Kali installation.
