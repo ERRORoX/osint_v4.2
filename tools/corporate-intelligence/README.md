@@ -57,3 +57,24 @@ export OPENCORPORATES_API_TOKEN='YOUR_TOKEN'
 ```
 
 Постоянную настройку выполняй в защищённом окружении/файле конфигурации сервиса с правами доступа только владельцу процесса.
+
+
+## Research history and SQLite persistence (0.16.0)
+
+Each completed automatic research run is saved to the existing \`data/osint_panel.db\`; no separate database is created and the existing corporate portfolio state is retained.
+
+Tables:
+- \`ci_companies\` — company identity, brand/legal-name fields, jurisdiction, registration number, domain and name aliases.
+- \`ci_research_runs\` — every completed research run and its consolidated report.
+- \`ci_source_results\` — per-source success/error status, raw structured response and result count.
+- \`ci_findings\` — normalized discovered entities and relationship candidates, deduplicated per company.
+- \`ci_evidence\` — source URL, evidence excerpt and original result payload for each finding.
+- \`ci_manual_tasks\` — follow-up tasks generated when sources fail or public information is incomplete.
+
+API:
+- \`POST /api/corporate-intelligence/research-runs\` — persist a completed report.
+- \`GET /api/corporate-intelligence/research-runs\` — list recent saved reports.
+- \`GET /api/corporate-intelligence/research-runs/<run_id>\` — retrieve a saved report and its manual tasks.
+- \`PUT /api/corporate-intelligence/manual-tasks/<task_id>\` — update task status.
+
+The UI searches both the entered name and a variant with common legal-form prefixes removed (e.g. \`MB KAMITEKA\` and \`KAMITEKA\`). A short brand name is not treated as a verified legal name. Findings are retained with source provenance; unverified mentions are not presented as proven commercial relationships. Manual follow-up tasks and their completion status are stored in SQLite.
