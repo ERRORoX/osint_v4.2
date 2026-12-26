@@ -25,6 +25,8 @@
 
 - `GET /api/corporate-intelligence/company-search?q=...`
 - `GET /api/corporate-intelligence/lei-search?q=...`
+- `GET /api/corporate-intelligence/lithuania-registry?q=...`
+- `GET /api/corporate-intelligence/opencorporates-search?q=...`
 - `GET /api/corporate-intelligence/news-search?q=...`
 - `GET /api/corporate-intelligence/relationship-leads?company=...&kind=supplier|customer|partner`
 - `GET /api/corporate-intelligence/official-site-leads?company=...&domain=...&kind=supplier|customer|partner`
@@ -41,3 +43,16 @@
 
 
 TED не является реестром всех коммерческих отношений: он покрывает опубликованные закупочные уведомления. Отсутствие совпадений не означает отсутствие контрактов; найденные роли и уведомления проверяются по первоисточнику.
+
+
+### OpenCorporates API token
+
+Для включения глобального поиска получи токен в аккаунте OpenCorporates и задай переменную окружения `OPENCORPORATES_API_TOKEN` для процесса OSINT Panel. Не вставляй токен во frontend, Git или отчёты. Без токена endpoint явно сообщает, что источник не настроен.
+
+Пример для временного запуска из shell:
+
+```bash
+export OPENCORPORATES_API_TOKEN='YOUR_TOKEN'
+```
+
+Постоянную настройку выполняй в защищённом окружении/файле конфигурации сервиса с правами доступа только владельцу процесса.
