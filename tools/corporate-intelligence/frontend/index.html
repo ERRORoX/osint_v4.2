@@ -66,7 +66,7 @@ try{
  renderManualTasks(lastReport.manual_tasks||[]);loadHistory();
  $("summary").innerHTML='<div class="metric"><b>'+all.length+'</b><span>источников</span></div><div class="metric"><b>'+successful+'</b><span>ответили</span></div><div class="metric"><b>'+failed+'</b><span>ошибок</span></div><div class="metric"><b>'+unique+'</b><span>уникальных записей</span></div>';
  $("results").innerHTML=all.map(renderSource).join("");$("download").disabled=false;
- $("status").textContent="Сбор завершён. Ошибки отдельных источников не помешали обработать остальные.";
+ if(saved){$("status").textContent="Сбор завершён и сохранён в SQLite. Записей: "+saved.findings_saved+"; ручных задач: "+(saved.manual_tasks||[]).length+".";}else{$("status").textContent="Сбор завершён, но сохранение в SQLite не подтверждено. Проверь соединение с базой."; }
 }catch(e){$("status").textContent="Ошибка запуска: "+e.message}
 finally{btn.disabled=false;btn.textContent="Начать полный анализ"}
 }
