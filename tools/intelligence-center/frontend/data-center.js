@@ -1221,11 +1221,6 @@
           '<section class="dc-company-section" data-ci-panel="tasks" hidden><div class="dc-company-section-heading"><div><span>06 / СЛЕДУЮЩИЕ ШАГИ</span><h3>Проверка найденных зацепок</h3></div></div><div class="dc-company-task-list">' +
             (tasks || '<div class="dc-company-empty">Открытых задач нет.</div>') + '</div></section>' +
         '</article>';
-      const graphFrame = host.querySelector("#dc-partner-shared-graph");
-      if (graphFrame) {
-        const graphSection = graphFrame.closest(".dc-partner-map-panel");
-        host.querySelector("#dc-ci-graph-full-slot")?.append(graphSection);
-      }
       mountPartnerGraph(company, findingsList);
 
       const filterSearch = host.querySelector("#dc-ci-findings-search");
@@ -1339,6 +1334,27 @@
   $("dc-company-query").addEventListener("keydown", (event) => { if (event.key === "Enter") loadCorporateCompanies($("dc-company-query").value.trim()).catch((error) => setStatus(error.message, true)); });
   $("dc-company-list").addEventListener("click", (event) => { const button = event.target.closest("[data-open-ci-company]"); if (button) openCorporateCompany(button.dataset.openCiCompany); });
   $("dc-company-detail").addEventListener("click", async (event) => {
+    const sectionButton = event.target.closest("[data-ci-section]");
+    if (sectionButton) {
+      const sectionName = sectionButton.dataset.ciSection;
+      const dossier = $("dc-company-detail");
+      const graphFrame = dossier.querySelector("#dc-partner-shared-graph");
+      if (graphFrame) {
+        const graphSection = graphFrame.closest(".dc-partner-map-panel");
+        const target = sectionName === "graph" ? dossier.querySelector("#dc-ci-graph-full-slot") : dossier.querySelector("#dc-ci-graph-overview-slot");
+        if (target && graphSection && graphSection.parentElement !== target) target.append(graphSection);
+      }
+      dossier.querySelectorAll("[data-ci-section]").forEach((button) => {
+        if (button.tagName === "BUTTON" && button.closest(".dc-company-tabs")) button.classList.toggle("is-active", button.dataset.ciSection === sectionName);
+      });
+      dossier.querySelectorAll("[data-ci-panel]").forEach((panel) => { panel.hidden = panel.dataset.ciPanel !== sectionName; });
+      if (sectionButton.closest(".dc-company-tabs")) return;
+      if (sectionName === "graph") {
+        dossier.querySelectorAll(".dc-company-tabs [data-ci-section]").forEach((button) => button.classList.toggle("is-active", button.dataset.ciSection === "graph"));
+        dossier.querySelectorAll("[data-ci-panel]").forEach((panel) => { panel.hidden = panel.dataset.ciPanel !== "graph"; });
+      }
+      return;
+    }
     const copyQuery = event.target.closest("[data-ci-copy-query]");
     if (copyQuery) {
       try { await navigator.clipboard.writeText(copyQuery.dataset.ciCopyQuery || ""); copyQuery.textContent = "Скопировано"; }
