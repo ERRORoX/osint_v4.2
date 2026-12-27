@@ -519,17 +519,23 @@ def verify_corporate_finding(finding_id, verification_basis, source_name, source
         raise ValueError("Укажи название первоисточника, прямую HTTP(S)-ссылку и фрагмент, подтверждающий связь.")
     now = _now()
     with get_db() as conn:
-        finding = conn.execute("SELECT id FROM ci_findings WHERE id=?", (int(finding_id),)).fetchone()
+        finding = conn.execute("SELECT id, company_id FROM ci_findings WHERE id=?", (int(finding_id),)).fetchone()
         if not finding:
             return False
+        run = conn.execute(
+            "SELECT id FROM ci_research_runs WHERE company_id=? ORDER BY completed_at DESC LIMIT 1",
+            (finding["company_id"],),
+        ).fetchone()
+        if not run:
+            raise ValueError("Нельзя подтвердить связь без сохранённого исследования компании.")
         conn.execute(
             "UPDATE ci_findings SET verification_status=?, confidence='high', last_seen=? WHERE id=?",
             (status_map[basis], now, int(finding_id)),
         )
         conn.execute("""
             INSERT INTO ci_evidence (finding_id, run_id, source_name, source_url, evidence_text, payload_json, captured_at)
-            VALUES (?, NULL, ?, ?, ?, ?, ?)
-        """, (int(finding_id), source_name, source_url, evidence_text,
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (int(finding_id), run["id"], source_name, source_url, evidence_text,
               _json({"verification_basis": basis, "manually_verified": True}), now))
     return True
 
