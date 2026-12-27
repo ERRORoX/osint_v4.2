@@ -128,7 +128,52 @@
     @media(max-width:900px){.dc-company-workspace{grid-template-columns:1fr}.dc-company-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:560px){.dc-company-list{grid-template-columns:1fr}.dc-company-hero{padding:17px}.dc-company-hero h2{font-size:19px}.dc-company-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-company-identity-grid,.dc-company-overview-grid{grid-template-columns:1fr}.dc-company-identity,.dc-company-section{padding:14px}.dc-company-finding-title,.dc-company-task-head{align-items:flex-start;flex-direction:column}.dc-company-updated{font-size:8px}}
 
-  </style>
+  
+/* Corporate partner evidence workspace */
+.dc-partner-stats{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+.dc-partner-map-panel{margin:18px 0 24px;padding:16px;border:1px solid #203653;border-radius:15px;background:linear-gradient(145deg,#0b1729,#081321)}
+.dc-partner-map-heading{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;margin-bottom:12px}
+.dc-partner-map-heading>div{display:grid;gap:5px}
+.dc-partner-map-heading strong{font-size:14px;color:#e5efff}
+.dc-partner-map-heading span,.dc-partner-map-note{font-size:11px;color:#91a5bf;line-height:1.5}
+.dc-partner-map-heading>span{white-space:nowrap;padding:5px 8px;border:1px solid #29415f;border-radius:20px}
+.dc-partner-map-scroll{overflow-x:auto;overscroll-behavior-x:contain}
+.dc-partner-map{display:block;width:100%;min-width:620px;max-height:430px}
+.dc-network-edge{stroke:#38506d;stroke-width:1.6;stroke-opacity:.72;stroke-dasharray:4 5}
+.dc-network-edge.edge-confirmed{stroke:#39c98a;stroke-width:2.5;stroke-dasharray:none}
+.dc-network-edge.edge-claims{stroke:#d7a64e}
+.dc-network-center circle{fill:#102b4b;stroke:#4e91d5;stroke-width:2;filter:url(#dc-network-glow)}
+.dc-network-center text{fill:#dcecff;font-size:11px;text-anchor:middle;font-weight:800;letter-spacing:1px}
+.dc-network-center .dc-network-center-name{fill:#9db6d2;font-size:12px;font-weight:600;letter-spacing:0}
+.dc-network-node{cursor:pointer;outline:none}
+.dc-network-node circle{fill:#152941;stroke:#829bb8;stroke-width:2;transition:all .16s ease}
+.dc-network-node.node-confirmed circle{fill:#123b32;stroke:#42ce91;stroke-width:2.5}
+.dc-network-node.node-claims circle{fill:#49391e;stroke:#d7a64e}
+.dc-network-node:hover circle,.dc-network-node:focus circle{stroke:#fff;stroke-width:3;r:16}
+.dc-network-node text{fill:#d2dfef;font-size:11px;text-anchor:middle;font-weight:600;pointer-events:none}
+.dc-partner-map-note{margin-top:7px}
+.dc-partner-map-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.dc-partner-map-legend span{font-size:10px;color:#a8bad0;padding:5px 8px;border:1px solid #2a405b;border-radius:20px}
+.dc-partner-map-legend .legend-confirmed{border-color:#267b5b;color:#78dfae}
+.dc-partner-map-legend .legend-claim{border-color:#8b6a35;color:#e7c27f}
+.dc-partner-card{transition:border-color .18s ease,box-shadow .18s ease}
+.dc-partner-card.is-focused{border-color:#65a9f5!important;box-shadow:0 0 0 2px #65a9f533,0 8px 28px #0005}
+.dc-partner-card-id{display:block;margin-top:3px;color:#7188a4;font-size:10px}
+.dc-partner-card-meta{display:flex;flex-wrap:wrap;gap:6px 12px}
+.dc-partner-card-meta span{font-size:10px}
+.dc-partner-evidence{margin-top:12px;border-top:1px solid #20344c;padding-top:9px}
+.dc-partner-evidence summary{cursor:pointer;color:#a9c8ec;font-size:11px;font-weight:700}
+.dc-partner-evidence-list{display:grid;gap:8px;margin-top:10px}
+.dc-partner-evidence-item{padding:10px;border:1px solid #20344c;border-radius:9px;background:#081321}
+.dc-partner-evidence-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.dc-partner-evidence-head strong{font-size:11px;color:#d9e7f8}
+.dc-partner-evidence-head time{font-size:10px;color:#8096b1;white-space:nowrap}
+.dc-partner-evidence-item p{margin:7px 0;color:#a8b8cb;font-size:11px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.dc-partner-evidence-item a{font-size:11px;color:#78baff}
+.dc-partner-evidence-empty{margin-top:10px;padding:9px;border:1px dashed #6d5934;border-radius:8px;color:#d8b979;font-size:11px}
+@media(max-width:680px){.dc-partner-map-panel{padding:11px}.dc-partner-map-heading{display:grid}.dc-partner-map-heading>span{justify-self:start}.dc-partner-evidence-head{display:grid}.dc-partner-evidence-head time{white-space:normal}}
+
+</style>
 </head>
 <body>
   <header class="dc-header">
