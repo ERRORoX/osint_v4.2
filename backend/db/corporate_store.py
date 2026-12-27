@@ -281,14 +281,18 @@ def save_research_report(report):
                 role = str(row.get("role") or row.get("lead_label") or source_name).strip()[:160]
                 entity_type = str(row.get("entity_type") or row.get("type") or "organization").strip()[:80]
                 entity_key = hashlib.sha256((_normal(name) + "|" + _normal(entity_type)).encode("utf-8")).hexdigest()[:32]
+                confidence = str(row.get("confidence") or "unassessed")[:40]
+                verification_status = str(row.get("verification_status") or "unverified")[:80]
                 conn.execute("""
                     INSERT INTO ci_findings
                       (company_id, entity_key, entity_type, name, role, confidence, verification_status, first_seen, last_seen)
-                    VALUES (?, ?, ?, ?, ?, 'unassessed', 'unverified', ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(company_id, entity_key) DO UPDATE SET
                       role=COALESCE(excluded.role, ci_findings.role),
+                      confidence=CASE WHEN excluded.confidence != 'unassessed' THEN excluded.confidence ELSE ci_findings.confidence END,
+                      verification_status=CASE WHEN excluded.verification_status != 'unverified' THEN excluded.verification_status ELSE ci_findings.verification_status END,
                       last_seen=excluded.last_seen
-                """, (company_id, entity_key, entity_type, name[:500], role, now, now))
+                """, (company_id, entity_key, entity_type, name[:500], role, confidence, verification_status, now, now))
                 finding = conn.execute("SELECT id FROM ci_findings WHERE company_id=? AND entity_key=?", (company_id, entity_key)).fetchone()
                 if finding:
                     evidence_text = str(row.get("description") or row.get("excerpt") or row.get("snippet") or row.get("evidence") or "")[:4000]
@@ -298,7 +302,23 @@ def save_research_report(report):
                         VALUES (?, ?, ?, ?, ?, ?, ?)
                     """, (finding["id"], run_id, source_name, url or None, evidence_text, _json(row), now))
                     all_rows.append(row)
-        hints = _manual_hints(company_name, domain, sources, len(all_rows))
+        if str(report.get("scope") or "").lower() == "partners":
+            hints = [{
+                "task_type": "partner_verification",
+                "title": "Проверить территорию и юридический статус партнёрств KAMITEKA",
+                "instructions": "Для каждого бренда запросить или найти подтверждение у производителя: письмо об авторизации, дилерский локатор, сертификат, территория полномочий и срок действия. Не считать ассортимент или упоминание на выставке доказательством эксклюзивного договора.",
+                "queries": ['"MB KAMITEKA" authorized distributor', '"KAMITEKA" official partner manufacturer', '"KAMITEKA" BOCHU authorization territory', '"KAMITEKA" dealer KIMLA VOLTER ECKERT']
+            }]
+            failed = [str(s.get("name") or "Источник") for s in sources if not s.get("ok")]
+            if failed:
+                hints.append({
+                    "task_type": "source_retry",
+                    "title": "Повторить поиск по недоступным источникам",
+                    "instructions": "Не ответили источники: " + ", ".join(failed[:12]),
+                    "queries": ["KAMITEKA " + name for name in failed[:8]]
+                })
+        else:
+            hints = _manual_hints(company_name, domain, sources, len(all_rows))
         for hint in hints:
             cur = conn.execute("""
                 INSERT INTO ci_manual_tasks
