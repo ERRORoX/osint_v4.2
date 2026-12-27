@@ -191,7 +191,6 @@ def load_kamiteka_partner_seed():
                                 "role": "IP-адрес, указанный в пользовательской выгрузке как связанный с kamiteka.eu; геолокация Вильнюс и провайдер Interneto vizija пока не проверены",
                                 "confidence": "low",
                                 "verification_status": "user_supplied_unverified",
-                                "url": "https://kamiteka.eu/",
                                 "excerpt": "В пользовательской OSINT-выгрузке для домена kamiteka.eu указан IP 212.24.97.17; также приведены Vilnius, Lithuania, UAB Interneto vizija / AS212531 и обратное имя nr6u.l.dedikuoti.lt. Это зафиксировано как непроверенная техническая зацепка; IP-геолокация не равна юридическому или фактическому адресу компании."
                             },
                             {
@@ -200,7 +199,6 @@ def load_kamiteka_partner_seed():
                                 "role": "Корпоративный почтовый адрес, повторно встречающийся в нескольких пользовательских источниках",
                                 "confidence": "medium",
                                 "verification_status": "user_supplied_multi_source_lead",
-                                "url": "https://kamiteka.eu/",
                                 "excerpt": "Пользователь сообщает о повторном обнаружении info@kamiteka.eu в нескольких независимых точках информации. Это корпоративный контактный адрес; конкретные регистрации сторонних сервисов и их первичные страницы в этой записи не приложены."
                             },
                             {
@@ -209,7 +207,6 @@ def load_kamiteka_partner_seed():
                                 "role": "Неподтверждённая гипотеза о профессиональной связи имени с корпоративным адресом KAMITEKA",
                                 "confidence": "low",
                                 "verification_status": "candidate_unverified",
-                                "url": "https://kamiteka.eu/",
                                 "excerpt": "В предоставленной пользователем агрегированной выгрузке имя Ivan Savickij сопоставлено с адресом info@kamiteka.eu. Первичные URL и метод сопоставления не представлены; запись является только кандидатом на проверку и не устанавливает владение почтой, должность или личность."
                             }
                         ]
