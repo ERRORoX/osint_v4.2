@@ -61,6 +61,7 @@ from db.people_migration import (migrate_legacy_people_db, find_legacy_person_me
 from db.database import get_db, DB_PATH
 from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state, save_research_report, list_research_runs, get_research_run, update_manual_task_status, list_corporate_companies, get_corporate_company_dossier, verify_corporate_finding, get_verified_findings_for_run
 from db.corporate_partner_seed import load_kamiteka_partner_seed, load_kamiteka_contact_seed, load_kamiteka_profile_seed
+from modules.corporate_intelligence.profile_enrichment import enrich_company_profile
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
 from tools import get_all_tools, get_tool, run_tool as _run_tool
@@ -5676,6 +5677,67 @@ def api_data_center_corporate_company(company_id):
     except Exception:
         app.logger.exception("Data Center corporate dossier read failed")
         return jsonify({"success": False, "error": "Не удалось открыть корпоративное досье."}), 500
+
+
+
+
+@app.route("/api/corporate-intelligence/companies/<company_id>/enrich-profile", methods=["POST"])
+def api_corporate_intelligence_enrich_profile(company_id):
+    """Enrich an existing company profile with bounded public sources and persist evidence."""
+    if not _corporate_same_origin_write_allowed():
+        return jsonify({"success": False, "error": "Запрос отклонён: требуется same-origin запрос из интерфейса панели."}), 403
+    if not re.fullmatch(r"[a-f0-9]{24}", str(company_id or "")):
+        return jsonify({"success": False, "error": "Некорректный идентификатор компании."}), 400
+    dossier = get_corporate_company_dossier(company_id)
+    if not dossier:
+        return jsonify({"success": False, "error": "Корпоративное досье не найдено."}), 404
+    current = dossier.get("profile") if isinstance(dossier.get("profile"), dict) else {}
+    company_name = str(dossier.get("legal_name") or dossier.get("canonical_name") or "").strip()
+    if not company_name:
+        return jsonify({"success": False, "error": "В досье отсутствует название юридического лица."}), 400
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        result = enrich_company_profile(
+            company_name,
+            identity=current,
+            website=dossier.get("website") or current.get("website")
+        )
+        report = {
+            "run_id": "profile-enrichment-" + uuid.uuid4().hex[:20],
+            "company": company_name,
+            "name_variants": dossier.get("aliases") or [company_name],
+            "identity": result["identity"],
+            "discovered_domain": dossier.get("website") or result["identity"].get("website"),
+            "scope": "profile_enrichment",
+            "status": "completed" if result["sources"] else "partial",
+            "started_at": started,
+            "summary": {
+                "research_scope": "automatic_company_profile_enrichment",
+                "sources_checked": result["sources_checked"],
+                "sources_successful": len(result["sources"]),
+                "fields_added": result["fields_added"],
+                "errors": result["errors"],
+                "note": "Сведения объединены консервативно: существующие значения не перезаписываются автоматически. Каждый новый атрибут связан с источником; агрегатор не приравнивается к первичному реестру."
+            },
+            "methodology": "Public-source profile enrichment; exact-name matching only for registry candidates; field-level provenance retained.",
+            "sources": result["sources"]
+        }
+        saved = save_research_report(report)
+        refreshed = get_corporate_company_dossier(company_id)
+        return jsonify({
+            "success": True,
+            "saved": saved,
+            "company": refreshed,
+            "sources_checked": result["sources_checked"],
+            "sources_successful": len(result["sources"]),
+            "fields_added": result["fields_added"],
+            "errors": result["errors"]
+        })
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Corporate profile enrichment failed for %s", company_id)
+        return jsonify({"success": False, "error": "Не удалось дополнить профиль компании. Подробности записаны в журнал сервера."}), 500
 
 
 @app.route("/api/corporate-intelligence/seed-kamiteka-partners", methods=["GET"])
