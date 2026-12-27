@@ -256,7 +256,8 @@ def load_kamiteka_partner_seed():
 
         return {"status": "already_loaded", "run_id": RUN_ID,
                 "evidence_backfilled": bool(finding),
-                "supplement": supplement_saved,\n                "osint_leads": osint_saved}
+                "supplement": supplement_saved,
+                "osint_leads": osint_saved}
 
     report = {
         "run_id": RUN_ID,
