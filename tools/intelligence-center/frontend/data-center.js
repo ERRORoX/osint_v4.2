@@ -1168,7 +1168,7 @@
         (label === "Сайт" && safeUrl(value) ? '<a href="' + esc(safeUrl(value)) + '" target="_blank" rel="noopener noreferrer">' + esc(value) + ' ↗</a>' : esc(value)) + '</strong></div>').join("");
       const overviewGraph = renderPartnerGraphFrame(company);
       host.innerHTML =
-        '<button type="button" class="dc-company-back" data-ci-back>← Назад к реестру</button>' +
+        '<div class="dc-profile-topbar"><button type="button" class="dc-company-back" data-ci-back>← Назад к реестру</button><span>● Последнее обновление: ' + esc(formatDate(company.updated_at || company.last_researched_at)) + '</span><button type="button" class="dc-profile-refresh" data-ci-refresh>⟳ Обновить</button></div>' +
         '<article class="dc-company-dossier dc-profile-dossier">' +
           '<header class="dc-company-hero dc-profile-hero"><div class="dc-profile-logo" aria-hidden="true">' + esc(String(companyTitle).trim().charAt(0).toUpperCase() || "K") + '</div>' +
             '<div class="dc-profile-company-heading"><h2>' + esc(companyTitle) + (relationPercent >= 75 && findingsList.length ? '<span class="dc-profile-check">✓</span>' : '') + '</h2>' +
@@ -1334,6 +1334,14 @@
   $("dc-company-query").addEventListener("keydown", (event) => { if (event.key === "Enter") loadCorporateCompanies($("dc-company-query").value.trim()).catch((error) => setStatus(error.message, true)); });
   $("dc-company-list").addEventListener("click", (event) => { const button = event.target.closest("[data-open-ci-company]"); if (button) openCorporateCompany(button.dataset.openCiCompany); });
   $("dc-company-detail").addEventListener("click", async (event) => {
+    const refreshProfile = event.target.closest("[data-ci-refresh]");
+    if (refreshProfile) {
+      refreshProfile.disabled = true;
+      refreshProfile.textContent = "Обновляю…";
+      try { await openCorporateCompany(state.selectedCorporateCompany); }
+      finally { refreshProfile.disabled = false; refreshProfile.textContent = "⟳ Обновить"; }
+      return;
+    }
     const sectionButton = event.target.closest("[data-ci-section]");
     if (sectionButton) {
       const sectionName = sectionButton.dataset.ciSection;
