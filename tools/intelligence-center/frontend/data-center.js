@@ -741,18 +741,19 @@
     $("dc-company-count").textContent = "Компаний: " + formatNumber(items.length);
     if (!items.length) {
       host.innerHTML = '<div class="dc-empty">Корпоративных досье пока нет. Сохрани исследование в модуле Corporate Intelligence.</div>';
-      detail.innerHTML = '<div class="dc-empty">Нет выбранной компании.</div>';
+      detail.innerHTML = '<div class="dc-company-placeholder"><strong>Нет выбранной компании</strong></div>';
       return;
     }
-    host.innerHTML = items.map((item) => `
-      <button class="dc-record" type="button" data-open-ci-company="${esc(item.id)}" style="display:block;width:100%;text-align:left;color:inherit;background:transparent">
-        <div class="dc-record-head"><strong>${esc(item.canonical_name || item.brand_name)}</strong><span class="dc-pill">${formatNumber(item.finding_count)} находок</span></div>
-        <div class="dc-record-meta">${esc(item.legal_name || item.registration_number || "Юридические данные не указаны")}</div>
-        <div class="dc-record-meta">Исследований: ${formatNumber(item.run_count)} · Незакрытых задач: ${formatNumber(item.open_task_count)}</div>
-        <div class="dc-record-meta">${esc(item.website || "")} · Обновлено: ${esc(formatDate(item.last_researched_at || item.updated_at))}</div>
-      </button>`).join("");
+    host.innerHTML = items.map((item) =>
+      '<button class="dc-company-list-item ' + (item.id === state.selectedCorporateCompany ? "is-selected" : "") + '" type="button" data-open-ci-company="' + esc(item.id) + '" aria-current="' + (item.id === state.selectedCorporateCompany ? "true" : "false") + '">' +
+        '<span class="dc-company-list-title">' + esc(item.canonical_name || item.brand_name) + '</span>' +
+        '<span class="dc-company-list-meta">' + esc(item.legal_name || item.registration_number || "Юридические данные не указаны") + '</span>' +
+        '<span class="dc-company-list-foot"><span>' + formatNumber(item.finding_count) + ' находок</span><span>' + formatNumber(item.run_count) + ' исследований</span></span></button>'
+    ).join("");
     if (state.selectedCorporateCompany && items.some((item) => item.id === state.selectedCorporateCompany)) {
       openCorporateCompany(state.selectedCorporateCompany);
+    } else if (!state.selectedCorporateCompany) {
+      detail.innerHTML = '<div class="dc-company-placeholder"><span class="dc-company-placeholder-icon">⌕</span><strong>Выберите компанию</strong><span>Здесь появится структурированное досье, подтверждения и история исследований.</span></div>';
     }
   }
 
@@ -762,47 +763,127 @@
     const suffix = query ? "?q=" + encodeURIComponent(query) : "";
     const data = await api("/api/data-center/corporate-companies" + suffix);
     state.corporateCompanies = Array.isArray(data.items) ? data.items : [];
+    if (!state.corporateCompanies.some((item) => item.id === state.selectedCorporateCompany)) state.selectedCorporateCompany = null;
     renderCorporateCompanies();
   }
 
   async function openCorporateCompany(companyId) {
     state.selectedCorporateCompany = companyId;
+    document.querySelectorAll("[data-open-ci-company]").forEach((button) => {
+      const selected = button.dataset.openCiCompany === companyId;
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-current", selected ? "true" : "false");
+    });
     const host = $("dc-company-detail");
     host.innerHTML = '<div class="dc-empty">Открываю досье…</div>';
     try {
       const data = await api("/api/data-center/corporate-companies/" + encodeURIComponent(companyId));
       const company = data.company || {};
       const counts = company.counts || {};
-      const safeLink = (url) => /^https?:\/\//i.test(String(url || "")) ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Открыть источник</a>' : "";
-      const findings = (company.findings || []).map((item) => `
-        <article class="dc-record">
-          <div class="dc-record-head"><strong>${esc(item.name)}</strong><span class="dc-pill">${esc(item.verification_status || "unverified")}</span></div>
-          <div class="dc-record-meta">${esc(item.entity_type)} · ${esc(item.role || "Роль не указана")} · Уверенность: ${esc(item.confidence || "не оценена")}</div>
-          <div class="dc-record-meta">Первое появление: ${esc(formatDate(item.first_seen))} · Последнее: ${esc(formatDate(item.last_seen))}</div>
-          ${(item.evidence || []).map((ev) => '<div class="dc-search-match"><b>' + esc(ev.source_name) + '</b> · ' + esc(ev.evidence_text || "Текст подтверждения не сохранён") + '<div>' + safeLink(ev.source_url) + '</div><small>' + esc(formatDate(ev.captured_at)) + '</small></div>').join("")}
-        </article>`).join("");
-      const runs = (company.runs || []).map((run) => '<article class="dc-record"><strong>' + esc(run.query) + '</strong><div class="dc-record-meta">' + esc(run.status) + ' · ' + esc(formatDate(run.completed_at)) + ' · ' + esc(run.discovered_domain || "Домен не определён") + '</div></article>').join("");
-      const tasks = (company.manual_tasks || []).map((task) => '<article class="dc-record"><strong>' + esc(task.title) + '</strong><span class="dc-pill">' + esc(task.status) + '</span><p>' + esc(task.instructions) + '</p>' + (task.queries || []).map((q) => '<div class="dc-search-match"><code>' + esc(q) + '</code></div>').join("") + '</article>').join("");
-      host.innerHTML = `
-        <div class="dc-panel-head"><h2>${esc(company.canonical_name || company.brand_name)}</h2><span class="dc-count">Корпоративное досье</span></div>
-        <div class="dc-search-summary">
-          <span class="dc-search-chip">Исследований: ${formatNumber(counts.runs)}</span>
-          <span class="dc-search-chip">Находок: ${formatNumber(counts.findings)}</span>
-          <span class="dc-search-chip">Подтверждений: ${formatNumber(counts.evidence)}</span>
-          <span class="dc-search-chip">Задач: ${formatNumber(counts.manual_tasks)}</span>
-        </div>
-        <div class="dc-record-meta">Юридическое название: ${esc(company.legal_name || "не указано")} · Рег. номер: ${esc(company.registration_number || "не указан")} · Юрисдикция: ${esc(company.jurisdiction || "не указана")}</div>
-        <div class="dc-record-meta">Сайт: ${esc(company.website || "не указан")}</div>
-        <div class="dc-record-meta">Варианты названия: ${(company.aliases || []).map(esc).join(" · ")}</div>
-        <h3>Найденные организации и связи</h3>${findings || '<div class="dc-empty">В этом досье пока нет нормализованных находок.</div>'}
-        <h3>История исследований</h3>${runs || '<div class="dc-empty">История исследований отсутствует.</div>'}
-        <h3>Задачи ручной проверки</h3>${tasks || '<div class="dc-empty">Открытых задач нет.</div>'}
-      `;
+      const findingsList = company.findings || [];
+      const runsList = company.runs || [];
+      const tasksList = company.manual_tasks || [];
+      const safeUrl = (value) => {
+        try { const url = new URL(String(value || "")); return ["http:", "https:"].includes(url.protocol) ? url.href : ""; }
+        catch (_) { return ""; }
+      };
+      const link = (value, label) => {
+        const url = safeUrl(value);
+        return url ? '<a class="dc-company-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label || "Открыть источник") + ' ↗</a>' : "";
+      };
+      const statusLabel = (value) => ({
+        verified:"Подтверждено", confirmed:"Подтверждено", company_claim:"Заявление компании",
+        unverified:"Не проверено", disputed:"Есть расхождения", pending:"Ожидает проверки",
+        completed:"Завершено", open:"Открыта", in_progress:"В работе"
+      })[String(value || "").toLowerCase()] || String(value || "Статус не указан").replace(/[_-]+/g, " ");
+      const statusClass = (value) => {
+        const key = String(value || "").toLowerCase();
+        if (["verified","confirmed","completed"].includes(key)) return "is-good";
+        if (["disputed","error","rejected"].includes(key)) return "is-alert";
+        return "is-neutral";
+      };
+      const identity = [
+        ["Юридическое наименование", company.legal_name],
+        ["Регистрационный номер", company.registration_number],
+        ["Юрисдикция", company.jurisdiction],
+        ["Официальный сайт", company.website]
+      ];
+      const identityHtml = identity.map(([label, value]) =>
+        '<div class="dc-company-identity-cell"><span>' + esc(label) + '</span><strong>' + esc(value || "Не указано") + '</strong>' +
+        (label === "Официальный сайт" ? link(value, "Перейти на сайт") : "") + '</div>'
+      ).join("");
+      const renderEvidence = (item) => (item.evidence || []).map((ev) =>
+        '<div class="dc-company-evidence"><div class="dc-company-evidence-head"><strong>' + esc(ev.source_name || "Источник") +
+        '</strong><time>' + esc(formatDate(ev.captured_at)) + '</time></div><p>' + esc(ev.evidence_text || "Текст подтверждения не сохранён.") +
+        '</p>' + link(ev.source_url) + '</div>'
+      ).join("");
+      const renderFinding = (item, compact = false) => {
+        const evidence = renderEvidence(item);
+        return '<article class="dc-company-finding ' + (compact ? "compact" : "") + '"><div class="dc-company-finding-main">' +
+          '<div class="dc-company-finding-title"><strong>' + esc(item.name || "Связанная организация") + '</strong><span class="dc-company-status ' +
+          statusClass(item.verification_status) + '">' + esc(statusLabel(item.verification_status)) + '</span></div>' +
+          '<div class="dc-company-finding-meta"><span>' + esc(item.entity_type || "Организация") + '</span><span>' +
+          esc(item.role || "Роль не определена") + '</span>' + (item.confidence ? '<span>Уверенность: ' + esc(item.confidence) + '</span>' : "") +
+          '</div>' + (!compact ? '<div class="dc-company-finding-dates">Наблюдалась: ' + esc(formatDate(item.first_seen)) +
+          (item.last_seen ? " — " + esc(formatDate(item.last_seen)) : "") + '</div>' : "") + '</div>' +
+          (!compact && evidence ? '<details class="dc-company-evidence-toggle"><summary>Доказательства и источники <span>' +
+          (item.evidence || []).length + '</span></summary><div class="dc-company-evidence-list">' + evidence + '</div></details>' :
+          (!compact ? '<div class="dc-company-no-evidence">Источники не прикреплены</div>' : "")) + '</article>';
+      };
+      const findings = findingsList.map((item) => renderFinding(item)).join("");
+      const runs = runsList.map((run) =>
+        '<article class="dc-company-activity"><div class="dc-company-activity-icon">↗</div><div class="dc-company-activity-body"><strong>' +
+        esc(run.query || "Исследование компании") + '</strong><span>' + esc(statusLabel(run.status)) + ' · ' +
+        esc(formatDate(run.completed_at)) + '</span>' + (run.discovered_domain ? '<small>Обнаруженный домен: ' + esc(run.discovered_domain) + '</small>' : "") +
+        '</div></article>'
+      ).join("");
+      const tasks = tasksList.map((task) =>
+        '<article class="dc-company-task"><div class="dc-company-task-head"><strong>' + esc(task.title || "Задача проверки") +
+        '</strong><span class="dc-company-status ' + statusClass(task.status) + '">' + esc(statusLabel(task.status)) + '</span></div>' +
+        (task.instructions ? '<p>' + esc(task.instructions) + '</p>' : "") +
+        ((task.queries || []).length ? '<details><summary>Поисковые запросы · ' + task.queries.length + '</summary><div class="dc-company-query-list">' +
+        task.queries.map((q) => '<code>' + esc(q) + '</code>').join("") + '</div></details>' : "") + '</article>'
+      ).join("");
+      const aliases = (company.aliases || []).filter(Boolean);
+      const openTasks = tasksList.filter((task) => !["completed","done","closed"].includes(String(task.status || "").toLowerCase())).length;
+      host.innerHTML =
+        '<article class="dc-company-dossier">' +
+          '<header class="dc-company-hero"><div class="dc-company-hero-top"><span class="dc-company-eyebrow">CORPORATE INTELLIGENCE / ДОСЬЕ КОМПАНИИ</span>' +
+          '<span class="dc-company-updated">Обновлено: ' + esc(formatDate(company.updated_at || company.last_researched_at)) + '</span></div>' +
+          '<h2>' + esc(company.canonical_name || company.brand_name || "Компания без названия") + '</h2>' +
+          '<p>' + esc(company.legal_name || "Юридическое наименование не указано") + '</p><div class="dc-company-hero-links">' +
+          link(company.website, "Официальный сайт") + '</div></header>' +
+          '<section class="dc-company-metrics"><div><span>СВЯЗАННЫЕ ОРГАНИЗАЦИИ</span><strong>' + formatNumber(counts.findings ?? findingsList.length) +
+          '</strong></div><div><span>ИССЛЕДОВАНИЯ</span><strong>' + formatNumber(counts.runs ?? runsList.length) +
+          '</strong></div><div><span>ДОКАЗАТЕЛЬСТВА</span><strong>' + formatNumber(counts.evidence) +
+          '</strong></div><div><span>ЗАДАЧИ ПРОВЕРКИ</span><strong>' + formatNumber(counts.manual_tasks ?? tasksList.length) + '</strong></div></section>' +
+          '<section class="dc-company-identity"><div class="dc-company-section-heading"><div><span>01 / ИДЕНТИФИКАЦИЯ</span><h3>Сведения о компании</h3></div></div>' +
+          '<div class="dc-company-identity-grid">' + identityHtml + '</div>' +
+          (aliases.length ? '<div class="dc-company-aliases"><span>Варианты наименования</span><div>' + aliases.map((alias) => '<span>' + esc(alias) + '</span>').join("") + '</div></div>' : "") +
+          '</section><nav class="dc-company-tabs" aria-label="Разделы досье">' +
+          '<button type="button" class="is-active" data-ci-section="overview">Обзор</button>' +
+          '<button type="button" data-ci-section="relations">Связанные организации <span>' + formatNumber(findingsList.length) + '</span></button>' +
+          '<button type="button" data-ci-section="research">Исследования <span>' + formatNumber(runsList.length) + '</span></button>' +
+          '<button type="button" data-ci-section="tasks">Проверки <span>' + formatNumber(tasksList.length) + '</span></button></nav>' +
+          '<section class="dc-company-section" data-ci-panel="overview"><div class="dc-company-section-heading"><div><span>02 / КЛЮЧЕВЫЕ РЕЗУЛЬТАТЫ</span><h3>Краткая сводка</h3></div></div>' +
+          '<div class="dc-company-overview-grid"><article><span>Связанные организации</span><strong>' + formatNumber(findingsList.length) +
+          '</strong><small>Записи, обнаруженные в ходе исследований</small></article><article><span>Открытые задачи</span><strong>' +
+          formatNumber(openTasks) + '</strong><small>Требуют дополнительной проверки</small></article></div>' +
+          '<div class="dc-company-note"><strong>Интерпретация данных</strong><p>Статус подтверждения и приложенные источники отображаются отдельно. Упоминание компании в публикации само по себе не означает подтверждённого партнёрства или деловой связи.</p></div>' +
+          (findingsList.length ? '<div class="dc-company-section-heading dc-company-subheading"><div><span>ПЕРВЫЕ РЕЗУЛЬТАТЫ</span><h3>Недавно обнаруженные связи</h3></div><button type="button" data-ci-section="relations">Все связи →</button></div>' +
+          '<div class="dc-company-finding-list">' + findingsList.slice(0,3).map((item) => renderFinding(item, true)).join("") + '</div>' :
+          '<div class="dc-company-empty">Связанные организации пока не обнаружены.</div>') + '</section>' +
+          '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>03 / КАРТА СВЯЗЕЙ</span><h3>Связанные организации</h3><p>Каждая запись сопровождается статусом проверки и доступными доказательствами.</p></div></div>' +
+          '<div class="dc-company-finding-list">' + (findings || '<div class="dc-company-empty">В этом досье пока нет нормализованных находок.</div>') + '</div></section>' +
+          '<section class="dc-company-section" data-ci-panel="research" hidden><div class="dc-company-section-heading"><div><span>04 / ЖУРНАЛ</span><h3>История исследований</h3><p>Сохранённые поисковые запуски и их результаты.</p></div></div>' +
+          '<div class="dc-company-activity-list">' + (runs || '<div class="dc-company-empty">История исследований отсутствует.</div>') + '</div></section>' +
+          '<section class="dc-company-section" data-ci-panel="tasks" hidden><div class="dc-company-section-heading"><div><span>05 / ВЕРИФИКАЦИЯ</span><h3>Задачи ручной проверки</h3><p>Незакрытые вопросы, поисковые направления и инструкции для дальнейшей проверки.</p></div></div>' +
+          '<div class="dc-company-task-list">' + (tasks || '<div class="dc-company-empty">Задач для ручной проверки нет.</div>') + '</div></section>' +
+        '</article>';
     } catch (error) {
       host.innerHTML = '<div class="dc-empty">Не удалось открыть досье: ' + esc(error.message) + '</div>';
     }
   }
-
   async function load() {
     if (state.loading) return;
     state.loading = true;
@@ -898,6 +979,13 @@
   $("dc-company-clear").addEventListener("click", () => { $("dc-company-query").value = ""; loadCorporateCompanies().catch((error) => setStatus(error.message, true)); });
   $("dc-company-query").addEventListener("keydown", (event) => { if (event.key === "Enter") loadCorporateCompanies($("dc-company-query").value.trim()).catch((error) => setStatus(error.message, true)); });
   $("dc-company-list").addEventListener("click", (event) => { const button = event.target.closest("[data-open-ci-company]"); if (button) openCorporateCompany(button.dataset.openCiCompany); });
+  $("dc-company-detail").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-ci-section]");
+    if (!button) return;
+    const section = button.dataset.ciSection;
+    $("dc-company-detail").querySelectorAll(".dc-company-tabs [data-ci-section]").forEach((tab) => tab.classList.toggle("is-active", tab.dataset.ciSection === section));
+    $("dc-company-detail").querySelectorAll("[data-ci-panel]").forEach((panel) => { panel.hidden = panel.dataset.ciPanel !== section; });
+  });
   $("dc-health-check").addEventListener("click", () => {
     state.storageHealth = null;
     checkStorage();
