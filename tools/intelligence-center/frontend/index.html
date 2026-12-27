@@ -69,6 +69,13 @@
     .dc-company-back{display:inline-flex;align-items:center;gap:7px;margin-bottom:12px;padding:8px 11px;border:1px solid #2c435a;border-radius:8px;background:#0d1722;color:#b9d6ec;font-size:10px;cursor:pointer}
     .dc-company-back:hover{border-color:#5a91ba;color:#eaf7ff}
     .dc-company-list-item{min-height:112px}
+    .dc-company-source-list{display:grid;gap:9px}.dc-company-source-group{padding:12px 14px;border:1px solid #20384f;border-radius:9px;background:#0b1a28;min-width:0}
+    .dc-company-source-group>header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+    .dc-company-source-group>header strong{font-size:11px;color:#e3effa}.dc-company-source-group>header span{font-size:9px;color:#8aa3b9}
+    .dc-company-source-result{padding:10px 0;border-top:1px solid #203449;min-width:0}.dc-company-source-result:first-of-type{margin-top:7px}
+    .dc-company-source-result strong{display:block;color:#dce9f7;font-size:10px;overflow-wrap:anywhere}.dc-company-source-result p{margin:5px 0;color:#9eb3c7;font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+    .dc-company-source-result small{display:block;margin-top:5px;color:#7892a9;font-size:9px}.dc-company-source-result a{display:inline-block;margin-top:6px;color:#72c3f4;font-size:10px;overflow-wrap:anywhere}
+    .dc-company-source-subtitle{margin:18px 0 9px;color:#dce9f7;font-size:12px}
     .dc-company-list-item{width:100%;display:flex;flex-direction:column;gap:7px;padding:13px 14px;text-align:left;color:#dce9f7;background:#0a1725;border:1px solid #20384f;border-radius:10px;cursor:pointer}
     .dc-company-list-item:hover{border-color:#3d789f;background:#0d1d2d}.dc-company-list-item.is-selected{border-color:#4ca6dc;background:linear-gradient(120deg,rgba(38,105,151,.22),rgba(10,23,37,.96));box-shadow:inset 3px 0 #55b8f1}
     .dc-company-list-title{font-size:13px;font-weight:750;line-height:1.35}.dc-company-list-meta{font-size:10px;color:#91a9bf;overflow-wrap:anywhere;line-height:1.45}
@@ -273,29 +280,6 @@
         <div class="dc-company-detail" id="dc-company-detail" hidden>
           <div class="dc-company-placeholder"><strong>Выберите компанию</strong><span>Здесь появится полное корпоративное досье.</span></div>
         </div>
-      </div>
-    </section>
-
-    <section data-dc-panel="partner-network" hidden>
-      <div class="dc-panel">
-        <div class="dc-panel-head"><h2>Досье компании</h2><span class="dc-count" id="dc-partner-total">—</span></div>
-        <p class="dc-muted">Единое корпоративное досье: юридическая идентификация, организации и бренды, деловые связи, проекты, публичные упоминания и доказательства. Каждая связь имеет отдельный статус проверки.</p>
-        <div class="dc-partner-toolbar">
-          <label>Компания<select id="dc-partner-company" aria-label="Компания"><option value="">Загрузка компаний…</option></select></label>
-          <label>Категория сведений<select id="dc-partner-filter" aria-label="Фильтр по категории сведений">
-            <option value="all" selected>Все категории и статусы</option><option value="confirmed">Официально подтверждённые</option>
-            <option value="partners">Партнёры</option><option value="supplier">Поставщики</option><option value="customer">Клиенты</option>
-            <option value="product_brand">Продукты и бренды</option><option value="project">Проекты и внедрения</option>
-            <option value="location">Филиалы и география</option><option value="ownership">Владение и структура</option><option value="reputation">Публичные упоминания</option>
-            <option value="claims">Заявления компаний</option><option value="projects">Проектные поставки</option><option value="portfolio">Портфель и каталоги</option>
-            <option value="own_brand">Собственные бренды компании</option><option value="territory">Территориальный контекст</option><option value="components">Компоненты оборудования</option>
-            <option value="other">Другие упоминания</option><option value="no_evidence">Без прикреплённых доказательств</option>
-          </select></label>
-          <label class="dc-partner-search-label">Поиск по досье<input id="dc-partner-search" type="search" placeholder="Организация, бренд, роль, территория, источник…"></label>
-        </div>
-        <div class="dc-partner-stats" id="dc-partner-stats"><div><span>КОРПОРАТИВНЫХ ЗАПИСЕЙ</span><strong>—</strong></div><div><span>ПОДТВЕРЖДЕНО</span><strong>—</strong></div><div><span>ЗАЯВЛЕНИЯ</span><strong>—</strong></div><div><span>ТРЕБУЮТ ПРОВЕРКИ</span><strong>—</strong></div></div>
-        <div class="dc-partner-network" id="dc-partner-network"><div class="dc-empty">Выберите компанию, чтобы открыть её корпоративное досье и карту связей.</div></div>
-        <div class="dc-partner-footnote">Досье объединяет сведения из разных публичных источников. Отсутствие независимого подтверждения не скрывает запись, а переводит её в ветку кандидатов.</div>
       </div>
     </section>
 
