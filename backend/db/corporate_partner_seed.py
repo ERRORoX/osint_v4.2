@@ -665,6 +665,7 @@ def load_kamiteka_profile_seed():
             "legal_name": "MB Kamiteka",
             "brand_name": "KAMITEKA",
             "registration_number": "304256548",
+            "company_code": "304256548",
             "jurisdiction": "LT",
             "country": "Литва",
             "country_code": "LT",
