@@ -930,6 +930,7 @@
         try { const url = new URL(String(value || "")); return ["http:", "https:"].includes(url.protocol) ? url.href : ""; }
         catch (_) { return ""; }
       };
+      const safeLogoUrl = (value) => safeUrl(value);
       const link = (value, label) => {
         const url = safeUrl(value);
         return url ? '<a class="dc-company-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label || "Открыть источник") + ' ↗</a>' : "";
@@ -957,12 +958,29 @@
       const isVerified = (item) => ["verified","confirmed","manufacturer_listed","official_registry"].includes(String(item.verification_status || "").toLowerCase());
       const isCompanyClaim = (item) => String(item.verification_status || "").toLowerCase().includes("claim");
       const categoryLabels = {
-        partner:"Партнёр / альянс", supplier:"Поставщик", customer:"Клиент / заказчик",
-        product_brand:"Продукт / бренд", project:"Проект / внедрение", location:"Филиал / география",
-        ownership:"Владение / корпоративная структура", reputation:"Публичное упоминание",
-        certifications:"Сертификаты / лицензии", procurement:"Закупки / контракты",
-        risk_compliance:"Регуляторный / судебный контекст", digital_presence:"Цифровое присутствие",
-        management:"Публичная руководящая роль", organization:"Организация", domain:"Домен"
+        partner:"Партнёр / альянс", partners:"Партнёр / альянс", partnership:"Партнёр / альянс", alliance:"Партнёр / альянс",
+        supplier:"Поставщик", suppliers:"Поставщик", customer:"Клиент / заказчик", customers:"Клиент / заказчик",
+        product_brand:"Продукт / бренд", products_brands:"Продукт / бренд", project:"Проект / внедрение", projects:"Проект / внедрение",
+        location:"Филиал / география", locations:"Филиал / география", ownership:"Владение / корпоративная структура",
+        reputation:"Публичное упоминание", news:"Публичное упоминание", certifications:"Сертификаты / лицензии",
+        procurement:"Закупки / контракты", risk_compliance:"Регуляторный / судебный контекст", digital_presence:"Цифровое присутствие",
+        management:"Публичная руководящая роль", organization:"Организация", domain:"Домен", confirmed:"Подтверждённая связь",
+        portfolio:"Портфель / каталог", own_brand:"Собственный бренд", components:"Компоненты в спецификациях",
+        territory:"Территориальный контекст", claims:"Заявление компании", other:"Прочее упоминание"
+      };
+      const normalizeCategory = (value) => {
+        const key = String(value || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+        return ({partners:"partner",partnership:"partner",alliance:"partner",partner_alliance:"partner",
+          suppliers:"supplier",customers:"customer",products_brands:"product_brand",projects:"project",locations:"location",
+          news:"reputation",certificates:"certifications",license:"certifications",licenses:"certifications",
+          tenders:"procurement",contracts:"procurement",risk:"risk_compliance",digital:"digital_presence",
+          executives:"management",leadership:"management"})[key] || key;
+      };
+      const countryFlag = (value) => {
+        const raw=String(value||"").trim().toLowerCase();
+        const code=({lithuania:"LT",litva:"LT",lietuva:"LT",latvia:"LV",estonia:"EE",czechia:"CZ","czech republic":"CZ",
+          "united arab emirates":"AE",uae:"AE",germany:"DE",poland:"PL",netherlands:"NL"})[raw]||raw.toUpperCase();
+        return /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map(x=>127397+x.charCodeAt(0))) : "";
       };
       const identity = [
         ["Юридическое наименование", company.legal_name],
@@ -1010,7 +1028,7 @@
         const filtered = findingsList.filter((item) => {
           const text = [item.name, item.role, item.entity_type, item.verification_status].join(" ").toLowerCase();
           if (needle && !text.includes(needle)) return false;
-          if (category !== "all" && String(item.entity_type || "").toLowerCase() !== category) return false;
+          if (category !== "all" && normalizeCategory(item.entity_type) !== normalizeCategory(category)) return false;
           if (filter === "verified") return isVerified(item);
           if (filter === "claims") return isCompanyClaim(item);
           if (filter === "other") return !isVerified(item) && !isCompanyClaim(item);
@@ -1120,12 +1138,16 @@
       const sourceResultCount = sourceCatalog.reduce((sum, source) => sum + (Array.isArray(source.results) ? source.results.length : 0), 0);
       const companyTitle = company.canonical_name || company.brand_name || company.legal_name || "Компания без названия";
       const country = profile.country || company.jurisdiction || "Страна не указана";
+      const flag = countryFlag(country) || countryFlag(company.jurisdiction);
+      const websiteHost = (() => { try { return new URL(/^https?:\/\//i.test(website || "") ? website : "https://" + website).hostname.replace(/^www\./,""); } catch (_) { return ""; } })();
+      const logoUrl = safeLogoUrl(profile.logo_url || company.logo_url || (websiteHost ? "https://" + websiteHost + "/favicon.ico" : ""));
       const city = profile.headquarters || profile.registered_address || profile.address || "";
       const industry = profile.industry || profile.sector || "Отрасль не определена";
       const founded = profile.founded || profile.inception || "";
       const website = company.website || profile.website || (profile.websites || [])[0] || "";
-      const summaryText = profile.description || profile.summary || company.methodology ||
-        "Профиль собран из доступных открытых источников. Юридические сведения, деловые связи и публичные упоминания оцениваются отдельно по первоисточникам.";
+      const summaryText = profile.description || profile.summary || company.description ||
+        (industry !== "Отрасль не определена" ? companyTitle + " — компания, работающая в сфере «" + industry + "». Профиль объединяет регистрационные сведения, публичные упоминания и обнаруженные деловые связи с отдельной оценкой подтверждения." :
+        "Профиль компании собран из открытых источников. Регистрационные сведения, деловые связи и публичные упоминания показаны отдельно с источниками и статусами проверки.");
       const relationRows = findingsList.slice().sort((a,b) => Number(isVerified(b))-Number(isVerified(a))).slice(0,5);
       const relationCards = relationRows.map((item) => {
         const good = isVerified(item);
@@ -1157,7 +1179,7 @@
       }).join("");
       const identityRows = [
         ["Полное название", company.legal_name || profile.legal_name || companyTitle],
-        ["Страна", country],
+        ["Страна", (flag ? flag + " " : "") + country],
         ["Город / адрес", city || "Не указано"],
         ["Рег. номер", company.registration_number || profile.registration_number || profile.company_number || "Не указан"],
         ["Сайт", website],
@@ -1170,10 +1192,10 @@
       host.innerHTML =
         '<div class="dc-profile-topbar"><button type="button" class="dc-company-back" data-ci-back>← Назад к реестру</button><span>● Последнее обновление: ' + esc(formatDate(company.updated_at || company.last_researched_at)) + '</span><button type="button" class="dc-profile-refresh" data-ci-refresh>⟳ Обновить</button></div>' +
         '<article class="dc-company-dossier dc-profile-dossier">' +
-          '<header class="dc-company-hero dc-profile-hero"><div class="dc-profile-logo" aria-hidden="true">' + esc(String(companyTitle).trim().charAt(0).toUpperCase() || "K") + '</div>' +
+          '<header class="dc-company-hero dc-profile-hero"><div class="dc-profile-logo" aria-hidden="true">' + (logoUrl ? '<img class="dc-profile-logo-image" src="' + esc(logoUrl) + '" alt="Эмблема ' + esc(companyTitle) + '" onerror="this.hidden=true">' : '<span class="dc-profile-logo-fallback">M</span>') + '</div>' +
             '<div class="dc-profile-company-heading"><h2>' + esc(companyTitle) + (relationPercent >= 75 && findingsList.length ? '<span class="dc-profile-check">✓</span>' : '') + '</h2>' +
               '<p>' + esc(company.legal_name || profile.legal_name || "Юридическое наименование не указано") + '</p>' +
-              '<div class="dc-profile-meta"><span>' + esc(country) + '</span><i>•</i><span>' + esc(industry) + '</span>' +
+              '<div class="dc-profile-meta">' + (flag ? '<span class="dc-profile-country"><b>' + flag + '</b>' + esc(country) + '</span>' : '<span>' + esc(country) + '</span>') + '<i>•</i><span>' + esc(industry) + '</span>' +
               (founded ? '<i>•</i><span>Основана: ' + esc(founded) + '</span>' : '') + '</div>' +
               '<p class="dc-profile-tagline">' + esc(summaryText).slice(0,230) + '</p></div>' +
             '<div class="dc-profile-hero-stats"><div><b>⌘</b><strong>' + formatNumber(findingsList.length) + '</strong><span>Связи</span><small>всего записей</small></div>' +
@@ -1211,7 +1233,7 @@
           '<section class="dc-company-section" data-ci-panel="graph" hidden><div class="dc-company-section-heading"><div><span>02 / ВИЗУАЛЬНЫЙ АНАЛИЗ</span><h3>Граф корпоративных связей</h3><p>Тот же графовый движок, что используется на главной странице.</p></div></div><div id="dc-ci-graph-full-slot"></div></section>' +
           '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>03 / КОРПОРАТИВНОЕ ОКРУЖЕНИЕ</span><h3>Организации и деловые связи</h3><p>Каждая связь имеет собственный статус и источники доказательств.</p></div></div>' +
             '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории или источнику"><select id="dc-ci-findings-filter"><option value="all">Все статусы</option><option value="verified">Подтверждено первоисточником</option><option value="claims">Заявлено компанией</option><option value="other">Кандидаты и упоминания</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option>' +
-            Object.entries(categoryLabels).map(([key,label]) => '<option value="' + esc(key) + '">' + esc(label) + '</option>').join("") + '</select><span id="dc-ci-findings-count">' + findingsList.length + ' записей</span></div>' +
+            [...new Map(Object.entries(categoryLabels).map(([key,label]) => [normalizeCategory(key),label])).entries()].map(([key,label]) => '<option value="' + esc(key) + '">' + esc(label) + '</option>').join("") + '</select><span id="dc-ci-findings-count">' + findingsList.length + ' записей</span></div>' +
             '<div class="dc-company-finding-list" id="dc-ci-findings-results">' + (findings || '<div class="dc-company-empty">Записей пока нет.</div>') + '</div></section>' +
           '<section class="dc-company-section" data-ci-panel="sources" hidden><div class="dc-company-section-heading"><div><span>04 / ПРОИСХОЖДЕНИЕ ДАННЫХ</span><h3>Источники и доказательства</h3><p>Ссылки ведут на страницы первоисточников; PDF-ссылки учитывают номер страницы, если он сохранён.</p></div></div><div class="dc-company-source-list">' +
             (sourceHtml || evidenceSourceHtml || '<div class="dc-company-empty">Источники ещё не сохранены.</div>') + '</div>' +
