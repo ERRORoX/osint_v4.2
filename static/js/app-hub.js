@@ -3,23 +3,26 @@
  * Keeps navigation/API integration while adding searchable categories and local favorites.
  */
 const API="/api";
-const GRAPH_EMBED_MODE=new URLSearchParams(location.search).get("graph_embed")==="1";
+const GRAPH_EMBED_PARAMS=new URLSearchParams(location.search);
+const GRAPH_EMBED_MODE=GRAPH_EMBED_PARAMS.get("graph_embed")==="1";
+const GRAPH_EMBED_COMPANY_ID=GRAPH_EMBED_PARAMS.get("company_id")||"unknown";
+const GRAPH_EMBED_LAYOUT_KEY="osint-panel-company-graph-layout-v1:"+GRAPH_EMBED_COMPANY_ID;
 if(GRAPH_EMBED_MODE){
  document.documentElement.classList.add("graph-embed-mode");
  const embedStyle=document.createElement("style");
  embedStyle.textContent=`
- html.graph-embed-mode,html.graph-embed-mode body{margin:0!important;padding:0!important;background:#070e1a!important;overflow-x:hidden!important}
- html.graph-embed-mode #app-shell{display:block!important;min-height:100vh}
- html.graph-embed-mode #app-header,html.graph-embed-mode #main-content>:not(#investigation-graph-panel){display:none!important}
- html.graph-embed-mode #main-content{display:block!important;margin:0!important;padding:8px!important;max-width:none!important}
- html.graph-embed-mode #investigation-graph-panel{display:block!important;margin:0!important;width:100%!important;max-width:none!important;min-height:0!important;border:0!important;box-shadow:none!important}
+ html.graph-embed-mode,html.graph-embed-mode body{width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;background:#070e1a!important;overflow:hidden!important;scrollbar-width:none!important}
+ html.graph-embed-mode body::-webkit-scrollbar,html.graph-embed-mode *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+ html.graph-embed-mode .dashboard-shell,html.graph-embed-mode .dashboard-main{display:block!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important}
+ html.graph-embed-mode .topbar,html.graph-embed-mode #main-content>:not(#investigation-graph-panel){display:none!important}
+ html.graph-embed-mode #main-content{display:block!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;max-width:none!important;overflow:hidden!important}
+ html.graph-embed-mode #investigation-graph-panel{display:flex!important;flex-direction:column!important;gap:0!important;margin:0!important;padding:8px!important;width:100%!important;height:100%!important;max-width:none!important;min-height:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important}
  html.graph-embed-mode:not(.company-graph-mounted) #investigation-graph-panel{visibility:hidden!important}
- html.graph-embed-mode .graph-heading{padding:8px 10px}
- html.graph-embed-mode .graph-toolbar{padding:8px;gap:6px}
- html.graph-embed-mode .graph-canvas-wrap{height:clamp(420px,68vh,760px)!important;min-height:420px!important}
- html.graph-embed-mode .graph-workspace-bottom-toggle,html.graph-embed-mode .graph-workspace-bottom{display:none!important}
- html.graph-embed-mode .graph-bottomline{padding:7px 10px}
- html.graph-embed-mode #graph-save-investigation,html.graph-embed-mode #graph-add-node,html.graph-embed-mode #graph-link-nodes,html.graph-embed-mode #graph-clear-button,html.graph-embed-mode #graph-import-button,html.graph-embed-mode .graph-investigation-controls{display:none!important}
+ html.graph-embed-mode .graph-heading{flex:0 0 auto;padding:4px 8px 8px!important}
+ html.graph-embed-mode .graph-toolbar{flex:0 0 auto;padding:5px 8px!important;gap:6px!important}
+ html.graph-embed-mode .graph-canvas-wrap{flex:1 1 auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:hidden!important}
+ html.graph-embed-mode .graph-workspace-bottom-toggle,html.graph-embed-mode .graph-workspace-bottom,html.graph-embed-mode .graph-bottomline,html.graph-embed-mode .graph-conflict-summary{display:none!important}
+ html.graph-embed-mode #graph-save-investigation,html.graph-embed-mode #graph-add-node,html.graph-embed-mode #graph-link-nodes,html.graph-embed-mode #graph-find-path,html.graph-embed-mode #graph-check-conflicts,html.graph-embed-mode #graph-open-timeline,html.graph-embed-mode .graph-export-menu,html.graph-embed-mode #graph-clear-button,html.graph-embed-mode #graph-import-button,html.graph-embed-mode .graph-investigation-controls{display:none!important}
  `;
  document.head.append(embedStyle);
 }
@@ -1295,6 +1298,8 @@ if(GRAPH_EMBED_MODE){
    document.documentElement.classList.add("company-graph-mounted");
    graphReplayReadOnly=true;
    graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
+   const savedLayout=localStorage.getItem(GRAPH_EMBED_LAYOUT_KEY)||event.data.layoutMode||"semantic";
+   if(typeof window.graphApplyCompanyLayout==="function")window.graphApplyCompanyLayout(savedLayout);
    const badge=document.getElementById("graph-data-mode");
    if(badge)badge.textContent="ДОСЬЕ КОМПАНИИ · ТОЛЬКО ПРОСМОТР";
    const status=document.getElementById("graph-import-status");
@@ -1527,7 +1532,7 @@ async function graphWire(){
  };
  document.addEventListener("click",event=>{
   if(!graphReplayReadOnly)return;
-  const control=event.target.closest("#graph-investigation-select,#graph-save-investigation,#graph-investigation-new,#graph-investigation-rename,#graph-investigation-delete,#graph-add-node,#graph-link-nodes,#graph-clear-button,#graph-import-button,#graph-auto-layout,.graph-create-link,.graph-delete-node,[data-graph-chain],[data-transform],[data-action]");
+  const control=event.target.closest("#graph-investigation-select,#graph-save-investigation,#graph-investigation-new,#graph-investigation-rename,#graph-investigation-delete,#graph-add-node,#graph-link-nodes,#graph-clear-button,#graph-import-button,.graph-create-link,.graph-delete-node,[data-graph-chain],[data-transform],[data-action]");
   if(!control)return;
   event.preventDefault();
   event.stopImmediatePropagation();
@@ -1916,7 +1921,25 @@ async function graphWire(){
   });
   normalizeAndRender();
  };
+ const layoutSelect=document.getElementById("graph-layout-mode");
+ if(layoutSelect){
+  const storedLayout=GRAPH_EMBED_MODE?localStorage.getItem(GRAPH_EMBED_LAYOUT_KEY):null;
+  if(storedLayout&&[...layoutSelect.options].some(option=>option.value===storedLayout))layoutSelect.value=storedLayout;
+  window.graphApplyCompanyLayout=(mode)=>{
+   const next=String(mode||"");
+   if(![...layoutSelect.options].some(option=>option.value===next))return;
+   layoutSelect.value=next;
+   autoLayout();
+   graphRender();
+   requestAnimationFrame(()=>{graphFitView();graphRender();});
+  };
+  layoutSelect.addEventListener("change",()=>{
+   if(GRAPH_EMBED_MODE)localStorage.setItem(GRAPH_EMBED_LAYOUT_KEY,layoutSelect.value);
+   autoLayout();
+  });
+ }
  const persistCurrent=async()=>{
+  if(GRAPH_EMBED_MODE){localStorage.setItem(GRAPH_EMBED_LAYOUT_KEY,document.getElementById("graph-layout-mode")?.value||"semantic");return;}
   if(graphReplayOriginal)throw new Error("Нельзя сохранять исторический снимок. Сначала вернитесь к текущему графу.");
   const saved=await requestGraph("PUT",graphData);
   serverGraph=graphValidate(saved);serverUpdatedAt=saved.updated_at||null;
@@ -1964,9 +1987,11 @@ async function graphWire(){
   try{await persistCurrent();if(status)status.textContent="Расследование сохранено в SQLite.";}
   catch(error){if(status)status.textContent="Не удалось сохранить расследование: "+(error.message||"ошибка");}
  });
- window.addEventListener("focus",refreshServerGraph);
- window.addEventListener("pageshow",refreshServerGraph);
- document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshServerGraph();});
+ if(!GRAPH_EMBED_MODE){
+  window.addEventListener("focus",refreshServerGraph);
+  window.addEventListener("pageshow",refreshServerGraph);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshServerGraph();});
+ }
  const toggleGraphType=type=>{const control=document.querySelector('[data-graph-filter="'+type+'"]');if(!control)return;const active=control.getAttribute("aria-pressed")==="true";control.setAttribute("aria-pressed",String(!active));const segment=document.querySelector('[data-graph-type="'+type+'"]');if(segment)segment.setAttribute("aria-pressed",String(!active));graphRender();};
  document.querySelectorAll("[data-graph-filter]").forEach(control=>control.addEventListener("click",()=>toggleGraphType(control.dataset.graphFilter)));
  document.querySelectorAll("[data-graph-type]").forEach(segment=>{segment.addEventListener("click",()=>toggleGraphType(segment.dataset.graphType));segment.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();toggleGraphType(segment.dataset.graphType);}});});
@@ -1976,7 +2001,10 @@ async function graphWire(){
  document.getElementById("graph-auto-layout")?.addEventListener("click",async()=>{
   if(!graphData.nodes.length){if(status)status.textContent="В графе пока нет узлов для расположения.";return;}
   autoLayout();
-  try{await persistCurrent();if(status)status.textContent="Расположение узлов обновлено и сохранено.";}catch(error){if(status)status.textContent="Не удалось сохранить расположение: "+(error.message||"ошибка");}
+  try{
+   if(GRAPH_EMBED_MODE){localStorage.setItem(GRAPH_EMBED_LAYOUT_KEY,document.getElementById("graph-layout-mode")?.value||"semantic");if(status)status.textContent="Раскладка досье сохранена.";}
+   else{await persistCurrent();if(status)status.textContent="Расположение узлов обновлено и сохранено.";}
+  }catch(error){if(status)status.textContent="Не удалось сохранить расположение: "+(error.message||"ошибка");}
  });
  document.getElementById("graph-drawer-close")?.addEventListener("click",()=>{const drawer=document.getElementById("graph-node-details");if(drawer){drawer.hidden=true;drawer.setAttribute("aria-hidden","true");}graphSelected=null;graphSelectedIds.clear();graphRender();});
  document.getElementById("graph-search-input")?.addEventListener("input",event=>{
