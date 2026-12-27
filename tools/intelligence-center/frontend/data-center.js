@@ -815,7 +815,8 @@
       const renderEvidence = (item) => (item.evidence || []).map((ev) =>
         '<div class="dc-company-evidence"><div class="dc-company-evidence-head"><strong>' + esc(ev.source_name || "Источник") +
         '</strong><time>' + esc(formatDate(ev.captured_at)) + '</time></div><p>' + esc(ev.evidence_text || "Текст подтверждения не сохранён.") +
-        '</p>' + link(ev.source_url, "Открыть первоисточник") + '</div>'
+        '</p>' + (safeUrl(ev.source_url) ? link(ev.source_url, "Открыть первоисточник ↗") :
+          '<span class="dc-company-no-evidence">Прямая ссылка в источнике не обнаружена</span>') + '</div>'
       ).join("");
       const renderFinding = (item, compact = false) => {
         const evidenceItems = item.evidence || [];
