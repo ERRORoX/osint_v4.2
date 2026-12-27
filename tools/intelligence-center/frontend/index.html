@@ -41,6 +41,27 @@
     @media(max-width:980px){.dc-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.dc-grid{grid-template-columns:1fr}.dc-attachments-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
     @media(max-width:760px){.dc-links{order:3;width:100%;margin:0}.dc-header{flex-wrap:wrap}}@media(max-width:600px){.dc-attachments-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dc-attachment-preview{height:112px}.dc-attachment-body{padding:9px}.dc-attachment-actions{flex-direction:column}.dc-wrap{width:calc(100% - 18px);margin:12px auto 35px}.dc-hero{padding:16px}.dc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-toolbar{align-items:stretch}.dc-search{width:100%;order:3}.dc-spacer{display:none}.dc-record-head{display:block}.dc-record-head time{display:block;margin-top:4px}.dc-case{align-items:flex-start}.dc-header{padding:9px 12px}.dc-brand small{font-size:9px}}
   
+    /* Corporate partner network */
+    .dc-partner-toolbar{display:grid;grid-template-columns:minmax(180px,1fr) minmax(190px,1fr) minmax(190px,1.2fr);gap:10px;margin:16px 0}
+    .dc-partner-toolbar label{display:flex;flex-direction:column;gap:6px;color:#8da7bd;font-size:10px}
+    .dc-partner-toolbar select,.dc-partner-toolbar input{width:100%;min-width:0;padding:10px 11px;border:1px solid #29445d;border-radius:8px;background:#071522;color:#dce9f7;font-size:11px}
+    .dc-partner-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:12px 0 16px;background:#20384f;border:1px solid #20384f;border-radius:10px;overflow:hidden}
+    .dc-partner-stats>div{padding:12px 14px;background:#0b1a29;min-width:0}.dc-partner-stats span{display:block;color:#819bb2;font-size:8px;letter-spacing:.55px}
+    .dc-partner-stats strong{display:block;margin-top:5px;color:#e5f2fc;font-size:21px;font-variant-numeric:tabular-nums}
+    .dc-partner-hub{display:flex;align-items:center;gap:12px;padding:15px 17px;border:1px solid #36739a;border-radius:11px;background:radial-gradient(ellipse at 85% 0,rgba(49,139,194,.2),transparent 55%),#0c2031}
+    .dc-partner-hub-mark{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid #397da5;border-radius:10px;background:#12344c;color:#8bd1ff;font-size:18px}
+    .dc-partner-hub strong{display:block;color:#e8f5ff;font-size:14px;overflow-wrap:anywhere}.dc-partner-hub span{display:block;margin-top:3px;color:#8faec5;font-size:9px}
+    .dc-partner-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:13px}
+    .dc-partner-card{position:relative;min-width:0;padding:13px 14px 12px 17px;border:1px solid #223c52;border-radius:9px;background:#0a1927}
+    .dc-partner-card:before{content:"";position:absolute;left:0;top:13px;bottom:13px;width:3px;border-radius:3px;background:#54758e}
+    .dc-partner-card.kind-confirmed:before{background:#5fc99a}.dc-partner-card.kind-claim:before{background:#d6ad61}.dc-partner-card.kind-project:before{background:#68b8e6}.dc-partner-card.kind-territory:before{background:#c58bd8}
+    .dc-partner-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.dc-partner-card h3{margin:0;color:#e4f0fa;font-size:13px;overflow-wrap:anywhere}
+    .dc-partner-card p{margin:8px 0;color:#a0b6ca;font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+    .dc-partner-card-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.dc-partner-card-meta span{padding:4px 6px;border-radius:5px;background:#10263a;color:#9eb8ce;font-size:8px}
+    .dc-partner-card-sources{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px;padding-top:9px;border-top:1px solid #1d3448}
+    .dc-partner-card-sources a{color:#78c6f4;font-size:9px;text-decoration:none}.dc-partner-card-sources a:hover{text-decoration:underline}
+    .dc-partner-footnote{margin-top:13px;color:#7892a9;font-size:9px;line-height:1.5}
+    @media(max-width:760px){.dc-partner-toolbar{grid-template-columns:1fr}.dc-partner-grid{grid-template-columns:1fr}.dc-partner-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
     /* Corporate dossier workspace */
     .dc-company-workspace{display:grid;grid-template-columns:minmax(230px,290px) minmax(0,1fr);gap:14px;align-items:start;margin-top:14px}
     .dc-company-list{display:flex;flex-direction:column;gap:8px;min-width:0}.dc-company-detail{min-width:0}
@@ -140,6 +161,7 @@
         <button class="dc-tab" data-dc-tab="runs" type="button">История поисков</button>
         <button class="dc-tab" data-dc-tab="findings" type="button">Найденные данные</button>
         <button class="dc-tab" data-dc-tab="companies" type="button">Компании</button>
+        <button class="dc-tab" data-dc-tab="partner-network" type="button">Партнёрская сеть</button>
         <button class="dc-tab" data-dc-tab="sources" type="button">Источники</button>
         <button class="dc-tab" data-dc-tab="assistant-imports" type="button">Импорт ChatGPT</button>
         <button class="dc-tab" data-dc-tab="cases" type="button">Расследования</button>
@@ -193,6 +215,26 @@
         <p class="dc-muted">Компании и результаты Corporate Intelligence из той же SQLite-базы. Данные не копируются: здесь отображаются сохранённые исследования, найденные организации, подтверждения источниками и задачи проверки.</p>
         <div class="dc-toolbar"><input class="dc-search" id="dc-company-query" type="search" placeholder="Название, юридическое лицо, регистрационный номер или сайт"><button class="dc-btn primary" id="dc-company-search" type="button">Найти компанию</button><button class="dc-btn secondary" id="dc-company-clear" type="button">Сбросить</button></div>
         <div class="dc-company-workspace"><div class="dc-company-list" id="dc-company-list"><div class="dc-empty">Загружаю компании…</div></div><div class="dc-company-detail" id="dc-company-detail"><div class="dc-company-placeholder"><strong>Выберите компанию</strong><span>Здесь появится структурированное досье.</span></div></div></div>
+      </div>
+    </section>
+
+    <section data-dc-panel="partner-network" hidden>
+      <div class="dc-panel">
+        <div class="dc-panel-head"><h2>Партнёрская сеть</h2><span class="dc-count" id="dc-partner-total">—</span></div>
+        <p class="dc-muted">Связи строятся по сохранённым находкам и первоисточникам. Статус показывает качество доказательства, а не гарантирует наличие действующего договора или эксклюзивных полномочий.</p>
+        <div class="dc-partner-toolbar">
+          <label>Центральная компания<select id="dc-partner-company" aria-label="Центральная компания"><option value="">Загрузка компаний…</option></select></label>
+          <label>Тип связи<select id="dc-partner-filter" aria-label="Фильтр по типу связи">
+            <option value="all">Все связи</option><option value="confirmed">Подтверждено производителем</option>
+            <option value="claims">Заявления компаний</option><option value="projects">Проектные поставки</option>
+            <option value="portfolio">Портфель и каталоги</option><option value="territory">Территориальный контекст</option>
+            <option value="components">Компоненты оборудования</option><option value="other">Другие упоминания</option>
+          </select></label>
+          <label class="dc-partner-search-label">Поиск партнёра<input id="dc-partner-search" type="search" placeholder="Название, роль, территория…"></label>
+        </div>
+        <div class="dc-partner-stats" id="dc-partner-stats"><div><span>ПАРТНЁРОВ И УПОМИНАНИЙ</span><strong>—</strong></div><div><span>ПОДТВЕРЖДЕНО</span><strong>—</strong></div><div><span>ЗАЯВЛЕНИЯ</span><strong>—</strong></div><div><span>ТРЕБУЮТ ПРОВЕРКИ</span><strong>—</strong></div></div>
+        <div class="dc-partner-network" id="dc-partner-network"><div class="dc-empty">Выберите компанию, чтобы построить сеть связей.</div></div>
+        <div class="dc-partner-footnote">Каждая связь сопровождается типом свидетельства, датой фиксации и ссылкой на первоисточник, если она сохранена в базе.</div>
       </div>
     </section>
 
@@ -271,7 +313,7 @@
       </div>
     </section>
   </main>
-  <script src="/modules/intelligence-center/data-center.js?v=1.0.8"></script>
+  <script src="/modules/intelligence-center/data-center.js?v=1.0.9"></script>
   <script defer src="/js/shared-profile.js?v=1.0.1"></script>
 </body>
 </html>
