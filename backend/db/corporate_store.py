@@ -464,7 +464,8 @@ def get_corporate_company_dossier(company_id):
         if not company:
             return None
         runs = conn.execute(
-            """SELECT id AS run_id, query, discovered_domain, status, started_at, completed_at, summary_json
+            """SELECT id AS run_id, query, discovered_domain, status, started_at, completed_at,
+                      summary_json, report_json
                FROM ci_research_runs WHERE company_id=? ORDER BY completed_at DESC""",
             (str(company_id),),
         ).fetchall()
@@ -499,12 +500,48 @@ def get_corporate_company_dossier(company_id):
         item["evidence"] = evidence_by_finding.get(item["id"], [])
         normalized_findings.append(item)
     normalized_runs = []
+    source_catalog = []
+    latest_profile = {}
+    latest_methodology = ""
     for row in runs:
         item = dict(row)
         try:
             item["summary"] = json.loads(item.pop("summary_json") or "{}")
         except (TypeError, ValueError):
             item["summary"] = {}
+        try:
+            report = json.loads(item.pop("report_json") or "{}")
+        except (TypeError, ValueError):
+            report = {}
+        item["selected_categories"] = report.get("selected_categories") or []
+        identity = report.get("identity") if isinstance(report.get("identity"), dict) else {}
+        if not latest_profile and identity:
+            latest_profile = identity
+            latest_methodology = str(report.get("methodology") or "")
+        for source in report.get("sources") or []:
+            if not isinstance(source, dict):
+                continue
+            source_entry = {
+                "run_id": item["run_id"],
+                "run_date": item.get("completed_at"),
+                "name": str(source.get("name") or "Источник"),
+                "ok": bool(source.get("ok")),
+                "error": str(source.get("error") or ""),
+                "count": len(source.get("results") or []),
+                "results": []
+            }
+            for result in source.get("results") or []:
+                if not isinstance(result, dict):
+                    continue
+                source_entry["results"].append({
+                    "title": str(result.get("title") or result.get("name") or result.get("company") or result.get("legal_name") or ""),
+                    "url": str(result.get("url") or result.get("source_url") or result.get("canonical_url") or result.get("api_url") or result.get("wikidata_url") or result.get("sec_url") or ""),
+                    "excerpt": str(result.get("excerpt") or result.get("snippet") or result.get("description") or result.get("evidence") or result.get("lead_label") or ""),
+                    "published_at": str(result.get("published_at") or result.get("date") or ""),
+                    "page": result.get("page") or result.get("page_number") or result.get("pdf_page"),
+                    "section": str(result.get("section") or result.get("section_title") or "")
+                })
+            source_catalog.append(source_entry)
         normalized_runs.append(item)
     normalized_tasks = []
     for row in tasks:
@@ -522,6 +559,9 @@ def get_corporate_company_dossier(company_id):
     result["runs"] = normalized_runs
     result["findings"] = normalized_findings
     result["manual_tasks"] = normalized_tasks
+    result["profile"] = latest_profile
+    result["source_catalog"] = source_catalog
+    result["methodology"] = latest_methodology
     result["counts"] = {
         "runs": len(normalized_runs),
         "findings": len(normalized_findings),
