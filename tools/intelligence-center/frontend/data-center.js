@@ -2,6 +2,11 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
+  const safeStorage = {
+    get(key, fallback = null) { try { return window.localStorage.getItem(key) ?? fallback; } catch (_) { return fallback; } },
+    set(key, value) { try { window.localStorage.setItem(key, value); return true; } catch (_) { return false; } },
+    remove(key) { try { window.localStorage.removeItem(key); return true; } catch (_) { return false; } },
+  };
   const state = {
     overview: null,
     runs: [],
@@ -21,7 +26,7 @@
     storageHealth: null,
     selectedAttachments: new Set(),
     corporateCompanies: [],
-    selectedCorporateCompany: localStorage.getItem("dc-selected-corporate-company") || null,
+    selectedCorporateCompany: safeStorage.get("dc-selected-corporate-company") || null,
   };
 
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -58,6 +63,7 @@
 
   function setStatus(message, error = false) {
     const node = $("dc-status");
+    if (!node) return;
     node.textContent = message || "";
     node.dataset.state = error ? "error" : "idle";
   }
@@ -65,7 +71,7 @@
   function setTab(tab) {
     if (tab === "partner-network") tab = "companies";
     state.activeTab = tab;
-    try { localStorage.setItem("dc-active-tab", tab); } catch (_) {}
+    safeStorage.set("dc-active-tab", tab);
     document.querySelectorAll("[data-dc-tab]").forEach((button) => {
       button.classList.toggle("is-active", button.dataset.dcTab === tab);
     });
@@ -74,6 +80,10 @@
     });
     if (tab === "storage" && !state.storageHealth) checkStorage();
   }
+
+  document.querySelectorAll("[data-dc-tab]").forEach((button) => {
+    button.addEventListener("click", () => setTab(button.dataset.dcTab));
+  });
 
   function renderStats() {
     const counts = state.overview?.counts || {};
@@ -763,7 +773,7 @@
       openCorporateCompany(state.selectedCorporateCompany);
     } else {
       state.selectedCorporateCompany = null;
-      try { localStorage.removeItem("dc-selected-corporate-company"); } catch (_) {}
+      safeStorage.remove("dc-selected-corporate-company");
       detail.hidden = true;
       if (catalog) catalog.hidden = false;
     }
@@ -1369,9 +1379,6 @@
     }
   }
 
-  document.querySelectorAll("[data-dc-tab]").forEach((button) =>
-    button.addEventListener("click", () => setTab(button.dataset.dcTab))
-  );
   $("dc-refresh").addEventListener("click", load);
   $("dc-company-search").addEventListener("click", () => loadCorporateCompanies($("dc-company-query").value.trim()).catch((error) => setStatus(error.message, true)));
   $("dc-company-clear").addEventListener("click", () => { $("dc-company-query").value = ""; loadCorporateCompanies().catch((error) => setStatus(error.message, true)); });
@@ -1570,7 +1577,7 @@
     URL.revokeObjectURL(url);
   });
 
-  const savedTab = localStorage.getItem("dc-active-tab");
+  const savedTab = safeStorage.get("dc-active-tab");
   const migratedTab = savedTab === "partner-network" ? "companies" : savedTab;
   const initialTab = migratedTab && document.querySelector('[data-dc-tab="' + migratedTab + '"]') ? migratedTab : "overview";
   setTab(initialTab);
