@@ -879,43 +879,82 @@
   }
 
   function renderPartnerMap(company, items) {
-    const width = 1000, height = 430, cx = 500, cy = 205, radius = 150;
-    const visible = items.slice(0, 14);
-    const nodes = visible.map((item, index) => {
-      const angle = -Math.PI / 2 + (Math.PI * 2 * index / Math.max(visible.length, 1));
-      return {
-        item,
-        x: cx + Math.cos(angle) * radius,
-        y: cy + Math.sin(angle) * radius,
-        kind: partnerKind(item)
-      };
+    const width = 1100, height = 590;
+    const center = { x: 550, y: 475 };
+    const branches = [
+      { kind: "confirmed", title: "ПОДТВЕРЖДЁННЫЕ СВЯЗИ", subtitle: "Первичный источник подтверждает связь", hub: { x: 275, y: 105 }, startX: 135 },
+      { kind: "unconfirmed", title: "НЕПОДТВЕРЖДЁННЫЕ СВЯЗИ", subtitle: "Заявления, каталоги и другие кандидаты", hub: { x: 825, y: 105 }, startX: 685 }
+    ];
+    const grouped = {
+      confirmed: items.filter((item) => partnerKind(item) === "confirmed"),
+      unconfirmed: items.filter((item) => partnerKind(item) !== "confirmed")
+    };
+    const visibleLimit = 6;
+    const nodes = [];
+    branches.forEach((branch) => {
+      const group = grouped[branch.kind];
+      group.slice(0, visibleLimit).forEach((item, index) => {
+        const col = index % 3;
+        const row = Math.floor(index / 3);
+        nodes.push({
+          item,
+          kind: branch.kind === "confirmed" ? "confirmed" : partnerKind(item),
+          branch: branch.kind,
+          x: branch.startX + col * 140,
+          y: 235 + row * 115
+        });
+      });
     });
-    const centerName = String(company.canonical_name || company.brand_name || "Центральная компания");
-    const edges = nodes.map((node) =>
-      '<line class="dc-network-edge edge-' + node.kind + '" x1="' + cx + '" y1="' + cy +
-      '" x2="' + node.x.toFixed(1) + '" y2="' + node.y.toFixed(1) + '"/>'
+    const centerName = String(company.canonical_name || company.brand_name || company.legal_name || "Центральная компания");
+    const branchLines = branches.map((branch) =>
+      '<path class="dc-network-branch-edge ' + (branch.kind === "confirmed" ? "is-confirmed" : "is-unconfirmed") +
+      '" d="M ' + center.x + ' ' + (center.y - 36) + ' L ' + branch.hub.x + ' ' + (branch.hub.y + 24) + '"/>'
     ).join("");
+    const partnerLines = nodes.map((node) => {
+      const branch = branches.find((entry) => entry.kind === node.branch);
+      return '<line class="dc-network-edge ' + (node.branch === "confirmed" ? "edge-confirmed" : "edge-unconfirmed") +
+        '" x1="' + branch.hub.x + '" y1="' + (branch.hub.y + 25) +
+        '" x2="' + node.x + '" y2="' + (node.y - 13) + '"/>';
+    }).join("");
+    const branchHubs = branches.map((branch) => {
+      const count = grouped[branch.kind].length;
+      const label = branch.kind === "confirmed" ? "ПОДТВЕРЖДЕНО" : "КАНДИДАТЫ";
+      return '<g class="dc-network-branch-hub ' + (branch.kind === "confirmed" ? "is-confirmed" : "is-unconfirmed") + '">' +
+        '<rect x="' + (branch.hub.x - 132) + '" y="25" width="264" height="42" rx="10"/>' +
+        '<text class="dc-network-branch-title" x="' + branch.hub.x + '" y="51">' + branch.title + '</text>' +
+        '<circle cx="' + branch.hub.x + '" cy="' + branch.hub.y + '" r="27"/>' +
+        '<text class="dc-network-branch-count" x="' + branch.hub.x + '" y="' + (branch.hub.y + 5) + '">' + count + '</text>' +
+        '<text class="dc-network-branch-subtitle" x="' + branch.hub.x + '" y="' + (branch.hub.y + 48) + '">' +
+        esc(branch.subtitle) + '</text></g>';
+    }).join("");
     const partnerNodes = nodes.map((node) => {
       const label = String(node.item.name || "Организация");
-      const short = label.length > 21 ? label.slice(0, 19) + "…" : label;
+      const short = label.length > 19 ? label.slice(0, 17) + "…" : label;
       const id = String(node.item.id ?? "");
       return '<g class="dc-network-node node-' + node.kind + '" data-partner-focus="' + esc(id) +
         '" tabindex="0" role="button" aria-label="Открыть карточку ' + esc(label) + '">' +
-        '<circle cx="' + node.x.toFixed(1) + '" cy="' + node.y.toFixed(1) + '" r="12"/>' +
-        '<text x="' + node.x.toFixed(1) + '" y="' + (node.y + 31).toFixed(1) + '">' + esc(short) + '</text></g>';
+        '<circle cx="' + node.x + '" cy="' + node.y + '" r="12"/>' +
+        '<text x="' + node.x + '" y="' + (node.y + 31) + '">' + esc(short) + '</text></g>';
     }).join("");
-    return '<section class="dc-partner-map-panel"><div class="dc-partner-map-heading"><div><strong>Карта найденных связей</strong>' +
-      '<span>Нажми на узел, чтобы перейти к доказательствам. Линии показывают кандидатов на связь, а не договорные отношения.</span></div>' +
-      '<span>' + items.length + ' записей</span></div><div class="dc-partner-map-scroll"><svg class="dc-partner-map" viewBox="0 0 ' +
-      width + ' ' + height + '" role="group" aria-label="Карта организаций и кандидатов на связи">' +
+    const overflow = branches.map((branch) => {
+      const count = grouped[branch.kind].length;
+      return count > visibleLimit
+        ? '<span>' + (branch.kind === "confirmed" ? "Подтверждённые" : "Неподтверждённые") +
+          ': на схеме ' + visibleLimit + ' из ' + count + '</span>'
+        : "";
+    }).filter(Boolean).join(" · ");
+    return '<section class="dc-partner-map-panel"><div class="dc-partner-map-heading"><div><strong>Карта партнёрских связей</strong>' +
+      '<span>Две независимые ветки от центральной компании. Нажми на узел, чтобы открыть его доказательства.</span></div>' +
+      '<span>' + items.length + ' записей</span></div><div class="dc-partner-map-scroll"><svg class="dc-partner-map dc-partner-map-split" viewBox="0 0 ' +
+      width + ' ' + height + '" role="group" aria-label="Подтверждённые и неподтверждённые связи компании">' +
       '<defs><filter id="dc-network-glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
-      edges + '<g class="dc-network-center"><circle cx="' + cx + '" cy="' + cy + '" r="48"/>' +
-      '<text x="' + cx + '" y="' + (cy + 5) + '">ЦЕНТР</text><text class="dc-network-center-name" x="' + cx +
-      '" y="' + (cy + 68) + '">' + esc(centerName.length > 28 ? centerName.slice(0, 26) + "…" : centerName) +
+      branchLines + partnerLines + branchHubs +
+      '<g class="dc-network-center"><circle cx="' + center.x + '" cy="' + center.y + '" r="48"/>' +
+      '<text x="' + center.x + '" y="' + (center.y + 5) + '">ЦЕНТР</text><text class="dc-network-center-name" x="' + center.x +
+      '" y="' + (center.y + 68) + '">' + esc(centerName.length > 32 ? centerName.slice(0, 30) + "…" : centerName) +
       '</text></g>' + partnerNodes + '</svg></div>' +
-      (items.length > visible.length ? '<div class="dc-partner-map-note">На карте показаны первые ' +
-        visible.length + ' из ' + items.length + ' записей. Полный список доступен ниже.</div>' : '') +
-      '<div class="dc-partner-map-legend"><span class="legend-confirmed">Официальное подтверждение</span><span class="legend-claim">Заявление компании</span><span class="legend-other">Другие кандидаты</span></div></section>';
+      (overflow ? '<div class="dc-partner-map-note">' + overflow + '. Полный список ниже.</div>' : '') +
+      '<div class="dc-partner-map-legend"><span class="legend-confirmed">Подтверждено первичным источником</span><span class="legend-claim">Неподтверждённые сведения и кандидаты</span></div></section>';
   }
 
   async function renderPartnerNetwork() {
@@ -998,7 +1037,7 @@
       }).join("") : '<div class="dc-partner-grid">' +
         items.map((item) => renderPartnerCard(item, safeUrl)).join("") + '</div>';
       const noResults = '<div class="dc-company-empty">В выбранной категории совпадений нет.</div>';
-      host.innerHTML = renderPartnerMap(company, items) +
+      host.innerHTML = renderPartnerMap(company, all) +
         (filter === "all" ? (groups || noResults) : (items.length ? groups : noResults)) +
         renderPartnerTasks(company.manual_tasks);
       $("dc-partner-total").textContent = formatNumber(items.length) + " из " + formatNumber(all.length) + " записей";
