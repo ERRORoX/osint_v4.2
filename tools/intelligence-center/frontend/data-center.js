@@ -1265,8 +1265,28 @@
         ["Вид деятельности", profile.economic_activity_name || industry],
         ["Сайт", website]
       ];
-      const identityMini = identityRows.map(([label,value]) => '<div class="dc-profile-info-row"><span>' + esc(label) + '</span><strong>' +
-        (label === "Сайт" && safeUrl(value) ? '<a href="' + esc(safeUrl(value)) + '" target="_blank" rel="noopener noreferrer">' + esc(value) + ' ↗</a>' : esc(value)) + '</strong></div>').join("");
+      const profileFieldKeys = {
+        "Полное название":"legal_name", "Страна":"country", "Город / адрес":"registered_address",
+        "Рег. номер":"registration_number", "Код предприятия (JAR)":"company_code",
+        "Правовая форма":"legal_form", "Статус регистрации":"registration_status",
+        "Дата регистрации":"registration_date", "Год основания":"founded",
+        "Код НДС (VAT)":"vat_number", "Код вида деятельности (EVRK)":"economic_activity_code",
+        "Вид деятельности":"economic_activity_name", "Сайт":"website"
+      };
+      const identityMini = identityRows.map(([label,value]) => {
+        const fieldKey = profileFieldKeys[label];
+        const evidence = fieldKey && profile.field_evidence && Array.isArray(profile.field_evidence[fieldKey]) ? profile.field_evidence[fieldKey] : [];
+        const evidenceHtml = evidence.map((item) => {
+          const sourceUrl = safeUrl(item.url);
+          return '<small class="dc-profile-field-source">' + esc(item.source || "Источник") +
+            (item.conflicts_with_existing ? ' · расхождение' : '') +
+            (sourceUrl ? ' · <a href="' + esc(sourceUrl) + '" target="_blank" rel="noopener noreferrer">доказательство ↗</a>' : '') +
+            '</small>';
+        }).join("");
+        return '<div class="dc-profile-info-row"><span>' + esc(label) + '</span><strong>' +
+          (label === "Сайт" && safeUrl(value) ? '<a href="' + esc(safeUrl(value)) + '" target="_blank" rel="noopener noreferrer">' + esc(value) + ' ↗</a>' : esc(value)) +
+          evidenceHtml + '</strong></div>';
+      }).join("");
       const overviewGraph = renderPartnerGraphFrame(company);
       host.innerHTML =
         '<div class="dc-profile-topbar"><button type="button" class="dc-company-back" data-ci-back>← Назад к реестру</button><span>● Последнее обновление: ' + esc(formatDate(company.updated_at || company.last_researched_at)) + '</span><button type="button" class="dc-profile-refresh" data-ci-enrich>✦ Дополнить профиль</button><button type="button" class="dc-profile-refresh" data-ci-refresh>⟳ Обновить</button></div>' +
