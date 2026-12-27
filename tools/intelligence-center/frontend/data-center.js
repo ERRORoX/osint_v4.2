@@ -1007,6 +1007,7 @@
       esc(c.canonical_name || c.brand_name || c.legal_name || "Компания") + '</option>').join("");
     select.value = companies.some((c) => c.id === currentValue) ? currentValue : selected;
     state.selectedPartnerCompany = select.value;
+    try { localStorage.setItem("dc-selected-partner-company", state.selectedPartnerCompany); } catch (_) {}
     host.innerHTML = '<div class="dc-empty">Загружаю связи и доказательства из SQLite…</div>';
     const data = await api("/api/data-center/corporate-companies/" + encodeURIComponent(state.selectedPartnerCompany));
     const company = data.company || {};
