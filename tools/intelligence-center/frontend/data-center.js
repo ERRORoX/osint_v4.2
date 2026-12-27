@@ -1269,7 +1269,7 @@
         (label === "Сайт" && safeUrl(value) ? '<a href="' + esc(safeUrl(value)) + '" target="_blank" rel="noopener noreferrer">' + esc(value) + ' ↗</a>' : esc(value)) + '</strong></div>').join("");
       const overviewGraph = renderPartnerGraphFrame(company);
       host.innerHTML =
-        '<div class="dc-profile-topbar"><button type="button" class="dc-company-back" data-ci-back>← Назад к реестру</button><span>● Последнее обновление: ' + esc(formatDate(company.updated_at || company.last_researched_at)) + '</span><button type="button" class="dc-profile-refresh" data-ci-refresh>⟳ Обновить</button></div>' +
+        '<div class="dc-profile-topbar"><button type="button" class="dc-company-back" data-ci-back>← Назад к реестру</button><span>● Последнее обновление: ' + esc(formatDate(company.updated_at || company.last_researched_at)) + '</span><button type="button" class="dc-profile-refresh" data-ci-enrich>✦ Дополнить профиль</button><button type="button" class="dc-profile-refresh" data-ci-refresh>⟳ Обновить</button></div>' +
         '<article class="dc-company-dossier dc-profile-dossier">' +
           '<header class="dc-company-hero dc-profile-hero"><div class="dc-profile-logo" aria-hidden="true">' + (logoUrl ? '<img class="dc-profile-logo-image" src="' + esc(logoUrl) + '" alt="Эмблема ' + esc(companyTitle) + '" onerror="this.hidden=true">' : '<span class="dc-profile-logo-fallback">M</span>') + '</div>' +
             '<div class="dc-profile-company-heading"><h2>' + esc(companyTitle) + (relationPercent >= 75 && findingsList.length ? '<span class="dc-profile-check">✓</span>' : '') + '</h2>' +
@@ -1472,6 +1472,27 @@
   $("dc-company-query").addEventListener("keydown", (event) => { if (event.key === "Enter") loadCorporateCompanies($("dc-company-query").value.trim()).catch((error) => setStatus(error.message, true)); });
   $("dc-company-list").addEventListener("click", (event) => { const button = event.target.closest("[data-open-ci-company]"); if (button) openCorporateCompany(button.dataset.openCiCompany); });
   $("dc-company-detail").addEventListener("click", async (event) => {
+    const enrichProfile = event.target.closest("[data-ci-enrich]");
+    if (enrichProfile) {
+      enrichProfile.disabled = true;
+      enrichProfile.textContent = "Ищу источники…";
+      try {
+        const result = await api("/api/corporate-intelligence/companies/" + encodeURIComponent(state.selectedCorporateCompany) + "/enrich-profile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        await openCorporateCompany(state.selectedCorporateCompany);
+        const added = Array.isArray(result.fields_added) ? result.fields_added.length : 0;
+        const successCount = Number(result.sources_successful || 0);
+        setStatus("Профиль проверен: источников " + successCount + ", новых полей " + added + (result.errors && result.errors.length ? ", недоступных источников " + result.errors.length : "") + ".");
+      } catch (error) {
+        enrichProfile.disabled = false;
+        enrichProfile.textContent = "✦ Дополнить профиль";
+        setStatus(error.message || "Не удалось дополнить профиль.", true);
+      }
+      return;
+    }
     const refreshProfile = event.target.closest("[data-ci-refresh]");
     if (refreshProfile) {
       refreshProfile.disabled = true;
