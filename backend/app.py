@@ -59,7 +59,7 @@ from db.people_store import init_people_schema, list_people, get_person, create_
 from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
 from db.database import get_db, DB_PATH
-from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state, save_research_report, list_research_runs, get_research_run, update_manual_task_status, list_corporate_companies, get_corporate_company_dossier
+from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state, save_research_report, list_research_runs, get_research_run, update_manual_task_status, list_corporate_companies, get_corporate_company_dossier, verify_corporate_finding, get_verified_findings_for_run
 from db.corporate_partner_seed import load_kamiteka_partner_seed
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
@@ -5624,6 +5624,27 @@ def api_corporate_intelligence_manual_task_update(task_id):
 
 
 
+
+
+
+@app.route("/api/corporate-intelligence/findings/<int:finding_id>/verification", methods=["POST"])
+def api_corporate_finding_verify(finding_id):
+    """Record an analyst's explicit verification with a cited manufacturer or registry source."""
+    if not _corporate_same_origin_write_allowed():
+        return jsonify({"success": False, "error": "Запрос отклонён: требуется same-origin запрос из интерфейса панели."}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        updated = verify_corporate_finding(
+            finding_id, data.get("basis"), data.get("source_name"),
+            data.get("source_url"), data.get("evidence_text"),
+        )
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    if not updated:
+        return jsonify({"success": False, "error": "Запись не найдена."}), 404
+    return jsonify({"success": True, "finding_id": finding_id,
+                    "verification_status": "manufacturer_verified" if data.get("basis") == "manufacturer" else "registry_verified",
+                    "message": "Подтверждение и первоисточник сохранены в SQLite."})
 
 
 @app.route("/api/data-center/corporate-companies", methods=["GET"])
