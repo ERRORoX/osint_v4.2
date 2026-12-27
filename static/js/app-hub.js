@@ -1299,6 +1299,7 @@ if(GRAPH_EMBED_MODE){
    if(status)status.textContent="Отдельный набор корпоративного досье · общая карта SQLite не изменяется.";
    graphRender();
    requestAnimationFrame(()=>{graphFitView();graphRender();});
+   event.source.postMessage({type:"osint-panel:company-graph-mounted"},event.origin);
   }catch(error){
    const status=document.getElementById("graph-import-status");
    if(status)status.textContent="Не удалось загрузить граф досье: "+(error.message||"ошибка данных");
@@ -2281,6 +2282,9 @@ async function init(){
  wireSavedMaterials();
  wireCaseProjects();
  await graphWire();
+ if(GRAPH_EMBED_MODE&&window.parent!==window){
+  window.parent.postMessage({type:"osint-panel:graph-embed-ready"},window.location.origin);
+ }
  const [toolsResult,navigationResult]=await Promise.allSettled([loadTools(),loadNavigation()]);
  const toolsAvailable=toolsResult.status==="fulfilled"&&Array.isArray(toolsResult.value);
  loadedTools=toolsAvailable?toolsResult.value:[];
