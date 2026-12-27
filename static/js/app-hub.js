@@ -1539,7 +1539,7 @@ async function graphWire(){
   graphReplayWriteBlocked();
  },true);
  svg.addEventListener("pointerdown",event=>{
-  if(!graphReplayReadOnly||!event.target.closest(".graph-node"))return;
+  if(!graphReplayReadOnly||GRAPH_EMBED_MODE||!event.target.closest(".graph-node"))return;
   event.preventDefault();
   event.stopImmediatePropagation();
  },true);
