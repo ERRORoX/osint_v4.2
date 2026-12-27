@@ -322,11 +322,18 @@ def save_research_report(report):
                         """, (finding["id"], run_id, source_name, url or None, evidence_text, _json(row), now))
                     all_rows.append(row)
         if str(report.get("scope") or "").lower() == "partners":
+            partner_name = base_name or company_name
+            quoted_name = '"' + partner_name.replace('"', ' ') + '"'
             hints = [{
                 "task_type": "partner_verification",
-                "title": "Проверить территорию и юридический статус партнёрств KAMITEKA",
-                "instructions": "Для каждого бренда запросить или найти подтверждение у производителя: письмо об авторизации, дилерский локатор, сертификат, территория полномочий и срок действия. Не считать ассортимент или упоминание на выставке доказательством эксклюзивного договора.",
-                "queries": ['"MB KAMITEKA" authorized distributor', '"KAMITEKA" official partner manufacturer', '"KAMITEKA" BOCHU authorization territory', '"KAMITEKA" dealer KIMLA VOLTER ECKERT']
+                "title": "Проверить территорию и юридический статус партнёрств: " + partner_name,
+                "instructions": "Для каждого предполагаемого партнёра найди подтверждение на официальном сайте производителя или запроси его напрямую: запись в дилерском локаторе, письмо об авторизации, сертификат, территория полномочий и срок действия. Разделяй действующие и исторические отношения. Ассортимент, компонент в спецификации или упоминание на выставке сами по себе не доказывают партнёрский договор или эксклюзивность.",
+                "queries": [
+                    quoted_name + ' authorized distributor OR official partner',
+                    quoted_name + ' manufacturer dealer locator OR reseller',
+                    quoted_name + ' partnership authorization territory validity',
+                    quoted_name + ' partner announcement official manufacturer'
+                ]
             }]
             failed = [str(s.get("name") or "Источник") for s in sources if not s.get("ok")]
             if failed:
@@ -334,7 +341,7 @@ def save_research_report(report):
                     "task_type": "source_retry",
                     "title": "Повторить поиск по недоступным источникам",
                     "instructions": "Не ответили источники: " + ", ".join(failed[:12]),
-                    "queries": ["KAMITEKA " + name for name in failed[:8]]
+                    "queries": [partner_name + " " + name for name in failed[:8]]
                 })
         else:
             hints = _manual_hints(company_name, domain, sources, len(all_rows))
