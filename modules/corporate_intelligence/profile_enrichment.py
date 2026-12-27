@@ -241,12 +241,14 @@ def enrich_company_profile(company_name, identity=None, website=None):
     def add_source(source):
         sources.append(source)
         for key, value in (source.get("fields") or {}).items():
-            if value is None or value == "" or key in merged and merged[key] != value:
+            if value is None or value == "":
                 continue
-            merged[key] = value
+            if key not in merged:
+                merged[key] = value
             field_evidence.setdefault(key, []).append({
                 "source": source["name"], "url": source["url"], "status": source["status"],
-                "excerpt": source["excerpt"]
+                "excerpt": source["excerpt"], "value": value,
+                "conflicts_with_existing": key in identity and identity.get(key) not in (None, "", value)
             })
 
     if domain:
@@ -289,10 +291,21 @@ def enrich_company_profile(company_name, identity=None, website=None):
     for key, value in merged.items():
         if merged_identity.get(key) in (None, ""):
             merged_identity[key] = value
+    previous_evidence = identity.get("field_evidence") if isinstance(identity.get("field_evidence"), dict) else {}
+    for key, records in previous_evidence.items():
+        field_evidence.setdefault(key, [])
+        known_urls = {str(item.get("url") or "") for item in field_evidence[key] if isinstance(item, dict)}
+        field_evidence[key].extend(item for item in records if isinstance(item, dict) and str(item.get("url") or "") not in known_urls)
     merged_identity["field_evidence"] = field_evidence
-    merged_identity["profile_sources"] = [
+    previous_sources = identity.get("profile_sources") if isinstance(identity.get("profile_sources"), list) else []
+    current_sources = [
         {key: source.get(key) for key in ("name", "url", "excerpt", "status")}
         for source in sources
+    ]
+    seen_source_urls = {str(item.get("url") or "") for item in current_sources}
+    merged_identity["profile_sources"] = current_sources + [
+        item for item in previous_sources
+        if isinstance(item, dict) and str(item.get("url") or "") not in seen_source_urls
     ]
     return {
         "identity": merged_identity,
