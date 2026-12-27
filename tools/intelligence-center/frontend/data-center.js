@@ -791,17 +791,28 @@
         const url = safeUrl(value);
         return url ? '<a class="dc-company-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label || "Открыть источник") + ' ↗</a>' : "";
       };
-      const statusLabel = (value) => ({
-        verified:"Подтверждено", confirmed:"Подтверждено", company_claim:"Заявление компании",
-        unverified:"Не проверено", disputed:"Есть расхождения", pending:"Ожидает проверки",
-        completed:"Завершено", open:"Открыта", in_progress:"В работе"
-      })[String(value || "").toLowerCase()] || String(value || "Статус не указан").replace(/[_-]+/g, " ");
+      const statusLabel = (value) => {
+        const key = String(value || "").toLowerCase();
+        const labels = {
+          verified:"Подтверждено", confirmed:"Подтверждено", manufacturer_listed:"Указано производителем",
+          official_registry:"Официальный реестр", company_claim:"Заявление компании",
+          company_claimed:"Заявление компании", company_claimed_limited_territory:"Заявление · ограниченная территория",
+          territorial_context_only:"Территориальный контекст", portfolio_listed:"В портфеле компании",
+          component_in_spec:"Компонент в спецификации", own_brand:"Собственный бренд",
+          unverified:"Не проверено", disputed:"Есть расхождения", pending:"Ожидает проверки",
+          completed:"Завершено", open:"Открыта", in_progress:"В работе"
+        };
+        return labels[key] || String(value || "Статус не указан").replace(/[_-]+/g, " ");
+      };
       const statusClass = (value) => {
         const key = String(value || "").toLowerCase();
-        if (["verified","confirmed","completed"].includes(key)) return "is-good";
+        if (["verified","confirmed","manufacturer_listed","official_registry","completed"].includes(key)) return "is-good";
         if (["disputed","error","rejected"].includes(key)) return "is-alert";
+        if (key.includes("claim") || ["territorial_context_only","portfolio_listed","component_in_spec","own_brand"].includes(key)) return "is-warn";
         return "is-neutral";
       };
+      const isVerified = (item) => ["verified","confirmed","manufacturer_listed","official_registry"].includes(String(item.verification_status || "").toLowerCase());
+      const isCompanyClaim = (item) => String(item.verification_status || "").toLowerCase().includes("claim");
       const identity = [
         ["Юридическое наименование", company.legal_name],
         ["Регистрационный номер", company.registration_number],
@@ -828,13 +839,29 @@
           statusClass(item.verification_status) + '">' + esc(statusLabel(item.verification_status)) + '</span></div>' +
           '<div class="dc-company-finding-meta"><span>' + esc(item.entity_type || "Организация") + '</span><span>' +
           esc(item.role || "Роль не определена") + '</span>' + (item.confidence ? '<span>Уверенность: ' + esc(item.confidence) + '</span>' : "") +
-          '</div>' + primaryLink + (!compact ? '<div class="dc-company-finding-dates">Наблюдалась: ' + esc(formatDate(item.first_seen)) +
-          (item.last_seen ? " — " + esc(formatDate(item.last_seen)) : "") + '</div>' : "") + '</div>' +
-          (!compact && evidence ? '<details class="dc-company-evidence-toggle"><summary>Все доказательства и источники <span>' +
-          evidenceItems.length + '</span></summary><div class="dc-company-evidence-list">' + evidence + '</div></details>' :
-          (!compact && !primaryLink ? '<div class="dc-company-no-evidence">Источники не прикреплены</div>' : "")) + '</article>';
+          '</div>' + (primaryLink || '<span class="dc-company-no-evidence">Нет прямой ссылки</span>') +
+          '<div class="dc-company-finding-foot"><span>' + evidenceItems.length + ' источников</span>' +
+          (item.first_seen ? '<span>Первое упоминание: ' + esc(formatDate(item.first_seen)) + '</span>' : '') + '</div></div>' +
+          (!compact && evidence ? '<details class="dc-company-evidence-toggle"><summary>Доказательства и первоисточники <span>' +
+          evidenceItems.length + '</span></summary><div class="dc-company-evidence-list">' + evidence + '</div></details>' : "") + '</article>';
       };
       const findings = findingsList.map((item) => renderFinding(item)).join("");
+      const renderFilteredFindings = (query = "", filter = "all") => {
+        const needle = String(query || "").trim().toLowerCase();
+        const filtered = findingsList.filter((item) => {
+          const text = [item.name, item.role, item.entity_type, item.verification_status].join(" ").toLowerCase();
+          if (needle && !text.includes(needle)) return false;
+          if (filter === "verified") return isVerified(item);
+          if (filter === "claims") return isCompanyClaim(item);
+          if (filter === "other") return !isVerified(item) && !isCompanyClaim(item);
+          return true;
+        });
+        const target = host.querySelector("#dc-ci-findings-results");
+        const count = host.querySelector("#dc-ci-findings-count");
+        if (count) count.textContent = filtered.length + " из " + findingsList.length;
+        if (target) target.innerHTML = filtered.length ? filtered.map((item) => renderFinding(item)).join("") :
+          '<div class="dc-company-empty">По заданным условиям ничего не найдено. Измени фильтр или поисковый запрос.</div>';
+      };
       const runs = runsList.map((run) =>
         '<article class="dc-company-activity"><div class="dc-company-activity-icon">↗</div><div class="dc-company-activity-body"><strong>' +
         esc(run.query || "Исследование компании") + '</strong><span>' + esc(statusLabel(run.status)) + ' · ' +
@@ -857,9 +884,9 @@
           '<h2>' + esc(company.canonical_name || company.brand_name || "Компания без названия") + '</h2>' +
           '<p>' + esc(company.legal_name || "Юридическое наименование не указано") + '</p><div class="dc-company-hero-links">' +
           link(company.website, "Официальный сайт") + '</div></header>' +
-          '<section class="dc-company-metrics"><div><span>СВЯЗАННЫЕ ОРГАНИЗАЦИИ</span><strong>' + formatNumber(counts.findings ?? findingsList.length) +
-          '</strong></div><div><span>ИССЛЕДОВАНИЯ</span><strong>' + formatNumber(counts.runs ?? runsList.length) +
-          '</strong></div><div><span>ДОКАЗАТЕЛЬСТВА</span><strong>' + formatNumber(counts.evidence) +
+          '<section class="dc-company-metrics"><div><span>ВСЕ СВЯЗИ</span><strong>' + formatNumber(findingsList.length) +
+          '</strong></div><div><span>ПОДТВЕРЖДЕНО ИСТОЧНИКОМ</span><strong>' + formatNumber(findingsList.filter(isVerified).length) +
+          '</strong></div><div><span>ЗАЯВЛЕНИЯ КОМПАНИЙ</span><strong>' + formatNumber(findingsList.filter(isCompanyClaim).length) +
           '</strong></div><div><span>ЗАДАЧИ ПРОВЕРКИ</span><strong>' + formatNumber(counts.manual_tasks ?? tasksList.length) + '</strong></div></section>' +
           '<section class="dc-company-identity"><div class="dc-company-section-heading"><div><span>01 / ИДЕНТИФИКАЦИЯ</span><h3>Сведения о компании</h3></div></div>' +
           '<div class="dc-company-identity-grid">' + identityHtml + '</div>' +
@@ -870,20 +897,29 @@
           '<button type="button" data-ci-section="research">Исследования <span>' + formatNumber(runsList.length) + '</span></button>' +
           '<button type="button" data-ci-section="tasks">Проверки <span>' + formatNumber(tasksList.length) + '</span></button></nav>' +
           '<section class="dc-company-section" data-ci-panel="overview"><div class="dc-company-section-heading"><div><span>02 / КЛЮЧЕВЫЕ РЕЗУЛЬТАТЫ</span><h3>Краткая сводка</h3></div></div>' +
-          '<div class="dc-company-overview-grid"><article><span>Связанные организации</span><strong>' + formatNumber(findingsList.length) +
-          '</strong><small>Записи, обнаруженные в ходе исследований</small></article><article><span>Открытые задачи</span><strong>' +
+          '<div class="dc-company-overview-grid"><article><span>Подтверждено независимым источником</span><strong>' + formatNumber(findingsList.filter(isVerified).length) +
+          '</strong><small>Например, производитель сам указывает представителя</small></article><article><span>Заявления компании</span><strong>' +
+          formatNumber(findingsList.filter(isCompanyClaim).length) + '</strong><small>Требуют независимого подтверждения</small></article><article><span>Другие упоминания</span><strong>' +
+          formatNumber(findingsList.filter((item) => !isVerified(item) && !isCompanyClaim(item)).length) + '</strong><small>Портфель, компоненты и контекст</small></article><article><span>Открытые задачи</span><strong>' +
           formatNumber(openTasks) + '</strong><small>Требуют дополнительной проверки</small></article></div>' +
           '<div class="dc-company-note"><strong>Интерпретация данных</strong><p>Статус подтверждения и приложенные источники отображаются отдельно. Упоминание компании в публикации само по себе не означает подтверждённого партнёрства или деловой связи.</p></div>' +
           (findingsList.length ? '<div class="dc-company-section-heading dc-company-subheading"><div><span>ПЕРВЫЕ РЕЗУЛЬТАТЫ</span><h3>Недавно обнаруженные связи</h3></div><button type="button" data-ci-section="relations">Все связи →</button></div>' +
           '<div class="dc-company-finding-list">' + findingsList.slice(0,3).map((item) => renderFinding(item, true)).join("") + '</div>' :
           '<div class="dc-company-empty">Связанные организации пока не обнаружены.</div>') + '</section>' +
-          '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>03 / КАРТА СВЯЗЕЙ</span><h3>Связанные организации</h3><p>Каждая запись сопровождается статусом проверки и доступными доказательствами.</p></div></div>' +
-          '<div class="dc-company-finding-list">' + (findings || '<div class="dc-company-empty">В этом досье пока нет нормализованных находок.</div>') + '</div></section>' +
+          '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>03 / КАРТА СВЯЗЕЙ</span><h3>Связанные организации</h3><p>Фильтруй результаты по подтверждению и открывай доказательства только для нужной записи.</p></div></div>' +
+          '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, роли или типу связи" aria-label="Поиск по связям">' +
+          '<select id="dc-ci-findings-filter" aria-label="Фильтр по статусу"><option value="all">Все статусы</option><option value="verified">Подтверждено источником</option><option value="claims">Заявления компании</option><option value="other">Другие упоминания</option></select>' +
+          '<span id="dc-ci-findings-count">' + findingsList.length + ' из ' + findingsList.length + '</span></div>' +
+          '<div class="dc-company-finding-list" id="dc-ci-findings-results">' + (findings || '<div class="dc-company-empty">В этом досье пока нет нормализованных находок.</div>') + '</div></section>' +
           '<section class="dc-company-section" data-ci-panel="research" hidden><div class="dc-company-section-heading"><div><span>04 / ЖУРНАЛ</span><h3>История исследований</h3><p>Сохранённые поисковые запуски и их результаты.</p></div></div>' +
           '<div class="dc-company-activity-list">' + (runs || '<div class="dc-company-empty">История исследований отсутствует.</div>') + '</div></section>' +
           '<section class="dc-company-section" data-ci-panel="tasks" hidden><div class="dc-company-section-heading"><div><span>05 / ВЕРИФИКАЦИЯ</span><h3>Задачи ручной проверки</h3><p>Незакрытые вопросы, поисковые направления и инструкции для дальнейшей проверки.</p></div></div>' +
           '<div class="dc-company-task-list">' + (tasks || '<div class="dc-company-empty">Задач для ручной проверки нет.</div>') + '</div></section>' +
         '</article>';
+      const filterSearch = host.querySelector("#dc-ci-findings-search");
+      const filterSelect = host.querySelector("#dc-ci-findings-filter");
+      if (filterSearch) filterSearch.addEventListener("input", () => renderFilteredFindings(filterSearch.value, filterSelect ? filterSelect.value : "all"));
+      if (filterSelect) filterSelect.addEventListener("change", () => renderFilteredFindings(filterSearch ? filterSearch.value : "", filterSelect.value));
     } catch (error) {
       host.innerHTML = '<div class="dc-empty">Не удалось открыть досье: ' + esc(error.message) + '</div>';
     }
