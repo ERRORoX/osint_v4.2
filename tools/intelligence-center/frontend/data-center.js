@@ -837,7 +837,14 @@
         kind === "claims" || kind === "portfolio" || kind === "components" ? "is-warn" : "is-neutral") +
       '">' + esc(partnerStatusLabel(item)) + '</span></div>' +
       '<p>' + esc(item.role || "Роль связи пока не определена.") + '</p>' +
-      '<div class="dc-partner-card-meta">' +
+      (kind !== "confirmed" ? '<div class="dc-partner-verify" data-partner-verify style="display:grid;gap:7px;padding:12px;border:1px solid #29415d;border-radius:8px;margin:10px 0;background:#091523">' +
+        '<strong>Подтвердить связь для общего графа</strong><span class="dc-muted">Укажи прямой источник производителя или официального реестра и фрагмент, который подтверждает именно деловую связь.</span>' +
+        '<select data-verify-basis style="background:#081321;color:inherit;padding:8px;border:1px solid #31516d;border-radius:6px"><option value="manufacturer">Официальный сайт / подтверждение производителя</option><option value="official_registry">Официальный реестр</option></select>' +
+        '<input data-verify-source-name maxlength="180" placeholder="Название первоисточника" style="background:#081321;color:inherit;padding:8px;border:1px solid #31516d;border-radius:6px">' +
+        '<input data-verify-source-url type="url" maxlength="2048" placeholder="Прямая ссылка на первоисточник" style="background:#081321;color:inherit;padding:8px;border:1px solid #31516d;border-radius:6px">' +
+        '<textarea data-verify-evidence maxlength="4000" rows="3" placeholder="Фрагмент или краткое содержание доказательства" style="background:#081321;color:inherit;padding:8px;border:1px solid #31516d;border-radius:6px"></textarea>' +
+        '<button type="button" data-verify-finding="' + esc(id) + '">Сохранить подтверждение</button></div>' : '') +
+      '<div class="dc-partner-card-meta">'
       '<span>Тип: ' + esc(item.entity_type || "organization") + '</span>' +
       '<span>Уверенность: ' + esc(confidence) + '</span>' +
       '<span>Первое обнаружение: ' + esc(firstSeen) + '</span>' +
@@ -1009,6 +1016,31 @@
           copyButton.textContent = "Скопировано";
         } catch (_) {
           copyButton.textContent = "Не удалось скопировать";
+        }
+        return;
+      }
+      const verifyButton = event.target.closest("[data-verify-finding]");
+      if (verifyButton) {
+        const form = verifyButton.closest("[data-partner-verify]");
+        const payload = {
+          basis: form.querySelector("[data-verify-basis]")?.value || "manufacturer",
+          source_name: form.querySelector("[data-verify-source-name]")?.value || "",
+          source_url: form.querySelector("[data-verify-source-url]")?.value || "",
+          evidence_text: form.querySelector("[data-verify-evidence]")?.value || ""
+        };
+        verifyButton.disabled = true;
+        try {
+          await api("/api/corporate-intelligence/findings/" +
+            encodeURIComponent(verifyButton.dataset.verifyFinding) + "/verification", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+          setStatus("Подтверждение и первоисточник сохранены. Связь теперь может попасть в общий граф.");
+          await renderPartnerNetwork();
+        } catch (error) {
+          verifyButton.disabled = false;
+          setStatus(error.message || "Не удалось сохранить подтверждение.", true);
         }
         return;
       }
