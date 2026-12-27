@@ -844,6 +844,30 @@
       '</div>' + renderPartnerEvidence(evidence, safeUrl) + '</article>';
   }
 
+  function renderPartnerTasks(tasks) {
+    const items = Array.isArray(tasks) ? tasks : [];
+    if (!items.length) return '<section class="dc-partner-tasks"><div class="dc-partner-tasks-head"><strong>План ручной проверки</strong><span>Нет открытых задач</span></div><p>Если потребуется дополнительное подтверждение, задачи появятся здесь из сохранённого исследования.</p></section>';
+    const active = items.filter((task) => !["completed", "dismissed"].includes(String(task.status || "open")));
+    return '<section class="dc-partner-tasks"><div class="dc-partner-tasks-head"><div><strong>План ручной проверки</strong><span>Контроль недостающих подтверждений и актуальности связей</span></div><b>' +
+      active.length + ' активных / ' + items.length + ' всего</b></div><div class="dc-partner-task-list">' +
+      items.map((task) => {
+        const status = String(task.status || "open");
+        const label = ({open:"Открыта",in_progress:"В работе",completed:"Завершена",dismissed:"Отменена"})[status] || status;
+        const queries = Array.isArray(task.queries) ? task.queries : [];
+        return '<article class="dc-partner-task"><div class="dc-partner-task-title"><strong>' +
+          esc(task.title || "Задача проверки") + '</strong><span class="task-' + esc(status) + '">' + esc(label) +
+          '</span></div><p>' + esc(task.instructions || "Инструкция не указана.") + '</p>' +
+          (queries.length ? '<div class="dc-partner-task-queries">' + queries.map((query) =>
+            '<button type="button" data-copy-partner-query="' + esc(query) + '">Копировать запрос ↗</button>'
+          ).join("") + '</div>' : '') +
+          '<div class="dc-partner-task-actions">' +
+          (status === "open" ? '<button type="button" data-partner-task-status="in_progress" data-partner-task-id="' + esc(task.id) + '">Взять в работу</button>' : '') +
+          (status === "in_progress" || status === "open" ? '<button type="button" data-partner-task-status="completed" data-partner-task-id="' + esc(task.id) + '">Завершить</button>' : '') +
+          (status === "completed" || status === "dismissed" ? '<button type="button" data-partner-task-status="open" data-partner-task-id="' + esc(task.id) + '">Открыть снова</button>' : '') +
+          '</div></article>';
+      }).join("") + '</div></section>';
+  }
+
   function renderPartnerMap(company, items) {
     const width = 1000, height = 430, cx = 500, cy = 205, radius = 150;
     const visible = items.slice(0, 14);
@@ -962,7 +986,8 @@
         items.map((item) => renderPartnerCard(item, safeUrl)).join("") + '</div>';
       const noResults = '<div class="dc-company-empty">В выбранной категории совпадений нет.</div>';
       host.innerHTML = renderPartnerMap(company, items) +
-        (filter === "all" ? (groups || noResults) : (items.length ? groups : noResults));
+        (filter === "all" ? (groups || noResults) : (items.length ? groups : noResults)) +
+        renderPartnerTasks(company.manual_tasks);
       $("dc-partner-total").textContent = formatNumber(items.length) + " из " + formatNumber(all.length) + " записей";
     };
     $("dc-partner-search").value = "";
@@ -973,7 +998,36 @@
       state.selectedPartnerCompany = select.value;
       renderPartnerNetwork().catch((error) => setStatus(error.message || "Не удалось загрузить досье.", true));
     };
-    host.onclick = (event) => {
+    host.onclick = async (event) => {
+      const copyButton = event.target.closest("[data-copy-partner-query]");
+      if (copyButton) {
+        const query = copyButton.getAttribute("data-copy-partner-query") || "";
+        try {
+          await navigator.clipboard.writeText(query);
+          copyButton.textContent = "Скопировано";
+        } catch (_) {
+          copyButton.textContent = "Не удалось скопировать";
+        }
+        return;
+      }
+      const taskButton = event.target.closest("[data-partner-task-status]");
+      if (taskButton) {
+        taskButton.disabled = true;
+        try {
+          await api("/api/corporate-intelligence/manual-tasks/" +
+            encodeURIComponent(taskButton.dataset.partnerTaskId), {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: taskButton.dataset.partnerTaskStatus })
+            });
+          setStatus("Статус задачи проверки обновлён.");
+          await renderPartnerNetwork();
+        } catch (error) {
+          taskButton.disabled = false;
+          setStatus(error.message || "Не удалось обновить задачу.", true);
+        }
+        return;
+      }
       const node = event.target.closest("[data-partner-focus]");
       if (!node) return;
       const card = $("dc-partner-card-" + node.dataset.partnerFocus);
