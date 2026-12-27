@@ -1337,6 +1337,28 @@
       if (filterSearch) filterSearch.addEventListener("input", applyFindingFilters);
       if (filterSelect) filterSelect.addEventListener("change", applyFindingFilters);
       if (categorySelect) categorySelect.addEventListener("change", applyFindingFilters);
+
+      // Automatically attempt profile enrichment for incomplete dossiers, at most once per 24 hours.
+      const profileMissingCore = !profile.legal_form || !profile.registration_date ||
+        !profile.registration_number && !company.registration_number ||
+        !profile.industry && !profile.economic_activity_name;
+      const enrichAttemptKey = "dc-profile-enrich-attempt-" + String(companyId);
+      const lastEnrichAttempt = Number(safeStorage.get(enrichAttemptKey) || 0);
+      if (profileMissingCore && Date.now() - lastEnrichAttempt > 24 * 60 * 60 * 1000) {
+        safeStorage.set(enrichAttemptKey, String(Date.now()));
+        window.setTimeout(async () => {
+          try {
+            await api("/api/corporate-intelligence/companies/" + encodeURIComponent(companyId) + "/enrich-profile", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({})
+            });
+            if (state.selectedCorporateCompany === companyId) await openCorporateCompany(companyId);
+          } catch (error) {
+            setStatus("Автодополнение профиля не завершилось: " + (error.message || "ошибка источника"), true);
+          }
+        }, 1200);
+      }
     } catch (error) {
       host.innerHTML = '<div class="dc-empty">Не удалось открыть досье: ' + esc(error.message) + '</div>';
     }
