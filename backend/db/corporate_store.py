@@ -277,7 +277,15 @@ def save_research_report(report):
                 name = str(row.get("name") or row.get("title") or row.get("company") or row.get("legal_name") or row.get("domain") or "").strip()
                 if not name:
                     continue
-                url = str(row.get("url") or row.get("api_url") or row.get("wikidata_url") or row.get("sec_url") or "").strip()
+                # Keep the most specific direct evidence URL. If a result has no
+                # item-level URL, fall back to the source record's own canonical URL.
+                url = str(
+                    row.get("url") or row.get("source_url") or row.get("canonical_url")
+                    or row.get("api_url") or row.get("wikidata_url") or row.get("sec_url")
+                    or source.get("url") or source.get("source_url") or source.get("canonical_url") or ""
+                ).strip()
+                if url and not re.match(r"^https?://", url, re.IGNORECASE):
+                    url = ""
                 role = str(row.get("role") or row.get("lead_label") or source_name).strip()[:160]
                 entity_type = str(row.get("entity_type") or row.get("type") or "organization").strip()[:80]
                 entity_key = hashlib.sha256((_normal(name) + "|" + _normal(entity_type)).encode("utf-8")).hexdigest()[:32]
@@ -296,11 +304,22 @@ def save_research_report(report):
                 finding = conn.execute("SELECT id FROM ci_findings WHERE company_id=? AND entity_key=?", (company_id, entity_key)).fetchone()
                 if finding:
                     evidence_text = str(row.get("description") or row.get("excerpt") or row.get("snippet") or row.get("evidence") or "")[:4000]
-                    conn.execute("""
-                        INSERT INTO ci_evidence
-                          (finding_id, run_id, source_name, source_url, evidence_text, payload_json, captured_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """, (finding["id"], run_id, source_name, url or None, evidence_text, _json(row), now))
+                    # One evidence record per finding and canonical source URL.
+                    # Repeated scans do not clutter the dossier with identical links.
+                    existing_evidence = None
+                    if url:
+                        existing_evidence = conn.execute(
+                            """SELECT id FROM ci_evidence
+                               WHERE finding_id=? AND source_url=? AND source_name=?
+                               ORDER BY captured_at DESC LIMIT 1""",
+                            (finding["id"], url, source_name),
+                        ).fetchone()
+                    if not existing_evidence:
+                        conn.execute("""
+                            INSERT INTO ci_evidence
+                              (finding_id, run_id, source_name, source_url, evidence_text, payload_json, captured_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """, (finding["id"], run_id, source_name, url or None, evidence_text, _json(row), now))
                     all_rows.append(row)
         if str(report.get("scope") or "").lower() == "partners":
             hints = [{
