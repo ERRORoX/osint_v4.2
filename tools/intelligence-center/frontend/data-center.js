@@ -894,7 +894,7 @@
         esc(company.canonical_name || company.brand_name || "Центральная компания") + '</strong><span>Центральная компания · ' +
         esc(company.legal_name || company.registration_number || "юридические данные не указаны") +
         '</span></div></div>' +
-        (grouped || (filter !== "all" && cards) ? grouped : '<div class="dc-company-empty">В этой категории связи не найдены.</div>');
+        (filter === "all" ? (grouped || '<div class="dc-company-empty">В сохранённых данных нет связей.</div>') : (cards ? '<div class="dc-partner-grid">' + cards + '</div>' : '<div class="dc-company-empty">В этой категории связи не найдены.</div>'));
       $("dc-partner-total").textContent = formatNumber(items.length) + " из " + formatNumber(all.length) + " связей";
     };
     $("dc-partner-search").value = "";
