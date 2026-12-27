@@ -5623,6 +5623,20 @@ def api_corporate_intelligence_manual_task_update(task_id):
 
 
 
+@app.route("/api/corporate-intelligence/seed-kamiteka-partners", methods=["GET"])
+def api_corporate_intelligence_seed_kamiteka_partners():
+    """Ensure the curated KAMITEKA partner dossier exists in the active SQLite DB."""
+    try:
+        seed_result = load_kamiteka_partner_seed()
+        report = get_research_run("kamiteka-partners-20261227")
+        if report is None:
+            return jsonify({"success": False, "error": "Seed-запуск не найден после сохранения.", "seed": seed_result}), 500
+        return jsonify({"success": True, "seed": seed_result, "report": report})
+    except Exception as exc:
+        app.logger.exception("KAMITEKA partner seed endpoint failed")
+        return jsonify({"success": False, "error": "Не удалось записать досье KAMITEKA в активную SQLite БД: " + str(exc)[:500]}), 500
+
+
 @app.route("/api/corporate-intelligence/research-runs", methods=["POST"])
 def api_corporate_intelligence_research_save():
     if not _corporate_same_origin_write_allowed():
