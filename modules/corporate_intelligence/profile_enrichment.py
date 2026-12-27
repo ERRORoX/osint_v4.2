@@ -328,13 +328,10 @@ def enrich_company_profile(company_name, identity=None, website=None):
     ]
     return {
         "identity": merged_identity,
+        # Profile-source records must not be inserted as relationship findings.
         "sources": [{
             "name": source["name"], "url": source["url"], "ok": True,
-            "results": [{
-                "name": company_name, "url": source["url"], "excerpt": source["excerpt"],
-                "description": source["excerpt"], "attributes": source.get("fields") or {},
-                "verification_status": "unverified",
-            }]
+            "results": []
         } for source in sources],
         "errors": errors,
         "sources_checked": len(sources) + len(errors),
