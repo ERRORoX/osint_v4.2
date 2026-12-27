@@ -195,6 +195,32 @@ def _manual_hints(company, domain, sources, result_count):
             "queries": ['"' + company + '" beneficial owner', '"' + company + '" shareholders', '"' + company + '" director company register'],
         },
     ])
+    hints.extend([
+        {
+            "task_type": "products_brands",
+            "title": "Проверить продукты, бренды и собственные торговые марки",
+            "instructions": "Сверь продуктовые страницы, каталоги, сертификаты и товарные знаки. Отделяй собственный бренд компании от брендов компонентов и от независимого партнёрского договора.",
+            "queries": ['"' + company + '" products brands', '"' + company + '" product catalogue', '"' + company + '" trademark brand'],
+        },
+        {
+            "task_type": "projects",
+            "title": "Проверить проекты и внедрения",
+            "instructions": "Ищи публичные кейсы, пресс-релизы заказчиков, описание внедрений и совместные проектные страницы. Фиксируй роль каждой стороны и дату проекта.",
+            "queries": ['"' + company + '" project case study', '"' + company + '" deployment installation', '"' + company + '" project references'],
+        },
+        {
+            "task_type": "locations",
+            "title": "Проверить филиалы и географию деятельности",
+            "instructions": "Проверяй адреса офисов и филиалов по официальным контактным страницам и национальным реестрам. Не считай адрес доставки или разовое мероприятие филиалом.",
+            "queries": ['"' + company + '" offices branches locations', '"' + company + '" contact address'],
+        },
+        {
+            "task_type": "reputation",
+            "title": "Проверить публичные заявления и репутационный контекст",
+            "instructions": "Сверяй даты и первоисточники новостей, официальные заявления, отраслевые публикации и регуляторные сообщения. Разделяй факт публикации, утверждение автора и подтверждённое событие.",
+            "queries": ['"' + company + '" press release', '"' + company + '" official statement', '"' + company + '" news'],
+        },
+    ])
     if failed:
         hints.append({
             "task_type": "source_retry",
@@ -287,7 +313,7 @@ def save_research_report(report):
                 if url and not re.match(r"^https?://", url, re.IGNORECASE):
                     url = ""
                 role = str(row.get("role") or row.get("lead_label") or source_name).strip()[:160]
-                entity_type = str(row.get("entity_type") or row.get("type") or "organization").strip()[:80]
+                entity_type = str(row.get("entity_type") or row.get("lead_type") or row.get("kind") or row.get("type") or "organization").strip()[:80]
                 entity_key = hashlib.sha256((_normal(name) + "|" + _normal(entity_type)).encode("utf-8")).hexdigest()[:32]
                 confidence = str(row.get("confidence") or "unassessed")[:40]
                 verification_status = str(row.get("verification_status") or "unverified")[:80]
