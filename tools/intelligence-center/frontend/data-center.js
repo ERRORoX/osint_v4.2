@@ -1103,6 +1103,7 @@
       const profileFields = [
         ["Юридическое наименование", company.legal_name || profile.legal_name],
         ["Регистрационный номер", company.registration_number || profile.registration_number || profile.company_number],
+        ["Код предприятия (JAR)", profile.company_code || company.registration_number || profile.registration_number],
         ["Юрисдикция", company.jurisdiction || profile.jurisdiction || profile.jurisdiction_code],
         ["Официальный сайт", company.website || profile.website || (profile.websites || [])[0]],
         ["Правовая форма", profile.legal_form],
@@ -1254,6 +1255,7 @@
         ["Страна", (flag ? flag + " " : "") + country],
         ["Город / адрес", city || "Не указано"],
         ["Рег. номер", company.registration_number || profile.registration_number || profile.company_number || "Не указан"],
+        ["Код предприятия (JAR)", profile.company_code || company.registration_number || profile.registration_number || "Не указан"],
         ["Правовая форма", profile.legal_form || "Не указана"],
         ["Статус регистрации", profile.registration_status || "Не указан"],
         ["Дата регистрации", profile.registration_date || founded || "Не указана"],
