@@ -135,43 +135,10 @@
 .dc-partner-map-heading{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;margin-bottom:12px}
 .dc-partner-map-heading>div{display:grid;gap:5px}
 .dc-partner-map-heading strong{font-size:14px;color:#e5efff}
-.dc-partner-map-heading span,.dc-partner-map-note{font-size:11px;color:#91a5bf;line-height:1.5}
+.dc-partner-map-heading span{font-size:11px;color:#91a5bf;line-height:1.5}
 .dc-partner-map-heading>span{white-space:nowrap;padding:5px 8px;border:1px solid #29415f;border-radius:20px}
-.dc-partner-map-scroll{overflow-x:auto;overscroll-behavior-x:contain}
-.dc-partner-map{display:block;width:100%;min-width:620px;max-height:430px}
-.dc-partner-map{max-height:none}
-.dc-partner-map-split{min-width:760px}
-.dc-network-branch-edge{fill:none;stroke-width:3;stroke-linecap:round;opacity:.9}
-.dc-network-branch-edge.is-confirmed{stroke:#39c98a}
-.dc-network-branch-edge.is-unconfirmed{stroke:#d7a64e;stroke-dasharray:8 7}
-.dc-network-edge.edge-unconfirmed{stroke:#d7a64e;stroke-width:2;stroke-dasharray:5 5}
-.dc-network-branch-hub rect{fill:#101f33;stroke-width:1.5}
-.dc-network-branch-hub.is-confirmed rect{stroke:#267b5b}
-.dc-network-branch-hub.is-unconfirmed rect{stroke:#8b6a35}
-.dc-network-branch-hub circle{stroke-width:2.5}
-.dc-network-branch-hub.is-confirmed circle{fill:#123b32;stroke:#42ce91}
-.dc-network-branch-hub.is-unconfirmed circle{fill:#49391e;stroke:#d7a64e}
-.dc-network-branch-title{fill:#dcecff;font-size:12px;text-anchor:middle;font-weight:800;letter-spacing:.7px}
-.dc-network-branch-count{fill:#fff;font-size:14px;text-anchor:middle;font-weight:800}
-.dc-network-branch-subtitle{fill:#91a5bf;font-size:10px;text-anchor:middle}
-.dc-network-node.node-other circle,.dc-network-node.node-claims circle,.dc-network-node.node-projects circle,.dc-network-node.node-portfolio circle,.dc-network-node.node-components circle,.dc-network-node.node-territory circle,.dc-network-node.node-own_brand circle{fill:#49391e;stroke:#d7a64e}
-.dc-network-edge{stroke:#38506d;stroke-width:1.6;stroke-opacity:.72;stroke-dasharray:4 5}
-.dc-network-edge.edge-confirmed{stroke:#39c98a;stroke-width:2.5;stroke-dasharray:none}
-.dc-network-edge.edge-claims{stroke:#d7a64e}
-.dc-network-center circle{fill:#102b4b;stroke:#4e91d5;stroke-width:2;filter:url(#dc-network-glow)}
-.dc-network-center text{fill:#dcecff;font-size:11px;text-anchor:middle;font-weight:800;letter-spacing:1px}
-.dc-network-center .dc-network-center-name{fill:#9db6d2;font-size:12px;font-weight:600;letter-spacing:0}
-.dc-network-node{cursor:pointer;outline:none}
-.dc-network-node circle{fill:#152941;stroke:#829bb8;stroke-width:2;transition:all .16s ease}
-.dc-network-node.node-confirmed circle{fill:#123b32;stroke:#42ce91;stroke-width:2.5}
-.dc-network-node.node-claims circle{fill:#49391e;stroke:#d7a64e}
-.dc-network-node:hover circle,.dc-network-node:focus circle{stroke:#fff;stroke-width:3;r:16}
-.dc-network-node text{fill:#d2dfef;font-size:11px;text-anchor:middle;font-weight:600;pointer-events:none}
-.dc-partner-map-note{margin-top:7px}
-.dc-partner-map-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.dc-partner-map-legend span{font-size:10px;color:#a8bad0;padding:5px 8px;border:1px solid #2a405b;border-radius:20px}
-.dc-partner-map-legend .legend-confirmed{border-color:#267b5b;color:#78dfae}
-.dc-partner-map-legend .legend-claim{border-color:#8b6a35;color:#e7c27f}
+.dc-partner-shared-graph{display:block;width:100%;height:780px;border:1px solid #203653;border-radius:11px;background:#070e1a}
+@media(max-width:680px){.dc-partner-map-panel{padding:10px}.dc-partner-map-heading{display:grid}.dc-partner-map-heading>span{justify-self:start}.dc-partner-shared-graph{height:760px}}
 .dc-partner-card{transition:border-color .18s ease,box-shadow .18s ease}
 .dc-partner-card.is-focused{border-color:#65a9f5!important;box-shadow:0 0 0 2px #65a9f533,0 8px 28px #0005}
 .dc-partner-card-id{display:block;margin-top:3px;color:#7188a4;font-size:10px}
@@ -399,7 +366,7 @@
       </div>
     </section>
   </main>
-  <script src="/modules/intelligence-center/data-center.js?v=1.2.2"></script>
+  <script src="/modules/intelligence-center/data-center.js?v=1.2.3"></script>
   <script defer src="/js/shared-profile.js?v=1.0.1"></script>
 </body>
 </html>
