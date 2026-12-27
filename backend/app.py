@@ -60,6 +60,7 @@ from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
 from db.database import get_db, DB_PATH
 from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state, save_research_report, list_research_runs, get_research_run, update_manual_task_status
+from db.corporate_partner_seed import load_kamiteka_partner_seed
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
 from tools import get_all_tools, get_tool, run_tool as _run_tool
@@ -178,6 +179,11 @@ ensure_storage_dirs()
 # Инициализация БД и загрузка ключей из .env при старте
 init_db()
 init_corporate_store()
+try:
+    KAMITEKA_PARTNER_SEED_RESULT = load_kamiteka_partner_seed()
+except Exception:
+    KAMITEKA_PARTNER_SEED_RESULT = {"status": "error"}
+    app.logger.exception("Не удалось сохранить публичное исследование партнёров KAMITEKA в SQLite")
 init_people_schema()
 try:
     load_private_people_seed()
