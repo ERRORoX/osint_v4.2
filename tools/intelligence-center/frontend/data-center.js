@@ -1308,6 +1308,8 @@
         ["Юрисдикция", company.jurisdiction || profile.jurisdiction || profile.jurisdiction_code],
         ["Официальный сайт", company.website || profile.website || (profile.websites || [])[0]],
         ["LEI", profile.lei],
+        ["Запись GLEIF", profile.lei_url],
+        ["Источник юридической записи", profile.legal_record_source],
         ["Страна", profile.country],
         ["Юридический адрес", profile.registered_address || profile.address],
         ["Правовая форма", profile.legal_form],
@@ -1330,6 +1332,7 @@
         '<div class="dc-company-identity-cell"><span>' + esc(label) + '</span><strong>' + esc(value) + '</strong>' +
         (label === "Официальный сайт" ? link(value, "Перейти на сайт") :
           label === "Запись Wikidata" ? link(value, "Открыть запись Wikidata") :
+          label === "Запись GLEIF" ? link(value, "Открыть запись GLEIF") :
           label === "Статья Wikipedia" ? link(value, "Открыть статью") : "") + '</div>'
       ).join("");
       const aliases = (company.aliases || []).filter(Boolean);
@@ -1419,6 +1422,7 @@
           '<section class="dc-company-section" data-ci-panel="profile" hidden><div class="dc-company-section-heading"><div><span>01 / ИДЕНТИФИКАЦИЯ</span><h3>Профиль компании</h3><p>Поля заполняются только из сохранённых результатов; пустые значения не подменяются догадками.</p></div></div>' +
           '<div class="dc-company-identity-grid">' + (profileHtml || '<div class="dc-company-empty">Юридические и профильные сведения ещё не получены. Запусти полное исследование и проверь национальный реестр.</div>') + '</div>' +
           (aliases.length ? '<div class="dc-company-aliases"><span>Варианты названия и транслитерации</span><div>' + aliases.map((alias) => '<span>' + esc(alias) + '</span>').join("") + '</div></div>' : '') +
+          (profile.source_note ? '<div class="dc-company-note"><strong>Ограничения источника профиля</strong><p>' + esc(profile.source_note) + '</p></div>' : '') +
           '</section>' +
           '<section class="dc-company-section" data-ci-panel="graph" hidden><div class="dc-company-section-heading"><div><span>02 / ВИЗУАЛЬНЫЙ АНАЛИЗ</span><h3>Карта корпоративных связей</h3><p>Зелёные и другие статусы определяются доказательствами, а не только фактом упоминания. Выбери узел, чтобы изучить основание связи.</p></div></div>' +
           renderPartnerGraphFrame(company) + '</section>' +
