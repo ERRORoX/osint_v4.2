@@ -79,7 +79,7 @@
         ? Promise.resolve()
         : loadPartnerCompanies();
       ready.then(() => renderPartnerNetwork()).catch((error) =>
-        setStatus(error.message || "Не удалось построить партнёрскую сеть.", true)
+        setStatus(error.message || "Не удалось загрузить досье компании.", true)
       );
     }
   }
@@ -943,7 +943,7 @@
           ': на схеме ' + visibleLimit + ' из ' + count + '</span>'
         : "";
     }).filter(Boolean).join(" · ");
-    return '<section class="dc-partner-map-panel"><div class="dc-partner-map-heading"><div><strong>Карта партнёрских связей</strong>' +
+    return '<section class="dc-partner-map-panel"><div class="dc-partner-map-heading"><div><strong>Карта корпоративных связей</strong>' +
       '<span>Две независимые ветки от центральной компании. Нажми на узел, чтобы открыть его доказательства.</span></div>' +
       '<span>' + items.length + ' записей</span></div><div class="dc-partner-map-scroll"><svg class="dc-partner-map dc-partner-map-split" viewBox="0 0 ' +
       width + ' ' + height + '" role="group" aria-label="Подтверждённые и неподтверждённые связи компании">' +
@@ -992,7 +992,7 @@
       withoutEvidence: all.filter((item) => !(Array.isArray(item.evidence) && item.evidence.length)).length
     };
     $("dc-partner-stats").innerHTML = [
-      ["ЗАПИСЕЙ О СВЯЗЯХ", all.length],
+      ["КОРПОРАТИВНЫХ ЗАПИСЕЙ", all.length],
       ["ОФИЦИАЛЬНО ПОДТВЕРЖДЕНО", counts.confirmed],
       ["ЗАЯВЛЕНИЯ КОМПАНИЙ", counts.claims],
       ["ТРЕБУЮТ ПРОВЕРКИ", counts.review],
