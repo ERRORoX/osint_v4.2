@@ -773,7 +773,7 @@
       const data = await api("/api/data-center/corporate-companies/" + encodeURIComponent(companyId));
       const company = data.company || {};
       const counts = company.counts || {};
-      const safeLink = (url) => /^https?:\\/\\//i.test(String(url || "")) ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Открыть источник</a>' : "";
+      const safeLink = (url) => /^https?:\/\//i.test(String(url || "")) ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Открыть источник</a>' : "";
       const findings = (company.findings || []).map((item) => `
         <article class="dc-record">
           <div class="dc-record-head"><strong>${esc(item.name)}</strong><span class="dc-pill">${esc(item.verification_status || "unverified")}</span></div>
