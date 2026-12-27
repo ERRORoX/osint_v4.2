@@ -173,6 +173,28 @@
 .dc-partner-evidence-empty{margin-top:10px;padding:9px;border:1px dashed #6d5934;border-radius:8px;color:#d8b979;font-size:11px}
 @media(max-width:680px){.dc-partner-map-panel{padding:11px}.dc-partner-map-heading{display:grid}.dc-partner-map-heading>span{justify-self:start}.dc-partner-evidence-head{display:grid}.dc-partner-evidence-head time{white-space:normal}}
 
+
+.dc-partner-tasks{margin:22px 0 4px;padding:15px;border:1px solid #263d58;border-radius:13px;background:#0a1626}
+.dc-partner-tasks-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.dc-partner-tasks-head>div{display:grid;gap:4px}
+.dc-partner-tasks-head strong{font-size:14px;color:#e3edfb}
+.dc-partner-tasks-head span,.dc-partner-tasks-head>b,.dc-partner-tasks>p{font-size:11px;color:#91a6bf}
+.dc-partner-tasks-head>b{white-space:nowrap;padding:5px 8px;border:1px solid #2b4562;border-radius:18px}
+.dc-partner-tasks>p{line-height:1.55}
+.dc-partner-task-list{display:grid;gap:9px}
+.dc-partner-task{padding:12px;border:1px solid #20344c;border-radius:10px;background:#0c1b2e}
+.dc-partner-task-title{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.dc-partner-task-title strong{font-size:12px;color:#dce9f8}
+.dc-partner-task-title span{font-size:10px;padding:4px 7px;border-radius:20px;background:#1a2a3f;color:#a8bdd5;white-space:nowrap}
+.dc-partner-task-title .task-in_progress{color:#8fc5ff;background:#183452}
+.dc-partner-task-title .task-completed{color:#7ee0ad;background:#143a2d}
+.dc-partner-task p{font-size:11px;line-height:1.55;color:#a7b8cb;margin:8px 0}
+.dc-partner-task-queries,.dc-partner-task-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.dc-partner-task-queries button,.dc-partner-task-actions button{border:1px solid #2b4664;border-radius:7px;background:#12243a;color:#a9d0fa;padding:6px 9px;font-size:10px;cursor:pointer}
+.dc-partner-task-actions button{color:#c8d8e9}
+.dc-partner-task-queries button:hover,.dc-partner-task-actions button:hover{border-color:#65a9f5}
+@media(max-width:600px){.dc-partner-tasks-head,.dc-partner-task-title{display:grid}.dc-partner-tasks-head>b{justify-self:start}}
+
 </style>
 </head>
 <body>
@@ -358,7 +380,7 @@
       </div>
     </section>
   </main>
-  <script src="/modules/intelligence-center/data-center.js?v=1.1.1"></script>
+  <script src="/modules/intelligence-center/data-center.js?v=1.1.2"></script>
   <script defer src="/js/shared-profile.js?v=1.0.1"></script>
 </body>
 </html>
