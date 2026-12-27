@@ -2270,6 +2270,11 @@ async function graphWire(){
 }
 
 async function init(){
+ if(GRAPH_EMBED_MODE){
+  await graphWire();
+  if(window.parent!==window)window.parent.postMessage({type:"osint-panel:graph-embed-ready"},window.location.origin);
+  return;
+ }
  // Keep the header and updater usable if a catalogue endpoint is temporarily unavailable.
  wireHeader();
  wireUpdater();
@@ -2282,9 +2287,6 @@ async function init(){
  wireSavedMaterials();
  wireCaseProjects();
  await graphWire();
- if(GRAPH_EMBED_MODE&&window.parent!==window){
-  window.parent.postMessage({type:"osint-panel:graph-embed-ready"},window.location.origin);
- }
  const [toolsResult,navigationResult]=await Promise.allSettled([loadTools(),loadNavigation()]);
  const toolsAvailable=toolsResult.status==="fulfilled"&&Array.isArray(toolsResult.value);
  loadedTools=toolsAvailable?toolsResult.value:[];
