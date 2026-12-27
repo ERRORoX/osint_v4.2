@@ -1038,9 +1038,14 @@
       }
     };
     host.onkeydown = (event) => {
-      if ((event.key === "Enter" || event.key === " ") && event.target.closest("[data-partner-focus]")) {
-        event.preventDefault();
-        event.target.closest("[data-partner-focus]").click();
+      const node = event.target.closest("[data-partner-focus]");
+      if (!node || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      const card = $("dc-partner-card-" + node.dataset.partnerFocus);
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.add("is-focused");
+        window.setTimeout(() => card.classList.remove("is-focused"), 1800);
       }
     };
   }
