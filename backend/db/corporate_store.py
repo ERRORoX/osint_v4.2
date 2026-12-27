@@ -595,6 +595,7 @@ def get_corporate_company_dossier(company_id):
                     "excerpt": str(result.get("excerpt") or result.get("snippet") or result.get("description") or result.get("evidence") or result.get("lead_label") or ""),
                     "published_at": str(result.get("published_at") or result.get("date") or ""),
                     "page": result.get("page") or result.get("page_number") or result.get("pdf_page"),
+                    "anchor": str(result.get("anchor") or result.get("fragment") or result.get("url_fragment") or ""),
                     "section": str(result.get("section") or result.get("section_title") or "")
                 })
             source_catalog.append(source_entry)
