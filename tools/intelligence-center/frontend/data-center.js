@@ -774,6 +774,7 @@
     if (["verified","confirmed","manufacturer_listed","official_registry"].includes(status)) return "confirmed";
     if (status.includes("territorial_context") || status.includes("territorial")) return "territory";
     if (status.includes("project_delivery") || status.includes("project") || role.includes("проект") || role.includes("поставк") || role.includes("установ")) return "projects";
+    if (status.includes("own_brand") || role.includes("собственный бренд") || role.includes("own brand")) return "own_brand";
     if (status.includes("component") || role.includes("компонент") || role.includes("спецификац")) return "components";
     if (status.includes("portfolio") || status.includes("catalog") || status.includes("каталог") || status.includes("портфел")) return "portfolio";
     if (status.includes("claim") || role.includes("заявля") || role.includes("trusted partner")) return "claims";
@@ -782,7 +783,7 @@
 
   function partnerStatusLabel(item) {
     const kind = partnerKind(item);
-    return ({confirmed:"Подтверждено производителем/реестром",territory:"Территориальный контекст",projects:"Проектная поставка / установка",components:"Компонент в спецификации",portfolio:"Портфель / каталог",claims:"Заявление компании",other:"Упоминание / требует проверки"})[kind];
+    return ({confirmed:"Подтверждено производителем/реестром",territory:"Территориальный контекст",projects:"Проектная поставка / установка",components:"Компонент в спецификации",portfolio:"Портфель / каталог",own_brand:"Собственный бренд компании",claims:"Заявление компании",other:"Упоминание / требует проверки"})[kind];
   }
 
   function partnerConfidenceLabel(value) {
@@ -946,6 +947,7 @@
         ["claims", "Заявления самой компании — нужна независимая проверка"],
         ["projects", "Проектные поставки и установки — не подтверждают статус дилера"],
         ["portfolio", "Каталоги и портфель — не подтверждают партнёрский договор"],
+        ["own_brand", "Собственные бренды компании — не являются внешними партнёрами"],
         ["territory", "Территориальный контекст — не доказывает связь с компанией"],
         ["components", "Компоненты в спецификациях — не равны партнёрству"],
         ["other", "Прочие упоминания — требуют проверки"]
