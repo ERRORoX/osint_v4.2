@@ -22,7 +22,7 @@
     selectedAttachments: new Set(),
     corporateCompanies: [],
     selectedCorporateCompany: null,
-    selectedPartnerCompany: "",
+    selectedPartnerCompany: localStorage.getItem("dc-selected-partner-company") || "",
     partnerDossier: null,
     corporateCompaniesLoaded: false,
   };
@@ -67,6 +67,7 @@
 
   function setTab(tab) {
     state.activeTab = tab;
+    try { localStorage.setItem("dc-active-tab", tab); } catch (_) {}
     document.querySelectorAll("[data-dc-tab]").forEach((button) => {
       button.classList.toggle("is-active", button.dataset.dcTab === tab);
     });
@@ -886,7 +887,7 @@
       '<span>Используется тот же графовый движок, что и на главной странице: масштабирование, перемещение, выбор узлов, контекстные действия и просмотр доказательств.</span></div>' +
       '<span>Отдельный набор досье · без записи в общую карту</span></div>' +
       '<iframe id="dc-partner-shared-graph" class="dc-partner-shared-graph" title="Интерактивный граф корпоративного досье: ' + esc(title) +
-      '" src="/?graph_embed=1" loading="eager" referrerpolicy="same-origin"></iframe></section>';
+      '" src="/?graph_embed=1&amp;company_id=' + encodeURIComponent(String(company.id || title)) + '" loading="eager" referrerpolicy="same-origin"></iframe></section>';
   }
 
   function buildPartnerGraph(company, items) {
@@ -963,7 +964,9 @@
     const send = () => {
       if (sent || !frame.contentWindow) return;
       sent = true;
-      frame.contentWindow.postMessage({ type: "osint-panel:mount-company-graph", graph }, window.location.origin);
+      const layoutKey = "osint-panel-company-graph-layout-v1:" + String(company.id || company.canonical_name || "unknown");
+      const layoutMode = localStorage.getItem(layoutKey) || "semantic";
+      frame.contentWindow.postMessage({ type: "osint-panel:mount-company-graph", graph, layoutMode }, window.location.origin);
       window.removeEventListener("message", onReady);
     };
     const onReady = (event) => {
@@ -1431,6 +1434,7 @@
   $("dc-company-list").addEventListener("click", (event) => { const button = event.target.closest("[data-open-ci-company]"); if (button) openCorporateCompany(button.dataset.openCiCompany); });
   $("dc-partner-company").addEventListener("change", () => {
     state.selectedPartnerCompany = $("dc-partner-company").value;
+    try { localStorage.setItem("dc-selected-partner-company", state.selectedPartnerCompany); } catch (_) {}
     renderPartnerNetwork().catch((error) => setStatus(error.message || "Не удалось загрузить сеть связей.", true));
   });
   $("dc-company-detail").addEventListener("click", (event) => {
@@ -1562,7 +1566,9 @@
     URL.revokeObjectURL(url);
   });
 
-  setTab("overview");
+  const savedTab = localStorage.getItem("dc-active-tab");
+  const initialTab = savedTab && document.querySelector('[data-dc-tab="' + savedTab + '"]') ? savedTab : "overview";
+  setTab(initialTab);
   load();
   loadAssistantImports().catch((error) => { const node = $("dc-assistant-import-status"); if (node) node.textContent = error.message || "Не удалось загрузить историю импортов."; });
 })();
