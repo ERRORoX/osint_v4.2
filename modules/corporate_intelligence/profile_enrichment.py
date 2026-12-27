@@ -130,6 +130,25 @@ def _fetch_website(url):
                     fields.setdefault("brand_name", str(item["name"])[:250])
                 if item.get("description"):
                     fields.setdefault("description", str(item["description"])[:2000])
+                if item.get("industry"):
+                    fields.setdefault("industry", str(item["industry"])[:250])
+                if item.get("vatID"):
+                    fields.setdefault("vat_number", str(item["vatID"])[:100])
+                identifier = item.get("identifier")
+                identifiers = identifier if isinstance(identifier, list) else [identifier]
+                for identifier_item in identifiers:
+                    if isinstance(identifier_item, dict) and identifier_item.get("value"):
+                        identifier_label = str(identifier_item.get("propertyID") or "").lower()
+                        if any(term in identifier_label for term in ("company", "registration", "enterprise", "registry")):
+                            fields.setdefault("registration_number", str(identifier_item["value"])[:120])
+                            fields.setdefault("company_code", str(identifier_item["value"])[:120])
+                address = item.get("address")
+                if isinstance(address, dict):
+                    address_parts = [address.get(key) for key in ("streetAddress", "postalCode", "addressLocality", "addressCountry")]
+                    if any(address_parts):
+                        fields.setdefault("registered_address", ", ".join(str(part) for part in address_parts if part)[:500])
+                if item.get("foundingDate"):
+                    fields.setdefault("founded", str(item["foundingDate"])[:30])
                 if item.get("url"):
                     fields.setdefault("website", str(item["url"])[:500])
     fields.setdefault("website", final_url)
