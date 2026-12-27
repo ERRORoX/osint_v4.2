@@ -20,6 +20,8 @@
     loading: false,
     storageHealth: null,
     selectedAttachments: new Set(),
+    corporateCompanies: [],
+    selectedCorporateCompany: null,
   };
 
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -730,15 +732,87 @@
     renderSourceReports();
   }
 
+
+
+  function renderCorporateCompanies() {
+    const host = $("dc-company-list");
+    const detail = $("dc-company-detail");
+    const items = state.corporateCompanies || [];
+    $("dc-company-count").textContent = "Компаний: " + formatNumber(items.length);
+    if (!items.length) {
+      host.innerHTML = '<div class="dc-empty">Корпоративных досье пока нет. Сохрани исследование в модуле Corporate Intelligence.</div>';
+      detail.innerHTML = '<div class="dc-empty">Нет выбранной компании.</div>';
+      return;
+    }
+    host.innerHTML = items.map((item) => `
+      <button class="dc-record" type="button" data-open-ci-company="${esc(item.id)}" style="display:block;width:100%;text-align:left;color:inherit;background:transparent">
+        <div class="dc-record-head"><strong>${esc(item.canonical_name || item.brand_name)}</strong><span class="dc-pill">${formatNumber(item.finding_count)} находок</span></div>
+        <div class="dc-record-meta">${esc(item.legal_name || item.registration_number || "Юридические данные не указаны")}</div>
+        <div class="dc-record-meta">Исследований: ${formatNumber(item.run_count)} · Незакрытых задач: ${formatNumber(item.open_task_count)}</div>
+        <div class="dc-record-meta">${esc(item.website || "")} · Обновлено: ${esc(formatDate(item.last_researched_at || item.updated_at))}</div>
+      </button>`).join("");
+    if (state.selectedCorporateCompany && items.some((item) => item.id === state.selectedCorporateCompany)) {
+      openCorporateCompany(state.selectedCorporateCompany);
+    }
+  }
+
+  async function loadCorporateCompanies(query = "") {
+    const host = $("dc-company-list");
+    if (host) host.innerHTML = '<div class="dc-empty">Загружаю корпоративные досье…</div>';
+    const suffix = query ? "?q=" + encodeURIComponent(query) : "";
+    const data = await api("/api/data-center/corporate-companies" + suffix);
+    state.corporateCompanies = Array.isArray(data.items) ? data.items : [];
+    renderCorporateCompanies();
+  }
+
+  async function openCorporateCompany(companyId) {
+    state.selectedCorporateCompany = companyId;
+    const host = $("dc-company-detail");
+    host.innerHTML = '<div class="dc-empty">Открываю досье…</div>';
+    try {
+      const data = await api("/api/data-center/corporate-companies/" + encodeURIComponent(companyId));
+      const company = data.company || {};
+      const counts = company.counts || {};
+      const safeLink = (url) => /^https?:\\/\\//i.test(String(url || "")) ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Открыть источник</a>' : "";
+      const findings = (company.findings || []).map((item) => `
+        <article class="dc-record">
+          <div class="dc-record-head"><strong>${esc(item.name)}</strong><span class="dc-pill">${esc(item.verification_status || "unverified")}</span></div>
+          <div class="dc-record-meta">${esc(item.entity_type)} · ${esc(item.role || "Роль не указана")} · Уверенность: ${esc(item.confidence || "не оценена")}</div>
+          <div class="dc-record-meta">Первое появление: ${esc(formatDate(item.first_seen))} · Последнее: ${esc(formatDate(item.last_seen))}</div>
+          ${(item.evidence || []).map((ev) => '<div class="dc-search-match"><b>' + esc(ev.source_name) + '</b> · ' + esc(ev.evidence_text || "Текст подтверждения не сохранён") + '<div>' + safeLink(ev.source_url) + '</div><small>' + esc(formatDate(ev.captured_at)) + '</small></div>').join("")}
+        </article>`).join("");
+      const runs = (company.runs || []).map((run) => '<article class="dc-record"><strong>' + esc(run.query) + '</strong><div class="dc-record-meta">' + esc(run.status) + ' · ' + esc(formatDate(run.completed_at)) + ' · ' + esc(run.discovered_domain || "Домен не определён") + '</div></article>').join("");
+      const tasks = (company.manual_tasks || []).map((task) => '<article class="dc-record"><strong>' + esc(task.title) + '</strong><span class="dc-pill">' + esc(task.status) + '</span><p>' + esc(task.instructions) + '</p>' + (task.queries || []).map((q) => '<div class="dc-search-match"><code>' + esc(q) + '</code></div>').join("") + '</article>').join("");
+      host.innerHTML = `
+        <div class="dc-panel-head"><h2>${esc(company.canonical_name || company.brand_name)}</h2><span class="dc-count">Корпоративное досье</span></div>
+        <div class="dc-search-summary">
+          <span class="dc-search-chip">Исследований: ${formatNumber(counts.runs)}</span>
+          <span class="dc-search-chip">Находок: ${formatNumber(counts.findings)}</span>
+          <span class="dc-search-chip">Подтверждений: ${formatNumber(counts.evidence)}</span>
+          <span class="dc-search-chip">Задач: ${formatNumber(counts.manual_tasks)}</span>
+        </div>
+        <div class="dc-record-meta">Юридическое название: ${esc(company.legal_name || "не указано")} · Рег. номер: ${esc(company.registration_number || "не указан")} · Юрисдикция: ${esc(company.jurisdiction || "не указана")}</div>
+        <div class="dc-record-meta">Сайт: ${esc(company.website || "не указан")}</div>
+        <div class="dc-record-meta">Варианты названия: ${(company.aliases || []).map(esc).join(" · ")}</div>
+        <h3>Найденные организации и связи</h3>${findings || '<div class="dc-empty">В этом досье пока нет нормализованных находок.</div>'}
+        <h3>История исследований</h3>${runs || '<div class="dc-empty">История исследований отсутствует.</div>'}
+        <h3>Задачи ручной проверки</h3>${tasks || '<div class="dc-empty">Открытых задач нет.</div>'}
+      `;
+    } catch (error) {
+      host.innerHTML = '<div class="dc-empty">Не удалось открыть досье: ' + esc(error.message) + '</div>';
+    }
+  }
+
   async function load() {
     if (state.loading) return;
     state.loading = true;
     setStatus("Синхронизация локальной базы…");
     try {
-      const [overview, runs, attachments] = await Promise.all([
+      const [overview, runs, attachments, corporateCompanies] = await Promise.all([
         api("/api/data-center/overview"),
         api("/api/history?limit=200&offset=0"),
         api("/api/data-center/attachments?scope=all&limit=1000"),
+        api("/api/data-center/corporate-companies"),
       ]);
       state.overview = overview;
       state.runs = Array.isArray(runs) ? runs : [];
@@ -746,6 +820,7 @@
       state.hasMoreRuns = state.runs.length === 200;
       state.cases = Array.isArray(overview.investigations) ? overview.investigations : [];
       state.attachments = Array.isArray(attachments.items) ? attachments.items : [];
+      state.corporateCompanies = Array.isArray(corporateCompanies.items) ? corporateCompanies.items : [];
       try {
         const findings = await api("/api/data-center/findings?limit=1000");
         state.findings = Array.isArray(findings.items) ? findings.items : [];
@@ -759,6 +834,7 @@
       await renderAttachments();
       renderRuns();
       renderFindings();
+      renderCorporateCompanies();
       setStatus("База синхронизирована · " + formatDate(new Date().toISOString()));
     } catch (error) {
       setStatus(error.message || "Ошибка чтения базы данных", true);
@@ -818,6 +894,10 @@
     button.addEventListener("click", () => setTab(button.dataset.dcTab))
   );
   $("dc-refresh").addEventListener("click", load);
+  $("dc-company-search").addEventListener("click", () => loadCorporateCompanies($("dc-company-query").value.trim()).catch((error) => setStatus(error.message, true)));
+  $("dc-company-clear").addEventListener("click", () => { $("dc-company-query").value = ""; loadCorporateCompanies().catch((error) => setStatus(error.message, true)); });
+  $("dc-company-query").addEventListener("keydown", (event) => { if (event.key === "Enter") loadCorporateCompanies($("dc-company-query").value.trim()).catch((error) => setStatus(error.message, true)); });
+  $("dc-company-list").addEventListener("click", (event) => { const button = event.target.closest("[data-open-ci-company]"); if (button) openCorporateCompany(button.dataset.openCiCompany); });
   $("dc-health-check").addEventListener("click", () => {
     state.storageHealth = null;
     checkStorage();
