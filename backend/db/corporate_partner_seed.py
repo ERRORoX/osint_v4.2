@@ -567,6 +567,12 @@ def load_kamiteka_contact_seed():
                 "confidence": "high", "verification_status": "officially_published",
                 "url": "https://kamiteka.eu/ru/contacts",
                 "excerpt": "На официальной странице контактов KAMITEKA номер +370 633 33382 указан в контактном блоке MB KAMITEKA."
+             }, {
+                "name": "763333382", "entity_type": "contact_phone",
+                "role": "Сырой номер из ранее предоставленного OSINT-экспорта; формат и связь с официальным контактом не подтверждены",
+                "confidence": "low", "verification_status": "unverified_lead",
+                "url": "https://kamiteka.eu/ru/contacts",
+                "excerpt": "Значение 763333382 сохранено в исходном виде из ранее предоставленного экспорта. На официальной странице контактов оно в таком формате не опубликовано; не объединять с +370 633 33382 без дополнительной проверки."
              }]},
             {"name": "LeMans GENIUS series catalogue — контактные данные", "ok": True,
              "url": "https://kamiteka.eu/upload/file/%5B2024.07.29%5D%20LeMans%20GENIUS%20series%20catalogue.pdf#page=14",
@@ -576,6 +582,12 @@ def load_kamiteka_contact_seed():
                 "confidence": "high", "verification_status": "officially_published",
                 "url": "https://kamiteka.eu/upload/file/%5B2024.07.29%5D%20LeMans%20GENIUS%20series%20catalogue.pdf#page=14",
                 "excerpt": "В разделе Contact Information каталога LeMans GENIUS указан телефон United Arab Emirates: +971 58 5857473."
+             }, {
+                "name": "971585875473", "entity_type": "contact_phone",
+                "role": "Сырой вариант телефона UAE из ранее предоставленного экспорта; не совпадает с написанием в найденном каталоге",
+                "confidence": "low", "verification_status": "source_discrepancy",
+                "url": "https://kamiteka.eu/upload/file/%5B2024.07.29%5D%20LeMans%20GENIUS%20series%20catalogue.pdf#page=14",
+                "excerpt": "В ранее предоставленном экспорте сохранено значение 971585875473. Каталог GENIUS печатает +971 58 5857473; расхождение сохранено явно и требует сверки, автоматическая нормализация запрещена."
              }]},
             {"name": "LeMans Pipe/Tube catalogue — контактные данные", "ok": True,
              "url": "https://kamiteka.eu/upload/file/%5B2024.07.19%5D%20LeMans%20Pipe%3ATube%20Fiber%20Solutions.pdf#page=1",
