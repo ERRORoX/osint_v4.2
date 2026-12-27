@@ -137,8 +137,8 @@
 .dc-partner-map-heading strong{font-size:14px;color:#e5efff}
 .dc-partner-map-heading span{font-size:11px;color:#91a5bf;line-height:1.5}
 .dc-partner-map-heading>span{white-space:nowrap;padding:5px 8px;border:1px solid #29415f;border-radius:20px}
-.dc-partner-shared-graph{display:block;width:100%;height:780px;border:1px solid #203653;border-radius:11px;background:#070e1a}
-@media(max-width:680px){.dc-partner-map-panel{padding:10px}.dc-partner-map-heading{display:grid}.dc-partner-map-heading>span{justify-self:start}.dc-partner-shared-graph{height:760px}}
+.dc-partner-shared-graph{display:block;width:100%;height:min(78vh,900px);min-height:560px;border:1px solid #203653;border-radius:11px;background:#070e1a;overflow:hidden}
+@media(max-width:680px){.dc-partner-map-panel{padding:10px}.dc-partner-map-heading{display:grid}.dc-partner-map-heading>span{justify-self:start}.dc-partner-shared-graph{height:78vh;min-height:560px}}
 .dc-partner-card{transition:border-color .18s ease,box-shadow .18s ease}
 .dc-partner-card.is-focused{border-color:#65a9f5!important;box-shadow:0 0 0 2px #65a9f533,0 8px 28px #0005}
 .dc-partner-card-id{display:block;margin-top:3px;color:#7188a4;font-size:10px}
@@ -366,7 +366,7 @@
       </div>
     </section>
   </main>
-  <script src="/modules/intelligence-center/data-center.js?v=1.2.3"></script>
+  <script src="/modules/intelligence-center/data-center.js?v=1.2.4"></script>
   <script defer src="/js/shared-profile.js?v=1.0.1"></script>
 </body>
 </html>
