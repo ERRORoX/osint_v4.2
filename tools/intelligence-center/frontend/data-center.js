@@ -880,83 +880,97 @@
       }).join("") + '</div></section>';
   }
 
-  function renderPartnerMap(company, items) {
-    const width = 1100, height = 590;
-    const center = { x: 550, y: 475 };
-    const branches = [
-      { kind: "confirmed", title: "ПОДТВЕРЖДЁННЫЕ СВЯЗИ", subtitle: "Первичный источник подтверждает связь", hub: { x: 275, y: 105 }, startX: 135 },
-      { kind: "unconfirmed", title: "НЕПОДТВЕРЖДЁННЫЕ СВЯЗИ", subtitle: "Заявления, каталоги и другие кандидаты", hub: { x: 825, y: 105 }, startX: 685 }
-    ];
-    const grouped = {
-      confirmed: items.filter((item) => partnerKind(item) === "confirmed"),
-      unconfirmed: items.filter((item) => partnerKind(item) !== "confirmed")
+  function renderPartnerGraphFrame(company) {
+    const title = String(company.canonical_name || company.brand_name || company.legal_name || "Компания");
+    return '<section class="dc-partner-map-panel"><div class="dc-partner-map-heading"><div><strong>Общая интерактивная карта связей</strong>' +
+      '<span>Используется тот же графовый движок, что и на главной странице: масштабирование, перемещение, выбор узлов, контекстные действия и просмотр доказательств.</span></div>' +
+      '<span>Отдельный набор досье · без записи в общую карту</span></div>' +
+      '<iframe id="dc-partner-shared-graph" class="dc-partner-shared-graph" title="Интерактивный граф корпоративного досье: ' + esc(title) +
+      '" src="/?graph_embed=1" loading="eager" referrerpolicy="same-origin"></iframe></section>';
+  }
+
+  function buildPartnerGraph(company, items) {
+    const centerName = String(company.canonical_name || company.brand_name || company.legal_name || "Целевая компания");
+    const safeId = (value) => String(value || "item").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 58) || "item";
+    const centerId = "ci-company-" + safeId(company.id || centerName);
+    const nodes = [{
+      id: centerId, type: "organization", label: centerName,
+      details: "Центральная компания корпоративного досье. Узлы и связи ниже сформированы из сохранённых результатов исследования.",
+      provenance: { source: "Corporate Intelligence", tool_id: "corporate-intelligence-dossier",
+        evidence: "Целевая компания исследования; связи отображаются отдельно с собственными статусами и источниками.", confidence: 1 },
+      x: 520, y: 390
+    }];
+    const edges = [];
+    const byName = new Map();
+    const categoryLabels = {
+      confirmed: "Официально подтверждённая связь", partners: "Партнёрство — кандидат",
+      supplier: "Поставщик", customer: "Клиент / заказчик", product_brand: "Продукт / бренд",
+      project: "Проект / внедрение", location: "Филиал / география", ownership: "Владение / корпоративная структура",
+      reputation: "Публичное упоминание", claims: "Заявление компании", projects: "Проектная поставка",
+      portfolio: "Портфель / каталог", own_brand: "Собственный бренд", territory: "Территориальный контекст",
+      components: "Компонент в спецификации", other: "Прочее упоминание"
     };
-    const visibleLimit = 6;
-    const nodes = [];
-    branches.forEach((branch) => {
-      const group = grouped[branch.kind];
-      group.slice(0, visibleLimit).forEach((item, index) => {
-        const col = index % 3;
-        const row = Math.floor(index / 3);
+    (Array.isArray(items) ? items : []).slice(0, 999).forEach((item, index) => {
+      const label = String(item.name || item.value || item.entity_name || item.title || "").trim();
+      if (!label) return;
+      const normalized = label.toLocaleLowerCase().replace(/\s+/g, " ");
+      let nodeId = byName.get(normalized);
+      const kind = partnerKind(item);
+      const confidence = kind === "confirmed" ? 0.96 : kind === "claims" ? 0.35 : 0.55;
+      const evidence = Array.isArray(item.evidence) ? item.evidence : [];
+      const primary = evidence.find((entry) => entry && (entry.source_url || entry.evidence_text)) || evidence[0] || {};
+      const sourceName = String(primary.source_name || item.source_name || "Corporate Intelligence");
+      const sourceUrl = String(primary.source_url || item.source_url || "");
+      const evidenceText = String(primary.evidence_text || item.evidence_text || item.role || "Запись сохранена в корпоративном досье; независимое подтверждение оценивается отдельно.");
+      const observedAt = primary.observed_at || item.observed_at || item.created_at || null;
+      if (!nodeId) {
+        nodeId = "ci-node-" + safeId(item.id || (index + "-" + label));
+        byName.set(normalized, nodeId);
+        const angle = index * 2.399963229728653;
+        const radius = 190 + Math.floor(index / 18) * 105;
         nodes.push({
-          item,
-          kind: branch.kind === "confirmed" ? "confirmed" : partnerKind(item),
-          branch: branch.kind,
-          x: branch.startX + col * 140,
-          y: 235 + row * 115
+          id: nodeId, type: "organization", label,
+          details: "Категория: " + (categoryLabels[kind] || kind) + "\nРоль: " + String(item.role || item.entity_type || "Не указана") +
+            "\nСтатус проверки: " + String(item.verification_status || kind) +
+            (item.description ? "\nОписание: " + String(item.description) : ""),
+          provenance: { source: sourceName, source_url: sourceUrl, evidence: evidenceText,
+            tool_id: "corporate-intelligence", observed_at: observedAt, confidence },
+          x: 520 + Math.cos(angle) * radius, y: 390 + Math.sin(angle) * radius
         });
+      }
+      edges.push({
+        source: centerId, target: nodeId,
+        label: String(item.role || categoryLabels[kind] || "Корпоративная связь").slice(0, 100),
+        directed: true,
+        provenance: {
+          source: sourceName, source_url: sourceUrl, evidence: evidenceText,
+          tool_id: "corporate-intelligence", observed_at: observedAt, confidence,
+          relation_labels: [categoryLabels[kind] || kind, String(item.role || "").trim()].filter(Boolean),
+          finding_id: item.id == null ? null : String(item.id),
+          verification_status: String(item.verification_status || kind)
+        }
       });
     });
-    const centerName = String(company.canonical_name || company.brand_name || company.legal_name || "Центральная компания");
-    const branchLines = branches.map((branch) =>
-      '<path class="dc-network-branch-edge ' + (branch.kind === "confirmed" ? "is-confirmed" : "is-unconfirmed") +
-      '" d="M ' + center.x + ' ' + (center.y - 36) + ' L ' + branch.hub.x + ' ' + (branch.hub.y + 24) + '"/>'
-    ).join("");
-    const partnerLines = nodes.map((node) => {
-      const branch = branches.find((entry) => entry.kind === node.branch);
-      return '<line class="dc-network-edge ' + (node.branch === "confirmed" ? "edge-confirmed" : "edge-unconfirmed") +
-        '" x1="' + branch.hub.x + '" y1="' + (branch.hub.y + 25) +
-        '" x2="' + node.x + '" y2="' + (node.y - 13) + '"/>';
-    }).join("");
-    const branchHubs = branches.map((branch) => {
-      const count = grouped[branch.kind].length;
-      const label = branch.kind === "confirmed" ? "ПОДТВЕРЖДЕНО" : "КАНДИДАТЫ";
-      return '<g class="dc-network-branch-hub ' + (branch.kind === "confirmed" ? "is-confirmed" : "is-unconfirmed") + '">' +
-        '<rect x="' + (branch.hub.x - 132) + '" y="25" width="264" height="42" rx="10"/>' +
-        '<text class="dc-network-branch-title" x="' + branch.hub.x + '" y="51">' + branch.title + '</text>' +
-        '<circle cx="' + branch.hub.x + '" cy="' + branch.hub.y + '" r="27"/>' +
-        '<text class="dc-network-branch-count" x="' + branch.hub.x + '" y="' + (branch.hub.y + 5) + '">' + count + '</text>' +
-        '<text class="dc-network-branch-subtitle" x="' + branch.hub.x + '" y="' + (branch.hub.y + 48) + '">' +
-        esc(branch.subtitle) + '</text></g>';
-    }).join("");
-    const partnerNodes = nodes.map((node) => {
-      const label = String(node.item.name || "Организация");
-      const short = label.length > 19 ? label.slice(0, 17) + "…" : label;
-      const id = String(node.item.id ?? "");
-      return '<g class="dc-network-node node-' + node.kind + '" data-partner-focus="' + esc(id) +
-        '" tabindex="0" role="button" aria-label="Открыть карточку ' + esc(label) + '">' +
-        '<circle cx="' + node.x + '" cy="' + node.y + '" r="12"/>' +
-        '<text x="' + node.x + '" y="' + (node.y + 31) + '">' + esc(short) + '</text></g>';
-    }).join("");
-    const overflow = branches.map((branch) => {
-      const count = grouped[branch.kind].length;
-      return count > visibleLimit
-        ? '<span>' + (branch.kind === "confirmed" ? "Подтверждённые" : "Неподтверждённые") +
-          ': на схеме ' + visibleLimit + ' из ' + count + '</span>'
-        : "";
-    }).filter(Boolean).join(" · ");
-    return '<section class="dc-partner-map-panel"><div class="dc-partner-map-heading"><div><strong>Карта корпоративных связей</strong>' +
-      '<span>Две независимые ветки от центральной компании. Нажми на узел, чтобы открыть его доказательства.</span></div>' +
-      '<span>' + items.length + ' записей</span></div><div class="dc-partner-map-scroll"><svg class="dc-partner-map dc-partner-map-split" viewBox="0 0 ' +
-      width + ' ' + height + '" role="group" aria-label="Подтверждённые и неподтверждённые связи компании">' +
-      '<defs><filter id="dc-network-glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
-      branchLines + partnerLines + branchHubs +
-      '<g class="dc-network-center"><circle cx="' + center.x + '" cy="' + center.y + '" r="48"/>' +
-      '<text x="' + center.x + '" y="' + (center.y + 5) + '">ЦЕНТР</text><text class="dc-network-center-name" x="' + center.x +
-      '" y="' + (center.y + 68) + '">' + esc(centerName.length > 32 ? centerName.slice(0, 30) + "…" : centerName) +
-      '</text></g>' + partnerNodes + '</svg></div>' +
-      (overflow ? '<div class="dc-partner-map-note">' + overflow + '. Полный список ниже.</div>' : '') +
-      '<div class="dc-partner-map-legend"><span class="legend-confirmed">Подтверждено первичным источником</span><span class="legend-claim">Неподтверждённые сведения и кандидаты</span></div></section>';
+    return { nodes: nodes.slice(0, 1000), edges: edges.slice(0, 3000) };
+  }
+
+  function mountPartnerGraph(company, items) {
+    const frame = $("dc-partner-shared-graph");
+    if (!frame) return;
+    const graph = buildPartnerGraph(company, items);
+    const send = () => {
+      try {
+        frame.contentWindow.postMessage({ type: "osint-panel:mount-company-graph", graph }, window.location.origin);
+      } catch (_) {}
+    };
+    frame.addEventListener("load", () => {
+      send();
+      window.setTimeout(send, 700);
+    }, { once: true });
+    if (frame.contentDocument && frame.contentDocument.readyState === "complete") {
+      send();
+      window.setTimeout(send, 700);
+    }
   }
 
   async function renderPartnerNetwork() {
@@ -1007,6 +1021,8 @@
         return ["http:", "https:"].includes(url.protocol) ? url.href : "";
       } catch (_) { return ""; }
     };
+    host.innerHTML = renderPartnerGraphFrame(company) + '<div id="dc-partner-results"></div>';
+    mountPartnerGraph(company, all);
     const draw = () => {
       const query = String($("dc-partner-search").value || "").trim().toLowerCase();
       const filter = $("dc-partner-filter").value || "confirmed";
@@ -1047,7 +1063,8 @@
       }).join("") : '<div class="dc-partner-grid">' +
         items.map((item) => renderPartnerCard(item, safeUrl)).join("") + '</div>';
       const noResults = '<div class="dc-company-empty">В выбранной категории совпадений нет.</div>';
-      host.innerHTML = renderPartnerMap(company, all) +
+      const resultsHost = host.querySelector("#dc-partner-results");
+      if (resultsHost) resultsHost.innerHTML =
         (filter === "all" ? (groups || noResults) : (items.length ? groups : noResults)) +
         renderPartnerTasks(company.manual_tasks);
       $("dc-partner-total").textContent = formatNumber(items.length) + " из " + formatNumber(all.length) + " записей";
