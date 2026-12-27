@@ -77,6 +77,15 @@
     .dc-company-subheading{margin-top:20px}.dc-company-subheading button{border:0;background:transparent;color:#72c3f4;font-size:10px;cursor:pointer}
     .dc-company-finding-list,.dc-company-activity-list,.dc-company-task-list{display:flex;flex-direction:column;gap:9px}
     .dc-company-finding,.dc-company-task{padding:13px 14px;border:1px solid #20384f;border-radius:9px;background:#0b1a28}
+    .dc-company-finding-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:start}
+    .dc-company-finding{min-width:0}.dc-company-finding-main{min-width:0}.dc-company-finding-title strong{overflow-wrap:anywhere}
+    .dc-company-finding-foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;color:#718da5;font-size:8px}
+    .dc-company-filterbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,220px) auto;gap:8px;align-items:center;margin:12px 0}
+    .dc-company-filterbar input,.dc-company-filterbar select{width:100%;min-width:0;padding:10px 11px;border:1px solid #29445d;border-radius:8px;background:#071522;color:#dce9f7;font-size:10px}
+    .dc-company-filterbar span{color:#8aa3b9;font-size:9px;white-space:nowrap}
+    .dc-company-status.is-warn{background:#3a3020;color:#edce8c}
+    .dc-company-evidence-toggle summary{padding:4px 0}
+    @media(max-width:720px){.dc-company-finding-list{grid-template-columns:1fr}.dc-company-filterbar{grid-template-columns:1fr}.dc-company-filterbar span{white-space:normal}}
     .dc-company-finding-title,.dc-company-task-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
     .dc-company-finding-title strong,.dc-company-task-head strong{color:#e2edf8;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
     .dc-company-status{flex:0 0 auto;padding:4px 7px;border-radius:20px;font-size:8px;font-weight:700;white-space:nowrap;background:#1a2c3d;color:#a9bfd2}
