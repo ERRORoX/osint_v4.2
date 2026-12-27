@@ -1245,17 +1245,25 @@
         '<div class="dc-company-identity-cell"><span>' + esc(label) + '</span><strong>' + esc(value || "Не указано") + '</strong>' +
         (label === "Официальный сайт" ? link(value, "Перейти на сайт") : "") + '</div>'
       ).join("");
-      const renderEvidence = (item) => (item.evidence || []).map((ev) =>
-        '<div class="dc-company-evidence"><div class="dc-company-evidence-head"><strong>' + esc(ev.source_name || "Источник") +
-        '</strong><time>' + esc(formatDate(ev.captured_at)) + '</time></div><p>' + esc(ev.evidence_text || "Текст подтверждения не сохранён.") +
-        '</p>' + (safeUrl(ev.source_url) ? link(ev.source_url, "Открыть первоисточник ↗") :
-          '<span class="dc-company-no-evidence">Прямая ссылка в источнике не обнаружена</span>') + '</div>'
-      ).join("");
+      const evidenceUrl = (ev) => {
+        const base = safeUrl(ev.source_url);
+        if (!base || !ev.source_page) return base;
+        try { const parsed = new URL(base); parsed.hash = "page=" + encodeURIComponent(ev.source_page); return parsed.href; }
+        catch (_) { return base; }
+      };
+      const renderEvidence = (item) => (item.evidence || []).map((ev) => {
+        const url = evidenceUrl(ev);
+        return '<div class="dc-company-evidence"><div class="dc-company-evidence-head"><strong>' + esc(ev.source_name || "Источник") +
+          '</strong><time>' + esc(formatDate(ev.captured_at)) + '</time></div><p>' + esc(ev.evidence_text || "Текст подтверждения не сохранён.") +
+          '</p>' + (url ? link(url, ev.source_page ? "Открыть PDF, стр. " + ev.source_page + " ↗" : "Открыть первоисточник ↗") :
+            '<span class="dc-company-no-evidence">Прямая ссылка в источнике не обнаружена</span>') +
+          (ev.source_section ? '<small>Раздел: ' + esc(ev.source_section) + '</small>' : '') + '</div>';
+      }).join("");
       const renderFinding = (item, compact = false) => {
         const evidenceItems = item.evidence || [];
         const evidence = renderEvidence(item);
-        const primarySource = evidenceItems.find((ev) => safeUrl(ev.source_url));
-        const primaryLink = primarySource ? link(primarySource.source_url, "Первоисточник ↗") : "";
+        const primarySource = evidenceItems.find((ev) => evidenceUrl(ev));
+        const primaryLink = primarySource ? link(evidenceUrl(primarySource), primarySource.source_page ? "Первоисточник · стр. " + primarySource.source_page + " ↗" : "Первоисточник ↗") : "";
         return '<article class="dc-company-finding ' + (compact ? "compact" : "") + '"><div class="dc-company-finding-main">' +
           '<div class="dc-company-finding-title"><strong>' + esc(item.name || "Связанная организация") + '</strong><span class="dc-company-status ' +
           statusClass(item.verification_status) + '">' + esc(statusLabel(item.verification_status)) + '</span></div>' +
