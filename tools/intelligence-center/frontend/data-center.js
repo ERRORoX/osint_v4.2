@@ -54,7 +54,8 @@
 
   async function api(url, options = {}) {
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 20000);
+    const timeoutMs = Math.max(1000, Math.min(Number(options.timeoutMs) || 20000, 60000));
+    const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
     let response;
     try {
       response = await fetch(url, {
@@ -63,7 +64,7 @@
         signal: options.signal || controller.signal,
       });
     } catch (error) {
-      if (error && error.name === "AbortError") throw new Error("Сервер не ответил за 20 секунд: " + url);
+      if (error && error.name === "AbortError") throw new Error("Сервер не ответил за " + Math.round(timeoutMs / 1000) + " секунд: " + url);
       throw error;
     } finally {
       window.clearTimeout(timeout);
