@@ -478,7 +478,7 @@ def get_corporate_company_dossier(company_id):
         ).fetchall()
         evidence = conn.execute(
             """SELECT e.id, e.finding_id, e.run_id, e.source_name, e.source_url,
-                      e.evidence_text, e.captured_at
+                      e.evidence_text, e.payload_json, e.captured_at
                FROM ci_evidence e JOIN ci_findings f ON f.id=e.finding_id
                WHERE f.company_id=? ORDER BY e.captured_at DESC""",
             (str(company_id),),
@@ -493,6 +493,13 @@ def get_corporate_company_dossier(company_id):
     evidence_by_finding = {}
     for row in evidence:
         item = dict(row)
+        try:
+            payload = json.loads(item.pop("payload_json") or "{}")
+        except (TypeError, ValueError):
+            payload = {}
+        item["source_page"] = payload.get("page") or payload.get("page_number") or payload.get("pdf_page")
+        item["source_section"] = str(payload.get("section") or payload.get("section_title") or "")
+        item["source_title"] = str(payload.get("title") or payload.get("name") or "")
         evidence_by_finding.setdefault(item["finding_id"], []).append(item)
     normalized_findings = []
     for row in findings:
