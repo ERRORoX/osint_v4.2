@@ -1267,7 +1267,7 @@
           (aliases.length ? '<div class="dc-company-aliases"><span>Варианты наименования</span><div>' + aliases.map((alias) => '<span>' + esc(alias) + '</span>').join("") + '</div></div>' : "") +
           '</section><nav class="dc-company-tabs" aria-label="Разделы досье">' +
           '<button type="button" class="is-active" data-ci-section="overview">Обзор</button>' +
-          '<button type="button" data-ci-section="relations">Связанные организации <span>' + formatNumber(findingsList.length) + '</span></button>' +
+          '<button type="button" data-ci-section="relations">Записи и связи <span>' + formatNumber(findingsList.length) + '</span></button>' +
           '<button type="button" data-ci-section="research">Исследования <span>' + formatNumber(runsList.length) + '</span></button>' +
           '<button type="button" data-ci-section="tasks">Проверки <span>' + formatNumber(tasksList.length) + '</span></button></nav>' +
           '<section class="dc-company-section" data-ci-panel="overview"><div class="dc-company-section-heading"><div><span>02 / КЛЮЧЕВЫЕ РЕЗУЛЬТАТЫ</span><h3>Краткая сводка</h3></div></div>' +
@@ -1277,12 +1277,12 @@
           formatNumber(findingsList.filter((item) => !isVerified(item) && !isCompanyClaim(item)).length) + '</strong><small>Портфель, компоненты и контекст</small></article><article><span>Открытые задачи</span><strong>' +
           formatNumber(openTasks) + '</strong><small>Требуют дополнительной проверки</small></article></div>' +
           '<div class="dc-company-note"><strong>Интерпретация данных</strong><p>Статус подтверждения и приложенные источники отображаются отдельно. Упоминание компании в публикации само по себе не означает подтверждённого партнёрства или деловой связи.</p></div>' +
-          (findingsList.length ? '<div class="dc-company-section-heading dc-company-subheading"><div><span>ПЕРВЫЕ РЕЗУЛЬТАТЫ</span><h3>Недавно обнаруженные связи</h3></div><button type="button" data-ci-section="relations">Все связи →</button></div>' +
+          (findingsList.length ? '<div class="dc-company-section-heading dc-company-subheading"><div><span>ПЕРВЫЕ РЕЗУЛЬТАТЫ</span><h3>Последние сведения</h3></div><button type="button" data-ci-section="relations">Все записи →</button></div>' +
           '<div class="dc-company-finding-list">' + findingsList.slice(0,3).map((item) => renderFinding(item, true)).join("") + '</div>' :
-          '<div class="dc-company-empty">Связанные организации пока не обнаружены.</div>') + '</section>' +
-          '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>03 / КАРТА СВЯЗЕЙ</span><h3>Связанные организации</h3><p>Фильтруй результаты по подтверждению и открывай доказательства только для нужной записи.</p></div></div>' +
-          '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, роли или типу связи" aria-label="Поиск по связям">' +
-          '<select id="dc-ci-findings-filter" aria-label="Фильтр по статусу"><option value="all">Все статусы</option><option value="verified">Подтверждено источником</option><option value="claims">Заявления компании</option><option value="other">Другие упоминания</option></select>' +
+          '<div class="dc-company-empty">Записи и связи пока не обнаружены.</div>') + '</section>' +
+          '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>03 / КАРТА СВЯЗЕЙ</span><h3>Записи и связи</h3><p>Фильтруй результаты по подтверждению и открывай доказательства только для нужной записи.</p></div></div>' +
+          '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории или типу связи" aria-label="Поиск по связям">' +
+          '<select id="dc-ci-findings-filter" aria-label="Фильтр по статусу записи"><option value="all">Все статусы</option><option value="verified">Подтверждено источником</option><option value="claims">Заявления компании</option><option value="other">Другие упоминания</option></select>' +
           '<span id="dc-ci-findings-count">' + findingsList.length + ' из ' + findingsList.length + '</span></div>' +
           '<div class="dc-company-finding-list" id="dc-ci-findings-results">' + (findings || '<div class="dc-company-empty">В этом досье пока нет нормализованных находок.</div>') + '</div></section>' +
           '<section class="dc-company-section" data-ci-panel="research" hidden><div class="dc-company-section-heading"><div><span>04 / ЖУРНАЛ</span><h3>История исследований</h3><p>Сохранённые поисковые запуски и их результаты.</p></div></div>' +
