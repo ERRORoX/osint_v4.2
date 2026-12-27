@@ -13,7 +13,34 @@ def load_kamiteka_partner_seed():
     with get_db() as conn:
         row = conn.execute("SELECT id FROM ci_research_runs WHERE id=?", (RUN_ID,)).fetchone()
     if row:
-        return {"status": "already_loaded", "run_id": RUN_ID}
+        # Backfill the direct 2017 primary-source citation for VOLTER into existing
+        # installations without duplicating the original research run.
+        with get_db() as conn:
+            finding = conn.execute(
+                """SELECT f.id FROM ci_findings f
+                   JOIN ci_companies c ON c.id=f.company_id
+                   WHERE lower(f.name)='volter'
+                     AND (lower(c.brand_name)='kamiteka' OR lower(c.canonical_name) LIKE '%kamiteka%')
+                   ORDER BY f.id LIMIT 1"""
+            ).fetchone()
+            if finding:
+                source_url = "https://kamiteka.eu/ru/news_events/balttechnika_2017_litekspo_vilnyus"
+                exists = conn.execute(
+                    "SELECT 1 FROM ci_evidence WHERE finding_id=? AND source_url=? LIMIT 1",
+                    (finding["id"], source_url),
+                ).fetchone()
+                if not exists:
+                    conn.execute(
+                        """INSERT INTO ci_evidence
+                           (finding_id, run_id, source_name, source_url, evidence_text, payload_json, captured_at)
+                           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        (finding["id"], RUN_ID, "KAMITEKA — BaltTechnika 2017",
+                         source_url,
+                         "В публикации KAMITEKA о выставке BaltTechnika 2017 компания прямо называет VOLTER одним из своих партнёров и сообщает о совместном участии в выставке. Это историческое заявление самой KAMITEKA, а не независимое подтверждение действующего дилерского договора.",
+                         '{"evidence_type":"company_statement","period":"2017","relationship":"partner"}',
+                         "2026-12-27T00:00:00+00:00"),
+                    )
+        return {"status": "already_loaded", "run_id": RUN_ID, "evidence_backfilled": bool(finding)}
 
     report = {
         "run_id": RUN_ID,
