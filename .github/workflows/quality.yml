@@ -145,6 +145,12 @@ jobs:
       - name: Test Data Center global search
         run: python -m unittest discover -s backend/tests -p "test_data_center_search.py" -v
 
+      - name: Check corporate profile enrichment syntax
+        run: python -m py_compile modules/corporate_intelligence/profile_enrichment.py backend/db/corporate_store.py backend/app.py
+
+      - name: Test corporate profile enrichment
+        run: python -m unittest discover -s backend/tests -p "test_corporate_profile_enrichment.py" -v
+
       - name: Test document extraction and indexing
         run: python -m unittest discover -s backend/tests -p "test_document_indexer.py" -v
 
