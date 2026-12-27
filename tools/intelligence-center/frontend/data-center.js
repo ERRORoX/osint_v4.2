@@ -75,9 +75,9 @@
     });
     if (tab === "storage" && !state.storageHealth) checkStorage();
     if (tab === "partner-network") {
-      const ready = state.corporateCompaniesLoaded
+      const ready = state.partnerCompaniesLoaded
         ? Promise.resolve()
-        : loadCorporateCompanies().then(() => { state.corporateCompaniesLoaded = true; });
+        : loadPartnerCompanies();
       ready.then(() => renderPartnerNetwork()).catch((error) =>
         setStatus(error.message || "Не удалось построить партнёрскую сеть.", true)
       );
@@ -769,12 +769,15 @@
   }
 
   function partnerKind(item) {
-    const status = String(item.verification_status || "").toLowerCase();
-    const role = String(item.role || "").toLowerCase();
-    if (["verified","confirmed","manufacturer_listed","official_registry"].includes(status)) return "confirmed";
+    const status = String(item.verification_status || "").trim().toLowerCase();
+    const role = String(item.role || "").trim().toLowerCase();
+    // Exact positive statuses only: mentions, company claims and territorial
+    // context must never be promoted to manufacturer-confirmed relationships.
+    if (["verified","confirmed","manufacturer_listed","official_registry","manufacturer_verified","registry_verified"].includes(status)) return "confirmed";
     if (status.includes("territorial_context") || status.includes("territorial")) return "territory";
+    if (status.includes("own_brand") || status.includes("owned_brand") || status === "company_owned_brand" ||
+        role.includes("собственный бренд") || role.includes("own brand")) return "own_brand";
     if (status.includes("project_delivery") || status.includes("project") || role.includes("проект") || role.includes("поставк") || role.includes("установ")) return "projects";
-    if (status.includes("own_brand") || role.includes("собственный бренд") || role.includes("own brand")) return "own_brand";
     if (status.includes("component") || role.includes("компонент") || role.includes("спецификац")) return "components";
     if (status.includes("portfolio") || status.includes("catalog") || status.includes("каталог") || status.includes("портфел")) return "portfolio";
     if (status.includes("claim") || role.includes("заявля") || role.includes("trusted partner")) return "claims";
@@ -912,7 +915,7 @@
     const select = $("dc-partner-company");
     const host = $("dc-partner-network");
     if (!select || !host) return;
-    const companies = state.corporateCompanies || [];
+    const companies = state.partnerCompanies || [];
     if (!companies.length) {
       select.innerHTML = '<option value="">Нет сохранённых корпоративных досье</option>';
       host.innerHTML = '<div class="dc-company-empty">Сначала сохрани исследование компании в Corporate Intelligence.</div>';
@@ -961,7 +964,9 @@
       const filter = $("dc-partner-filter").value || "confirmed";
       const items = all.filter((item) => {
         const kind = partnerKind(item);
-        if (filter !== "all" && kind !== filter) return false;
+        if (filter === "no_evidence" && Array.isArray(item.evidence) && item.evidence.length) return false;
+        if (filter !== "all" && filter !== "no_evidence" && kind !== filter) return false;
+        if (filter === "no_evidence" && Array.isArray(item.evidence) && item.evidence.length) return false;
         const haystack = [item.name, item.role, item.entity_type, item.verification_status,
           ...(item.evidence || []).map((ev) => [ev.source_name, ev.evidence_text, ev.source_url].join(" "))].join(" ").toLowerCase();
         return !query || haystack.includes(query);
@@ -976,7 +981,9 @@
         ["components", "Компоненты в спецификациях — не равны партнёрству"],
         ["other", "Прочие упоминания — требуют проверки"]
       ];
-      const groups = filter === "all" ? sections.map(([kind, title]) => {
+      const groups = filter === "no_evidence" ? '<section class="dc-partner-group"><h3>Записи без прикреплённых доказательств</h3><div class="dc-partner-grid">' +
+        items.map((item) => renderPartnerCard(item, safeUrl)).join("") + '</div></section>' :
+        filter === "all" ? sections.map(([kind, title]) => {
         const groupItems = items.filter((item) => partnerKind(item) === kind);
         if (!groupItems.length) return "";
         return '<section class="dc-partner-group"><h3>' + esc(title) + ' <span>' +
@@ -994,10 +1001,6 @@
     draw();
     $("dc-partner-search").oninput = draw;
     $("dc-partner-filter").onchange = draw;
-    select.onchange = () => {
-      state.selectedPartnerCompany = select.value;
-      renderPartnerNetwork().catch((error) => setStatus(error.message || "Не удалось загрузить досье.", true));
-    };
     host.onclick = async (event) => {
       const copyButton = event.target.closest("[data-copy-partner-query]");
       if (copyButton) {
@@ -1048,6 +1051,13 @@
         window.setTimeout(() => card.classList.remove("is-focused"), 1800);
       }
     };
+  }
+
+  async function loadPartnerCompanies() {
+    const data = await api("/api/data-center/corporate-companies?limit=500");
+    state.partnerCompanies = Array.isArray(data.items) ? data.items : [];
+    state.partnerCompaniesLoaded = true;
+    return state.partnerCompanies;
   }
 
   async function loadCorporateCompanies(query = "") {
