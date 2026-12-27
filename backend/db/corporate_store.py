@@ -377,6 +377,108 @@ def get_research_run(run_id):
     return report
 
 
+
+
+def list_corporate_companies(query=None, limit=200):
+    """List corporate dossiers for the shared Data Center without copying records."""
+    limit = max(1, min(int(limit or 200), 500))
+    sql = """SELECT c.id, c.canonical_name, c.brand_name, c.legal_name,
+                    c.registration_number, c.jurisdiction, c.website, c.updated_at,
+                    COUNT(DISTINCT r.id) AS run_count,
+                    COUNT(DISTINCT f.id) AS finding_count,
+                    COUNT(DISTINCT t.id) AS open_task_count,
+                    MAX(r.completed_at) AS last_researched_at
+             FROM ci_companies c
+             LEFT JOIN ci_research_runs r ON r.company_id=c.id
+             LEFT JOIN ci_findings f ON f.company_id=c.id
+             LEFT JOIN ci_manual_tasks t ON t.company_id=c.id AND t.status IN ('open','in_progress')
+    """
+    params = []
+    if query:
+        sql += " WHERE c.canonical_name LIKE ? OR c.brand_name LIKE ? OR COALESCE(c.legal_name,'') LIKE ? OR COALESCE(c.registration_number,'') LIKE ? OR COALESCE(c.website,'') LIKE ?"
+        pattern = "%" + str(query)[:120] + "%"
+        params.extend([pattern] * 5)
+    sql += " GROUP BY c.id ORDER BY COALESCE(MAX(r.completed_at), c.updated_at) DESC LIMIT ?"
+    params.append(limit)
+    with get_db() as conn:
+        rows = conn.execute(sql, params).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_corporate_company_dossier(company_id):
+    """Return one normalized corporate dossier with its findings, evidence and research history."""
+    with get_db() as conn:
+        company = conn.execute("SELECT * FROM ci_companies WHERE id=?", (str(company_id),)).fetchone()
+        if not company:
+            return None
+        runs = conn.execute(
+            """SELECT id AS run_id, query, discovered_domain, status, started_at, completed_at, summary_json
+               FROM ci_research_runs WHERE company_id=? ORDER BY completed_at DESC""",
+            (str(company_id),),
+        ).fetchall()
+        findings = conn.execute(
+            """SELECT f.id, f.entity_key, f.entity_type, f.name, f.role, f.confidence,
+                      f.verification_status, f.first_seen, f.last_seen
+               FROM ci_findings f WHERE f.company_id=?
+               ORDER BY f.name COLLATE NOCASE""",
+            (str(company_id),),
+        ).fetchall()
+        evidence = conn.execute(
+            """SELECT e.id, e.finding_id, e.run_id, e.source_name, e.source_url,
+                      e.evidence_text, e.captured_at
+               FROM ci_evidence e JOIN ci_findings f ON f.id=e.finding_id
+               WHERE f.company_id=? ORDER BY e.captured_at DESC""",
+            (str(company_id),),
+        ).fetchall()
+        tasks = conn.execute(
+            """SELECT id, run_id, task_type, title, instructions, query_suggestions_json,
+                      status, created_at, updated_at
+               FROM ci_manual_tasks WHERE company_id=? ORDER BY
+               CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END, id""",
+            (str(company_id),),
+        ).fetchall()
+    evidence_by_finding = {}
+    for row in evidence:
+        item = dict(row)
+        evidence_by_finding.setdefault(item["finding_id"], []).append(item)
+    normalized_findings = []
+    for row in findings:
+        item = dict(row)
+        item["evidence"] = evidence_by_finding.get(item["id"], [])
+        normalized_findings.append(item)
+    normalized_runs = []
+    for row in runs:
+        item = dict(row)
+        try:
+            item["summary"] = json.loads(item.pop("summary_json") or "{}")
+        except (TypeError, ValueError):
+            item["summary"] = {}
+        normalized_runs.append(item)
+    normalized_tasks = []
+    for row in tasks:
+        item = dict(row)
+        try:
+            item["queries"] = json.loads(item.pop("query_suggestions_json") or "[]")
+        except (TypeError, ValueError):
+            item["queries"] = []
+        normalized_tasks.append(item)
+    result = dict(company)
+    try:
+        result["aliases"] = json.loads(result.pop("aliases_json") or "[]")
+    except (TypeError, ValueError):
+        result["aliases"] = []
+    result["runs"] = normalized_runs
+    result["findings"] = normalized_findings
+    result["manual_tasks"] = normalized_tasks
+    result["counts"] = {
+        "runs": len(normalized_runs),
+        "findings": len(normalized_findings),
+        "evidence": sum(len(item["evidence"]) for item in normalized_findings),
+        "manual_tasks": len(normalized_tasks),
+    }
+    return result
+
+
 def update_manual_task_status(task_id, status):
     if status not in {"open", "in_progress", "completed", "dismissed"}:
         raise ValueError("Недопустимый статус задачи.")
