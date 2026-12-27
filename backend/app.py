@@ -6858,10 +6858,12 @@ def api_corporate_research_run_graph(run_id):
                        "confidence": 0.8}
     }]
     edges = []
+    graph_entity_types = {"organization", "supplier", "customer", "partner", "ownership"}
     for finding in verified[:899]:
         finding_id = str(finding.get("id") or "")
         label = str(finding.get("name") or "").strip()
-        if not finding_id or not label:
+        entity_type = str(finding.get("entity_type") or "organization").strip().lower()
+        if not finding_id or not label or entity_type not in graph_entity_types:
             continue
         evidence = finding.get("evidence") if isinstance(finding.get("evidence"), list) else []
         if not evidence:
