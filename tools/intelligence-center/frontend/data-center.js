@@ -740,8 +740,10 @@
     const host = $("dc-company-list");
     const catalog = $("dc-company-catalog");
     const detail = $("dc-company-detail");
+    const searchbar = $("dc-company-searchbar");
     const items = state.corporateCompanies || [];
     if (catalog) catalog.hidden = false;
+    if (searchbar) searchbar.hidden = false;
     if (detail) detail.hidden = true;
     $("dc-company-count").textContent = "Компаний: " + formatNumber(items.length);
     if (!items.length) {
@@ -904,7 +906,9 @@
     try { localStorage.setItem("dc-selected-corporate-company", String(companyId)); } catch (_) {}
     const catalog = $("dc-company-catalog");
     const dossierHost = $("dc-company-detail");
+    const searchbar = $("dc-company-searchbar");
     if (catalog) catalog.hidden = true;
+    if (searchbar) searchbar.hidden = true;
     dossierHost.hidden = false;
     document.querySelectorAll("[data-open-ci-company]").forEach((button) => {
       const selected = button.dataset.openCiCompany === companyId;
@@ -1305,6 +1309,7 @@
     if (back) {
       $("dc-company-detail").hidden = true;
       $("dc-company-catalog").hidden = false;
+      $("dc-company-searchbar").hidden = false;
       state.selectedCorporateCompany = null;
       try { localStorage.removeItem("dc-selected-corporate-company"); } catch (_) {}
       return;
