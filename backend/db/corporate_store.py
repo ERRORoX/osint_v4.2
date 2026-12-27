@@ -396,7 +396,9 @@ def save_research_report(report):
                             VALUES (?, ?, ?, ?, ?, ?, ?)
                         """, (finding["id"], run_id, source_name, url or None, evidence_text, _json(row), now))
                     all_rows.append(row)
-        if str(report.get("scope") or "").lower() == "partners":
+        if str(report.get("scope") or "").lower() == "profile_enrichment":
+            hints = []
+        elif str(report.get("scope") or "").lower() == "partners":
             partner_name = base_name or company_name
             quoted_name = '"' + partner_name.replace('"', ' ') + '"'
             hints = [{
