@@ -620,3 +620,80 @@ def load_kamiteka_contact_seed():
     }
     saved = save_research_report(report)
     return {"status": "loaded", "run_id": run_id, **saved}
+
+
+def load_kamiteka_profile_seed():
+    """Persist registry-derived identity and activity classification for MB KAMITEKA."""
+    run_id = "kamiteka-company-profile-registry-20261228"
+    with get_db() as conn:
+        exists = conn.execute("SELECT 1 FROM ci_research_runs WHERE id=?", (run_id,)).fetchone()
+    if exists:
+        return {"status": "already_loaded", "run_id": run_id}
+
+    profile_sources = [
+        {
+            "name": "Rekvizitai.lt — юридическая запись и EVRK",
+            "url": "https://rekvizitai.vz.lt/ru/company/kamiteka/juridinis-asmuo/",
+            "status": "registry_derived",
+            "excerpt": "Указаны код предприятия 304256548, регистрация 16.05.2016, правовая форма Mažoji bendrija, VAT LT100010424212 и основная деятельность по EVRK 2.1: оптовая торговля станками (46.62.00). Страница ссылается на Registrų centras, VIRSIS и Valstybės duomenų agentūra."
+        },
+        {
+            "name": "Okredo — карточка MB KAMITEKA",
+            "url": "https://okredo.com/lt-lt/imone/mb-kamiteka-304256548",
+            "status": "business_registry_aggregator",
+            "excerpt": "Сверяет код 304256548, VAT LT100010424212, дату регистрации 16.05.2016, правовую форму Mažoji bendrija, статус Veikiantis и EVRK 46.62.00 — Staklių didmeninė prekyba."
+        },
+        {
+            "name": "KAMITEKA — официальный сайт",
+            "url": "https://kamiteka.eu/",
+            "status": "company_published",
+            "excerpt": "Официальный сайт описывает поставку промышленного оборудования, металлообрабатывающих станков, лазерных решений и автоматизацию производств. Это описание фактического предложения компании, а не замена зарегистрированного EVRK."
+        },
+        {
+            "name": "KAMITEKA — официальные контакты",
+            "url": "https://kamiteka.eu/ru/contacts",
+            "status": "company_published",
+            "excerpt": "Официальная контактная страница компании; используется для сверки домена и корпоративной идентичности."
+        }
+    ]
+    report = {
+        "run_id": run_id,
+        "company": "MB KAMITEKA",
+        "name_variants": ["MB KAMITEKA", "KAMITEKA", "MB Kamiteka"],
+        "identity": {
+            "legal_name": "MB Kamiteka",
+            "brand_name": "KAMITEKA",
+            "registration_number": "304256548",
+            "jurisdiction": "LT",
+            "country": "Литва",
+            "country_code": "LT",
+            "legal_form": "Mažoji bendrija (MB) — малая товарищеская компания",
+            "registration_status": "Действующая; специальный статус ликвидации или банкротства в доступной записи не указан",
+            "founded": "2016-05-16",
+            "registration_date": "2016-05-16",
+            "vat_number": "LT100010424212",
+            "industry": "Оптовая торговля станками и промышленным оборудованием",
+            "sector": "Оптовая торговля промышленным оборудованием",
+            "economic_activity_code": "46.62.00",
+            "evrk_code": "46.62.00",
+            "economic_activity_name": "Staklių didmeninė prekyba — оптовая торговля станками",
+            "industry_classification": "EVRK 2.1 / NACE Rev. 2.1",
+            "registered_address": "Savanorių pr. 151, LT-03150, Vilnius, Lithuania",
+            "headquarters": "Vilnius, Lithuania",
+            "website": "https://kamiteka.eu/",
+            "description": "Литовская компания, специализирующаяся на оптовых поставках металлообрабатывающих станков и промышленного оборудования, включая CNC-фрезерные и токарные станки, лазерную и плазменную резку, гибочное оборудование, лазерную сварку и решения для автоматизации производства.",
+            "legal_record_source": "Rekvizitai.lt; данные юридического лица со ссылкой на Registrų centras (VĮ Registrų centras) и VIRSIS",
+            "profile_sources": profile_sources
+        },
+        "discovered_domain": "kamiteka.eu",
+        "scope": "company_profile",
+        "status": "completed",
+        "started_at": "2026-12-28T00:00:00+00:00",
+        "summary": {
+            "research_scope": "registry_identity_and_activity_classification",
+            "note": "Краткий профиль дополнен юридической формой, датой регистрации, VAT-кодом и классификацией EVRK 46.62.00. Зарегистрированная основная деятельность отделена от более широкого фактического ассортимента на сайте. Источники и пределы проверки указаны в profile_sources."
+        },
+        "sources": []
+    }
+    saved = save_research_report(report)
+    return {"status": "loaded", "run_id": run_id, **saved}
