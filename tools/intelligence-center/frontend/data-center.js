@@ -1651,7 +1651,8 @@
   });
 
   const savedTab = localStorage.getItem("dc-active-tab");
-  const initialTab = savedTab && document.querySelector('[data-dc-tab="' + savedTab + '"]') ? savedTab : "overview";
+  const migratedTab = savedTab === "partner-network" ? "companies" : savedTab;
+  const initialTab = migratedTab && document.querySelector('[data-dc-tab="' + migratedTab + '"]') ? migratedTab : "overview";
   setTab(initialTab);
   load();
   loadAssistantImports().catch((error) => { const node = $("dc-assistant-import-status"); if (node) node.textContent = error.message || "Не удалось загрузить историю импортов."; });
