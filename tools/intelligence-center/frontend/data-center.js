@@ -771,22 +771,24 @@
   function partnerKind(item) {
     const status = String(item.verification_status || "").trim().toLowerCase();
     const role = String(item.role || "").trim().toLowerCase();
-    // Exact positive statuses only: mentions, company claims and territorial
-    // context must never be promoted to manufacturer-confirmed relationships.
+    const entityType = String(item.entity_type || "").trim().toLowerCase();
+    // Verification is orthogonal to category: only exact positive statuses
+    // enter the confirmed branch; all other records retain their subject type.
     if (["verified","confirmed","manufacturer_listed","official_registry","manufacturer_verified","registry_verified"].includes(status)) return "confirmed";
     if (status.includes("territorial_context") || status.includes("territorial")) return "territory";
     if (status.includes("own_brand") || status.includes("owned_brand") || status === "company_owned_brand" ||
         role.includes("собственный бренд") || role.includes("own brand")) return "own_brand";
-    if (status.includes("project_delivery") || status.includes("project") || role.includes("проект") || role.includes("поставк") || role.includes("установ")) return "projects";
     if (status.includes("component") || role.includes("компонент") || role.includes("спецификац")) return "components";
     if (status.includes("portfolio") || status.includes("catalog") || status.includes("каталог") || status.includes("портфел")) return "portfolio";
     if (status.includes("claim") || role.includes("заявля") || role.includes("trusted partner")) return "claims";
+    if (["supplier","customer","partner","product_brand","project","location","ownership","reputation"].includes(entityType)) return entityType;
+    if (status.includes("project") || role.includes("проект") || role.includes("поставк") || role.includes("установ")) return "projects";
     return "other";
   }
 
   function partnerStatusLabel(item) {
     const kind = partnerKind(item);
-    return ({confirmed:"Подтверждено производителем/реестром",territory:"Территориальный контекст",projects:"Проектная поставка / установка",components:"Компонент в спецификации",portfolio:"Портфель / каталог",own_brand:"Собственный бренд компании",claims:"Заявление компании",other:"Упоминание / требует проверки"})[kind];
+    return ({confirmed:"Подтверждено первичным источником",supplier:"Поставщик / снабжение — кандидат",customer:"Клиент / заказчик — кандидат",partner:"Партнёрство — кандидат",product_brand:"Продукт / бренд — упоминание",project:"Проект / внедрение — кандидат",location:"Филиал / география — кандидат",ownership:"Корпоративная структура — кандидат",reputation:"Публичное упоминание",territory:"Территориальный контекст",projects:"Проектная поставка / установка",components:"Компонент в спецификации",portfolio:"Портфель / каталог",own_brand:"Собственный бренд компании",claims:"Заявление компании",other:"Упоминание / требует проверки"})[kind] || "Запись / требует проверки";
   }
 
   function partnerConfidenceLabel(value) {
@@ -1017,12 +1019,20 @@
         return !query || haystack.includes(query);
       });
       const sections = [
-        ["confirmed", "Официально подтверждено производителем или реестром"],
+        ["confirmed", "Подтверждено первичным источником"],
+        ["partners", "Партнёры и альянсы — кандидаты до проверки"],
+        ["supplier", "Поставщики и снабжение"],
+        ["customer", "Клиенты и заказчики"],
+        ["product_brand", "Продукты, бренды и портфель"],
+        ["project", "Проекты, внедрения и поставки"],
+        ["location", "Филиалы, офисы и география"],
+        ["ownership", "Материнские и дочерние организации, владение"],
+        ["reputation", "Публичные заявления и отраслевые упоминания"],
         ["claims", "Заявления самой компании — нужна независимая проверка"],
-        ["projects", "Проектные поставки и установки — не подтверждают статус дилера"],
-        ["portfolio", "Каталоги и портфель — не подтверждают партнёрский договор"],
-        ["own_brand", "Собственные бренды компании — не являются внешними партнёрами"],
-        ["territory", "Территориальный контекст — не доказывает связь с компанией"],
+        ["projects", "Проектные поставки и установки"],
+        ["portfolio", "Каталоги и портфель — не подтверждают договор"],
+        ["own_brand", "Собственные бренды компании"],
+        ["territory", "Территориальный контекст"],
         ["components", "Компоненты в спецификациях — не равны партнёрству"],
         ["other", "Прочие упоминания — требуют проверки"]
       ];
