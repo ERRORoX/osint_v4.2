@@ -815,20 +815,23 @@
       const renderEvidence = (item) => (item.evidence || []).map((ev) =>
         '<div class="dc-company-evidence"><div class="dc-company-evidence-head"><strong>' + esc(ev.source_name || "Источник") +
         '</strong><time>' + esc(formatDate(ev.captured_at)) + '</time></div><p>' + esc(ev.evidence_text || "Текст подтверждения не сохранён.") +
-        '</p>' + link(ev.source_url) + '</div>'
+        '</p>' + link(ev.source_url, "Открыть первоисточник") + '</div>'
       ).join("");
       const renderFinding = (item, compact = false) => {
+        const evidenceItems = item.evidence || [];
         const evidence = renderEvidence(item);
+        const primarySource = evidenceItems.find((ev) => safeUrl(ev.source_url));
+        const primaryLink = primarySource ? link(primarySource.source_url, "Первоисточник ↗") : "";
         return '<article class="dc-company-finding ' + (compact ? "compact" : "") + '"><div class="dc-company-finding-main">' +
           '<div class="dc-company-finding-title"><strong>' + esc(item.name || "Связанная организация") + '</strong><span class="dc-company-status ' +
           statusClass(item.verification_status) + '">' + esc(statusLabel(item.verification_status)) + '</span></div>' +
           '<div class="dc-company-finding-meta"><span>' + esc(item.entity_type || "Организация") + '</span><span>' +
           esc(item.role || "Роль не определена") + '</span>' + (item.confidence ? '<span>Уверенность: ' + esc(item.confidence) + '</span>' : "") +
-          '</div>' + (!compact ? '<div class="dc-company-finding-dates">Наблюдалась: ' + esc(formatDate(item.first_seen)) +
+          '</div>' + primaryLink + (!compact ? '<div class="dc-company-finding-dates">Наблюдалась: ' + esc(formatDate(item.first_seen)) +
           (item.last_seen ? " — " + esc(formatDate(item.last_seen)) : "") + '</div>' : "") + '</div>' +
-          (!compact && evidence ? '<details class="dc-company-evidence-toggle"><summary>Доказательства и источники <span>' +
-          (item.evidence || []).length + '</span></summary><div class="dc-company-evidence-list">' + evidence + '</div></details>' :
-          (!compact ? '<div class="dc-company-no-evidence">Источники не прикреплены</div>' : "")) + '</article>';
+          (!compact && evidence ? '<details class="dc-company-evidence-toggle"><summary>Все доказательства и источники <span>' +
+          evidenceItems.length + '</span></summary><div class="dc-company-evidence-list">' + evidence + '</div></details>' :
+          (!compact && !primaryLink ? '<div class="dc-company-no-evidence">Источники не прикреплены</div>' : "")) + '</article>';
       };
       const findings = findingsList.map((item) => renderFinding(item)).join("");
       const runs = runsList.map((run) =>
