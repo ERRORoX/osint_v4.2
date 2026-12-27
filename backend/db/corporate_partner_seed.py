@@ -40,7 +40,125 @@ def load_kamiteka_partner_seed():
                          '{"evidence_type":"company_statement","period":"2017","relationship":"partner"}',
                          "2026-12-27T00:00:00+00:00"),
                     )
-        return {"status": "already_loaded", "run_id": RUN_ID, "evidence_backfilled": bool(finding)}
+
+        # Append newly discovered partner evidence as a separate idempotent run.
+        # This path also runs on installations where the original seed is already present.
+        supplement_id = "kamiteka-partners-supplement-20261227"
+        with get_db() as conn:
+            supplement_exists = conn.execute(
+                "SELECT 1 FROM ci_research_runs WHERE id=?", (supplement_id,)
+            ).fetchone()
+        if not supplement_exists:
+            supplement = {
+                "run_id": supplement_id,
+                "company": "MB KAMITEKA",
+                "name_variants": ["MB KAMITEKA", "KAMITEKA"],
+                "identity": {"legal_name": "MB KAMITEKA", "brand_name": "KAMITEKA",
+                             "registration_number": "304256548", "jurisdiction": "LT"},
+                "discovered_domain": "kamiteka.eu",
+                "scope": "partners",
+                "status": "completed",
+                "started_at": "2026-12-27T00:00:00+00:00",
+                "summary": {
+                    "research_scope": "partners_only",
+                    "note": "Дополнительная фиксация новых публичных свидетельств. Каталог и проекты подтверждают коммерческое присутствие/поставку оборудования, но сами по себе не доказывают эксклюзивную или действующую авторизацию."
+                },
+                "sources": [
+                    {
+                        "name": "TECH INDUSTRY 2025 — каталог участника KAMITEKA",
+                        "ok": True,
+                        "results": [
+                            {
+                                "name": "KIMLA", "entity_type": "brand",
+                                "role": "Бренд в торговом портфеле KAMITEKA; на сайте также опубликованы проекты с оборудованием KIMLA",
+                                "confidence": "medium", "verification_status": "portfolio_listed",
+                                "url": "https://www.bt1.lv/ct2/eng/part.php?id=1647&subid=46064",
+                                "excerpt": "Каталог выставки TECH INDUSTRY 2025 указывает KIMLA среди торговых марок KAMITEKA. Отдельная страница проектов KAMITEKA показывает поставки/установки KIMLA PowerCut 3015 и KIMLA 2141 в Литве. Это подтверждает коммерческое присутствие бренда, но не устанавливает эксклюзивность или актуальный статус официального дистрибьютора."
+                            },
+                            {
+                                "name": "Eckert", "entity_type": "brand",
+                                "role": "Бренд в торговом портфеле KAMITEKA; опубликован проект с оборудованием Eckert Sapphire Plasma",
+                                "confidence": "medium", "verification_status": "portfolio_listed",
+                                "url": "https://www.bt1.lv/ct2/eng/part.php?id=1647&subid=46064",
+                                "excerpt": "Каталог TECH INDUSTRY 2025 перечисляет Eckert среди торговых марок KAMITEKA; сайт KAMITEKA отдельно показывает проект Eckert Sapphire Plasma от 15.12.2023. Это свидетельство коммерческой связи, но не независимое подтверждение дилерского договора."
+                            },
+                            {
+                                "name": "Transfluid", "entity_type": "brand",
+                                "role": "Указан в каталоге KAMITEKA и назван trusted partner руководителем компании; текущая территория дистрибуции требует проверки",
+                                "confidence": "medium", "verification_status": "company_claimed",
+                                "url": "https://www.bt1.lv/ct2/eng/part.php?id=1647&subid=46064",
+                                "excerpt": "Каталог TECH INDUSTRY 2025 включает Transfluid в перечень торговых марок KAMITEKA. Руководитель KAMITEKA также публично назвал Transfluid trusted partner на EuroBLECH 2026. Однако официальный sales network Transfluid сейчас указывает Tapimer Oy для Эстонии, Финляндии, Латвии и Литвы; KAMITEKA в найденном списке не указана. Нельзя автоматически считать KAMITEKA официальным эксклюзивным дистрибьютором Transfluid в Балтии."
+                            }
+                        ]
+                    },
+                    {
+                        "name": "KAMITEKA — опубликованные проекты с оборудованием",
+                        "ok": True,
+                        "results": [
+                            {
+                                "name": "KIMLA", "entity_type": "brand",
+                                "role": "Поставка/установка оборудования KIMLA в Литве; проектные свидетельства 2022–2023 годов",
+                                "confidence": "medium", "verification_status": "project_delivery_evidence",
+                                "url": "https://kamiteka.eu/projects",
+                                "excerpt": "Портфолио проектов KAMITEKA перечисляет KIMLA PowerCut 3015 (13.07.2022), KIMLA 2141 Linear (10.03.2023) и KIMLA 2141 5D (15.11.2023), с техническими характеристиками установленных станков. Это сильнее простого упоминания бренда, но не доказывает текущую авторизацию."
+                            },
+                            {
+                                "name": "Eckert", "entity_type": "brand",
+                                "role": "Проект с оборудованием Eckert Sapphire Plasma в Литве",
+                                "confidence": "medium", "verification_status": "project_delivery_evidence",
+                                "url": "https://kamiteka.eu/projects",
+                                "excerpt": "Портфолио KAMITEKA содержит проект Eckert Sapphire Plasma от 15.12.2023. Подтверждает проектное/коммерческое взаимодействие, но не условия дилерского договора."
+                            },
+                            {
+                                "name": "HWACHEON", "entity_type": "brand",
+                                "role": "Проектная поставка HWACHEON VESTA-1000+ и наличие оборудования HWACHEON в текущем каталоге продуктов",
+                                "confidence": "medium", "verification_status": "project_delivery_evidence",
+                                "url": "https://kamiteka.eu/projects",
+                                "excerpt": "Портфолио KAMITEKA указывает проект HWACHEON VESTA-1000+ от 12.12.2023. Текущий каталог продукции KAMITEKA также перечисляет CNC-центры HWACHEON VESTA и токарные центры CUTEX. Это свидетельствует о коммерческом предложении/поставке, но не подтверждает территориальную эксклюзивность или действующий статус авторизованного дилера."
+                            },
+                            {
+                                "name": "VOLTER", "entity_type": "brand",
+                                "role": "Поставка/установка VOLTER L6020 в Литве; проектное свидетельство 2023 года",
+                                "confidence": "medium", "verification_status": "project_delivery_evidence",
+                                "url": "https://kamiteka.eu/projects",
+                                "excerpt": "Портфолио KAMITEKA перечисляет проект VOLTER L6020 от 20.01.2023 с техническими характеристиками. Это подтверждает коммерческую поставку/установку оборудования, но не текущую эксклюзивную авторизацию."
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Transfluid — официальный международный Sales Network",
+                        "ok": True,
+                        "results": [
+                            {
+                                "name": "Tapimer Oy", "entity_type": "organization",
+                                "role": "Указан Transfluid как дистрибьютор для Эстонии, Финляндии, Латвии и Литвы; это территориальный контекст, а не установленная связь Tapimer с KAMITEKA",
+                                "confidence": "high", "verification_status": "manufacturer_listed_territorial_context",
+                                "url": "https://www.transfluid.eu/en/sales-network/",
+                                "excerpt": "Официальная сеть продаж Transfluid перечисляет Tapimer Oy как дистрибьютора для Estonia, Finland, Latvia и Lithuania. В доступном списке KAMITEKA не указана. Это не исключает отдельной продуктовой, субдилерской или проектной связи KAMITEKA с Transfluid, но требует уточнения объёма полномочий."
+                            }
+                        ]
+                    },
+                    {
+                        "name": "KAMITEKA — текущий каталог продуктов",
+                        "ok": True,
+                        "results": [
+                            {
+                                "name": "HWACHEON", "entity_type": "brand",
+                                "role": "Бренд представлен в текущем продуктовом каталоге KAMITEKA: CNC machining centres и turning centres",
+                                "confidence": "medium", "verification_status": "portfolio_listed",
+                                "url": "https://kamiteka.eu/products",
+                                "excerpt": "Страница продуктов KAMITEKA включает модели HWACHEON VESTA-1300, VESTA-1000, VESTA-660 и CUTEX-240/180/160. Наличие в каталоге подтверждает коммерческое предложение, но не само по себе официальный статус дистрибьютора."
+                            }
+                        ]
+                    }
+                ]
+            }
+            supplement_saved = save_research_report(supplement)
+        else:
+            supplement_saved = {"status": "already_loaded", "run_id": supplement_id}
+        return {"status": "already_loaded", "run_id": RUN_ID,
+                "evidence_backfilled": bool(finding),
+                "supplement": supplement_saved}
 
     report = {
         "run_id": RUN_ID,
