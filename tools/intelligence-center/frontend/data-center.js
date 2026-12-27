@@ -913,7 +913,7 @@
 
   async function openCorporateCompany(companyId) {
     state.selectedCorporateCompany = companyId;
-    try { localStorage.setItem("dc-selected-corporate-company", String(companyId)); } catch (_) {}
+    safeStorage.set("dc-selected-corporate-company", String(companyId));
     const catalog = $("dc-company-catalog");
     const dossierHost = $("dc-company-detail");
     const searchbar = $("dc-company-searchbar");
@@ -1442,7 +1442,7 @@
       $("dc-company-catalog").hidden = false;
       $("dc-company-searchbar").hidden = false;
       state.selectedCorporateCompany = null;
-      try { localStorage.removeItem("dc-selected-corporate-company"); } catch (_) {}
+      safeStorage.remove("dc-selected-corporate-company");
       return;
     }
     const button = event.target.closest("[data-ci-section]");
