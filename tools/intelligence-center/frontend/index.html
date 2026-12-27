@@ -63,8 +63,12 @@
     .dc-partner-footnote{margin-top:13px;color:#7892a9;font-size:9px;line-height:1.5}
     @media(max-width:760px){.dc-partner-toolbar{grid-template-columns:1fr}.dc-partner-grid{grid-template-columns:1fr}.dc-partner-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
     /* Corporate dossier workspace */
-    .dc-company-workspace{display:grid;grid-template-columns:minmax(230px,290px) minmax(0,1fr);gap:14px;align-items:start;margin-top:14px}
-    .dc-company-list{display:flex;flex-direction:column;gap:8px;min-width:0}.dc-company-detail{min-width:0}
+    #dc-company-catalog{margin-top:14px}
+    .dc-company-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:10px;min-width:0}
+    .dc-company-detail{min-width:0;margin-top:14px}
+    .dc-company-back{display:inline-flex;align-items:center;gap:7px;margin-bottom:12px;padding:8px 11px;border:1px solid #2c435a;border-radius:8px;background:#0d1722;color:#b9d6ec;font-size:10px;cursor:pointer}
+    .dc-company-back:hover{border-color:#5a91ba;color:#eaf7ff}
+    .dc-company-list-item{min-height:112px}
     .dc-company-list-item{width:100%;display:flex;flex-direction:column;gap:7px;padding:13px 14px;text-align:left;color:#dce9f7;background:#0a1725;border:1px solid #20384f;border-radius:10px;cursor:pointer}
     .dc-company-list-item:hover{border-color:#3d789f;background:#0d1d2d}.dc-company-list-item.is-selected{border-color:#4ca6dc;background:linear-gradient(120deg,rgba(38,105,151,.22),rgba(10,23,37,.96));box-shadow:inset 3px 0 #55b8f1}
     .dc-company-list-title{font-size:13px;font-weight:750;line-height:1.35}.dc-company-list-meta{font-size:10px;color:#91a9bf;overflow-wrap:anywhere;line-height:1.45}
@@ -106,7 +110,7 @@
     .dc-company-filterbar span{color:#8aa3b9;font-size:9px;white-space:nowrap}
     .dc-company-status.is-warn{background:#3a3020;color:#edce8c}
     .dc-company-evidence-toggle summary{padding:4px 0}
-    @media(max-width:720px){.dc-company-finding-list{grid-template-columns:1fr}.dc-company-filterbar{grid-template-columns:1fr}.dc-company-filterbar span{white-space:normal}}
+    @media(max-width:720px){.dc-company-list{grid-template-columns:1fr}.dc-company-finding-list{grid-template-columns:1fr}.dc-company-filterbar{grid-template-columns:1fr}.dc-company-filterbar span{white-space:normal}}
     .dc-company-finding-title,.dc-company-task-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
     .dc-company-finding-title strong,.dc-company-task-head strong{color:#e2edf8;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
     .dc-company-status{flex:0 0 auto;padding:4px 7px;border-radius:20px;font-size:8px;font-weight:700;white-space:nowrap;background:#1a2c3d;color:#a9bfd2}
@@ -211,7 +215,6 @@
         <button class="dc-tab" data-dc-tab="runs" type="button">История поисков</button>
         <button class="dc-tab" data-dc-tab="findings" type="button">Найденные данные</button>
         <button class="dc-tab" data-dc-tab="companies" type="button">Реестр компаний</button>
-        <button class="dc-tab" data-dc-tab="partner-network" type="button">Компания</button>
         <button class="dc-tab" data-dc-tab="sources" type="button">Источники</button>
         <button class="dc-tab" data-dc-tab="assistant-imports" type="button">Импорт ChatGPT</button>
         <button class="dc-tab" data-dc-tab="cases" type="button">Расследования</button>
@@ -264,7 +267,12 @@
         <div class="dc-panel-head"><h2>Корпоративные досье</h2><span class="dc-count" id="dc-company-count">Загрузка…</span></div>
         <p class="dc-muted">Компании и результаты Corporate Intelligence из той же SQLite-базы. Данные не копируются: здесь отображаются сохранённые исследования, найденные организации, подтверждения источниками и задачи проверки.</p>
         <div class="dc-toolbar"><input class="dc-search" id="dc-company-query" type="search" placeholder="Название, юридическое лицо, регистрационный номер или сайт"><button class="dc-btn primary" id="dc-company-search" type="button">Найти компанию</button><button class="dc-btn secondary" id="dc-company-clear" type="button">Сбросить</button></div>
-        <div class="dc-company-workspace"><div class="dc-company-list" id="dc-company-list"><div class="dc-empty">Загружаю компании…</div></div><div class="dc-company-detail" id="dc-company-detail"><div class="dc-company-placeholder"><strong>Выберите компанию</strong><span>Здесь появится структурированное досье.</span></div></div></div>
+        <div id="dc-company-catalog">
+          <div class="dc-company-list" id="dc-company-list"><div class="dc-empty">Загружаю компании…</div></div>
+        </div>
+        <div class="dc-company-detail" id="dc-company-detail" hidden>
+          <div class="dc-company-placeholder"><strong>Выберите компанию</strong><span>Здесь появится полное корпоративное досье.</span></div>
+        </div>
       </div>
     </section>
 
