@@ -6502,9 +6502,14 @@ def api_corporate_intelligence_relationship_leads():
         "supplier": ("Поставщик / снабжение", 'supplier OR suppliers OR vendor OR vendors OR "supply agreement" OR "selected as supplier"'),
         "customer": ("Клиент / заказчик", 'customer OR customers OR client OR clients OR "customer story" OR "case study"'),
         "partner": ("Партнёрство / альянс", 'partner OR partners OR partnership OR alliance OR "strategic collaboration"'),
+        "product_brand": ("Продукты / бренды", 'product OR products OR brand OR brands OR portfolio OR trademark'),
+        "project": ("Проекты / внедрения", 'project OR projects OR deployment OR installation OR implementation OR "case study"'),
+        "location": ("Филиалы / география", 'branch OR branches OR office OR offices OR locations OR headquarters OR facility'),
+        "ownership": ("Владение / корпоративная структура", 'subsidiary OR subsidiaries OR parent company OR shareholder OR ownership OR acquisition'),
+        "reputation": ("Публичные заявления / репутация", '"press release" OR announcement OR statement OR award OR certification OR recall OR investigation'),
     }
     if kind not in searches:
-        return jsonify({"success": False, "error": "Допустимые типы: supplier, customer, partner."}), 400
+        return jsonify({"success": False, "error": "Недопустимая категория исследования."}), 400
     label, terms = searches[kind]
     expression = '"' + company.replace('"', ' ') + '" (' + terms + ')'
     try:
@@ -6566,11 +6571,16 @@ def api_corporate_intelligence_official_site_leads():
         "supplier": ["supplier", "suppliers", "vendor", "vendors", "supply chain", "procurement", "поставщик", "поставщики", "закупк"],
         "customer": ["customer", "customers", "client", "clients", "case study", "customer story", "клиент", "заказчик"],
         "partner": ["partner", "partners", "partnership", "alliance", "ecosystem", "партнёр", "партнер", "сотруднич"],
+        "product_brand": ["product", "products", "brand", "brands", "portfolio", "trademark", "продукт", "бренд", "ассортимент"],
+        "project": ["project", "projects", "deployment", "installation", "implementation", "case study", "проект", "внедрение", "реализация"],
+        "location": ["branch", "branches", "office", "offices", "locations", "headquarters", "филиал", "офис", "представительство", "адрес"],
+        "ownership": ["subsidiary", "subsidiaries", "parent company", "shareholder", "ownership", "дочерняя компания", "акционер", "владелец", "учредитель"],
+        "reputation": ["press release", "announcement", "statement", "award", "certification", "recall", "news", "пресс-релиз", "заявление", "награда", "сертификат"],
     }
     if len(company) < 2 or not domain_raw or len(domain_raw) > 253:
         return jsonify({"success": False, "error": "Укажи название компании и её официальный домен."}), 400
     if kind not in terms:
-        return jsonify({"success": False, "error": "Допустимые типы: supplier, customer, partner."}), 400
+        return jsonify({"success": False, "error": "Недопустимая категория исследования."}), 400
     if "://" in domain_raw or "/" in domain_raw or "@" in domain_raw:
         return jsonify({"success": False, "error": "Укажи только домен, без протокола и пути."}), 400
     parsed = urlparse("https://" + domain_raw)
