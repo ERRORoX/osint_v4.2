@@ -910,7 +910,8 @@
       portfolio: "Портфель / каталог", own_brand: "Собственный бренд", territory: "Территориальный контекст",
       components: "Компонент в спецификации", other: "Прочее упоминание"
     };
-    (Array.isArray(items) ? items : []).slice(0, 999).forEach((item, index) => {
+    const orderedItems = (Array.isArray(items) ? items : []).slice().sort((a, b) => Number(partnerKind(a) !== "confirmed") - Number(partnerKind(b) !== "confirmed"));
+    orderedItems.slice(0, 999).forEach((item, index) => {
       const label = String(item.name || item.value || item.entity_name || item.title || "").trim();
       if (!label) return;
       const normalized = label.toLocaleLowerCase().replace(/\s+/g, " ");
