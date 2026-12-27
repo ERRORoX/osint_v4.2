@@ -966,7 +966,6 @@
         const kind = partnerKind(item);
         if (filter === "no_evidence" && Array.isArray(item.evidence) && item.evidence.length) return false;
         if (filter !== "all" && filter !== "no_evidence" && kind !== filter) return false;
-        if (filter === "no_evidence" && Array.isArray(item.evidence) && item.evidence.length) return false;
         const haystack = [item.name, item.role, item.entity_type, item.verification_status,
           ...(item.evidence || []).map((ev) => [ev.source_name, ev.evidence_text, ev.source_url].join(" "))].join(" ").toLowerCase();
         return !query || haystack.includes(query);
