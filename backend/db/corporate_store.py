@@ -515,7 +515,7 @@ def verify_corporate_finding(finding_id, verification_basis, source_name, source
     source_name = str(source_name or "").strip()[:180]
     source_url = str(source_url or "").strip()[:2048]
     evidence_text = str(evidence_text or "").strip()[:4000]
-    if not source_name or not evidence_text or not re.match(r"^https?://[^\\s]+$", source_url, re.IGNORECASE):
+    if not source_name or not evidence_text or not re.match(r"^https?://[^\s]+$", source_url, re.IGNORECASE):
         raise ValueError("Укажи название первоисточника, прямую HTTP(S)-ссылку и фрагмент, подтверждающий связь.")
     now = _now()
     with get_db() as conn:
