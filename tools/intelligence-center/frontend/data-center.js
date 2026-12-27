@@ -53,10 +53,21 @@
   };
 
   async function api(url, options = {}) {
-    const response = await fetch(url, {
-      headers: { Accept: "application/json", ...(options.headers || {}) },
-      ...options,
-    });
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 20000);
+    let response;
+    try {
+      response = await fetch(url, {
+        ...options,
+        headers: { Accept: "application/json", ...(options.headers || {}) },
+        signal: options.signal || controller.signal,
+      });
+    } catch (error) {
+      if (error && error.name === "AbortError") throw new Error("Сервер не ответил за 20 секунд: " + url);
+      throw error;
+    } finally {
+      window.clearTimeout(timeout);
+    }
     let data = {};
     try { data = await response.json(); } catch (_) {}
     if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
@@ -1326,7 +1337,14 @@
         state.overview = overviewResult.value;
         state.cases = Array.isArray(overviewResult.value.investigations) ? overviewResult.value.investigations : [];
       } else {
-        errors.push("обзор БД: " + (overviewResult.reason?.message || "ошибка"));
+        const message = overviewResult.reason?.message || "ошибка";
+        errors.push("обзор БД: " + message);
+        const activeName = $("dc-active-case");
+        const activeTitle = $("dc-active-case-name");
+        const activeMeta = $("dc-active-meta");
+        if (activeName) activeName.textContent = "Не удалось загрузить активное расследование";
+        if (activeTitle) activeTitle.textContent = "Ошибка загрузки";
+        if (activeMeta) activeMeta.textContent = message;
       }
       if (runsResult.status === "fulfilled") {
         state.runs = Array.isArray(runsResult.value) ? runsResult.value : [];
