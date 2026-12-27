@@ -26,6 +26,8 @@
     storageHealth: null,
     selectedAttachments: new Set(),
     corporateCompanies: [],
+    corporateCompaniesLoaded: false,
+    corporateCompaniesLoading: false,
     selectedCorporateCompany: safeStorage.get("dc-selected-corporate-company") || null,
   };
 
@@ -79,6 +81,9 @@
       panel.hidden = panel.dataset.dcPanel !== tab;
     });
     if (tab === "storage" && !state.storageHealth) checkStorage();
+    if (tab === "companies" && !state.corporateCompaniesLoaded && !state.corporateCompaniesLoading) {
+      loadCorporateCompanies().catch((error) => setStatus(error.message || "Не удалось загрузить реестр компаний.", true));
+    }
   }
 
   document.querySelectorAll("[data-dc-tab]").forEach((button) => {
@@ -881,7 +886,7 @@
       if (sent || !frame.contentWindow) return;
       sent = true;
       const layoutKey = "osint-panel-company-graph-layout-v1:" + String(company.id || company.canonical_name || "unknown");
-      const layoutMode = localStorage.getItem(layoutKey) || "semantic";
+      const layoutMode = safeStorage.get(layoutKey, "semantic") || "semantic";
       frame.contentWindow.postMessage({ type: "osint-panel:mount-company-graph", graph, layoutMode }, window.location.origin);
       window.removeEventListener("message", onReady);
     };
@@ -902,13 +907,25 @@
   }
 
   async function loadCorporateCompanies(query = "") {
+    if (state.corporateCompaniesLoading) return;
+    state.corporateCompaniesLoading = true;
     const host = $("dc-company-list");
     if (host) host.innerHTML = '<div class="dc-empty">Загружаю корпоративные досье…</div>';
     const suffix = query ? "?q=" + encodeURIComponent(query) : "";
-    const data = await api("/api/data-center/corporate-companies" + suffix);
-    state.corporateCompanies = Array.isArray(data.items) ? data.items : [];
-    if (!state.corporateCompanies.some((item) => item.id === state.selectedCorporateCompany)) state.selectedCorporateCompany = null;
-    renderCorporateCompanies();
+    try {
+      const data = await api("/api/data-center/corporate-companies" + suffix);
+      state.corporateCompanies = Array.isArray(data.items) ? data.items : [];
+      state.corporateCompaniesLoaded = true;
+      if (!state.corporateCompanies.some((item) => String(item.id) === String(state.selectedCorporateCompany))) state.selectedCorporateCompany = null;
+      renderCorporateCompanies();
+      setStatus("Реестр компаний загружен · " + formatNumber(state.corporateCompanies.length));
+    } catch (error) {
+      state.corporateCompaniesLoaded = false;
+      if (host) host.innerHTML = '<div class="dc-empty">Не удалось загрузить реестр компаний: ' + esc(error.message || "ошибка запроса") + '</div>';
+      throw error;
+    } finally {
+      state.corporateCompaniesLoading = false;
+    }
   }
 
   async function openCorporateCompany(companyId) {
@@ -1265,7 +1282,7 @@
           '<section class="dc-company-section" data-ci-panel="graph" hidden><div class="dc-company-section-heading"><div><span>02 / ВИЗУАЛЬНЫЙ АНАЛИЗ</span><h3>Граф корпоративных связей</h3><p>Тот же графовый движок, что используется на главной странице.</p></div></div><div id="dc-ci-graph-full-slot"></div></section>' +
           '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>03 / КОРПОРАТИВНОЕ ОКРУЖЕНИЕ</span><h3>Организации и деловые связи</h3><p>Каждая связь имеет собственный статус и источники доказательств.</p></div></div>' +
             '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории или источнику"><select id="dc-ci-findings-filter"><option value="all">Все статусы</option><option value="verified">Подтверждено первоисточником</option><option value="claims">Заявлено компанией</option><option value="other">Кандидаты и упоминания</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option>' +
-            [...new Set(findingsList.map(findingCategory))].sort().map((key) => '<option value="' + esc(key) + '">' + esc(categoryLabels[key] || key.replace(/[_-]+/g," ")) + '</option>').join("") + </select><span id="dc-ci-findings-count">' + findingsList.length + ' записей</span></div>' +
+            [...new Set(findingsList.map(findingCategory))].sort().map((key) => '<option value="' + esc(key) + '">' + esc(categoryLabels[key] || key.replace(/[_-]+/g," ")) + '</option>').join("") + '</select><span id="dc-ci-findings-count">' + findingsList.length + ' записей</span></div>' +
             '<div class="dc-company-finding-list" id="dc-ci-findings-results">' + (findings || '<div class="dc-company-empty">Записей пока нет.</div>') + '</div></section>' +
           '<section class="dc-company-section" data-ci-panel="sources" hidden><div class="dc-company-section-heading"><div><span>04 / ПРОИСХОЖДЕНИЕ ДАННЫХ</span><h3>Источники и доказательства</h3><p>Ссылки ведут на страницы первоисточников; PDF-ссылки учитывают номер страницы, если он сохранён.</p></div></div><div class="dc-company-source-list">' +
             (sourceHtml || evidenceSourceHtml || '<div class="dc-company-empty">Источники ещё не сохранены.</div>') + '</div>' +
@@ -1296,42 +1313,73 @@
     if (state.loading) return;
     state.loading = true;
     setStatus("Синхронизация локальной базы…");
+    const errors = [];
     try {
-      const [overview, runs, attachments, corporateCompanies] = await Promise.all([
+      const results = await Promise.allSettled([
         api("/api/data-center/overview"),
         api("/api/history?limit=200&offset=0"),
         api("/api/data-center/attachments?scope=all&limit=1000"),
         api("/api/data-center/corporate-companies"),
       ]);
-      state.overview = overview;
-      state.runs = Array.isArray(runs) ? runs : [];
-      state.runOffset = state.runs.length;
-      state.hasMoreRuns = state.runs.length === 200;
-      state.cases = Array.isArray(overview.investigations) ? overview.investigations : [];
-      state.attachments = Array.isArray(attachments.items) ? attachments.items : [];
-      state.corporateCompanies = Array.isArray(corporateCompanies.items) ? corporateCompanies.items : [];
+      const [overviewResult, runsResult, attachmentsResult, companiesResult] = results;
+      if (overviewResult.status === "fulfilled") {
+        state.overview = overviewResult.value;
+        state.cases = Array.isArray(overviewResult.value.investigations) ? overviewResult.value.investigations : [];
+      } else {
+        errors.push("обзор БД: " + (overviewResult.reason?.message || "ошибка"));
+      }
+      if (runsResult.status === "fulfilled") {
+        state.runs = Array.isArray(runsResult.value) ? runsResult.value : [];
+        state.runOffset = state.runs.length;
+        state.hasMoreRuns = state.runs.length === 200;
+      } else {
+        state.runs = [];
+        errors.push("история запусков: " + (runsResult.reason?.message || "ошибка"));
+      }
+      if (attachmentsResult.status === "fulfilled") {
+        state.attachments = Array.isArray(attachmentsResult.value.items) ? attachmentsResult.value.items : [];
+      } else {
+        state.attachments = [];
+        errors.push("архив файлов: " + (attachmentsResult.reason?.message || "ошибка"));
+      }
+      if (companiesResult.status === "fulfilled") {
+        state.corporateCompanies = Array.isArray(companiesResult.value.items) ? companiesResult.value.items : [];
+        state.corporateCompaniesLoaded = true;
+      } else {
+        state.corporateCompanies = [];
+        state.corporateCompaniesLoaded = false;
+        errors.push("реестр компаний: " + (companiesResult.reason?.message || "ошибка"));
+      }
       try {
         const findings = await api("/api/data-center/findings?limit=1000");
         state.findings = Array.isArray(findings.items) ? findings.items : [];
       } catch (error) {
         state.findings = [];
-        if (!String(error.message).includes("404")) throw error;
+        if (!String(error.message).includes("404")) errors.push("найденные данные: " + (error.message || "ошибка"));
       }
-      await loadSourceReports();
-      renderStats();
-      renderOverview();
-      await renderAttachments();
+      try {
+        await loadSourceReports();
+      } catch (error) {
+        state.sourceReports = [];
+        errors.push("источники: " + (error.message || "ошибка"));
+      }
+      if (state.overview) {
+        renderStats();
+        renderOverview();
+      }
+      try { await renderAttachments(); }
+      catch (error) { errors.push("отрисовка архива: " + (error.message || "ошибка")); }
       renderRuns();
       renderFindings();
       renderCorporateCompanies();
-      setStatus("База синхронизирована · " + formatDate(new Date().toISOString()));
+      if (errors.length) setStatus("База загружена частично · " + errors.join(" · "), true);
+      else setStatus("База синхронизирована · " + formatDate(new Date().toISOString()));
     } catch (error) {
       setStatus(error.message || "Ошибка чтения базы данных", true);
     } finally {
       state.loading = false;
     }
   }
-
   async function loadMoreRuns() {
     if (!state.hasMoreRuns) return;
     const button = $("dc-load-more-runs");
