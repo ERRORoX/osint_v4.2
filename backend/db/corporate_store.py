@@ -157,7 +157,7 @@ def save_corporate_state(state):
     return updated_at
 
 
-def _manual_hints(company, domain, sources, result_count):
+def _manual_hints(company, domain, sources, result_count, selected_categories=None):
     hints = []
     successful = {str(s.get("name") or ""): s for s in sources if s.get("ok")}
     failed = [str(s.get("name") or "Источник") for s in sources if not s.get("ok")]
@@ -221,6 +221,44 @@ def _manual_hints(company, domain, sources, result_count):
             "queries": ['"' + company + '" press release', '"' + company + '" official statement', '"' + company + '" news'],
         },
     ])
+    hints.extend([
+        {
+            "task_type": "partners",
+            "title": "Проверить партнёрства и официальные представительские статусы",
+            "instructions": "Проверяй официальные списки партнёров, дилеров и дистрибьюторов на стороне производителя, совместные объявления и действующие сертификаты. Зафиксируй территорию, продуктовую линейку и срок действия. Каталог или собственное заявление компании не доказывают авторизацию.",
+            "queries": ['"' + company + '" official partner OR authorized distributor', '"' + company + '" manufacturer dealer locator', '"' + company + '" partnership announcement'],
+        },
+        {
+            "task_type": "certifications",
+            "title": "Проверить сертификаты, лицензии и аккредитации",
+            "instructions": "Сверь номер и срок действия сертификата с органом выдачи, областью действия и юридическим лицом. Упоминание стандарта в маркетинговом тексте не является сертификатом.",
+            "queries": ['"' + company + '" certificate OR certification OR ISO', '"' + company + '" license OR licence OR accreditation'],
+        },
+        {
+            "task_type": "procurement",
+            "title": "Проверить публичные закупки и контракты",
+            "instructions": "Ищи официальные карточки закупок и результаты присуждения контрактов. Отличай участника, победителя, субподрядчика и поставщика; проверяй заказчика, сумму, предмет и дату в первоисточнике.",
+            "queries": ['"' + company + '" public tender contract award', '"' + company + '" TED procurement supplier'],
+        },
+        {
+            "task_type": "risk_compliance",
+            "title": "Проверить регуляторные и судебные упоминания",
+            "instructions": "Проверяй официальные сообщения регуляторов и судов, санкционные списки и реестры несостоятельности. Новостное упоминание — только зацепка; совпадение названия требует сверки юридического лица и юрисдикции.",
+            "queries": ['"' + company + '" sanctions OR enforcement OR litigation', '"' + company + '" insolvency OR bankruptcy OR regulator'],
+        },
+        {
+            "task_type": "digital_presence",
+            "title": "Проверить цифровое присутствие и официальные каналы",
+            "instructions": "Сопоставь домены, корпоративные страницы и официальные профили по взаимным ссылкам, контактам и юридическим реквизитам. Не приписывай компании одноимённые аккаунты без подтверждения.",
+            "queries": ['"' + company + '" official website domain', '"' + company + '" LinkedIn official', '"' + company + '" contact social media'],
+        },
+        {
+            "task_type": "management",
+            "title": "Проверить публично раскрытые руководящие роли",
+            "instructions": "Учитывай только официально опубликованные профессиональные должности и записи корпоративных реестров. Разделяй директора, представителя, участника и конечного бенефициара; не делай вывод о владении только по должности.",
+            "queries": ['"' + company + '" board of directors OR executive team', '"' + company + '" managing director company register'],
+        },
+    ])
     if failed:
         hints.append({
             "task_type": "source_retry",
@@ -235,6 +273,17 @@ def _manual_hints(company, domain, sources, result_count):
             "instructions": "Проверь короткое название, полное юридическое название, прежние названия, транслитерацию, местный алфавит и варианты с/без организационно-правовой формы.",
             "queries": [company, '"' + company.replace("MB ", "").replace("UAB ", "").replace("AS ", "") + '"', '"' + company + '" partner OR supplier OR customer'],
         })
+    selected = {str(value).strip().lower() for value in (selected_categories or []) if str(value).strip()}
+    if selected:
+        category_by_task = {
+            "partners": "partners", "suppliers": "suppliers", "customers": "customers",
+            "ownership": "ownership", "products_brands": "products_brands", "projects": "projects",
+            "locations": "locations", "reputation": "reputation", "certifications": "certifications",
+            "procurement": "procurement", "risk_compliance": "risk_compliance",
+            "digital_presence": "digital_presence", "management": "management",
+        }
+        hints = [hint for hint in hints if hint.get("task_type") not in category_by_task or
+                 category_by_task[hint.get("task_type")] in selected]
     return hints
 
 
@@ -370,7 +419,7 @@ def save_research_report(report):
                     "queries": [partner_name + " " + name for name in failed[:8]]
                 })
         else:
-            hints = _manual_hints(company_name, domain, sources, len(all_rows))
+            hints = _manual_hints(company_name, domain, sources, len(all_rows), report.get("selected_categories"))
         for hint in hints:
             cur = conn.execute("""
                 INSERT INTO ci_manual_tasks
