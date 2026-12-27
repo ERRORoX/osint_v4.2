@@ -243,8 +243,8 @@
         <button class="dc-tab is-active" data-dc-tab="overview" type="button">Обзор</button>
         <button class="dc-tab" data-dc-tab="runs" type="button">История поисков</button>
         <button class="dc-tab" data-dc-tab="findings" type="button">Найденные данные</button>
-        <button class="dc-tab" data-dc-tab="companies" type="button">Компании</button>
-        <button class="dc-tab" data-dc-tab="partner-network" type="button">Партнёрская сеть</button>
+        <button class="dc-tab" data-dc-tab="companies" type="button">Реестр компаний</button>
+        <button class="dc-tab" data-dc-tab="partner-network" type="button">Компания</button>
         <button class="dc-tab" data-dc-tab="sources" type="button">Источники</button>
         <button class="dc-tab" data-dc-tab="assistant-imports" type="button">Импорт ChatGPT</button>
         <button class="dc-tab" data-dc-tab="cases" type="button">Расследования</button>
@@ -303,21 +303,21 @@
 
     <section data-dc-panel="partner-network" hidden>
       <div class="dc-panel">
-        <div class="dc-panel-head"><h2>Партнёрская сеть</h2><span class="dc-count" id="dc-partner-total">—</span></div>
-        <p class="dc-muted">Связи строятся по сохранённым находкам и первоисточникам. Статус показывает качество доказательства, а не гарантирует наличие действующего договора или эксклюзивных полномочий.</p>
+        <div class="dc-panel-head"><h2>Досье компании</h2><span class="dc-count" id="dc-partner-total">—</span></div>
+        <p class="dc-muted">Единое корпоративное досье: юридическая идентификация, организации и бренды, деловые связи, проекты, публичные упоминания и доказательства. Каждая связь имеет отдельный статус проверки.</p>
         <div class="dc-partner-toolbar">
-          <label>Центральная компания<select id="dc-partner-company" aria-label="Центральная компания"><option value="">Загрузка компаний…</option></select></label>
-          <label>Тип связи<select id="dc-partner-filter" aria-label="Фильтр по типу связи">
+          <label>Компания<select id="dc-partner-company" aria-label="Компания"><option value="">Загрузка компаний…</option></select></label>
+          <label>Категория сведений<select id="dc-partner-filter" aria-label="Фильтр по категории сведений">
             <option value="confirmed" selected>Только официально подтверждённые</option><option value="all">Все категории по отдельным разделам</option>
             <option value="claims">Заявления компаний</option><option value="projects">Проектные поставки</option>
             <option value="portfolio">Портфель и каталоги</option><option value="own_brand">Собственные бренды компании</option><option value="territory">Территориальный контекст</option>
             <option value="components">Компоненты оборудования</option><option value="other">Другие упоминания</option><option value="no_evidence">Без прикреплённых доказательств</option>
           </select></label>
-          <label class="dc-partner-search-label">Поиск партнёра<input id="dc-partner-search" type="search" placeholder="Название, роль, территория…"></label>
+          <label class="dc-partner-search-label">Поиск по досье<input id="dc-partner-search" type="search" placeholder="Организация, бренд, роль, территория, источник…"></label>
         </div>
-        <div class="dc-partner-stats" id="dc-partner-stats"><div><span>ВСЕГО ЗАПИСЕЙ О СВЯЗЯХ</span><strong>—</strong></div><div><span>ПОДТВЕРЖДЕНО</span><strong>—</strong></div><div><span>ЗАЯВЛЕНИЯ</span><strong>—</strong></div><div><span>ТРЕБУЮТ ПРОВЕРКИ</span><strong>—</strong></div></div>
-        <div class="dc-partner-network" id="dc-partner-network"><div class="dc-empty">Выберите компанию, чтобы построить сеть связей.</div></div>
-        <div class="dc-partner-footnote">Каждая связь сопровождается типом свидетельства, датой фиксации и ссылкой на первоисточник, если она сохранена в базе.</div>
+        <div class="dc-partner-stats" id="dc-partner-stats"><div><span>КОРПОРАТИВНЫХ ЗАПИСЕЙ</span><strong>—</strong></div><div><span>ПОДТВЕРЖДЕНО</span><strong>—</strong></div><div><span>ЗАЯВЛЕНИЯ</span><strong>—</strong></div><div><span>ТРЕБУЮТ ПРОВЕРКИ</span><strong>—</strong></div></div>
+        <div class="dc-partner-network" id="dc-partner-network"><div class="dc-empty">Выберите компанию, чтобы открыть её корпоративное досье и карту связей.</div></div>
+        <div class="dc-partner-footnote">Досье объединяет сведения из разных публичных источников. Отсутствие независимого подтверждения не скрывает запись, а переводит её в ветку кандидатов.</div>
       </div>
     </section>
 
@@ -396,7 +396,7 @@
       </div>
     </section>
   </main>
-  <script src="/modules/intelligence-center/data-center.js?v=1.2.1"></script>
+  <script src="/modules/intelligence-center/data-center.js?v=1.2.2"></script>
   <script defer src="/js/shared-profile.js?v=1.0.1"></script>
 </body>
 </html>
