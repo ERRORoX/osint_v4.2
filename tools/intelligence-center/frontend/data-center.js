@@ -1139,12 +1139,12 @@
       const companyTitle = company.canonical_name || company.brand_name || company.legal_name || "Компания без названия";
       const country = profile.country || company.jurisdiction || "Страна не указана";
       const flag = countryFlag(country) || countryFlag(company.jurisdiction);
-      const websiteHost = (() => { try { return new URL(/^https?:\/\//i.test(website || "") ? website : "https://" + website).hostname.replace(/^www\./,""); } catch (_) { return ""; } })();
-      const logoUrl = safeLogoUrl(profile.logo_url || company.logo_url || (websiteHost ? "https://" + websiteHost + "/favicon.ico" : ""));
       const city = profile.headquarters || profile.registered_address || profile.address || "";
       const industry = profile.industry || profile.sector || "Отрасль не определена";
       const founded = profile.founded || profile.inception || "";
       const website = company.website || profile.website || (profile.websites || [])[0] || "";
+      const websiteHost = (() => { try { return new URL(/^https?:\/\//i.test(website || "") ? website : "https://" + website).hostname.replace(/^www\./,""); } catch (_) { return ""; } })();
+      const logoUrl = safeLogoUrl(profile.logo_url || company.logo_url || (websiteHost ? "https://" + websiteHost + "/favicon.ico" : ""));
       const summaryText = profile.description || profile.summary || company.description ||
         (industry !== "Отрасль не определена" ? companyTitle + " — компания, работающая в сфере «" + industry + "». Профиль объединяет регистрационные сведения, публичные упоминания и обнаруженные деловые связи с отдельной оценкой подтверждения." :
         "Профиль компании собран из открытых источников. Регистрационные сведения, деловые связи и публичные упоминания показаны отдельно с источниками и статусами проверки.");
@@ -1197,7 +1197,8 @@
               '<p>' + esc(company.legal_name || profile.legal_name || "Юридическое наименование не указано") + '</p>' +
               '<div class="dc-profile-meta">' + (flag ? '<span class="dc-profile-country"><b>' + flag + '</b>' + esc(country) + '</span>' : '<span>' + esc(country) + '</span>') + '<i>•</i><span>' + esc(industry) + '</span>' +
               (founded ? '<i>•</i><span>Основана: ' + esc(founded) + '</span>' : '') + '</div>' +
-              '<p class="dc-profile-tagline">' + esc(summaryText).slice(0,230) + '</p></div>' +
+              '<p class="dc-profile-tagline">' + esc(summaryText).slice(0,230) + '</p>' +
+              (safeUrl(website) ? '<a class="dc-profile-site" href="' + esc(safeUrl(website)) + '" target="_blank" rel="noopener noreferrer"><span>↗</span>' + esc(websiteHost) + '</a>' : '') + '</div>' +
             '<div class="dc-profile-hero-stats"><div><b>⌘</b><strong>' + formatNumber(findingsList.length) + '</strong><span>Связи</span><small>всего записей</small></div>' +
               '<div><b>✓</b><strong>' + relationPercent + '%</strong><span>Подтверждено</span><small>' + formatNumber(relationCounts.verified) + ' из ' + formatNumber(findingsList.length) + '</small></div>' +
               '<div><b>▤</b><strong>' + formatNumber(sourceResultCount || sourceCatalog.length) + '</strong><span>Источников</span><small>сохранено в досье</small></div></div>' +
