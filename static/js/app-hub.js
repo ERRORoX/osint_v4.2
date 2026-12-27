@@ -3,6 +3,25 @@
  * Keeps navigation/API integration while adding searchable categories and local favorites.
  */
 const API="/api";
+const GRAPH_EMBED_MODE=new URLSearchParams(location.search).get("graph_embed")==="1";
+if(GRAPH_EMBED_MODE){
+ document.documentElement.classList.add("graph-embed-mode");
+ const embedStyle=document.createElement("style");
+ embedStyle.textContent=`
+ html.graph-embed-mode,html.graph-embed-mode body{margin:0!important;padding:0!important;background:#070e1a!important;overflow-x:hidden!important}
+ html.graph-embed-mode #app-shell{display:block!important;min-height:100vh}
+ html.graph-embed-mode #app-header,html.graph-embed-mode #main-content>:not(#investigation-graph-panel){display:none!important}
+ html.graph-embed-mode #main-content{display:block!important;margin:0!important;padding:8px!important;max-width:none!important}
+ html.graph-embed-mode #investigation-graph-panel{display:block!important;margin:0!important;width:100%!important;max-width:none!important;min-height:0!important;border:0!important;box-shadow:none!important}
+ html.graph-embed-mode .graph-heading{padding:8px 10px}
+ html.graph-embed-mode .graph-toolbar{padding:8px;gap:6px}
+ html.graph-embed-mode .graph-canvas-wrap{height:clamp(420px,68vh,760px)!important;min-height:420px!important}
+ html.graph-embed-mode .graph-workspace-bottom-toggle,html.graph-embed-mode .graph-workspace-bottom{display:none!important}
+ html.graph-embed-mode .graph-bottomline{padding:7px 10px}
+ html.graph-embed-mode #graph-save-investigation,html.graph-embed-mode #graph-add-node,html.graph-embed-mode #graph-link-nodes,html.graph-embed-mode #graph-clear-button,html.graph-embed-mode #graph-import-button,html.graph-embed-mode .graph-investigation-controls{display:none!important}
+ `;
+ document.head.append(embedStyle);
+}
 let graphReplayReadOnly=false;
 function graphReplayWriteBlocked(){
  if(!graphReplayReadOnly)return false;
@@ -1264,6 +1283,27 @@ function graphRender(){
   const hint=document.getElementById("graph-composition-hint");
   if(hint)hint.textContent=graphData.nodes.length?"Статистика всего набора данных · фильтры карты не влияют на эти показатели.":"Добавьте результаты анализа — здесь появится статистика сущностей и связей.";
  graphApplyTransform();
+}
+
+
+if(GRAPH_EMBED_MODE){
+ window.addEventListener("message",event=>{
+  if(event.origin!==window.location.origin||event.source!==window.parent||event.data?.type!=="osint-panel:mount-company-graph")return;
+  try{
+   graphData=graphValidate(event.data.graph);
+   graphReplayReadOnly=true;
+   graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
+   const badge=document.getElementById("graph-data-mode");
+   if(badge)badge.textContent="ДОСЬЕ КОМПАНИИ · ТОЛЬКО ПРОСМОТР";
+   const status=document.getElementById("graph-import-status");
+   if(status)status.textContent="Отдельный набор корпоративного досье · общая карта SQLite не изменяется.";
+   graphRender();
+   requestAnimationFrame(()=>{graphFitView();graphRender();});
+  }catch(error){
+   const status=document.getElementById("graph-import-status");
+   if(status)status.textContent="Не удалось загрузить граф досье: "+(error.message||"ошибка данных");
+  }
+ });
 }
 
 function graphSelect(id){
