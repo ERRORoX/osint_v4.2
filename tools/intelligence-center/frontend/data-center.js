@@ -1297,17 +1297,31 @@
         ["Юридическое наименование", company.legal_name || profile.legal_name],
         ["Регистрационный номер", company.registration_number || profile.registration_number || profile.company_number],
         ["Юрисдикция", company.jurisdiction || profile.jurisdiction || profile.jurisdiction_code],
-        ["Официальный сайт", company.website || profile.website],
+        ["Официальный сайт", company.website || profile.website || (profile.websites || [])[0]],
         ["LEI", profile.lei],
+        ["Страна", profile.country],
+        ["Юридический адрес", profile.registered_address || profile.address],
+        ["Правовая форма", profile.legal_form],
+        ["Статус регистрации", profile.registration_status || profile.entity_status],
+        ["Дата последнего обновления реестра", profile.lei_last_update],
         ["Отрасль", profile.industry || profile.sector],
-        ["Статус компании", profile.status || profile.company_status],
+        ["Штаб-квартира", profile.headquarters],
         ["Дата основания", profile.founded || profile.inception],
-        ["Адрес", profile.address],
-        ["Описание", profile.description || profile.summary]
-      ].filter((entry) => entry[1]);
+        ["Основатели", profile.founders],
+        ["Владелец по Wikidata", profile.owned_by],
+        ["Материнские организации", profile.parent_organizations],
+        ["Дочерние организации", profile.subsidiaries],
+        ["Публично указанное руководство", profile.public_executives],
+        ["Классификация организации", profile.entity_kind],
+        ["Описание", profile.description || profile.summary],
+        ["Запись Wikidata", profile.wikidata_url],
+        ["Статья Wikipedia", profile.wikipedia_url]
+      ].map(([label, value]) => [label, Array.isArray(value) ? value.join(", ") : value]).filter((entry) => entry[1]);
       const profileHtml = profileFields.map(([label, value]) =>
         '<div class="dc-company-identity-cell"><span>' + esc(label) + '</span><strong>' + esc(value) + '</strong>' +
-        (label === "Официальный сайт" ? link(value, "Перейти на сайт") : "") + '</div>'
+        (label === "Официальный сайт" ? link(value, "Перейти на сайт") :
+          label === "Запись Wikidata" ? link(value, "Открыть запись Wikidata") :
+          label === "Статья Wikipedia" ? link(value, "Открыть статью") : "") + '</div>'
       ).join("");
       const aliases = (company.aliases || []).filter(Boolean);
       const openTasks = tasksList.filter((task) => !["completed","done","closed","dismissed"].includes(String(task.status || "").toLowerCase())).length;
