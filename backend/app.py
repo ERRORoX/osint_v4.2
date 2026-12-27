@@ -6507,6 +6507,11 @@ def api_corporate_intelligence_relationship_leads():
         "location": ("Филиалы / география", 'branch OR branches OR office OR offices OR locations OR headquarters OR facility'),
         "ownership": ("Владение / корпоративная структура", 'subsidiary OR subsidiaries OR parent company OR shareholder OR ownership OR acquisition'),
         "reputation": ("Публичные заявления / репутация", '"press release" OR announcement OR statement OR award OR certification OR recall OR investigation'),
+        "certifications": ("Сертификаты / лицензии / авторизации", 'certification OR certified OR licence OR license OR accreditation OR ISO OR CE marking OR authorized service'),
+        "procurement": ("Государственные закупки / контракты", 'public tender OR public procurement OR contract award OR framework agreement OR government contract'),
+        "risk_compliance": ("Регуляторные / судебные / риск-упоминания", 'sanction OR sanctions OR enforcement OR lawsuit OR litigation OR insolvency OR bankruptcy OR regulator OR recall'),
+        "digital_presence": ("Цифровое присутствие", 'official website OR domain OR social media OR LinkedIn OR contact page OR digital presence'),
+        "management": ("Публично заявленное руководство", 'board of directors OR executive team OR management team OR chief executive OR managing director OR company director'),
     }
     if kind not in searches:
         return jsonify({"success": False, "error": "Недопустимая категория исследования."}), 400
@@ -6576,6 +6581,11 @@ def api_corporate_intelligence_official_site_leads():
         "location": ["branch", "branches", "office", "offices", "locations", "headquarters", "филиал", "офис", "представительство", "адрес"],
         "ownership": ["subsidiary", "subsidiaries", "parent company", "shareholder", "ownership", "дочерняя компания", "акционер", "владелец", "учредитель"],
         "reputation": ["press release", "announcement", "statement", "award", "certification", "recall", "news", "пресс-релиз", "заявление", "награда", "сертификат"],
+        "certifications": ["certification", "certified", "license", "licence", "accreditation", "ISO", "CE", "сертификат", "лицензия", "аккредитация", "авторизация"],
+        "procurement": ["tender", "tenders", "public procurement", "contract award", "framework agreement", "government contract", "тендер", "госзакупка", "контракт"],
+        "risk_compliance": ["sanction", "sanctions", "enforcement", "lawsuit", "litigation", "insolvency", "bankruptcy", "regulator", "recall", "судебный", "банкротство", "санкции", "регулятор"],
+        "digital_presence": ["official website", "domain", "social media", "LinkedIn", "contact", "website", "социальные сети", "контакты", "сайт"],
+        "management": ["board of directors", "executive team", "management team", "chief executive", "managing director", "company director", "руководство", "директор", "правление", "менеджмент"],
     }
     if len(company) < 2 or not domain_raw or len(domain_raw) > 253:
         return jsonify({"success": False, "error": "Укажи название компании и её официальный домен."}), 400
