@@ -1246,7 +1246,7 @@
       const profileSources = Array.isArray(profile.profile_sources) ? profile.profile_sources : [];
       const profileSourceHtml = profileSources.map((source) => {
         const url = safeUrl(source.url);
-        const sourceStatus = ({registry_derived:"Сведения из реестра",business_registry_aggregator:"Независимая сверка",company_published:"Публикация компании"})[source.status] || "Источник профиля";
+        const sourceStatus = ({registry_derived:"Сведения из реестра",business_registry_aggregator:"Независимая сверка",company_published:"Публикация компании",global_lei_registry:"Глобальный реестр LEI",registry_aggregator:"Агрегатор реестров"})[source.status] || "Источник профиля";
         return '<article class="dc-profile-mini-row"><span class="dc-profile-mini-icon">✓</span><div><strong>' + esc(source.name || "Источник") + '</strong><small>' + esc(sourceStatus) + ' · ' + esc(source.excerpt || "") + '</small></div>' +
           (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">↗</a>' : '') + '</article>';
       }).join("");
@@ -1499,6 +1499,7 @@
       enrichProfile.disabled = true;
       enrichProfile.textContent = "Ищу источники…";
       try {
+        safeStorage.set("dc-profile-enrich-attempt-" + String(state.selectedCorporateCompany), String(Date.now()));
         const result = await api("/api/corporate-intelligence/companies/" + encodeURIComponent(state.selectedCorporateCompany) + "/enrich-profile", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
