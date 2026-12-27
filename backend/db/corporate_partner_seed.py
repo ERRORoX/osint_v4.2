@@ -156,9 +156,107 @@ def load_kamiteka_partner_seed():
             supplement_saved = save_research_report(supplement)
         else:
             supplement_saved = {"status": "already_loaded", "run_id": supplement_id}
+
+        # User-provided OSINT leads and current official-site portfolio snapshot.
+        # Personal/private identifiers from third-party data dumps are intentionally
+        # excluded; only corporate contact and company infrastructure are retained.
+        osint_id = "kamiteka-osint-leads-and-site-portfolio-20261228"
+        with get_db() as conn:
+            osint_exists = conn.execute(
+                "SELECT 1 FROM ci_research_runs WHERE id=?", (osint_id,)
+            ).fetchone()
+        if not osint_exists:
+            osint_report = {
+                "run_id": osint_id,
+                "company": "MB KAMITEKA",
+                "name_variants": ["MB KAMITEKA", "KAMITEKA"],
+                "identity": {"legal_name": "MB KAMITEKA", "brand_name": "KAMITEKA",
+                             "registration_number": "304256548", "jurisdiction": "LT"},
+                "discovered_domain": "kamiteka.eu",
+                "scope": "partners",
+                "status": "completed",
+                "started_at": "2026-12-28T00:00:00+00:00",
+                "summary": {
+                    "research_scope": "corporate_osint_and_partner_portfolio",
+                    "note": "Сохранены корпоративные зацепки из пользовательской многоточечной OSINT-выгрузки и снимок публичного каталога. Для OSINT-выгрузки исходные URL не предоставлены; геолокация IP и связь контактного имени не проверены независимо. Частные идентификаторы, дата рождения, гостиничные записи, личные номера и Telegram ID не импортируются."
+                },
+                "sources": [
+                    {
+                        "name": "Пользовательская OSINT-выгрузка — корпоративные инфраструктура и контакт",
+                        "ok": True,
+                        "results": [
+                            {
+                                "name": "212.24.97.17",
+                                "entity_type": "infrastructure",
+                                "role": "IP-адрес, указанный в пользовательской выгрузке как связанный с kamiteka.eu; геолокация Вильнюс и провайдер Interneto vizija пока не проверены",
+                                "confidence": "low",
+                                "verification_status": "user_supplied_unverified",
+                                "url": "https://kamiteka.eu/",
+                                "excerpt": "В пользовательской OSINT-выгрузке для домена kamiteka.eu указан IP 212.24.97.17; также приведены Vilnius, Lithuania, UAB Interneto vizija / AS212531 и обратное имя nr6u.l.dedikuoti.lt. Это зафиксировано как непроверенная техническая зацепка; IP-геолокация не равна юридическому или фактическому адресу компании."
+                            },
+                            {
+                                "name": "info@kamiteka.eu",
+                                "entity_type": "corporate_contact",
+                                "role": "Корпоративный почтовый адрес, повторно встречающийся в нескольких пользовательских источниках",
+                                "confidence": "medium",
+                                "verification_status": "user_supplied_multi_source_lead",
+                                "url": "https://kamiteka.eu/",
+                                "excerpt": "Пользователь сообщает о повторном обнаружении info@kamiteka.eu в нескольких независимых точках информации. Это корпоративный контактный адрес; конкретные регистрации сторонних сервисов и их первичные страницы в этой записи не приложены."
+                            },
+                            {
+                                "name": "Ivan Savickij — возможная связь с info@kamiteka.eu",
+                                "entity_type": "person_association_candidate",
+                                "role": "Неподтверждённая гипотеза о профессиональной связи имени с корпоративным адресом KAMITEKA",
+                                "confidence": "low",
+                                "verification_status": "candidate_unverified",
+                                "url": "https://kamiteka.eu/",
+                                "excerpt": "В предоставленной пользователем агрегированной выгрузке имя Ivan Savickij сопоставлено с адресом info@kamiteka.eu. Первичные URL и метод сопоставления не представлены; запись является только кандидатом на проверку и не устанавливает владение почтой, должность или личность."
+                            }
+                        ]
+                    },
+                    {
+                        "name": "KAMITEKA — официальный раздел Our partners",
+                        "ok": True,
+                        "url": "https://kamiteka.eu/",
+                        "results": [{
+                            "name": "Our partners — четыре логотипа партнёров",
+                            "entity_type": "partner_section_observation",
+                            "role": "Главная страница KAMITEKA выделяет четыре партнёрских логотипа; названия логотипов требуют отдельного визуального извлечения",
+                            "confidence": "high",
+                            "verification_status": "official_site_section_observed_names_pending",
+                            "url": "https://kamiteka.eu/",
+                            "excerpt": "На официальной главной странице kamiteka.eu присутствует отдельный раздел Our partners. В текущем текстовом представлении страницы отображается заголовок раздела, но названия четырёх логотипов не извлекаются; они не подменяются предположениями."
+                        }]
+                    },
+                    {
+                        "name": "KAMITEKA — All Products / фильтр Brand",
+                        "ok": True,
+                        "url": "https://kamiteka.eu/products",
+                        "results": [
+                            {"name": "LeMans", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд LeMans присутствует в фильтре Brand каталога All Products KAMITEKA. Каталожное присутствие само по себе не доказывает отдельный договор партнёрства."},
+                            {"name": "KIMLA", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд KIMLA присутствует в фильтре Brand каталога All Products KAMITEKA. Каталожное присутствие само по себе не доказывает отдельный договор партнёрства."},
+                            {"name": "Volter", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд Volter присутствует в фильтре Brand каталога All Products KAMITEKA. Каталожное присутствие само по себе не доказывает отдельный договор партнёрства."},
+                            {"name": "IECHO", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд IECHO присутствует в фильтре Brand каталога All Products KAMITEKA. Каталожное присутствие само по себе не доказывает отдельный договор партнёрства."},
+                            {"name": "Hwacheon", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд Hwacheon присутствует в фильтре Brand каталога All Products KAMITEKA. Каталожное присутствие само по себе не доказывает отдельный договор партнёрства."},
+                            {"name": "Eckert", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд Eckert присутствует в фильтре Brand каталога All Products KAMITEKA. Каталожное присутствие само по себе не доказывает отдельный договор партнёрства."},
+                            {"name": "ABB", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд ABB присутствует в фильтре Brand каталога All Products KAMITEKA. Каталожное присутствие само по себе не доказывает отдельный договор партнёрства."},
+                            {"name": "Transfluid", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд Transfluid присутствует в фильтре Brand каталога All Products KAMITEKA. Каталожное присутствие само по себе не доказывает отдельный договор партнёрства."},
+                            {"name": "Kayakocvib", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд Kayakocvib присутствует в фильтре Brand каталога All Products KAMITEKA. Каталожное присутствие само по себе не доказывает отдельный договор партнёрства."},
+                            {"name": "Ozgenc Makina", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд Ozgenc Makina присутствует в фильтре Brand каталога All Products KAMITEKA. Каталожное присутствие само по себе не доказывает отдельный договор партнёрства."},
+                            {"name": "Thunder Laser", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд Thunder Laser присутствует в фильтре Brand каталога All Products KAMITEKA; отдельно имеется подтверждение представительства в Литве на сайте производителя."},
+                            {"name": "Tigemma", "entity_type": "brand", "role": "Бренд в официальном каталоге продукции KAMITEKA", "confidence": "high", "verification_status": "official_catalog_listed", "url": "https://kamiteka.eu/products", "excerpt": "Бренд Tigemma присутствует в фильтре Brand каталога All Products KAMITEKA. Каталожное присутствие само по себе не доказывает отдельный договор партнёрства."},
+                            {"name": "Other manufacturers", "entity_type": "catalog_category", "role": "Категория каталога для прочих производителей, а не отдельный бренд или компания", "confidence": "high", "verification_status": "official_catalog_category", "url": "https://kamiteka.eu/products", "excerpt": "В каталоге All Products имеется отдельная категория Other manufacturers; это агрегирующая категория, а не название производителя."}
+                        ]
+                    }
+                ]
+            }
+            osint_saved = save_research_report(osint_report)
+        else:
+            osint_saved = {"status": "already_loaded", "run_id": osint_id}
+
         return {"status": "already_loaded", "run_id": RUN_ID,
                 "evidence_backfilled": bool(finding),
-                "supplement": supplement_saved}
+                "supplement": supplement_saved,\n                "osint_leads": osint_saved}
 
     report = {
         "run_id": RUN_ID,
