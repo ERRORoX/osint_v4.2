@@ -541,3 +541,70 @@ def load_kamiteka_partner_seed():
     }
     saved = save_research_report(report)
     return {"status": "loaded", **saved}
+
+
+def load_kamiteka_contact_seed():
+    """Persist public KAMITEKA contact points and separately marked digital leads."""
+    run_id = "kamiteka-public-contact-identifiers-20261228"
+    with get_db() as conn:
+        exists = conn.execute("SELECT 1 FROM ci_research_runs WHERE id=?", (run_id,)).fetchone()
+    if exists:
+        return {"status": "already_loaded", "run_id": run_id}
+    report = {
+        "run_id": run_id, "company": "MB KAMITEKA",
+        "name_variants": ["MB KAMITEKA", "KAMITEKA"],
+        "identity": {"legal_name": "MB KAMITEKA", "brand_name": "KAMITEKA",
+                     "registration_number": "304256548", "jurisdiction": "LT"},
+        "discovered_domain": "kamiteka.eu", "scope": "public_contact_identifiers",
+        "status": "completed", "started_at": "2026-12-28T00:00:00+00:00",
+        "summary": {"research_scope": "public_business_contacts_and_unverified_digital_leads",
+                    "note": "Официально опубликованные деловые телефоны отделены от Telegram-идентификаторов, для которых независимое подтверждение связи с компанией отсутствует."},
+        "sources": [
+            {"name": "KAMITEKA — официальная страница контактов", "ok": True,
+             "url": "https://kamiteka.eu/ru/contacts", "results": [{
+                "name": "+370 633 33382", "entity_type": "contact_phone",
+                "role": "Официальный общий телефон MB KAMITEKA, опубликованный на странице контактов",
+                "confidence": "high", "verification_status": "officially_published",
+                "url": "https://kamiteka.eu/ru/contacts",
+                "excerpt": "На официальной странице контактов KAMITEKA номер +370 633 33382 указан в контактном блоке MB KAMITEKA."
+             }]},
+            {"name": "LeMans GENIUS series catalogue — контактные данные", "ok": True,
+             "url": "https://kamiteka.eu/upload/file/%5B2024.07.29%5D%20LeMans%20GENIUS%20series%20catalogue.pdf#page=14",
+             "results": [{
+                "name": "+971 58 585 7473", "entity_type": "contact_phone",
+                "role": "Телефон UAE, опубликованный в каталоге LeMans; территориальная роль указана в самом каталоге",
+                "confidence": "high", "verification_status": "officially_published",
+                "url": "https://kamiteka.eu/upload/file/%5B2024.07.29%5D%20LeMans%20GENIUS%20series%20catalogue.pdf#page=14",
+                "excerpt": "В разделе Contact Information каталога LeMans GENIUS указан телефон United Arab Emirates: +971 58 5857473."
+             }]},
+            {"name": "LeMans Pipe/Tube catalogue — контактные данные", "ok": True,
+             "url": "https://kamiteka.eu/upload/file/%5B2024.07.19%5D%20LeMans%20Pipe%3ATube%20Fiber%20Solutions.pdf#page=1",
+             "results": [{
+                "name": "+971 58 587 5473", "entity_type": "contact_phone",
+                "role": "Альтернативный вариант телефона UAE, опубликованный в другом каталоге LeMans; расхождение с каталогом GENIUS требует сверки",
+                "confidence": "medium", "verification_status": "source_discrepancy",
+                "url": "https://kamiteka.eu/upload/file/%5B2024.07.19%5D%20LeMans%20Pipe%3ATube%20Fiber%20Solutions.pdf#page=1",
+                "excerpt": "В каталоге LeMans Pipe/Tube в контактном блоке United Arab Emirates напечатан номер +971 58 5875473. Он отличается от номера в каталоге GENIUS и не должен автоматически объединяться с ним."
+             }]},
+            {"name": "Telegram — публичный профиль и ранее предоставленные цифровые зацепки", "ok": True,
+             "url": "https://t.me/Ivan_Savicki_Kamiteka", "results": [
+                {"name": "@Ivan_Savicki_Kamiteka", "entity_type": "telegram_account",
+                 "role": "Публичный Telegram username, сохранённый как цифровая зацепка; принадлежность и официальный статус канала не подтверждены",
+                 "confidence": "low", "verification_status": "unverified_lead",
+                 "url": "https://t.me/Ivan_Savicki_Kamiteka",
+                 "excerpt": "Username взят из ранее предоставленного OSINT-экспорта. Ссылка ведёт на публичный Telegram-профиль, но сама по себе не подтверждает связь аккаунта с MB KAMITEKA."},
+                {"name": "7672713716", "entity_type": "telegram_id",
+                 "role": "Числовой Telegram ID из ранее предоставленного OSINT-экспорта; соответствие username и принадлежность компании не подтверждены",
+                 "confidence": "low", "verification_status": "unverified_lead",
+                 "url": "https://t.me/Ivan_Savicki_Kamiteka",
+                 "excerpt": "ID сохранён как отдельная непроверенная зацепка. URL username не доказывает соответствие этому числовому ID."},
+                {"name": "642553337", "entity_type": "telegram_id",
+                 "role": "Числовой Telegram ID из ранее предоставленного OSINT-экспорта; соответствие username и принадлежность компании не подтверждены",
+                 "confidence": "low", "verification_status": "unverified_lead",
+                 "url": "https://t.me/Ivan_Savicki_Kamiteka",
+                 "excerpt": "ID сохранён как отдельная непроверенная зацепка. URL username не доказывает соответствие этому числовому ID."}
+             ]}
+        ]
+    }
+    saved = save_research_report(report)
+    return {"status": "loaded", "run_id": run_id, **saved}
