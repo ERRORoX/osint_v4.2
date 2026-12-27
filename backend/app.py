@@ -6105,6 +6105,51 @@ def api_corporate_intelligence_company_search():
             entity_response.raise_for_status()
             payload = entity_response.json()
             entities = payload.get("entities") if isinstance(payload, dict) else {}
+        # Resolve only public Wikidata labels for corporate profile attributes;
+        # this is contextual enrichment, not independent legal verification.
+        reference_properties = ("P17", "P159", "P452", "P112", "P127", "P749", "P355", "P169", "P1454")
+        reference_ids = set()
+        for entity in (entities.values() if isinstance(entities, dict) else []):
+            claims = entity.get("claims") if isinstance(entity, dict) else {}
+            for property_id in reference_properties:
+                for claim in claims.get(property_id, [])[:8] if isinstance(claims.get(property_id), list) else []:
+                    try:
+                        value = claim["mainsnak"]["datavalue"]["value"]
+                        qid = str(value.get("id") or "") if isinstance(value, dict) else ""
+                        if re.fullmatch(r"Q[0-9]+", qid):
+                            reference_ids.add(qid)
+                    except (KeyError, TypeError):
+                        continue
+        reference_entities = {}
+        if reference_ids:
+            try:
+                reference_response = requests.get(
+                    "https://www.wikidata.org/w/api.php",
+                    params={"action": "wbgetentities", "ids": "|".join(sorted(reference_ids)[:50]),
+                            "props": "labels", "languages": "ru|en", "format": "json"},
+                    headers={"User-Agent": "OSINT-Panel-Corporate-Intelligence/1.0 (public company research)"},
+                    timeout=(5, 15),
+                )
+                reference_response.raise_for_status()
+                reference_payload = reference_response.json()
+                reference_entities = reference_payload.get("entities") if isinstance(reference_payload, dict) else {}
+            except (requests.RequestException, ValueError, TypeError):
+                reference_entities = {}
+        def wikidata_claim_labels(claims, property_id, limit=8):
+            values = []
+            for claim in claims.get(property_id, [])[:limit] if isinstance(claims.get(property_id), list) else []:
+                try:
+                    value = claim["mainsnak"]["datavalue"]["value"]
+                    if isinstance(value, dict) and value.get("id"):
+                        ref_id = str(value["id"])
+                        ref_entity = reference_entities.get(ref_id, {}) if isinstance(reference_entities, dict) else {}
+                        labels = ref_entity.get("labels") if isinstance(ref_entity, dict) else {}
+                        label = (labels.get("ru") or labels.get("en") or {}).get("value") if isinstance(labels, dict) else ""
+                        if label and label not in values:
+                            values.append(str(label)[:180])
+                except (KeyError, TypeError):
+                    continue
+            return values
         results = []
         for hit in hits:
             if not isinstance(hit, dict):
@@ -6143,6 +6188,13 @@ def api_corporate_intelligence_company_search():
                     continue
             sitelinks = entity.get("sitelinks") if isinstance(entity.get("sitelinks"), dict) else {}
             wiki = sitelinks.get("enwiki") or sitelinks.get("ruwiki") or {}
+            inception = ""
+            for claim in claims.get("P571", [])[:1] if isinstance(claims.get("P571"), list) else []:
+                try:
+                    inception = str(claim["mainsnak"]["datavalue"]["value"].get("time") or "")[:20]
+                    inception = inception.lstrip("+").split("T", 1)[0].replace("-00-00", "").replace("-00", "")
+                except (KeyError, TypeError, AttributeError):
+                    continue
             results.append({
                 "id": qid,
                 "name": str(label)[:180],
@@ -6150,11 +6202,21 @@ def api_corporate_intelligence_company_search():
                 "wikidata_url": "https://www.wikidata.org/wiki/" + qid,
                 "wikipedia_url": "https://en.wikipedia.org/wiki/" + quote(str(wiki.get("title"))) if wiki.get("title") else "",
                 "websites": websites,
+                "country": wikidata_claim_labels(claims, "P17", 3),
+                "headquarters": wikidata_claim_labels(claims, "P159", 3),
+                "industry": wikidata_claim_labels(claims, "P452", 8),
+                "founded": inception,
+                "founders": wikidata_claim_labels(claims, "P112", 5),
+                "owned_by": wikidata_claim_labels(claims, "P127", 5),
+                "parent_organizations": wikidata_claim_labels(claims, "P749", 5),
+                "subsidiaries": wikidata_claim_labels(claims, "P355", 8),
+                "public_executives": wikidata_claim_labels(claims, "P169", 3),
+                "legal_form": wikidata_claim_labels(claims, "P1454", 3),
                 "instance_of": instance_ids,
                 "entity_kind": matched_classes[0] if matched_classes else "не классифицировано как компания/организация",
                 "likely_organization": bool(matched_classes),
                 "source": "Wikidata",
-                "source_note": "Запись Wikidata — отправная точка для проверки, не подтверждение юридического лица.",
+                "source_note": "Профиль Wikidata — вторичный контекст и отправная точка; юридические сведения и актуальность сверяй с официальным реестром.",
             })
         return jsonify({"success": True, "query": query, "source": "Wikidata", "count": len(results), "results": results})
     except requests.RequestException as exc:
