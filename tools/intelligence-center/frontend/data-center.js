@@ -1292,21 +1292,6 @@
         if (target) target.innerHTML = filtered.length ? filtered.map((item) => renderFinding(item)).join("") :
           '<div class="dc-company-empty">По заданным условиям ничего не найдено. Измени фильтр или поисковый запрос.</div>';
       };
-      const runs = runsList.map((run) =>
-        '<article class="dc-company-activity"><div class="dc-company-activity-icon">↗</div><div class="dc-company-activity-body"><strong>' +
-        esc(run.query || "Исследование компании") + '</strong><span>' + esc(statusLabel(run.status)) + ' · ' +
-        esc(formatDate(run.completed_at)) + '</span>' + (run.discovered_domain ? '<small>Обнаруженный домен: ' + esc(run.discovered_domain) + '</small>' : "") +
-        '</div></article>'
-      ).join("");
-      const tasks = tasksList.map((task) =>
-        '<article class="dc-company-task"><div class="dc-company-task-head"><strong>' + esc(task.title || "Задача проверки") +
-        '</strong><span class="dc-company-status ' + statusClass(task.status) + '">' + esc(statusLabel(task.status)) + '</span></div>' +
-        (task.instructions ? '<p>' + esc(task.instructions) + '</p>' : "") +
-        ((task.queries || []).length ? '<details><summary>Поисковые запросы · ' + task.queries.length + '</summary><div class="dc-company-query-list">' +
-        task.queries.map((q) => '<code>' + esc(q) + '</code>').join("") + '</div></details>' : "") + '</article>'
-      ).join("");
-      const aliases = (company.aliases || []).filter(Boolean);
-      const openTasks = tasksList.filter((task) => !["completed","done","closed"].includes(String(task.status || "").toLowerCase())).length;
       const profile = company.profile || {};
       const profileFields = [
         ["Юридическое наименование", company.legal_name || profile.legal_name],
