@@ -1343,11 +1343,19 @@
           (source.error ? '<p class="dc-muted">' + esc(source.error) + '</p>' : '') +
           (results.length ? results.map((item) => {
             const url = safeUrl(item.url);
-            const deepUrl = url && item.page ? url + (url.includes("#") ? "&" : "#") + "page=" + encodeURIComponent(item.page) : url;
+            let deepUrl = url;
+            if (url && (item.anchor || item.page)) {
+              try {
+                const parsed = new URL(url);
+                parsed.hash = item.anchor ? String(item.anchor).replace(/^#/, "") : "page=" + item.page;
+                deepUrl = parsed.href;
+              } catch (_) {}
+            }
             return '<div class="dc-company-source-result"><strong>' + esc(item.title || "Найденная запись") + '</strong>' +
               (item.excerpt ? '<p>' + esc(item.excerpt) + '</p>' : '') +
               (item.section ? '<small>Раздел: ' + esc(item.section) + '</small>' : '') +
-              (deepUrl ? '<a href="' + esc(deepUrl) + '" target="_blank" rel="noopener noreferrer">Открыть место в первоисточнике ↗</a>' :
+              (deepUrl ? '<a href="' + esc(deepUrl) + '" target="_blank" rel="noopener noreferrer">' +
+                (item.page ? "Открыть PDF, стр. " + esc(item.page) + " ↗" : "Открыть место в первоисточнике ↗") + '</a>' :
                 '<span class="dc-company-no-evidence">Прямая ссылка отсутствует</span>') + '</div>';
           }).join("") : '<p class="dc-muted">Источник не вернул записей.</p>') + '</article>';
       }).join("");
