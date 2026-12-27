@@ -72,6 +72,7 @@
         <button class="dc-tab is-active" data-dc-tab="overview" type="button">Обзор</button>
         <button class="dc-tab" data-dc-tab="runs" type="button">История поисков</button>
         <button class="dc-tab" data-dc-tab="findings" type="button">Найденные данные</button>
+        <button class="dc-tab" data-dc-tab="companies" type="button">Компании</button>
         <button class="dc-tab" data-dc-tab="sources" type="button">Источники</button>
         <button class="dc-tab" data-dc-tab="assistant-imports" type="button">Импорт ChatGPT</button>
         <button class="dc-tab" data-dc-tab="cases" type="button">Расследования</button>
@@ -116,6 +117,16 @@
 
     <section data-dc-panel="findings" hidden>
       <div class="dc-panel"><div class="dc-panel-head"><h2>Нормализованные находки</h2><span class="dc-count" id="dc-finding-count">—</span></div><div class="dc-list" id="dc-findings"><div class="dc-empty">Загрузка находок…</div></div></div>
+    </section>
+
+
+    <section data-dc-panel="companies" hidden>
+      <div class="dc-panel">
+        <div class="dc-panel-head"><h2>Корпоративные досье</h2><span class="dc-count" id="dc-company-count">Загрузка…</span></div>
+        <p class="dc-muted">Компании и результаты Corporate Intelligence из той же SQLite-базы. Данные не копируются: здесь отображаются сохранённые исследования, найденные организации, подтверждения источниками и задачи проверки.</p>
+        <div class="dc-toolbar"><input class="dc-search" id="dc-company-query" type="search" placeholder="Название, юридическое лицо, регистрационный номер или сайт"><button class="dc-btn primary" id="dc-company-search" type="button">Найти компанию</button><button class="dc-btn secondary" id="dc-company-clear" type="button">Сбросить</button></div>
+        <div class="dc-grid"><div class="dc-list" id="dc-company-list"><div class="dc-empty">Загружаю компании…</div></div><div class="dc-list" id="dc-company-detail"><div class="dc-empty">Выбери компанию, чтобы открыть её досье.</div></div></div>
+      </div>
     </section>
 
     <section data-dc-panel="sources" hidden>
