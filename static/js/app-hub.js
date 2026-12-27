@@ -13,6 +13,7 @@ if(GRAPH_EMBED_MODE){
  html.graph-embed-mode #app-header,html.graph-embed-mode #main-content>:not(#investigation-graph-panel){display:none!important}
  html.graph-embed-mode #main-content{display:block!important;margin:0!important;padding:8px!important;max-width:none!important}
  html.graph-embed-mode #investigation-graph-panel{display:block!important;margin:0!important;width:100%!important;max-width:none!important;min-height:0!important;border:0!important;box-shadow:none!important}
+ html.graph-embed-mode:not(.company-graph-mounted) #investigation-graph-panel{visibility:hidden!important}
  html.graph-embed-mode .graph-heading{padding:8px 10px}
  html.graph-embed-mode .graph-toolbar{padding:8px;gap:6px}
  html.graph-embed-mode .graph-canvas-wrap{height:clamp(420px,68vh,760px)!important;min-height:420px!important}
@@ -1291,6 +1292,7 @@ if(GRAPH_EMBED_MODE){
   if(event.origin!==window.location.origin||event.source!==window.parent||event.data?.type!=="osint-panel:mount-company-graph")return;
   try{
    graphData=graphValidate(event.data.graph);
+   document.documentElement.classList.add("company-graph-mounted");
    graphReplayReadOnly=true;
    graphSelected=null;graphSelectedIds.clear();graphPathNodeIds.clear();graphPathEdgeIds.clear();
    const badge=document.getElementById("graph-data-mode");
