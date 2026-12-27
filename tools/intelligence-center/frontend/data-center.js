@@ -1380,13 +1380,21 @@
         esc(formatDate(run.completed_at)) + '</span>' + (run.discovered_domain ? '<small>Обнаруженный домен: ' + esc(run.discovered_domain) + '</small>' : "") +
         '</div></article>'
       ).join("");
-      const tasks = tasksList.map((task) =>
-        '<article class="dc-company-task"><div class="dc-company-task-head"><strong>' + esc(task.title || "Задача дальнейшего исследования") +
-        '</strong><span class="dc-company-status ' + statusClass(task.status) + '">' + esc(statusLabel(task.status)) + '</span></div>' +
-        (task.instructions ? '<p>' + esc(task.instructions) + '</p>' : "") +
-        ((task.queries || []).length ? '<details><summary>Поисковые запросы · ' + task.queries.length + '</summary><div class="dc-company-query-list">' +
-        task.queries.map((q) => '<code>' + esc(q) + '</code>').join("") + '</div></details>' : "") + '</article>'
-      ).join("");
+      const tasks = tasksList.map((task) => {
+        const status = String(task.status || "open");
+        const queries = Array.isArray(task.queries) ? task.queries : [];
+        return '<article class="dc-company-task"><div class="dc-company-task-head"><strong>' + esc(task.title || "Задача дальнейшего исследования") +
+          '</strong><span class="dc-company-status ' + statusClass(status) + '">' + esc(statusLabel(status)) + '</span></div>' +
+          (task.instructions ? '<p>' + esc(task.instructions) + '</p>' : "") +
+          (queries.length ? '<details><summary>Поисковые запросы · ' + queries.length + '</summary><div class="dc-company-query-list">' +
+            queries.map((q) => '<div><code>' + esc(q) + '</code><button type="button" data-ci-copy-query="' + esc(q) + '">Копировать</button></div>').join("") +
+            '</div></details>' : '') +
+          '<div class="dc-company-task-actions">' +
+          (status === "open" ? '<button type="button" data-ci-task-status="in_progress" data-ci-task-id="' + esc(task.id) + '">Взять в работу</button>' : '') +
+          (status === "open" || status === "in_progress" ? '<button type="button" data-ci-task-status="completed" data-ci-task-id="' + esc(task.id) + '">Завершить</button>' : '') +
+          (status === "completed" || status === "dismissed" ? '<button type="button" data-ci-task-status="open" data-ci-task-id="' + esc(task.id) + '">Открыть снова</button>' : '') +
+          '</div></article>';
+      }).join("");
       host.innerHTML =
         '<button type="button" class="dc-company-back" data-ci-back>← Все компании</button>' +
         '<article class="dc-company-dossier">' +
@@ -1553,7 +1561,29 @@
   $("dc-company-clear").addEventListener("click", () => { $("dc-company-query").value = ""; loadCorporateCompanies().catch((error) => setStatus(error.message, true)); });
   $("dc-company-query").addEventListener("keydown", (event) => { if (event.key === "Enter") loadCorporateCompanies($("dc-company-query").value.trim()).catch((error) => setStatus(error.message, true)); });
   $("dc-company-list").addEventListener("click", (event) => { const button = event.target.closest("[data-open-ci-company]"); if (button) openCorporateCompany(button.dataset.openCiCompany); });
-  $("dc-company-detail").addEventListener("click", (event) => {
+  $("dc-company-detail").addEventListener("click", async (event) => {
+    const copyQuery = event.target.closest("[data-ci-copy-query]");
+    if (copyQuery) {
+      try { await navigator.clipboard.writeText(copyQuery.dataset.ciCopyQuery || ""); copyQuery.textContent = "Скопировано"; }
+      catch (_) { copyQuery.textContent = "Не удалось скопировать"; }
+      return;
+    }
+    const taskAction = event.target.closest("[data-ci-task-status]");
+    if (taskAction) {
+      taskAction.disabled = true;
+      try {
+        await api("/api/corporate-intelligence/manual-tasks/" + encodeURIComponent(taskAction.dataset.ciTaskId), {
+          method: "PUT", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: taskAction.dataset.ciTaskStatus })
+        });
+        setStatus("Статус задачи обновлён.");
+        await openCorporateCompany(state.selectedCorporateCompany);
+      } catch (error) {
+        taskAction.disabled = false;
+        setStatus(error.message || "Не удалось обновить задачу.", true);
+      }
+      return;
+    }
     const back = event.target.closest("[data-ci-back]");
     if (back) {
       $("dc-company-detail").hidden = true;
