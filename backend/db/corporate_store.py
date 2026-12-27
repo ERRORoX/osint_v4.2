@@ -505,6 +505,62 @@ def get_corporate_company_dossier(company_id):
     return result
 
 
+
+def verify_corporate_finding(finding_id, verification_basis, source_name, source_url, evidence_text):
+    """Manually verify a relationship only with an explicit primary-source citation."""
+    basis = str(verification_basis or "").strip().lower()
+    status_map = {"manufacturer": "manufacturer_verified", "official_registry": "registry_verified"}
+    if basis not in status_map:
+        raise ValueError("Подтверждение допускается только по источнику производителя или официальному реестру.")
+    source_name = str(source_name or "").strip()[:180]
+    source_url = str(source_url or "").strip()[:2048]
+    evidence_text = str(evidence_text or "").strip()[:4000]
+    if not source_name or not evidence_text or not re.match(r"^https?://[^\\s]+$", source_url, re.IGNORECASE):
+        raise ValueError("Укажи название первоисточника, прямую HTTP(S)-ссылку и фрагмент, подтверждающий связь.")
+    now = _now()
+    with get_db() as conn:
+        finding = conn.execute("SELECT id FROM ci_findings WHERE id=?", (int(finding_id),)).fetchone()
+        if not finding:
+            return False
+        conn.execute(
+            "UPDATE ci_findings SET verification_status=?, confidence='high', last_seen=? WHERE id=?",
+            (status_map[basis], now, int(finding_id)),
+        )
+        conn.execute("""
+            INSERT INTO ci_evidence (finding_id, run_id, source_name, source_url, evidence_text, payload_json, captured_at)
+            VALUES (?, NULL, ?, ?, ?, ?, ?)
+        """, (int(finding_id), source_name, source_url, evidence_text,
+              _json({"verification_basis": basis, "manually_verified": True}), now))
+    return True
+
+
+def get_verified_findings_for_run(run_id):
+    """Return only manually or independently verified findings with cited primary evidence."""
+    allowed = ("verified", "confirmed", "manufacturer_listed", "official_registry",
+               "manufacturer_verified", "registry_verified")
+    with get_db() as conn:
+        rows = conn.execute("""
+            SELECT f.id AS finding_id, f.name, f.entity_type, f.role, f.confidence,
+                   f.verification_status, e.source_name, e.source_url, e.evidence_text, e.captured_at
+            FROM ci_research_runs r
+            JOIN ci_findings f ON f.company_id=r.company_id
+            JOIN ci_evidence e ON e.finding_id=f.id
+            WHERE r.id=? AND LOWER(f.verification_status) IN (?, ?, ?, ?, ?, ?)
+              AND TRIM(COALESCE(e.source_url,''))!=''
+              AND TRIM(COALESCE(e.evidence_text,''))!=''
+            ORDER BY f.name COLLATE NOCASE, e.captured_at DESC
+        """, (str(run_id), *allowed)).fetchall()
+    grouped = {}
+    for row in rows:
+        item = dict(row)
+        key = item.pop("finding_id")
+        grouped.setdefault(key, {"id": key, "name": item["name"], "entity_type": item["entity_type"],
+                                 "role": item["role"], "confidence": item["confidence"],
+                                 "verification_status": item["verification_status"], "evidence": []})
+        grouped[key]["evidence"].append({k: item[k] for k in ("source_name", "source_url", "evidence_text", "captured_at")})
+    return list(grouped.values())
+
+
 def update_manual_task_status(task_id, status):
     if status not in {"open", "in_progress", "completed", "dismissed"}:
         raise ValueError("Недопустимый статус задачи.")
