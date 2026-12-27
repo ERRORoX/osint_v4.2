@@ -958,19 +958,27 @@
     const frame = $("dc-partner-shared-graph");
     if (!frame) return;
     const graph = buildPartnerGraph(company, items);
+    let sent = false;
     const send = () => {
-      try {
-        frame.contentWindow.postMessage({ type: "osint-panel:mount-company-graph", graph }, window.location.origin);
-      } catch (_) {}
+      if (sent || !frame.contentWindow) return;
+      sent = true;
+      frame.contentWindow.postMessage({ type: "osint-panel:mount-company-graph", graph }, window.location.origin);
+      window.removeEventListener("message", onReady);
     };
+    const onReady = (event) => {
+      if (event.origin !== window.location.origin || event.source !== frame.contentWindow ||
+          event.data?.type !== "osint-panel:graph-embed-ready") return;
+      send();
+    };
+    window.addEventListener("message", onReady);
     frame.addEventListener("load", () => {
-      send();
-      window.setTimeout(send, 700);
+      window.setTimeout(() => {
+        if (!sent) {
+          window.removeEventListener("message", onReady);
+          send();
+        }
+      }, 4500);
     }, { once: true });
-    if (frame.contentDocument && frame.contentDocument.readyState === "complete") {
-      send();
-      window.setTimeout(send, 700);
-    }
   }
 
   async function renderPartnerNetwork() {
