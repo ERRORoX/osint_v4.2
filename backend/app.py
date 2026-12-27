@@ -59,7 +59,7 @@ from db.people_store import init_people_schema, list_people, get_person, create_
 from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
 from db.database import get_db, DB_PATH
-from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state, save_research_report, list_research_runs, get_research_run, update_manual_task_status
+from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state, save_research_report, list_research_runs, get_research_run, update_manual_task_status, list_corporate_companies, get_corporate_company_dossier
 from db.corporate_partner_seed import load_kamiteka_partner_seed
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
@@ -5621,6 +5621,36 @@ def api_corporate_intelligence_manual_task_update(task_id):
         return jsonify({"success": False, "error": "Задача не найдена."}), 404
     return jsonify({"success": True, "task_id": task_id, "status": status})
 
+
+
+
+
+
+@app.route("/api/data-center/corporate-companies", methods=["GET"])
+def api_data_center_corporate_companies():
+    """Expose Corporate Intelligence company records in the shared Data Center."""
+    try:
+        query = str(request.args.get("q") or "").strip()
+        items = list_corporate_companies(query=query or None, limit=request.args.get("limit", 200))
+        return jsonify({"success": True, "items": items, "count": len(items)})
+    except Exception:
+        app.logger.exception("Data Center corporate company list failed")
+        return jsonify({"success": False, "error": "Не удалось загрузить корпоративные досье."}), 500
+
+
+@app.route("/api/data-center/corporate-companies/<company_id>", methods=["GET"])
+def api_data_center_corporate_company(company_id):
+    """Read one corporate dossier from the same SQLite database."""
+    if not re.fullmatch(r"[a-f0-9]{24}", str(company_id or "")):
+        return jsonify({"success": False, "error": "Некорректный идентификатор компании."}), 400
+    try:
+        dossier = get_corporate_company_dossier(company_id)
+        if dossier is None:
+            return jsonify({"success": False, "error": "Корпоративное досье не найдено."}), 404
+        return jsonify({"success": True, "company": dossier})
+    except Exception:
+        app.logger.exception("Data Center corporate dossier read failed")
+        return jsonify({"success": False, "error": "Не удалось открыть корпоративное досье."}), 500
 
 
 @app.route("/api/corporate-intelligence/seed-kamiteka-partners", methods=["GET"])
