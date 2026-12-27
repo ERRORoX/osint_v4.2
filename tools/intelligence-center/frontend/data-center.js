@@ -785,6 +785,104 @@
     return ({confirmed:"Подтверждено производителем/реестром",territory:"Территориальный контекст",projects:"Проектная поставка / установка",components:"Компонент в спецификации",portfolio:"Портфель / каталог",claims:"Заявление компании",other:"Упоминание / требует проверки"})[kind];
   }
 
+  function partnerConfidenceLabel(value) {
+    const raw = String(value ?? "").trim().toLowerCase();
+    const labels = {
+      high: "Высокая", medium: "Средняя", low: "Низкая",
+      unassessed: "Не оценена", unknown: "Неизвестна"
+    };
+    return labels[raw] || (raw ? String(value) : "Не оценена");
+  }
+
+  function renderPartnerEvidence(evidence, safeUrl) {
+    if (!evidence.length) {
+      return '<div class="dc-partner-evidence-empty">Доказательства пока не прикреплены. Связь нельзя считать проверенной.</div>';
+    }
+    return '<details class="dc-partner-evidence"><summary>Доказательства и источники · ' +
+      evidence.length + '</summary><div class="dc-partner-evidence-list">' +
+      evidence.map((ev) => {
+        const url = safeUrl(ev.source_url);
+        const excerpt = String(ev.evidence_text || "").trim();
+        return '<article class="dc-partner-evidence-item"><div class="dc-partner-evidence-head"><strong>' +
+          esc(ev.source_name || "Источник не указан") + '</strong><time>' +
+          esc(formatDate(ev.captured_at)) + '</time></div>' +
+          (excerpt ? '<p>' + esc(excerpt) + '</p>' : '<p class="dc-muted">Текстовое обоснование источника не сохранено.</p>') +
+          (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Открыть первоисточник ↗</a>' :
+            '<span class="dc-company-no-evidence">URL источника не сохранён</span>') +
+          '</article>';
+      }).join("") + '</div></details>';
+  }
+
+  function renderPartnerCard(item, safeUrl) {
+    const kind = partnerKind(item);
+    const evidence = Array.isArray(item.evidence) ? item.evidence : [];
+    const latest = evidence.reduce((value, ev) => {
+      const date = String(ev.captured_at || "");
+      return date > value ? date : value;
+    }, "");
+    const cardKind = kind === "confirmed" ? "confirmed" : kind === "claims" ? "claim" :
+      kind === "projects" ? "project" : kind === "territory" ? "territory" : "other";
+    const confidence = partnerConfidenceLabel(item.confidence);
+    const firstSeen = item.first_seen ? formatDate(item.first_seen) : "Не указано";
+    const lastSeen = item.last_seen ? formatDate(item.last_seen) : "Не указано";
+    const id = String(item.id ?? "");
+    return '<article class="dc-partner-card kind-' + cardKind + '" id="dc-partner-card-' + esc(id) + '">' +
+      '<div class="dc-partner-card-top"><div><h3>' + esc(item.name || "Связанная организация") +
+      '</h3><span class="dc-partner-card-id">Запись #' + esc(id || "—") + '</span></div>' +
+      '<span class="dc-company-status ' + (kind === "confirmed" ? "is-good" :
+        kind === "claims" || kind === "portfolio" || kind === "components" ? "is-warn" : "is-neutral") +
+      '">' + esc(partnerStatusLabel(item)) + '</span></div>' +
+      '<p>' + esc(item.role || "Роль связи пока не определена.") + '</p>' +
+      '<div class="dc-partner-card-meta">' +
+      '<span>Тип: ' + esc(item.entity_type || "organization") + '</span>' +
+      '<span>Уверенность: ' + esc(confidence) + '</span>' +
+      '<span>Первое обнаружение: ' + esc(firstSeen) + '</span>' +
+      '<span>Последнее обнаружение: ' + esc(lastSeen) + '</span>' +
+      '<span>Доказательств: ' + evidence.length + '</span>' +
+      (latest ? '<span>Последняя фиксация: ' + esc(formatDate(latest)) + '</span>' : '') +
+      '</div>' + renderPartnerEvidence(evidence, safeUrl) + '</article>';
+  }
+
+  function renderPartnerMap(company, items) {
+    const width = 1000, height = 430, cx = 500, cy = 205, radius = 150;
+    const visible = items.slice(0, 14);
+    const nodes = visible.map((item, index) => {
+      const angle = -Math.PI / 2 + (Math.PI * 2 * index / Math.max(visible.length, 1));
+      return {
+        item,
+        x: cx + Math.cos(angle) * radius,
+        y: cy + Math.sin(angle) * radius,
+        kind: partnerKind(item)
+      };
+    });
+    const centerName = String(company.canonical_name || company.brand_name || "Центральная компания");
+    const edges = nodes.map((node) =>
+      '<line class="dc-network-edge edge-' + node.kind + '" x1="' + cx + '" y1="' + cy +
+      '" x2="' + node.x.toFixed(1) + '" y2="' + node.y.toFixed(1) + '"/>'
+    ).join("");
+    const partnerNodes = nodes.map((node) => {
+      const label = String(node.item.name || "Организация");
+      const short = label.length > 21 ? label.slice(0, 19) + "…" : label;
+      const id = String(node.item.id ?? "");
+      return '<g class="dc-network-node node-' + node.kind + '" data-partner-focus="' + esc(id) +
+        '" tabindex="0" role="button" aria-label="Открыть карточку ' + esc(label) + '">' +
+        '<circle cx="' + node.x.toFixed(1) + '" cy="' + node.y.toFixed(1) + '" r="12"/>' +
+        '<text x="' + node.x.toFixed(1) + '" y="' + (node.y + 31).toFixed(1) + '">' + esc(short) + '</text></g>';
+    }).join("");
+    return '<section class="dc-partner-map-panel"><div class="dc-partner-map-heading"><div><strong>Карта найденных связей</strong>' +
+      '<span>Нажми на узел, чтобы перейти к доказательствам. Линии показывают кандидатов на связь, а не договорные отношения.</span></div>' +
+      '<span>' + items.length + ' записей</span></div><div class="dc-partner-map-scroll"><svg class="dc-partner-map" viewBox="0 0 ' +
+      width + ' ' + height + '" role="group" aria-label="Карта организаций и кандидатов на связи">' +
+      '<defs><filter id="dc-network-glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+      edges + '<g class="dc-network-center"><circle cx="' + cx + '" cy="' + cy + '" r="48"/>' +
+      '<text x="' + cx + '" y="' + (cy + 5) + '">ЦЕНТР</text><text class="dc-network-center-name" x="' + cx +
+      '" y="' + (cy + 68) + '">' + esc(centerName.length > 28 ? centerName.slice(0, 26) + "…" : centerName) +
+      '</text></g>' + partnerNodes + '</svg></div>' +
+      (items.length > visible.length ? '<div class="dc-partner-map-note">На карте показаны первые ' +
+        visible.length + ' из ' + items.length + ' записей. Полный список доступен ниже.</div>' : '') +
+      '<div class="dc-partner-map-legend"><span class="legend-confirmed">Официальное подтверждение</span><span class="legend-claim">Заявление компании</span><span class="legend-other">Другие кандидаты</span></div></section>';
+  }
+
   async function renderPartnerNetwork() {
     const select = $("dc-partner-company");
     const host = $("dc-partner-network");
@@ -793,7 +891,7 @@
     if (!companies.length) {
       select.innerHTML = '<option value="">Нет сохранённых корпоративных досье</option>';
       host.innerHTML = '<div class="dc-company-empty">Сначала сохрани исследование компании в Corporate Intelligence.</div>';
-      $("dc-partner-total").textContent = "0 связей";
+      $("dc-partner-total").textContent = "0 записей";
       $("dc-partner-stats").innerHTML = "";
       return;
     }
@@ -812,19 +910,26 @@
     const company = data.company || {};
     state.partnerDossier = company;
     const all = Array.isArray(company.findings) ? company.findings : [];
-    const verified = all.filter((item) => partnerKind(item) === "confirmed").length;
-    const claims = all.filter((item) => partnerKind(item) === "claims").length;
-    const review = all.filter((item) => !["confirmed","claims"].includes(partnerKind(item))).length;
-    $("dc-partner-total").textContent = formatNumber(all.length) + " связей";
+    const counts = {
+      confirmed: all.filter((item) => partnerKind(item) === "confirmed").length,
+      claims: all.filter((item) => partnerKind(item) === "claims").length,
+      review: all.filter((item) => !["confirmed", "claims"].includes(partnerKind(item))).length,
+      evidence: all.reduce((sum, item) => sum + (Array.isArray(item.evidence) ? item.evidence.length : 0), 0),
+      withoutEvidence: all.filter((item) => !(Array.isArray(item.evidence) && item.evidence.length)).length
+    };
     $("dc-partner-stats").innerHTML = [
-      ["ВСЕГО ЗАПИСЕЙ О СВЯЗЯХ",all.length],
-      ["ПОДТВЕРЖДЕНО",verified],
-      ["ЗАЯВЛЕНИЯ КОМПАНИЙ",claims],
-      ["ТРЕБУЮТ ПРОВЕРКИ",review]
-    ].map(([label,value]) => '<div><span>' + esc(label) + '</span><strong>' + formatNumber(value) + '</strong></div>').join("");
+      ["ЗАПИСЕЙ О СВЯЗЯХ", all.length],
+      ["ОФИЦИАЛЬНО ПОДТВЕРЖДЕНО", counts.confirmed],
+      ["ЗАЯВЛЕНИЯ КОМПАНИЙ", counts.claims],
+      ["ТРЕБУЮТ ПРОВЕРКИ", counts.review],
+      ["СОХРАНЕНО ДОКАЗАТЕЛЬСТВ", counts.evidence],
+      ["БЕЗ ДОКАЗАТЕЛЬСТВ", counts.withoutEvidence]
+    ].map(([label, value]) => '<div><span>' + esc(label) + '</span><strong>' + formatNumber(value) + '</strong></div>').join("");
     const safeUrl = (value) => {
-      try { const u = new URL(String(value || "")); return ["http:","https:"].includes(u.protocol) ? u.href : ""; }
-      catch (_) { return ""; }
+      try {
+        const url = new URL(String(value || ""));
+        return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+      } catch (_) { return ""; }
     };
     const draw = () => {
       const query = String($("dc-partner-search").value || "").trim().toLowerCase();
@@ -832,75 +937,56 @@
       const items = all.filter((item) => {
         const kind = partnerKind(item);
         if (filter !== "all" && kind !== filter) return false;
-        const haystack = [item.name,item.role,item.entity_type,item.verification_status].join(" ").toLowerCase();
+        const haystack = [item.name, item.role, item.entity_type, item.verification_status,
+          ...(item.evidence || []).map((ev) => [ev.source_name, ev.evidence_text, ev.source_url].join(" "))].join(" ").toLowerCase();
         return !query || haystack.includes(query);
       });
-      const cards = items.map((item) => {
-        const kind = partnerKind(item);
-        const evidence = item.evidence || [];
-        const sources = evidence.map((ev) => {
-          const url = safeUrl(ev.source_url);
-          return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' +
-            esc(ev.source_name || "Первоисточник") + ' ↗</a>' : "";
-        }).filter(Boolean);
-        const seen = item.first_seen ? "Первое упоминание: " + formatDate(item.first_seen) : "";
-        const status = partnerStatusLabel(item);
-        const cardKind = kind === "confirmed" ? "confirmed" : kind === "claims" ? "claim" :
-          kind === "projects" ? "project" : kind === "territory" ? "territory" : "other";
-        return '<article class="dc-partner-card kind-' + cardKind + '">' +
-          '<div class="dc-partner-card-top"><h3>' + esc(item.name || "Связанная организация") + '</h3>' +
-          '<span class="dc-company-status ' + (kind === "confirmed" ? "is-good" : kind === "claims" || kind === "portfolio" || kind === "components" ? "is-warn" : "is-neutral") + '">' + esc(status) + '</span></div>' +
-          '<p>' + esc(item.role || "Роль связи пока не определена.") + '</p>' +
-          '<div class="dc-partner-card-meta"><span>' + esc(item.entity_type || "organization") + '</span>' +
-          (item.confidence ? '<span>Уверенность: ' + esc(item.confidence) + '</span>' : "") +
-          (seen ? '<span>' + esc(seen) + '</span>' : "") + '<span>' + evidence.length + ' источников</span></div>' +
-          (sources.length ? '<div class="dc-partner-card-sources">' + sources.join("") + '</div>' :
-            '<div class="dc-partner-card-sources"><span class="dc-company-no-evidence">Ссылка на первоисточник не сохранена</span></div>') +
-          '</article>';
-      }).join("");
-      const grouped = filter === "all" ? [
-        ["confirmed","Официально подтверждено производителем или реестром"],
-        ["claims","Заявления самой компании — требуют независимой проверки"],
-        ["projects","Проектные поставки и установки — не подтверждают статус дилера"],
-        ["portfolio","Каталоги и портфель — не подтверждают партнёрский договор"],
-        ["territory","Территориальный контекст — не доказывает связь с компанией"],
-        ["components","Компоненты в спецификациях — не равны партнёрству"],
-        ["other","Прочие упоминания — требуют проверки"]
-      ].map(([kind,title]) => {
+      const sections = [
+        ["confirmed", "Официально подтверждено производителем или реестром"],
+        ["claims", "Заявления самой компании — нужна независимая проверка"],
+        ["projects", "Проектные поставки и установки — не подтверждают статус дилера"],
+        ["portfolio", "Каталоги и портфель — не подтверждают партнёрский договор"],
+        ["territory", "Территориальный контекст — не доказывает связь с компанией"],
+        ["components", "Компоненты в спецификациях — не равны партнёрству"],
+        ["other", "Прочие упоминания — требуют проверки"]
+      ];
+      const groups = filter === "all" ? sections.map(([kind, title]) => {
         const groupItems = items.filter((item) => partnerKind(item) === kind);
         if (!groupItems.length) return "";
-        const groupCards = groupItems.map((item) => {
-          const evidence = item.evidence || [];
-          const sources = evidence.map((ev) => {
-            const url = safeUrl(ev.source_url);
-            return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' +
-              esc(ev.source_name || "Первоисточник") + ' ↗</a>' : "";
-          }).filter(Boolean);
-          return '<article class="dc-partner-card"><div class="dc-partner-card-top"><h3>' +
-            esc(item.name || "Связанная организация") + '</h3><span class="dc-company-status ' +
-            (kind === "confirmed" ? "is-good" : kind === "claims" || kind === "portfolio" || kind === "components" ? "is-warn" : "is-neutral") +
-            '">' + esc(partnerStatusLabel(item)) + '</span></div><p>' + esc(item.role || "Роль связи не определена.") +
-            '</p><div class="dc-partner-card-meta"><span>' + esc(item.entity_type || "organization") + '</span>' +
-            (item.confidence ? '<span>Уверенность: ' + esc(item.confidence) + '</span>' : "") +
-            (item.first_seen ? '<span>Первое упоминание: ' + esc(formatDate(item.first_seen)) + '</span>' : "") +
-            '<span>' + evidence.length + ' источников</span></div>' +
-            (sources.length ? '<div class="dc-partner-card-sources">' + sources.join("") + '</div>' :
-              '<div class="dc-partner-card-sources"><span class="dc-company-no-evidence">Ссылка на первоисточник не сохранена</span></div>') +
-            '</article>';
-        }).join("");
-        return '<section class="dc-partner-group"><h3>' + esc(title) + ' <span>' + groupItems.length + '</span></h3><div class="dc-partner-grid">' + groupCards + '</div></section>';
-      }).join("") : (cards ? '<div class="dc-partner-grid">' + cards + '</div>' : "");
-      host.innerHTML = '<div class="dc-partner-hub"><div class="dc-partner-hub-mark">◎</div><div><strong>' +
-        esc(company.canonical_name || company.brand_name || "Центральная компания") + '</strong><span>Центральная компания · ' +
-        esc(company.legal_name || company.registration_number || "юридические данные не указаны") +
-        '</span></div></div>' +
-        (filter === "all" ? (grouped || '<div class="dc-company-empty">В сохранённых данных нет связей.</div>') : (cards ? '<div class="dc-partner-grid">' + cards + '</div>' : '<div class="dc-company-empty">В этой категории связи не найдены.</div>'));
-      $("dc-partner-total").textContent = formatNumber(items.length) + " из " + formatNumber(all.length) + " связей";
+        return '<section class="dc-partner-group"><h3>' + esc(title) + ' <span>' +
+          groupItems.length + '</span></h3><div class="dc-partner-grid">' +
+          groupItems.map((item) => renderPartnerCard(item, safeUrl)).join("") + '</div></section>';
+      }).join("") : '<div class="dc-partner-grid">' +
+        items.map((item) => renderPartnerCard(item, safeUrl)).join("") + '</div>';
+      const noResults = '<div class="dc-company-empty">В выбранной категории совпадений нет.</div>';
+      host.innerHTML = renderPartnerMap(company, items) +
+        (filter === "all" ? (groups || noResults) : (items.length ? groups : noResults));
+      $("dc-partner-total").textContent = formatNumber(items.length) + " из " + formatNumber(all.length) + " записей";
     };
     $("dc-partner-search").value = "";
     draw();
     $("dc-partner-search").oninput = draw;
     $("dc-partner-filter").onchange = draw;
+    select.onchange = () => {
+      state.selectedPartnerCompany = select.value;
+      renderPartnerNetwork().catch((error) => setStatus(error.message || "Не удалось загрузить досье.", true));
+    };
+    host.onclick = (event) => {
+      const node = event.target.closest("[data-partner-focus]");
+      if (!node) return;
+      const card = $("dc-partner-card-" + node.dataset.partnerFocus);
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.add("is-focused");
+        window.setTimeout(() => card.classList.remove("is-focused"), 1800);
+      }
+    };
+    host.onkeydown = (event) => {
+      if ((event.key === "Enter" || event.key === " ") && event.target.closest("[data-partner-focus]")) {
+        event.preventDefault();
+        event.target.closest("[data-partner-focus]").click();
+      }
+    };
   }
 
   async function loadCorporateCompanies(query = "") {
