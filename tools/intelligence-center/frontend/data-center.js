@@ -1105,6 +1105,12 @@
         ["Регистрационный номер", company.registration_number || profile.registration_number || profile.company_number],
         ["Юрисдикция", company.jurisdiction || profile.jurisdiction || profile.jurisdiction_code],
         ["Официальный сайт", company.website || profile.website || (profile.websites || [])[0]],
+        ["Правовая форма", profile.legal_form],
+        ["Статус регистрации", profile.registration_status],
+        ["Дата регистрации", profile.registration_date || profile.founded || profile.inception],
+        ["Код плательщика НДС (VAT)", profile.vat_number || profile.vat_code],
+        ["Код вида деятельности (EVRK)", profile.economic_activity_code || profile.evrk_code],
+        ["Вид деятельности по реестру", profile.economic_activity_name],
         ["LEI", profile.lei],
         ["Запись GLEIF", profile.lei_url],
         ["Источник юридической записи", profile.legal_record_source],
@@ -1199,7 +1205,7 @@
       const country = profile.country || company.jurisdiction || "Страна не указана";
       const flag = countryFlag(country) || countryFlag(company.jurisdiction);
       const city = profile.headquarters || profile.registered_address || profile.address || "";
-      const industry = profile.industry || profile.sector || "Отрасль не определена";
+      const industry = profile.industry || profile.sector || (profile.economic_activity_name ? profile.economic_activity_name + (profile.economic_activity_code || profile.evrk_code ? " (EVRK " + (profile.economic_activity_code || profile.evrk_code) + ")" : "") : "Отрасль не определена");
       const founded = profile.founded || profile.inception || "";
       const website = company.website || profile.website || (profile.websites || [])[0] || "";
       const websiteHost = (() => { try { return new URL(/^https?:\/\//i.test(website || "") ? website : "https://" + website).hostname.replace(/^www\./,""); } catch (_) { return ""; } })();
@@ -1241,9 +1247,13 @@
         ["Страна", (flag ? flag + " " : "") + country],
         ["Город / адрес", city || "Не указано"],
         ["Рег. номер", company.registration_number || profile.registration_number || profile.company_number || "Не указан"],
-        ["Сайт", website],
-        ["Отрасль", industry],
-        ["Год основания", founded || "Не указан"]
+        ["Правовая форма", profile.legal_form || "Не указана"],
+        ["Статус регистрации", profile.registration_status || "Не указан"],
+        ["Дата регистрации", profile.registration_date || founded || "Не указана"],
+        ["Код НДС (VAT)", profile.vat_number || profile.vat_code || "Не указан"],
+        ["Код деятельности (EVRK)", profile.economic_activity_code || profile.evrk_code || "Не указан"],
+        ["Вид деятельности", profile.economic_activity_name || industry],
+        ["Сайт", website]
       ];
       const identityMini = identityRows.map(([label,value]) => '<div class="dc-profile-info-row"><span>' + esc(label) + '</span><strong>' +
         (label === "Сайт" && safeUrl(value) ? '<a href="' + esc(safeUrl(value)) + '" target="_blank" rel="noopener noreferrer">' + esc(value) + ' ↗</a>' : esc(value)) + '</strong></div>').join("");
