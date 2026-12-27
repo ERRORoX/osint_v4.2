@@ -1242,6 +1242,13 @@
         return '<article class="dc-profile-mini-row"><span class="dc-profile-mini-icon">↗</span><div><strong>' + esc(item.title || item.source_name || "Источник") + '</strong><small>' + esc(item.excerpt || item.source_name || "Сохранённый первоисточник").slice(0,150) + '</small></div>' +
           (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">↗</a>' : '') + '</article>';
       }).join("");
+      const profileSources = Array.isArray(profile.profile_sources) ? profile.profile_sources : [];
+      const profileSourceHtml = profileSources.map((source) => {
+        const url = safeUrl(source.url);
+        const sourceStatus = ({registry_derived:"Сведения из реестра",business_registry_aggregator:"Независимая сверка",company_published:"Публикация компании"})[source.status] || "Источник профиля";
+        return '<article class="dc-profile-mini-row"><span class="dc-profile-mini-icon">✓</span><div><strong>' + esc(source.name || "Источник") + '</strong><small>' + esc(sourceStatus) + ' · ' + esc(source.excerpt || "") + '</small></div>' +
+          (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">↗</a>' : '') + '</article>';
+      }).join("");
       const identityRows = [
         ["Полное название", company.legal_name || profile.legal_name || companyTitle],
         ["Страна", (flag ? flag + " " : "") + country],
@@ -1250,6 +1257,7 @@
         ["Правовая форма", profile.legal_form || "Не указана"],
         ["Статус регистрации", profile.registration_status || "Не указан"],
         ["Дата регистрации", profile.registration_date || founded || "Не указана"],
+        ["Год основания", founded || "Не указан"],
         ["Код НДС (VAT)", profile.vat_number || profile.vat_code || "Не указан"],
         ["Код деятельности (EVRK)", profile.economic_activity_code || profile.evrk_code || "Не указан"],
         ["Вид деятельности", profile.economic_activity_name || industry],
@@ -1283,6 +1291,7 @@
           '<section class="dc-company-section dc-profile-overview" data-ci-panel="overview">' +
             '<div class="dc-profile-top-grid">' +
               '<section class="dc-profile-card dc-profile-identity"><h3>ⓘ Краткая информация</h3><p>' + esc(summaryText).slice(0,420) + '</p><div class="dc-profile-info-list">' + identityMini + '</div>' +
+                (profileSourceHtml ? '<div class="dc-profile-source-list"><h4>Источники регистрационных и отраслевых сведений</h4>' + profileSourceHtml + '</div>' : '') +
                 '<div class="dc-profile-confirmation ' + (relationCounts.verified ? "has-confirmed" : "") + '"><b>✓</b><div><strong>' + (relationCounts.verified ? "Есть подтверждённые сведения" : "Профиль требует проверки") + '</strong><small>' +
                   (relationCounts.verified ? "Подтверждённые записи отделены от заявлений и кандидатов." : "Недостаточно независимых подтверждений для общего статуса.") + '</small></div></div></section>' +
               '<section class="dc-profile-card dc-profile-graph"><div class="dc-profile-card-heading"><h3>⌘ Граф связей компании</h3><button type="button" data-ci-section="graph" aria-label="Открыть граф">⛶</button></div><div id="dc-ci-graph-overview-slot">' + overviewGraph + '</div>' +
