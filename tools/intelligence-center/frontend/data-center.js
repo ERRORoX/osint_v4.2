@@ -1372,7 +1372,8 @@
             await api("/api/corporate-intelligence/companies/" + encodeURIComponent(companyId) + "/enrich-profile", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({})
+              body: JSON.stringify({}),
+              timeoutMs: 45000
             });
             if (state.selectedCorporateCompany === companyId) await openCorporateCompany(companyId);
           } catch (error) {
@@ -1524,7 +1525,8 @@
         const result = await api("/api/corporate-intelligence/companies/" + encodeURIComponent(state.selectedCorporateCompany) + "/enrich-profile", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({})
+          body: JSON.stringify({}),
+          timeoutMs: 45000
         });
         await openCorporateCompany(state.selectedCorporateCompany);
         const added = Array.isArray(result.fields_added) ? result.fields_added.length : 0;
