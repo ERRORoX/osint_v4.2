@@ -827,6 +827,61 @@ def load_kamiteka_partner_verification_seed():
                         "excerpt": "KIMLA указан KAMITEKA в разделе Our partners. Каталог содержит волоконные лазеры, фрезерные и 5-осевые станки KIMLA. Отраслевое издание 2019 года также называло KAMITEKA представителем KIMLA в странах Балтии, но актуальность статуса требует подтверждения производителем."
                     }
                 ]
+            },
+            {
+                "name": "KAMITEKA — каталог All Products, фильтр Brand",
+                "ok": True,
+                "url": "https://kamiteka.eu/products",
+                "results": [
+                    {
+                        "name": "Volter", "entity_type": "brand", "role": "Бренд в фильтре каталога оборудования KAMITEKA",
+                        "territory": "Не указана", "period": "Каталог проверен 2026-12-28",
+                        "source_type": "company_product_catalog", "confidence": "high", "verification_status": "portfolio_listed",
+                        "url": "https://kamiteka.eu/products", "excerpt": "Volter присутствует в фильтре Brand и в категории CNC Routers. Каталожное присутствие само по себе не подтверждает дилерский договор."
+                    },
+                    {
+                        "name": "IECHO", "entity_type": "brand", "role": "Бренд в фильтре каталога оборудования KAMITEKA",
+                        "territory": "Не указана", "period": "Каталог проверен 2026-12-28",
+                        "source_type": "company_product_catalog", "confidence": "high", "verification_status": "portfolio_listed",
+                        "url": "https://kamiteka.eu/products", "excerpt": "IECHO присутствует в фильтре Brand и представлен цифровыми режущими системами. Каталожное присутствие не подтверждает официальную авторизацию."
+                    },
+                    {
+                        "name": "Hwacheon", "entity_type": "brand", "role": "Бренд в фильтре каталога KAMITEKA; представлены CNC machining centers",
+                        "territory": "Не указана", "period": "Каталог проверен 2026-12-28",
+                        "source_type": "company_product_catalog", "confidence": "high", "verification_status": "portfolio_listed",
+                        "url": "https://kamiteka.eu/products", "excerpt": "Каталог KAMITEKA содержит модели Hwacheon VESTA и CUTEX и показывает бренд в фильтре Brand."
+                    },
+                    {
+                        "name": "Eckert", "entity_type": "brand", "role": "Бренд в фильтре каталога KAMITEKA; представлены плазменные станки",
+                        "territory": "Не указана", "period": "Каталог проверен 2026-12-28",
+                        "source_type": "company_product_catalog", "confidence": "high", "verification_status": "portfolio_listed",
+                        "url": "https://kamiteka.eu/products", "excerpt": "В каталоге KAMITEKA перечислены плазменные станки Eckert Sapphire, Ruby и Jantar."
+                    },
+                    {
+                        "name": "ABB", "entity_type": "brand", "role": "Бренд в фильтре каталога KAMITEKA; представлены промышленные роботы",
+                        "territory": "Не указана", "period": "Каталог проверен 2026-12-28",
+                        "source_type": "company_product_catalog", "confidence": "high", "verification_status": "portfolio_listed",
+                        "url": "https://kamiteka.eu/products", "excerpt": "Каталог KAMITEKA включает промышленные роботы ABB и показывает бренд в фильтре Brand."
+                    },
+                    {
+                        "name": "Transfluid", "entity_type": "brand", "role": "Бренд в фильтре каталога KAMITEKA; представлены трубогибочные и трубопроцессинговые станки",
+                        "territory": "Не указана", "period": "Каталог проверен 2026-12-28",
+                        "source_type": "company_product_catalog", "confidence": "high", "verification_status": "portfolio_listed",
+                        "url": "https://kamiteka.eu/products", "excerpt": "Каталог KAMITEKA перечисляет шесть моделей Transfluid для обработки труб. Это подтверждает предложение продукции, а не территориальные дилерские права."
+                    },
+                    {
+                        "name": "Kayakocvib", "entity_type": "brand", "role": "Бренд в фильтре каталога KAMITEKA; представлены шлифовальные и финишные машины",
+                        "territory": "Не указана", "period": "Каталог проверен 2026-12-28",
+                        "source_type": "company_product_catalog", "confidence": "high", "verification_status": "portfolio_listed",
+                        "url": "https://kamiteka.eu/products", "excerpt": "Каталог KAMITEKA содержит шесть серий Kayakocvib/Kayakocvid для финишной обработки и полировки."
+                    },
+                    {
+                        "name": "LeMans", "entity_type": "brand", "role": "Собственный бренд KAMITEKA в каталоге оборудования",
+                        "territory": "Собственный бренд компании", "period": "Каталог проверен 2026-12-28",
+                        "source_type": "company_owned_brand", "confidence": "high", "verification_status": "own_brand",
+                        "url": "https://kamiteka.eu/products", "excerpt": "LeMans широко представлен в каталоге KAMITEKA; по имеющимся материалам это собственный бренд KAMITEKA, поэтому он не считается внешним партнёром."
+                    }
+                ]
             }
         ]
     }
