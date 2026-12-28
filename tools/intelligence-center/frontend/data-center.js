@@ -978,24 +978,43 @@
         const key = String(value || "").toLowerCase();
         const labels = {
           verified:"Подтверждено", confirmed:"Подтверждено", manufacturer_listed:"Указано производителем",
+          manufacturer_verified:"Подтверждено производителем", registry_verified:"Подтверждено официальным реестром",
           official_registry:"Официальный реестр", company_claim:"Заявление компании",
           company_claimed:"Заявление компании", company_claimed_limited_territory:"Заявление · ограниченная территория",
-          territorial_context_only:"Территориальный контекст", portfolio_listed:"В портфеле компании",
-          component_in_spec:"Компонент в спецификации", own_brand:"Собственный бренд",
-          unverified:"Не проверено", disputed:"Есть расхождения", pending:"Ожидает проверки",
+          company_claimed_unverified:"Заявление компании · не проверено", historical_claim:"Историческое заявление",
+          source_discrepancy:"Расхождение источников", disputed:"Есть расхождения", conflict:"Конфликт данных",
+          territorial_context_only:"Территориальный контекст", manufacturer_listed_territorial_context:"Производитель · территориальный контекст",
+          portfolio_listed:"В портфеле компании", official_catalog_listed:"Указано в официальном каталоге",
+          official_catalog_category:"Категория официального каталога", portfolio_or_exhibition_mention:"Портфель / выставочное упоминание",
+          project_delivery_evidence:"Проектная поставка / установка", component_in_product_spec:"Компонент в спецификации",
+          component_in_spec:"Компонент в спецификации", company_owned_brand:"Собственный бренд компании", own_brand:"Собственный бренд",
+          official_site_section_observed_names_pending:"Раздел партнёров найден · названия требуют проверки",
+          territorial_context:"Территориальный контекст", unverified_lead:"Непроверенная зацепка",
+          candidate_unverified:"Кандидат · не проверен", user_supplied_unverified:"Данные пользователя · не проверены",
+          user_supplied_multi_source_lead:"Многоисточниковая зацепка пользователя",
           completed:"Завершено", open:"Открыта", in_progress:"В работе"
         };
         return labels[key] || String(value || "Статус не указан").replace(/[_-]+/g, " ");
       };
       const statusClass = (value) => {
         const key = String(value || "").toLowerCase();
-        if (["verified","confirmed","manufacturer_listed","official_registry","completed"].includes(key)) return "is-good";
-        if (["disputed","error","rejected"].includes(key)) return "is-alert";
-        if (key.includes("claim") || ["territorial_context_only","portfolio_listed","component_in_spec","own_brand"].includes(key)) return "is-warn";
+        if (["verified","confirmed","manufacturer_listed","official_registry","manufacturer_verified","registry_verified","completed"].includes(key)) return "is-good";
+        if (["disputed","conflict","source_discrepancy","error","rejected"].includes(key)) return "is-alert";
+        if (key.includes("claim") || key.includes("portfolio") || key.includes("territorial") ||
+            key.includes("component") || key.includes("own_brand") || key.includes("historical")) return "is-warn";
         return "is-neutral";
       };
-      const isVerified = (item) => ["verified","confirmed","manufacturer_listed","official_registry"].includes(String(item.verification_status || "").toLowerCase());
-      const isCompanyClaim = (item) => String(item.verification_status || "").toLowerCase().includes("claim");
+      const statusValues = (item) => Array.isArray(item.statuses) && item.statuses.length
+        ? item.statuses.map((value) => String(value || "").toLowerCase())
+        : [String(item.verification_status || "").toLowerCase()];
+      const isVerified = (item) => statusValues(item).some((status) =>
+        ["verified","confirmed","manufacturer_listed","official_registry","manufacturer_verified","registry_verified"].includes(status));
+      const isCompanyClaim = (item) => statusValues(item).some((status) => status.includes("claim"));
+      const isConflict = (item) => statusValues(item).some((status) =>
+        ["disputed","conflict","source_discrepancy"].includes(status) || status.includes("conflict"));
+      const isHistorical = (item) => statusValues(item).some((status) =>
+        status.includes("historical") || status.includes("legacy")) ||
+        /историческ|historical|2017|2019|2020|2021|2022|2023/.test(String(item.role || "").toLowerCase());
       const categoryLabels = {
         partner:"Партнёр / альянс", partners:"Партнёр / альянс", partnership:"Партнёр / альянс", alliance:"Партнёр / альянс",
         contacts:"Контакты и цифровые идентификаторы", contact:"Контакты и цифровые идентификаторы",
@@ -1082,21 +1101,74 @@
           (!compact && evidence ? '<details class="dc-company-evidence-toggle"><summary>Доказательства и первоисточники <span>' +
           evidenceItems.length + '</span></summary><div class="dc-company-evidence-list">' + evidence + '</div></details>' : "") + '</article>';
       };
-      const findings = findingsList.map((item) => renderFinding(item)).join("");
+      const normalizeFindingName = (value) => String(value || "").normalize("NFKC")
+        .toLocaleLowerCase().replace(/[“”"'’]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      const groupedFindingMap = new Map();
+      findingsList.forEach((item) => {
+        const key = normalizeFindingName(item.name || item.title || item.entity_key);
+        if (!key) return;
+        if (!groupedFindingMap.has(key)) groupedFindingMap.set(key, {
+          ...item, statuses: [], categories: [], roles: [], evidence: [], source_records: 0
+        });
+        const group = groupedFindingMap.get(key);
+        group.source_records += 1;
+        const status = String(item.verification_status || "unverified");
+        if (!group.statuses.includes(status)) group.statuses.push(status);
+        const category = findingCategory(item);
+        if (category && !group.categories.includes(category)) group.categories.push(category);
+        if (item.role && !group.roles.includes(item.role)) group.roles.push(item.role);
+        (item.evidence || []).forEach((ev) => {
+          const evidenceKey = [ev.source_url, ev.source_name, ev.evidence_text].join("|").toLowerCase();
+          if (!group.evidence.some((saved) =>
+            [saved.source_url, saved.source_name, saved.evidence_text].join("|").toLowerCase() === evidenceKey)) {
+            group.evidence.push(ev);
+          }
+        });
+      });
+      const displayFindings = Array.from(groupedFindingMap.values()).map((item) => {
+        // Keep the strongest status visible, but retain every original status and
+        // every distinct evidence item for filtering and auditability.
+        const priority = (status) => {
+          const value = String(status || "").toLowerCase();
+          if (["disputed","conflict","source_discrepancy"].includes(value)) return 100;
+          if (["verified","confirmed","manufacturer_listed","official_registry","manufacturer_verified","registry_verified"].includes(value)) return 90;
+          if (value.includes("claim")) return 70;
+          if (value.includes("historical")) return 60;
+          if (value.includes("project")) return 50;
+          if (value.includes("portfolio") || value.includes("catalog")) return 40;
+          return 10;
+        };
+        item.statuses.sort((a,b) => priority(b)-priority(a));
+        item.verification_status = item.statuses[0] || "unverified";
+        item.role = item.roles.join(" · ") || item.role || "";
+        item.entity_types = Array.from(new Set(findingsList
+          .filter((row) => normalizeFindingName(row.name || row.title || row.entity_key) === normalizeFindingName(item.name))
+          .map((row) => row.entity_type).filter(Boolean)));
+        return item;
+      });
+      const uniqueEntityCount = displayFindings.length;
+      const findings = displayFindings.map((item) => renderFinding(item)).join("");
       const renderFilteredFindings = (query = "", filter = "all", category = "all") => {
         const needle = String(query || "").trim().toLowerCase();
-        const filtered = findingsList.filter((item) => {
-          const text = [item.name, item.role, item.entity_type, item.verification_status].join(" ").toLowerCase();
+        const filtered = displayFindings.filter((item) => {
+          const text = [item.name, item.role, item.entity_type, item.verification_status, ...(item.statuses || [])].join(" ").toLowerCase();
           if (needle && !text.includes(needle)) return false;
-          if (category !== "all" && findingCategory(item) !== normalizeCategory(category)) return false;
-          if (filter === "verified") return isVerified(item);
+          if (category !== "all" && !(item.categories || [findingCategory(item)]).includes(normalizeCategory(category))) return false;
+          if (filter === "verified") return isVerified(item) && !isConflict(item);
           if (filter === "claims") return isCompanyClaim(item);
-          if (filter === "other") return !isVerified(item) && !isCompanyClaim(item);
+          if (filter === "conflicts") return isConflict(item);
+          if (filter === "historical") return isHistorical(item);
+          if (filter === "portfolio") return statusValues(item).some((status) => status.includes("portfolio") || status.includes("catalog"));
+          if (filter === "components") return statusValues(item).some((status) => status.includes("component"));
+          if (filter === "own_brand") return statusValues(item).some((status) => status.includes("own_brand") || status.includes("owned_brand"));
+          if (filter === "territory") return statusValues(item).some((status) => status.includes("territorial"));
+          if (filter === "other") return !isVerified(item) && !isCompanyClaim(item) && !isConflict(item) && !isHistorical(item);
           return true;
         });
         const target = host.querySelector("#dc-ci-findings-results");
         const count = host.querySelector("#dc-ci-findings-count");
-        if (count) count.textContent = filtered.length + " из " + findingsList.length;
+        if (count) count.textContent = filtered.length + " из " + uniqueEntityCount + " уникальных сущностей · " +
+          findingsList.length + " исходных записей";
         if (target) target.innerHTML = filtered.length ? filtered.map((item) => renderFinding(item)).join("") :
           '<div class="dc-company-empty">По заданным условиям ничего не найдено. Измени фильтр или поисковый запрос.</div>';
       };
@@ -1175,8 +1247,11 @@
           (safeUrl(ev.source_url) ? link(ev.source_url, "Открыть первоисточник ↗") : '<span class="dc-company-no-evidence">URL не сохранён</span>') +
           '<small>' + esc(formatDate(ev.captured_at)) + '</small></article>').join("");
       const relationCounts = {
-        verified: findingsList.filter(isVerified).length,
-        candidates: findingsList.filter((item) => !isVerified(item)).length,
+        verified: displayFindings.filter((item) => isVerified(item) && !isConflict(item)).length,
+        candidates: displayFindings.filter((item) => !isVerified(item) && !isCompanyClaim(item) && !isConflict(item)).length,
+        claims: displayFindings.filter(isCompanyClaim).length,
+        conflicts: displayFindings.filter(isConflict).length,
+        historical: displayFindings.filter(isHistorical).length,
         sources: sourceCatalog.length,
         openTasks
       };
@@ -1201,7 +1276,7 @@
           (status === "completed" || status === "dismissed" ? '<button type="button" data-ci-task-status="open" data-ci-task-id="' + esc(task.id) + '">Открыть снова</button>' : '') +
           '</div></article>';
       }).join("");
-      const relationPercent = findingsList.length ? Math.round(relationCounts.verified / findingsList.length * 100) : 0;
+      const relationPercent = uniqueEntityCount ? Math.round(relationCounts.verified / uniqueEntityCount * 100) : 0;
       const sourceResultCount = sourceCatalog.reduce((sum, source) => sum + (Array.isArray(source.results) ? source.results.length : 0), 0);
       const companyTitle = company.canonical_name || company.brand_name || company.legal_name || "Компания без названия";
       const country = profile.country || company.jurisdiction || "Страна не указана";
@@ -1299,15 +1374,15 @@
               (founded ? '<i>•</i><span>Основана: ' + esc(founded) + '</span>' : '') + '</div>' +
               '<p class="dc-profile-tagline">' + esc(summaryText).slice(0,230) + '</p>' +
               (safeUrl(website) ? '<a class="dc-profile-site" href="' + esc(safeUrl(website)) + '" target="_blank" rel="noopener noreferrer"><span>↗</span>' + esc(websiteHost) + '</a>' : '') + '</div>' +
-            '<div class="dc-profile-hero-stats"><div><b>⌘</b><strong>' + formatNumber(findingsList.length) + '</strong><span>Связи</span><small>всего записей</small></div>' +
-              '<div><b>✓</b><strong>' + relationPercent + '%</strong><span>Подтверждено</span><small>' + formatNumber(relationCounts.verified) + ' из ' + formatNumber(findingsList.length) + '</small></div>' +
+            '<div class="dc-profile-hero-stats"><div><b>⌘</b><strong>' + formatNumber(uniqueEntityCount) + '</strong><span>Уникальных сущностей</span><small>' + formatNumber(findingsList.length) + ' исходных записей после объединения</small></div>' +
+              '<div><b>✓</b><strong>' + relationPercent + '%</strong><span>Подтверждено</span><small>' + formatNumber(relationCounts.verified) + ' из ' + formatNumber(uniqueEntityCount) + ' уникальных сущностей</small></div>' +
               '<div><b>▤</b><strong>' + formatNumber(sourceResultCount || sourceCatalog.length) + '</strong><span>Источников</span><small>сохранено в досье</small></div></div>' +
           '</header>' +
           '<nav class="dc-company-tabs dc-profile-tabs" aria-label="Разделы профиля компании">' +
             '<button type="button" class="is-active" data-ci-section="overview">⌂ Обзор</button>' +
             '<button type="button" data-ci-section="profile">▤ Профиль</button>' +
             '<button type="button" data-ci-section="graph">⌘ Граф связей</button>' +
-            '<button type="button" data-ci-section="relations">♧ Организации и связи <span>' + formatNumber(findingsList.length) + '</span></button>' +
+            '<button type="button" data-ci-section="relations">♧ Организации и связи <span>' + formatNumber(uniqueEntityCount) + '</span></button>' +
             '<button type="button" data-ci-section="sources">↗ Источники <span>' + formatNumber(sourceResultCount) + '</span></button>' +
             '<button type="button" data-ci-section="research">⌕ Исследования</button>' +
             '<button type="button" data-ci-section="tasks">☑ Проверка зацепок <span>' + formatNumber(openTasks) + '</span></button></nav>' +
@@ -1334,8 +1409,8 @@
             (profile.source_note ? '<div class="dc-company-note"><strong>Ограничения источника профиля</strong><p>' + esc(profile.source_note) + '</p></div>' : '') + '</section>' +
           '<section class="dc-company-section" data-ci-panel="graph" hidden><div class="dc-company-section-heading"><div><span>02 / ВИЗУАЛЬНЫЙ АНАЛИЗ</span><h3>Граф корпоративных связей</h3><p>Тот же графовый движок, что используется на главной странице.</p></div></div><div id="dc-ci-graph-full-slot"></div></section>' +
           '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>03 / КОРПОРАТИВНОЕ ОКРУЖЕНИЕ</span><h3>Организации и деловые связи</h3><p>Каждая связь имеет собственный статус и источники доказательств.</p></div></div>' +
-            '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории или источнику"><select id="dc-ci-findings-filter"><option value="all">Все статусы</option><option value="verified">Подтверждено первоисточником</option><option value="claims">Заявлено компанией</option><option value="other">Кандидаты и упоминания</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option>' +
-            [...new Set(findingsList.map(findingCategory))].sort().map((key) => '<option value="' + esc(key) + '">' + esc(categoryLabels[key] || key.replace(/[_-]+/g," ")) + '</option>').join("") + '</select><span id="dc-ci-findings-count">' + findingsList.length + ' записей</span></div>' +
+            '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории, статусу или источнику"><select id="dc-ci-findings-filter"><option value="all">Все статусы</option><option value="verified">Подтверждено первоисточником</option><option value="claims">Заявления компании</option><option value="conflicts">Противоречия и конфликты</option><option value="historical">Исторические связи</option><option value="portfolio">Каталог / портфель</option><option value="territory">Территориальный контекст</option><option value="components">Компоненты в спецификациях</option><option value="own_brand">Собственные бренды</option><option value="other">Кандидаты и прочие упоминания</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option>' +
+            [...new Set(displayFindings.flatMap((item) => item.categories || [findingCategory(item)]))].sort().map((key) => '<option value="' + esc(key) + '">' + esc(categoryLabels[key] || key.replace(/[_-]+/g," ")) + '</option>').join("") + '</select><span id="dc-ci-findings-count">' + uniqueEntityCount + ' уникальных сущностей · ' + findingsList.length + ' исходных записей</span></div>' +
             '<div class="dc-company-finding-list" id="dc-ci-findings-results">' + (findings || '<div class="dc-company-empty">Записей пока нет.</div>') + '</div></section>' +
           '<section class="dc-company-section" data-ci-panel="sources" hidden><div class="dc-company-section-heading"><div><span>04 / ПРОИСХОЖДЕНИЕ ДАННЫХ</span><h3>Источники и доказательства</h3><p>Ссылки ведут на страницы первоисточников; PDF-ссылки учитывают номер страницы, если он сохранён.</p></div></div><div class="dc-company-source-list">' +
             (sourceHtml || evidenceSourceHtml || '<div class="dc-company-empty">Источники ещё не сохранены.</div>') + '</div>' +
