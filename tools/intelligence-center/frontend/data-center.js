@@ -1079,8 +1079,18 @@
       };
       const renderEvidence = (item) => (item.evidence || []).map((ev) => {
         const url = evidenceUrl(ev);
+        const evidenceMeta = [
+          ev.verification_status ? "Статус: " + statusLabel(ev.verification_status) : "",
+          ev.source_type ? "Тип источника: " + ev.source_type : "",
+          ev.role ? "Роль: " + ev.role : "",
+          ev.territory ? "Территория: " + ev.territory : "",
+          ev.period ? "Период: " + ev.period : "",
+          ev.confidence ? "Уверенность: " + ev.confidence : ""
+        ].filter(Boolean);
         return '<div class="dc-company-evidence"><div class="dc-company-evidence-head"><strong>' + esc(ev.source_name || "Источник") +
-          '</strong><time>' + esc(formatDate(ev.captured_at)) + '</time></div><p>' + esc(ev.evidence_text || "Текст подтверждения не сохранён.") +
+          '</strong><time>' + esc(formatDate(ev.captured_at)) + '</time></div>' +
+          (evidenceMeta.length ? '<small class="dc-company-evidence-meta">' + evidenceMeta.map(esc).join(' · ') + '</small>' : '') +
+          '<p>' + esc(ev.evidence_text || "Текст подтверждения не сохранён.") +
           '</p>' + (url ? link(url, ev.source_page ? "Открыть PDF, стр. " + ev.source_page + " ↗" : "Открыть первоисточник ↗") :
             '<span class="dc-company-no-evidence">Прямая ссылка в источнике не обнаружена</span>') +
           (ev.source_section ? '<small>Раздел: ' + esc(ev.source_section) + '</small>' : '') + '</div>';
