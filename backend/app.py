@@ -6680,11 +6680,68 @@ def api_corporate_intelligence_relationship_leads():
                 "lead_label": label,
                 "status": "candidate",
             })
+        # Supplement GDELT press coverage with general web search. GDELT is
+        # news-centric and misses manufacturer dealer/partner directories,
+        # distributor locator pages, catalogues and official announcements.
+        # Search hits are always leads: no search snippet is promoted to a
+        # verified relationship without inspecting the actual primary page.
+        web_queries = [
+            '"' + company.replace('"', ' ') + '" (partner OR partners OR partnership OR alliance OR distributor OR dealer OR representative)',
+            '"' + company.replace('"', ' ') + '" (authorized OR authorised OR official distributor OR reseller OR sales representative)',
+            '"' + company.replace('"', ' ') + '" (партнёр OR партнер OR дистрибьютор OR представитель OR дилер OR авторизованный)',
+            '"' + company.replace('"', ' ') + '" (partner OR Vertriebspartner OR Händler OR Vertreter OR distribuidor OR revendeur)',
+        ]
+        web_seen = set()
+        web_errors = []
+        for web_query in web_queries:
+            try:
+                web_response = requests.get(
+                    "https://html.duckduckgo.com/html/",
+                    params={"q": web_query},
+                    headers={"User-Agent": "Mozilla/5.0 (compatible; OSINT-Panel-Corporate-Intelligence/1.0)",
+                             "Accept": "text/html"},
+                    timeout=(5, 15),
+                )
+                web_response.raise_for_status()
+                web_soup = BeautifulSoup(web_response.text, "html.parser")
+                for hit in web_soup.select(".result")[:12]:
+                    anchor = hit.select_one("a.result__a")
+                    if not anchor:
+                        continue
+                    raw_url = str(anchor.get("href") or "").strip()
+                    if "uddg=" in raw_url:
+                        raw_url = requests.utils.unquote(raw_url.split("uddg=", 1)[1].split("&", 1)[0])
+                    parsed_hit = urlparse(raw_url)
+                    if parsed_hit.scheme not in {"http", "https"} or not parsed_hit.netloc:
+                        continue
+                    canonical = parsed_hit._replace(fragment="").geturl()
+                    if canonical in web_seen:
+                        continue
+                    web_seen.add(canonical)
+                    snippet_node = hit.select_one(".result__snippet")
+                    results.append({
+                        "title": str(anchor.get_text(" ", strip=True) or parsed_hit.netloc)[:500],
+                        "url": canonical[:2048],
+                        "domain": str(parsed_hit.netloc)[:180],
+                        "excerpt": str(snippet_node.get_text(" ", strip=True) if snippet_node else "")[:700],
+                        "source": "DuckDuckGo — общий веб-поиск",
+                        "search_query": web_query[:500],
+                        "lead_type": kind,
+                        "lead_label": label,
+                        "status": "candidate",
+                        "evidence_class": "search_result_not_verified",
+                    })
+            except requests.RequestException as web_exc:
+                web_errors.append(type(web_exc).__name__)
         return jsonify({
             "success": True, "company": company, "kind": kind, "kind_label": label,
-            "source": "GDELT DOC 2.0", "timespan": "1year",
-            "search_expression": expression, "count": len(results), "results": results,
-            "note": "Это поисковые кандидаты по публикациям СМИ, а не подтверждённые деловые связи. Открой материал, проверь контекст, дату, стороны и первоисточник; только после этого фиксируй связь."
+            "source": "GDELT DOC 2.0 + DuckDuckGo web search",
+            "timespan": "1year for GDELT; general web index for DuckDuckGo",
+            "search_expression": expression,
+            "web_search_queries": web_queries,
+            "count": len(results), "results": results,
+            "web_search_errors": web_errors,
+            "note": "Результаты общего веб-поиска расширяют охват за пределы СМИ и могут включать сайты производителей, каталоги дилеров и официальные объявления. Все совпадения остаются кандидатами: поисковый сниппет не является доказательством. Подтверждение возможно только после проверки страницы первоисточника, точного юридического лица, роли и территории."
         })
     except requests.RequestException as exc:
         app.logger.warning("Corporate relationship lead search failed: %s", type(exc).__name__)
