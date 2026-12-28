@@ -373,7 +373,15 @@ def save_research_report(report):
                     ON CONFLICT(company_id, entity_key) DO UPDATE SET
                       role=COALESCE(excluded.role, ci_findings.role),
                       confidence=CASE WHEN excluded.confidence != 'unassessed' THEN excluded.confidence ELSE ci_findings.confidence END,
-                      verification_status=CASE WHEN excluded.verification_status != 'unverified' THEN excluded.verification_status ELSE ci_findings.verification_status END,
+                      verification_status=CASE
+                        WHEN excluded.verification_status IN ('verified','confirmed','manufacturer_listed','official_registry','manufacturer_verified','registry_verified')
+                          THEN excluded.verification_status
+                        WHEN ci_findings.verification_status IN ('verified','confirmed','manufacturer_listed','official_registry','manufacturer_verified','registry_verified')
+                          THEN ci_findings.verification_status
+                        WHEN excluded.verification_status != 'unverified'
+                          THEN excluded.verification_status
+                        ELSE ci_findings.verification_status
+                      END,
                       last_seen=excluded.last_seen
                 """, (company_id, entity_key, entity_type, name[:500], role, confidence, verification_status, now, now))
                 finding = conn.execute("SELECT id FROM ci_findings WHERE company_id=? AND entity_key=?", (company_id, entity_key)).fetchone()
@@ -551,6 +559,17 @@ def get_corporate_company_dossier(company_id):
         item["source_page"] = payload.get("page") or payload.get("page_number") or payload.get("pdf_page")
         item["source_section"] = str(payload.get("section") or payload.get("section_title") or "")
         item["source_title"] = str(payload.get("title") or payload.get("name") or "")
+        # Preserve the status and relationship metadata that belonged to this
+        # individual source result. The finding row stores only one current status,
+        # while its evidence history may contain stronger or conflicting evidence.
+        basis = str(payload.get("verification_basis") or "").strip().lower()
+        basis_status = {"manufacturer": "manufacturer_verified", "official_registry": "registry_verified"}.get(basis, "")
+        item["verification_status"] = str(payload.get("verification_status") or basis_status or "")
+        item["role"] = str(payload.get("role") or payload.get("lead_label") or "")
+        item["territory"] = str(payload.get("territory") or payload.get("territory_scope") or "")
+        item["period"] = str(payload.get("period") or payload.get("validity_period") or "")
+        item["source_type"] = str(payload.get("source_type") or payload.get("evidence_type") or "")
+        item["confidence"] = str(payload.get("confidence") or "")
         evidence_by_finding.setdefault(item["finding_id"], []).append(item)
     normalized_findings = []
     for row in findings:
