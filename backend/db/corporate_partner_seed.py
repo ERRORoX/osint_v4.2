@@ -704,7 +704,7 @@ def load_kamiteka_profile_seed():
 
 def load_kamiteka_partner_verification_seed():
     """Persist newly checked manufacturer and historical partner evidence idempotently."""
-    run_id = "kamiteka-partner-verification-20261228"
+    run_id = "kamiteka-partner-verification-20261228-v2"
     with get_db() as conn:
         exists = conn.execute("SELECT 1 FROM ci_research_runs WHERE id=?", (run_id,)).fetchone()
     if exists:
@@ -778,6 +778,53 @@ def load_kamiteka_partner_verification_seed():
                         "confidence": "medium", "verification_status": "historical_claim",
                         "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
                         "excerpt": "Отраслевое издание в материале от 23.05.2019 называет MB KAMITEKA уполномоченным представителем Warcom (Италия) в странах Балтии. Это независимое историческое сообщение, но не текущий первоисточник производителя."
+                    }
+                ]
+            },
+            {
+                "name": "KAMITEKA — официальный раздел Our partners",
+                "ok": True,
+                "url": "https://kamiteka.eu/",
+                "results": [
+                    {
+                        "name": "Thunder Laser", "entity_type": "brand",
+                        "role": "Указан в разделе Our partners на сайте KAMITEKA; отдельно подтверждена производителем контактная/представительская роль KAMITEKA в Литве",
+                        "territory": "Lithuania (manufacturer contact listing); broader partner territory not stated",
+                        "period": "Официальная страница KAMITEKA проверена 2026-12-28",
+                        "source_type": "company_site_partner_section",
+                        "confidence": "high", "verification_status": "company_claimed_unverified",
+                        "url": "https://kamiteka.eu/",
+                        "excerpt": "Thunder Laser указан в блоке Our partners на главной странице KAMITEKA. Отдельная страница Thunder Laser Europe указывает KAMITEKA как контактную компанию в Литве."
+                    },
+                    {
+                        "name": "Tigemma", "entity_type": "brand",
+                        "role": "Указан в разделе Our partners; фильтрационное оборудование Tigemma представлено в каталоге KAMITEKA",
+                        "territory": "Не указана",
+                        "period": "Официальная страница KAMITEKA проверена 2026-12-28",
+                        "source_type": "company_site_partner_section",
+                        "confidence": "high", "verification_status": "company_claimed_unverified",
+                        "url": "https://kamiteka.eu/",
+                        "excerpt": "Tigemma указан KAMITEKA в разделе Our partners. Каталог KAMITEKA содержит TIGTOWER, TFS и TFD; это подтверждает коммерческое предложение продукции, но не раскрывает эксклюзивность и территорию полномочий."
+                    },
+                    {
+                        "name": "Özgenç Makina", "entity_type": "brand",
+                        "role": "Указан в разделе Our partners; оборудование для оконных профилей представлено в каталоге KAMITEKA",
+                        "territory": "Не указана",
+                        "period": "Официальная страница KAMITEKA проверена 2026-12-28",
+                        "source_type": "company_site_partner_section",
+                        "confidence": "high", "verification_status": "company_claimed_unverified",
+                        "url": "https://kamiteka.eu/",
+                        "excerpt": "Özgenç Makina указан KAMITEKA в разделе Our partners. В каталоге KAMITEKA представлены станки Özgenç Makina для PVC- и алюминиевых оконных профилей; это заявление самой KAMITEKA о партнёрской связи, а не независимая авторизация производителя."
+                    },
+                    {
+                        "name": "KIMLA", "entity_type": "brand",
+                        "role": "Указан в разделе Our partners; станки KIMLA представлены в каталоге KAMITEKA",
+                        "territory": "Не указана на странице Our partners",
+                        "period": "Официальная страница KAMITEKA проверена 2026-12-28; отдельное историческое отраслевое упоминание относится к 2019 году",
+                        "source_type": "company_site_partner_section",
+                        "confidence": "high", "verification_status": "company_claimed_unverified",
+                        "url": "https://kamiteka.eu/",
+                        "excerpt": "KIMLA указан KAMITEKA в разделе Our partners. Каталог содержит волоконные лазеры, фрезерные и 5-осевые станки KIMLA. Отраслевое издание 2019 года также называло KAMITEKA представителем KIMLA в странах Балтии, но актуальность статуса требует подтверждения производителем."
                     }
                 ]
             }
