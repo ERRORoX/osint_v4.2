@@ -70,6 +70,7 @@ from db.corporate_kamiteka_domains_insurance_procurement_20261228 import load_ka
 from db.corporate_kamiteka_legal_control_ua_followup_20261228 import load_kamiteka_legal_control_ua_followup
 from db.corporate_kamiteka_catalog_metrics_audit_20261228 import load_kamiteka_catalog_metrics_audit
 from db.corporate_kamiteka_manufacturer_side_confirmation_20261228 import load_kamiteka_manufacturer_side_confirmation
+from db.corporate_kamiteka_court_case_catalogue_claims_20261228 import load_kamiteka_court_case_catalogue_claims
 from modules.corporate_intelligence.profile_enrichment import enrich_company_profile
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
@@ -200,6 +201,7 @@ try:
     KAMITEKA_LEGAL_CONTROL_UA_FOLLOWUP_RESULT = load_kamiteka_legal_control_ua_followup()
     KAMITEKA_CATALOG_METRICS_AUDIT_RESULT = load_kamiteka_catalog_metrics_audit()
     KAMITEKA_MANUFACTURER_SIDE_CONFIRMATION_RESULT = load_kamiteka_manufacturer_side_confirmation()
+    KAMITEKA_COURT_CASE_CATALOGUE_CLAIMS_RESULT = load_kamiteka_court_case_catalogue_claims()
 except Exception:
     KAMITEKA_PARTNER_SEED_RESULT = {"status": "error"}
     KAMITEKA_CONTACT_SEED_RESULT = {"status": "error"}
@@ -211,6 +213,7 @@ except Exception:
     KAMITEKA_LEGAL_CONTROL_UA_FOLLOWUP_RESULT = {"status": "error"}
     KAMITEKA_CATALOG_METRICS_AUDIT_RESULT = {"status": "error"}
     KAMITEKA_MANUFACTURER_SIDE_CONFIRMATION_RESULT = {"status": "error"}
+    KAMITEKA_COURT_CASE_CATALOGUE_CLAIMS_RESULT = {"status": "error"}
     app.logger.exception("Не удалось сохранить публичные контакты и исследование KAMITEKA в SQLite")
 init_people_schema()
 try:
