@@ -699,3 +699,89 @@ def load_kamiteka_profile_seed():
     }
     saved = save_research_report(report)
     return {"status": "loaded", "run_id": run_id, **saved}
+
+
+
+def load_kamiteka_partner_verification_seed():
+    """Persist newly checked manufacturer and historical partner evidence idempotently."""
+    run_id = "kamiteka-partner-verification-20261228"
+    with get_db() as conn:
+        exists = conn.execute("SELECT 1 FROM ci_research_runs WHERE id=?", (run_id,)).fetchone()
+    if exists:
+        return {"status": "already_loaded", "run_id": run_id}
+
+    report = {
+        "run_id": run_id,
+        "company": "MB KAMITEKA",
+        "name_variants": ["MB KAMITEKA", "KAMITEKA"],
+        "identity": {
+            "legal_name": "MB KAMITEKA", "brand_name": "KAMITEKA",
+            "registration_number": "304256548", "jurisdiction": "LT"
+        },
+        "discovered_domain": "kamiteka.eu",
+        "scope": "partner_verification",
+        "status": "completed",
+        "started_at": "2026-12-28T00:00:00+00:00",
+        "summary": {
+            "research_scope": "manufacturer_primary_source_and_historical_partner_checks",
+            "note": "Статусы отражают тип и период доказательства. Текущая запись производителя отделена от заявления самой KAMITEKA и исторического стороннего сообщения; отсутствие названия в одном публичном списке не трактуется как доказательство отсутствия любых договорных отношений."
+        },
+        "sources": [
+            {
+                "name": "Thunder Laser Europe — официальный список контактов по странам",
+                "ok": True,
+                "url": "https://eu.thunderlaser.com/contact-us/",
+                "results": [{
+                    "name": "Thunder Laser", "entity_type": "brand",
+                    "role": "KAMITEKA указана самим производителем как контактная компания для Литвы",
+                    "territory": "Lithuania", "period": "Страница проверена 2026-12-28",
+                    "source_type": "manufacturer_primary_source",
+                    "confidence": "high", "verification_status": "manufacturer_verified",
+                    "url": "https://eu.thunderlaser.com/contact-us/",
+                    "excerpt": "В разделе Lithuania официальной страницы Thunder Laser Europe указана MAZOJI BENDRIJA KAMITEKA, телефон +370 633 33382, email info@kamiteka.eu, контакт Ivan Savickij и VAT LT100010424212. Это подтверждает опубликованную производителем контактную/представительскую роль в Литве; не доказывает эксклюзивность или условия договора."
+                }]
+            },
+            {
+                "name": "Ivan Savickij / KAMITEKA — публичное заявление об авторизации BOCHU",
+                "ok": True,
+                "url": "https://lt.linkedin.com/company/kamiteka",
+                "results": [{
+                    "name": "BOCHU", "entity_type": "brand",
+                    "role": "KAMITEKA заявляет об авторизации представителя BOCHU; отдельно заявлена продажа wear parts в Чехии и Словакии через KAMITEKA CZ",
+                    "territory": "Czech Republic and Slovakia for wear-parts sales; broader representative territory not specified",
+                    "period": "Публикации проверены 2026-12-28; точная дата начала и срок полномочий не установлены",
+                    "source_type": "company_self_claim",
+                    "confidence": "medium", "verification_status": "company_claimed_unverified",
+                    "url": "https://lt.linkedin.com/company/kamiteka",
+                    "excerpt": "Публичные публикации Ivan Savickij на странице KAMITEKA утверждают, что компания стала authorized BOCHU representative, а KAMITEKA CZ авторизована для продажи wear parts в Чехии и Словакии. Это заявление стороны KAMITEKA; независимое подтверждение BOCHU с точной ролью и территорией пока не найдено."
+                }]
+            },
+            {
+                "name": "JUMSINFO — отраслевое интервью о представителях Kimla и Warcom",
+                "ok": True,
+                "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
+                "results": [
+                    {
+                        "name": "KIMLA", "entity_type": "brand",
+                        "role": "KAMITEKA названа уполномоченным представителем Kimla в странах Балтии",
+                        "territory": "Baltic States", "period": "Публикация от 2019-05-23; актуальность на 2026 год не установлена",
+                        "source_type": "third_party_historical_industry_publication",
+                        "confidence": "medium", "verification_status": "historical_claim",
+                        "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
+                        "excerpt": "Отраслевое издание в материале от 23.05.2019 называет MB KAMITEKA уполномоченным представителем Kimla (Польша) в странах Балтии. Это независимое историческое сообщение, но не текущий первоисточник производителя."
+                    },
+                    {
+                        "name": "WARCOM", "entity_type": "brand",
+                        "role": "KAMITEKA названа уполномоченным представителем Warcom в странах Балтии",
+                        "territory": "Baltic States", "period": "Публикация от 2019-05-23; актуальность на 2026 год не установлена",
+                        "source_type": "third_party_historical_industry_publication",
+                        "confidence": "medium", "verification_status": "historical_claim",
+                        "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
+                        "excerpt": "Отраслевое издание в материале от 23.05.2019 называет MB KAMITEKA уполномоченным представителем Warcom (Италия) в странах Балтии. Это независимое историческое сообщение, но не текущий первоисточник производителя."
+                    }
+                ]
+            }
+        ]
+    }
+    saved = save_research_report(report)
+    return {"status": "loaded", "run_id": run_id, **saved}
