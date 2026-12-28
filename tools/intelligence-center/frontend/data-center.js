@@ -1119,6 +1119,10 @@
         if (category && !group.categories.includes(category)) group.categories.push(category);
         if (item.role && !group.roles.includes(item.role)) group.roles.push(item.role);
         (item.evidence || []).forEach((ev) => {
+          // A finding can have several source-level statuses over time. Include
+          // those statuses in the grouped entity so the filters do not hide them.
+          const evidenceStatus = String(ev.verification_status || "").trim();
+          if (evidenceStatus && !group.statuses.includes(evidenceStatus)) group.statuses.push(evidenceStatus);
           const evidenceKey = [ev.source_url, ev.source_name, ev.evidence_text].join("|").toLowerCase();
           if (!group.evidence.some((saved) =>
             [saved.source_url, saved.source_name, saved.evidence_text].join("|").toLowerCase() === evidenceKey)) {
