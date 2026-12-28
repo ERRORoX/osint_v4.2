@@ -66,6 +66,7 @@ from db.corporate_partner_seed import (
 )
 from db.corporate_kamiteka_site_audit import load_kamiteka_site_audit
 from db.corporate_kamiteka_partner_network_20261228 import load_kamiteka_partner_network_supplement
+from db.corporate_kamiteka_domains_insurance_procurement_20261228 import load_kamiteka_domains_insurance_procurement
 from modules.corporate_intelligence.profile_enrichment import enrich_company_profile
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
@@ -192,6 +193,7 @@ try:
     KAMITEKA_PARTNER_VERIFICATION_RESULT = load_kamiteka_partner_verification_seed()
     KAMITEKA_SITE_AUDIT_RESULT = load_kamiteka_site_audit()
     KAMITEKA_PARTNER_NETWORK_RESULT = load_kamiteka_partner_network_supplement()
+    KAMITEKA_DOMAINS_INSURANCE_PROCUREMENT_RESULT = load_kamiteka_domains_insurance_procurement()
 except Exception:
     KAMITEKA_PARTNER_SEED_RESULT = {"status": "error"}
     KAMITEKA_CONTACT_SEED_RESULT = {"status": "error"}
@@ -199,6 +201,7 @@ except Exception:
     KAMITEKA_PARTNER_VERIFICATION_RESULT = {"status": "error"}
     KAMITEKA_SITE_AUDIT_RESULT = {"status": "error"}
     KAMITEKA_PARTNER_NETWORK_RESULT = {"status": "error"}
+    KAMITEKA_DOMAINS_INSURANCE_PROCUREMENT_RESULT = {"status": "error"}
     app.logger.exception("Не удалось сохранить публичные контакты и исследование KAMITEKA в SQLite")
 init_people_schema()
 try:

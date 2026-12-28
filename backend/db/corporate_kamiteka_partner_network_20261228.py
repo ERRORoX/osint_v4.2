@@ -5,10 +5,16 @@ company claims, commercial assortment, own brands and manufacturer-side
 representation evidence. It does not infer a dealer contract from catalog presence.
 """
 from .corporate_store import save_research_report
+from .database import get_db
 
 RUN_ID = "kamiteka-partner-network-supplement-20261228"
 
 def load_kamiteka_partner_network_supplement():
+    with get_db() as conn:
+        already_loaded = conn.execute("SELECT id FROM ci_research_runs WHERE id=?", (RUN_ID,)).fetchone()
+    if already_loaded:
+        return {"run_id": RUN_ID, "status": "already_loaded", "findings_saved": 0}
+
     report = {
         "run_id": RUN_ID,
         "company": "MB KAMITEKA",
