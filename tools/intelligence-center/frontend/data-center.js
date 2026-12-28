@@ -1096,7 +1096,8 @@
           '<div class="dc-company-finding-meta"><span>' + esc(categoryLabels[findingCategory(item)] || item.entity_type || "Организация") + '</span><span>' +
           esc(item.role || "Роль не определена") + '</span>' + (item.confidence ? '<span>Оценка источника: ' + esc(item.confidence) + '</span>' : "") +
           '</div>' + (primaryLink || '<span class="dc-company-no-evidence">Нет прямой ссылки</span>') +
-          '<div class="dc-company-finding-foot"><span>' + evidenceItems.length + ' источников</span>' +
+          '<div class="dc-company-finding-foot"><span>Объединено записей: ' + formatNumber(item.source_records || 1) + '</span><span>' + evidenceItems.length + ' источников</span>' +
+          ((item.statuses || []).length > 1 ? '<span>Все статусы: ' + esc(item.statuses.map(statusLabel).join(' · ')) + '</span>' : '') +
           (item.first_seen ? '<span>Первое упоминание: ' + esc(formatDate(item.first_seen)) + '</span>' : '') + '</div></div>' +
           (!compact && evidence ? '<details class="dc-company-evidence-toggle"><summary>Доказательства и первоисточники <span>' +
           evidenceItems.length + '</span></summary><div class="dc-company-evidence-list">' + evidence + '</div></details>' : "") + '</article>';
@@ -1290,7 +1291,7 @@
       const summaryText = profile.description || profile.summary || company.description ||
         (industry !== "Отрасль не определена" ? companyTitle + " — компания, работающая в сфере «" + industry + "». Профиль объединяет регистрационные сведения, публичные упоминания и обнаруженные деловые связи с отдельной оценкой подтверждения." :
         "Профиль компании собран из открытых источников. Регистрационные сведения, деловые связи и публичные упоминания показаны отдельно с источниками и статусами проверки.");
-      const relationRows = findingsList.slice().sort((a,b) => Number(isVerified(b))-Number(isVerified(a))).slice(0,5);
+      const relationRows = displayFindings.slice().sort((a,b) => Number(isVerified(b))-Number(isVerified(a))).slice(0,5);
       const relationCards = relationRows.map((item) => {
         const good = isVerified(item);
         const label = item.name || "Связанная организация";
