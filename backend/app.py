@@ -76,6 +76,7 @@ from db.corporate_kamiteka_lemans_footprint_verification_20261230 import load_ka
 from db.corporate_kamiteka_volter_corporate_link_refresh_20261230 import load_kamiteka_volter_corporate_link_refresh
 from db.corporate_kamiteka_volter_lemans_customer_evidence_20261230 import load_kamiteka_volter_lemans_customer_evidence
 from db.corporate_kamiteka_tigemma_thunderlaser_refresh_20261230 import load_kamiteka_tigemma_thunderlaser_refresh
+from db.corporate_kamiteka_tigemma_legal_export_followup_20261230 import load_kamiteka_tigemma_legal_export_followup
 from modules.corporate_intelligence.profile_enrichment import enrich_company_profile
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
@@ -212,6 +213,7 @@ try:
     KAMITEKA_VOLTER_CORPORATE_LINK_REFRESH_RESULT = load_kamiteka_volter_corporate_link_refresh()
     KAMITEKA_VOLTER_LEMANS_CUSTOMER_EVIDENCE_RESULT = load_kamiteka_volter_lemans_customer_evidence()
     KAMITEKA_TIGEMMA_THUNDERLASER_REFRESH_RESULT = load_kamiteka_tigemma_thunderlaser_refresh()
+    KAMITEKA_TIGEMMA_LEGAL_EXPORT_FOLLOWUP_RESULT = load_kamiteka_tigemma_legal_export_followup()
 except Exception:
     KAMITEKA_PARTNER_SEED_RESULT = {"status": "error"}
     KAMITEKA_CONTACT_SEED_RESULT = {"status": "error"}
@@ -229,6 +231,7 @@ except Exception:
     KAMITEKA_VOLTER_CORPORATE_LINK_REFRESH_RESULT = {"status": "error"}
     KAMITEKA_VOLTER_LEMANS_CUSTOMER_EVIDENCE_RESULT = {"status": "error"}
     KAMITEKA_TIGEMMA_THUNDERLASER_REFRESH_RESULT = {"status": "error"}
+    KAMITEKA_TIGEMMA_LEGAL_EXPORT_FOLLOWUP_RESULT = {"status": "error"}
     app.logger.exception("Не удалось сохранить публичные контакты и исследование KAMITEKA в SQLite")
 init_people_schema()
 try:
