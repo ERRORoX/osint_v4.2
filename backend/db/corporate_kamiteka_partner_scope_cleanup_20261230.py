@@ -8,6 +8,7 @@ from .database import get_db
 
 KEEP_RUN_IDS = {
     "kamiteka-partners-20261227",
+    "kamiteka-partners-supplement-20261227",
     "kamiteka-public-contact-identifiers-20261228",
     "kamiteka-company-profile-registry-20261228",
     "kamiteka-partner-verification-20261228-v2",
