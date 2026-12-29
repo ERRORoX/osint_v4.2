@@ -17,7 +17,7 @@ def load_kamiteka_independent_channel_expansion():
         {
             "name": "KAMITEKA — independent trade-fair exhibitor and trademark record (2025)",
             "entity_type": "independent_trade_directory_partner_evidence",
-            "role": "The Tech Industry 2025 exhibitor catalogue independently identifies KAMITEKA as a Lithuanian exhibitor and lists LeMans, Eckert, Transfluid, Kimla and Thunderlaser under 'Trademarks'. This corroborates that these brands were publicly associated with KAMITEKA's commercial portfolio at the 2025 event. The entry does not establish manufacturer authorization, dealership contract, exclusivity or current status.",
+            "role": "The independent event organiser's Tech Industry 2025 exhibitor catalogue publishes KAMITEKA's exhibitor profile and its submitted list of LeMans, Eckert, Transfluid, Kimla and Thunderlaser under 'Trademarks'. The page expressly states that catalogue information is supplied by participants and that the participant is liable for it. This is external publication of a company-submitted portfolio claim, not independent verification of the underlying relationships or manufacturer authorization.",
             "confidence": "high",
             "verification_status": "independent_trade_fair_catalogue_brand_association_not_authorization",
             "relationship_type": "independent_trade_fair_portfolio_corroboration",
@@ -27,7 +27,7 @@ def load_kamiteka_independent_channel_expansion():
         {
             "name": "KAMITEKA — independent trade-fair exhibitor and trademark record (2023)",
             "entity_type": "independent_trade_directory_partner_evidence",
-            "role": "The Tech Industry 2023 exhibitor catalogue independently lists KAMITEKA's trademarks as LeMans Fiber, LeMans Pressbrake, LeMans welding, HWACHEON, VOLTER, KIMLA, Ozgenc Makina and THUNDERLASER. This is independent evidence of portfolio/market representation at the event, not proof of authorization by any manufacturer.",
+            "role": "The independent event organiser's Tech Industry 2023 exhibitor catalogue publishes KAMITEKA's submitted trademark list: LeMans Fiber, LeMans Pressbrake, LeMans welding, HWACHEON, VOLTER, KIMLA, Ozgenc Makina and THUNDERLASER. The page states that catalogue information is supplied by participants and the participant accepts liability. This is externally hosted company-submitted portfolio information, not independent verification of authorization by any manufacturer.",
             "confidence": "high",
             "verification_status": "independent_trade_fair_catalogue_brand_association_not_authorization",
             "relationship_type": "independent_trade_fair_portfolio_corroboration",
@@ -145,9 +145,9 @@ def load_kamiteka_independent_channel_expansion():
         "scope": "partners",
         "selected_categories": ["partners", "manufacturer_relationships", "trade_fair_portfolio", "regional_channels"],
         "summary": {
-            "research_scope": "Independent trade-fair catalogue and manufacturer-channel expansion beyond the five homepage logos.",
+            "research_scope": "Third-party hosted, participant-supplied trade-fair catalogue and manufacturer-channel expansion beyond the five homepage logos.",
             "checked_at": "2026-12-30",
-            "methodology": "Independent exhibitor catalogues corroborate public portfolio association, not authorization. Manufacturer-side listings are treated as primary for appointment scope. Company-controlled product pages are labelled as company evidence. Missing public directory entries are recorded as unresolved, not as proof of no relationship.",
+            "methodology": "Trade-fair catalogues are third-party hosted but participant-supplied; they corroborate that KAMITEKA publicly submitted these brands as trademarks, not independent verification of the relationship or authorization. Manufacturer-side listings are treated as primary for appointment scope. Company-controlled product pages are labelled as company evidence. Missing public directory entries are recorded as unresolved, not as proof of no relationship.",
             "key_results": [
                 "Tech Industry 2025 independently lists LeMans, Eckert, Transfluid, KIMLA and Thunderlaser as KAMITEKA trademarks.",
                 "Tech Industry 2023 independently lists LeMans brands, Hwacheon, VOLTER, KIMLA, Özgenç Makina and Thunderlaser.",
