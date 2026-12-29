@@ -1093,6 +1093,11 @@
         const evidenceMeta = [
           ev.verification_status ? "Статус: " + statusLabel(ev.verification_status) : "",
           ev.source_type ? "Тип источника: " + ev.source_type : "",
+          ev.verification_basis ? "Основание проверки: " + ev.verification_basis : "",
+          ev.relationship_type ? "Тип связи: " + ev.relationship_type : "",
+          ev.company_claim_status ? "Заявление KAMITEKA: " + ev.company_claim_status : "",
+          ev.manufacturer_verification_status ? "Проверка со стороны производителя: " + ev.manufacturer_verification_status : "",
+          ev.observation_method ? "Метод фиксации: " + ev.observation_method : "",
           ev.role ? "Роль: " + ev.role : "",
           ev.territory ? "Территория: " + ev.territory : "",
           ev.period ? "Период: " + ev.period : "",
@@ -1109,6 +1114,14 @@
       const renderFinding = (item, compact = false) => {
         const evidenceItems = item.evidence || [];
         const evidence = renderEvidence(item);
+        const hasCompanyClaim = evidenceItems.some((ev) => ev.company_claim_status || ev.source_type === "company_website_partner_section");
+        const independentAssessments = Array.from(new Set(evidenceItems.map((ev) => ev.manufacturer_verification_status).filter(Boolean)));
+        const claimSummary = hasCompanyClaim
+          ? '<div class="dc-company-evidence-meta"><strong>Что заявляет KAMITEKA:</strong> бренд указан в разделе «Our partners» на официальном сайте.</div>'
+          : "";
+        const independentSummary = independentAssessments.length
+          ? '<div class="dc-company-evidence-meta"><strong>Что подтверждают внешние источники:</strong> ' + esc(independentAssessments.join(" · ")) + '</div>'
+          : '<div class="dc-company-evidence-meta"><strong>Внешняя проверка:</strong> отдельное подтверждение производителя не зафиксировано.</div>';
         const primarySource = evidenceItems.find((ev) => evidenceUrl(ev));
         const primaryLink = primarySource ? link(evidenceUrl(primarySource), primarySource.source_page ? "Первоисточник · стр. " + primarySource.source_page + " ↗" : "Первоисточник ↗") : "";
         return '<article class="dc-company-finding ' + (compact ? "compact" : "") + '"><div class="dc-company-finding-main">' +
@@ -1116,7 +1129,7 @@
           statusClass(relationshipStatus(item)) + '">' + esc(statusLabel(relationshipStatus(item))) + '</span></div>' +
           '<div class="dc-company-finding-meta"><span>' + esc(categoryLabels[findingCategory(item)] || item.entity_type || "Организация") + '</span><span>' +
           esc(item.role || "Роль не определена") + '</span>' + (item.confidence ? '<span>Оценка источника: ' + esc(item.confidence) + '</span>' : "") +
-          '</div>' + (primaryLink || '<span class="dc-company-no-evidence">Нет прямой ссылки</span>') +
+          '</div>' + claimSummary + independentSummary + (primaryLink || '<span class="dc-company-no-evidence">Нет прямой ссылки</span>') +
           '<div class="dc-company-finding-foot"><span>Объединено записей: ' + formatNumber(item.source_records || 1) + '</span><span>' + evidenceItems.length + ' источников</span>' +
           (item.first_seen ? '<span>Первое упоминание: ' + esc(formatDate(item.first_seen)) + '</span>' : '') + '</div></div>' +
           (!compact && evidence ? '<details class="dc-company-evidence-toggle"><summary>Доказательства и первоисточники <span>' +
