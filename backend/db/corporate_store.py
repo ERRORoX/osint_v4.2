@@ -569,6 +569,11 @@ def get_corporate_company_dossier(company_id):
         item["territory"] = str(payload.get("territory") or payload.get("territory_scope") or "")
         item["period"] = str(payload.get("period") or payload.get("validity_period") or "")
         item["source_type"] = str(payload.get("source_type") or payload.get("evidence_type") or "")
+        item["verification_basis"] = str(payload.get("verification_basis") or "")
+        item["relationship_type"] = str(payload.get("relationship_type") or "")
+        item["company_claim_status"] = str(payload.get("company_claim_status") or "")
+        item["manufacturer_verification_status"] = str(payload.get("manufacturer_verification_status") or "")
+        item["observation_method"] = str(payload.get("observation_method") or "")
         item["confidence"] = str(payload.get("confidence") or "")
         evidence_by_finding.setdefault(item["finding_id"], []).append(item)
     normalized_findings = []
