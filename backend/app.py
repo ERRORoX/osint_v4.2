@@ -74,6 +74,7 @@ from db.corporate_kamiteka_court_case_catalogue_claims_20261228 import load_kami
 from db.corporate_kamiteka_volter_address_registry_refresh_20261230 import load_kamiteka_volter_address_registry_refresh
 from db.corporate_kamiteka_lemans_footprint_verification_20261230 import load_kamiteka_lemans_manufacturer_contacts_commercial_footprint
 from db.corporate_kamiteka_volter_corporate_link_refresh_20261230 import load_kamiteka_volter_corporate_link_refresh
+from db.corporate_kamiteka_volter_lemans_customer_evidence_20261230 import load_kamiteka_volter_lemans_customer_evidence
 from modules.corporate_intelligence.profile_enrichment import enrich_company_profile
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
@@ -208,6 +209,7 @@ try:
     KAMITEKA_VOLTER_ADDRESS_REGISTRY_REFRESH_RESULT = load_kamiteka_volter_address_registry_refresh()
     KAMITEKA_LEMANS_FOOTPRINT_VERIFICATION_RESULT = load_kamiteka_lemans_manufacturer_contacts_commercial_footprint()
     KAMITEKA_VOLTER_CORPORATE_LINK_REFRESH_RESULT = load_kamiteka_volter_corporate_link_refresh()
+    KAMITEKA_VOLTER_LEMANS_CUSTOMER_EVIDENCE_RESULT = load_kamiteka_volter_lemans_customer_evidence()
 except Exception:
     KAMITEKA_PARTNER_SEED_RESULT = {"status": "error"}
     KAMITEKA_CONTACT_SEED_RESULT = {"status": "error"}
@@ -223,6 +225,7 @@ except Exception:
     KAMITEKA_VOLTER_ADDRESS_REGISTRY_REFRESH_RESULT = {"status": "error"}
     KAMITEKA_LEMANS_FOOTPRINT_VERIFICATION_RESULT = {"status": "error"}
     KAMITEKA_VOLTER_CORPORATE_LINK_REFRESH_RESULT = {"status": "error"}
+    KAMITEKA_VOLTER_LEMANS_CUSTOMER_EVIDENCE_RESULT = {"status": "error"}
     app.logger.exception("Не удалось сохранить публичные контакты и исследование KAMITEKA в SQLite")
 init_people_schema()
 try:
