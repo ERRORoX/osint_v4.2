@@ -2,7 +2,7 @@
 from .corporate_store import save_research_report
 from .database import get_db
 
-RUN_ID = "kamiteka_partner_network_completion_20261230-v3"
+RUN_ID = "kamiteka_partner_network_completion_20261230-v4"
 
 
 def load_kamiteka_partner_network_completion():
@@ -43,6 +43,60 @@ def load_kamiteka_partner_network_completion():
                     "confidence": "high",
                     "verification_status": "company_published_project_records_not_independent_customer_confirmation",
                     "relationship_type": "documented_company_claimed_equipment_deliveries"
+                }
+            ]
+        },
+        {
+            "name": "TPS Technology — official manufacturer identity and KAMITEKA product page",
+            "ok": True,
+            "url": "https://www.tps-tech.com/",
+            "results": [
+                {
+                    "name": "TPS Technology — manufacturer identity",
+                    "entity_type": "manufacturer_identity",
+                    "role": "The official TPS website identifies Hangzhou TPS Technology Co., Ltd. as a Chinese manufacturer of digital flatbed cutting systems and related sign/finishing machinery. The official site publishes info@tps-tech.com and a Zhejiang, China address. The reviewed public text does not name KAMITEKA as a dealer or partner.",
+                    "url": "https://www.tps-tech.com/",
+                    "excerpt": "TPS official website identifies Hangzhou TPS Technology Co., Ltd., describes digital cutting systems and publishes info@tps-tech.com and its Zhuji/Shaoxing, Zhejiang address.",
+                    "confidence": "high",
+                    "verification_status": "manufacturer_identity_verified_kamiteka_appointment_not_found_in_reviewed_text",
+                    "relationship_type": "manufacturer_identity_partner_status_unverified"
+                },
+                {
+                    "name": "TPS — KAMITEKA product-channel listing",
+                    "entity_type": "company_published_product_brand_candidate",
+                    "role": "KAMITEKA's own product page offers TPS cutters for non-metallic materials and describes the same digital-cutting product segment as TPS Technology's official site. This supports a commercial product-channel connection, but not a manufacturer-authorized dealership or exclusivity.",
+                    "url": "https://kamiteka.eu/cnc-routers/tps-cutters",
+                    "excerpt": "KAMITEKA product page titled 'TPS Cutters' describes TPS solutions for cutting non-metallic materials; TPS manufacturer site describes digital flatbed cutting systems for sign, packaging, textile and composite applications.",
+                    "confidence": "high",
+                    "verification_status": "commercial_product_channel_evidenced_manufacturer_authorization_unverified",
+                    "relationship_type": "product_resale_or_supply"
+                }
+            ]
+        },
+        {
+            "name": "CKLASER — official manufacturer identity and KAMITEKA brand listing",
+            "ok": True,
+            "url": "https://www.cklasermachine.com/",
+            "results": [
+                {
+                    "name": "CKLASER / Guangzhou New CK Laser — manufacturer identity",
+                    "entity_type": "manufacturer_identity",
+                    "role": "CKLASER's official website identifies Guangzhou New CK Laser Co., Ltd. as a manufacturer of laser marking, engraving and cutting machinery, with R&D, production, sales and service activities. Its official contact page publishes a Guangzhou address and company email. The reviewed public pages do not name KAMITEKA as a dealer or authorized partner.",
+                    "url": "https://www.cklasermachine.com/",
+                    "excerpt": "CKLASER official website: brand active since 2006; manufacturer of laser marking/engraving/cutting machines. Official contact page identifies Guangzhou New CK Laser Co., Ltd. and publishes its Guangzhou address and email.",
+                    "confidence": "high",
+                    "verification_status": "manufacturer_identity_verified_kamiteka_appointment_not_found_in_reviewed_text",
+                    "relationship_type": "manufacturer_identity_partner_status_unverified"
+                },
+                {
+                    "name": "CKLASER — KAMITEKA CZ product-brand listing",
+                    "entity_type": "company_published_product_brand_candidate",
+                    "role": "KAMITEKA CZ's current 'Our brands' page identifies CKLASER as a laser marking/engraving brand and describes equipment for textile and metal applications. This is a company-published brand/product listing; the reviewed CKLASER official pages do not name KAMITEKA or establish an authorized distribution agreement.",
+                    "url": "https://kamiteka.cz/all_brands",
+                    "excerpt": "KAMITEKA CZ 'Our brands' page lists CKLASER and describes laser marking/engraving equipment; CKLASER official site identifies Guangzhou New CK Laser Co., Ltd. as the manufacturer.",
+                    "confidence": "high",
+                    "verification_status": "company_published_brand_portfolio_manufacturer_authorization_unverified",
+                    "relationship_type": "company_claimed_product_brand_channel"
                 }
             ]
         },
@@ -302,7 +356,7 @@ def load_kamiteka_partner_network_completion():
                 "The project register documents machine installations, not manufacturer appointment or independent customer confirmation."
             ],
             "verification_tasks": [
-                "Request written current status, legal counterparty, territory, product scope, start/end dates and exclusivity from KIMLA, Warcom, TIGEMMA, Özgenç Makina, Eckert, Transfluid and VOLTER.",
+                "Request written current status, legal counterparty, territory, product scope, start/end dates and exclusivity from KIMLA, Warcom, TIGEMMA, Özgenç Makina, Eckert, Transfluid, VOLTER, TPS Technology and Guangzhou New CK Laser.",
                 "Ask Thunder Laser to clarify the precise legal role and validity of its Lithuania listing and whether any broader territory applies.",
                 "Ask LeMans/KAMITEKA for LeMans trademark ownership, legal brand owner, named OEM factories, country of manufacture by product family and quality/warranty responsibility.",
                 "Recheck legacy product-channel references from 2019 for Bodor, HandTOP, Azon and RMA and establish whether any relationship remains active.",
