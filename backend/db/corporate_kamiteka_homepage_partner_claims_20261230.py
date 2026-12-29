@@ -19,7 +19,7 @@ def load_kamiteka_homepage_partner_claims():
             "secondary_url": "https://eu.thunderlaser.com/contact-us/",
             "secondary_excerpt": "Lithuania — Company: MAZOJI BENDRIJA KAMITEKA; Phone +370 633 33382; Email info@kamiteka.eu; VAT LT100010424212.",
             "secondary_type": "manufacturer_country_contact_listing",
-            "secondary_status": "manufacturer_listed",
+            "secondary_status": "manufacturer_country_contact_listing",
             "relationship_type": "manufacturer_listed_lithuania_sales_contact",
             "confidence": "high",
         },
