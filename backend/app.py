@@ -87,6 +87,7 @@ from db.corporate_kamiteka_bochu_baltic_channel_crosscheck_20261230 import load_
 from db.corporate_kamiteka_brand_scope_followup_20261230 import load_kamiteka_brand_scope_followup
 from db.corporate_kamiteka_financial_risk_refresh_20261230 import load_kamiteka_financial_risk_refresh
 from db.corporate_kamiteka_registry_sodra_procurement_refresh_20261230 import load_kamiteka_registry_sodra_procurement_refresh
+from db.corporate_kamiteka_thunderlaser_civil_case_e2A_26_936_2024 import load_kamiteka_thunderlaser_civil_case
 from modules.corporate_intelligence.profile_enrichment import enrich_company_profile
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
@@ -234,6 +235,7 @@ try:
     KAMITEKA_BRAND_SCOPE_FOLLOWUP_RESULT = load_kamiteka_brand_scope_followup()
     KAMITEKA_FINANCIAL_RISK_REFRESH_RESULT = load_kamiteka_financial_risk_refresh()
     KAMITEKA_REGISTRY_SODRA_PROCUREMENT_REFRESH_RESULT = load_kamiteka_registry_sodra_procurement_refresh()
+    KAMITEKA_THUNDERLASER_CIVIL_CASE_RESULT = load_kamiteka_thunderlaser_civil_case()
 except Exception:
     KAMITEKA_PARTNER_SEED_RESULT = {"status": "error"}
     KAMITEKA_CONTACT_SEED_RESULT = {"status": "error"}
@@ -262,6 +264,7 @@ except Exception:
     KAMITEKA_BRAND_SCOPE_FOLLOWUP_RESULT = {"status": "error"}
     KAMITEKA_FINANCIAL_RISK_REFRESH_RESULT = {"status": "error"}
     KAMITEKA_REGISTRY_SODRA_PROCUREMENT_REFRESH_RESULT = {"status": "error"}
+    KAMITEKA_THUNDERLASER_CIVIL_CASE_RESULT = {"status": "error"}
     app.logger.exception("Не удалось сохранить публичные контакты и исследование KAMITEKA в SQLite")
 init_people_schema()
 try:
