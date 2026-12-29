@@ -217,7 +217,6 @@ try:
     KAMITEKA_INDIVIDUAL_INSTALLATION_DETAIL_REVIEW_RESULT = load_kamiteka_individual_installation_detail_review()
     KAMITEKA_BOCHU_BALTIC_CHANNEL_RESULT = load_kamiteka_bochu_baltic_channel_crosscheck()
     KAMITEKA_BRAND_SCOPE_FOLLOWUP_RESULT = load_kamiteka_brand_scope_followup()
-    KAMITEKA_PARTNER_SCOPE_CLEANUP_RESULT = cleanup_kamiteka_partner_scope()
 except Exception:
     KAMITEKA_PARTNER_SEED_RESULT = {"status": "error"}
     KAMITEKA_CONTACT_SEED_RESULT = {"status": "error"}
@@ -227,6 +226,14 @@ except Exception:
     KAMITEKA_MANUFACTURER_SIDE_CONFIRMATION_RESULT = {"status": "error"}
     KAMITEKA_PARTNER_SCOPE_CLEANUP_RESULT = {"status": "error"}
     app.logger.exception("Не удалось сохранить партнёрское досье KAMITEKA в SQLite")
+
+# Очистка выполняется отдельно, чтобы ошибка одного источника не пропустила её.
+try:
+    KAMITEKA_PARTNER_SCOPE_CLEANUP_RESULT = cleanup_kamiteka_partner_scope()
+except Exception:
+    KAMITEKA_PARTNER_SCOPE_CLEANUP_RESULT = {"status": "error"}
+    app.logger.exception("Не удалось очистить досье KAMITEKA от данных вне задачи о партнёрах")
+
 init_people_schema()
 try:
     load_private_people_seed()
