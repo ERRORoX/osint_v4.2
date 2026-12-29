@@ -33,6 +33,7 @@ KEEP_RUN_IDS = {
     "kamiteka_partner_network_completion_20261230-v5",
     "kamiteka_manufacturer_directory_brand_relationship_refresh_20261230-v1",
     "kamiteka_homepage_partner_claims_20261230-v1",
+    "kamiteka_independent_channel_expansion_20261230-v1",
 }
 
 
