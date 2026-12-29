@@ -80,6 +80,7 @@ from db.corporate_kamiteka_tigemma_legal_export_followup_20261230 import load_ka
 from db.corporate_kamiteka_five_brand_partner_primary_source_crosscheck_20261230 import load_kamiteka_five_brand_partner_primary_source_crosscheck
 from db.corporate_kamiteka_five_brand_secondary_source_followup_20261230 import load_kamiteka_five_brand_secondary_source_followup
 from db.corporate_kamiteka_five_brand_market_channel_refresh_20261230 import load_kamiteka_five_brand_market_channel_refresh
+from db.corporate_kamiteka_client_partner_assignment_refresh_20261230 import load_kamiteka_client_partner_assignment_refresh
 from db.corporate_kamiteka_brand_project_claims_refresh_20261230 import load_kamiteka_brand_project_claims_refresh
 from db.corporate_kamiteka_individual_installation_detail_review_20261230 import load_kamiteka_individual_installation_detail_review
 from db.corporate_kamiteka_czech_public_contracts_and_bochu_lead_20261230 import load_kamiteka_czech_public_contracts_and_bochu_lead
@@ -229,6 +230,7 @@ try:
     KAMITEKA_FIVE_BRAND_PARTNER_CROSSCHECK_RESULT = load_kamiteka_five_brand_partner_primary_source_crosscheck()
     KAMITEKA_FIVE_BRAND_SECONDARY_FOLLOWUP_RESULT = load_kamiteka_five_brand_secondary_source_followup()
     KAMITEKA_FIVE_BRAND_MARKET_CHANNEL_REFRESH_RESULT = load_kamiteka_five_brand_market_channel_refresh()
+    KAMITEKA_CLIENT_PARTNER_ASSIGNMENT_REFRESH_RESULT = load_kamiteka_client_partner_assignment_refresh()
     KAMITEKA_BRAND_PROJECT_CLAIMS_REFRESH_RESULT = load_kamiteka_brand_project_claims_refresh()
     KAMITEKA_INDIVIDUAL_INSTALLATION_DETAIL_REVIEW_RESULT = load_kamiteka_individual_installation_detail_review()
     KAMITEKA_CZECH_PUBLIC_CONTRACTS_AND_BOCHU_RESULT = load_kamiteka_czech_public_contracts_and_bochu_lead()
@@ -259,6 +261,7 @@ except Exception:
     KAMITEKA_FIVE_BRAND_PARTNER_CROSSCHECK_RESULT = {"status": "error"}
     KAMITEKA_FIVE_BRAND_SECONDARY_FOLLOWUP_RESULT = {"status": "error"}
     KAMITEKA_FIVE_BRAND_MARKET_CHANNEL_REFRESH_RESULT = {"status": "error"}
+    KAMITEKA_CLIENT_PARTNER_ASSIGNMENT_REFRESH_RESULT = {"status": "error"}
     KAMITEKA_BRAND_PROJECT_CLAIMS_REFRESH_RESULT = {"status": "error"}
     KAMITEKA_INDIVIDUAL_INSTALLATION_DETAIL_REVIEW_RESULT = {"status": "error"}
     KAMITEKA_CZECH_PUBLIC_CONTRACTS_AND_BOCHU_RESULT = {"status": "error"}
