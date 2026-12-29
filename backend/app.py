@@ -84,6 +84,7 @@ from db.corporate_kamiteka_brand_project_claims_refresh_20261230 import load_kam
 from db.corporate_kamiteka_individual_installation_detail_review_20261230 import load_kamiteka_individual_installation_detail_review
 from db.corporate_kamiteka_czech_public_contracts_and_bochu_lead_20261230 import load_kamiteka_czech_public_contracts_and_bochu_lead
 from db.corporate_kamiteka_bochu_baltic_channel_crosscheck_20261230 import load_kamiteka_bochu_baltic_channel_crosscheck
+from db.corporate_kamiteka_brand_scope_followup_20261230 import load_kamiteka_brand_scope_followup
 from modules.corporate_intelligence.profile_enrichment import enrich_company_profile
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
 from db.attachment_store import (MAX_FILE_BYTES, save_attachment_bytes, list_attachments, get_attachment, delete_attachment, delete_attachments_for_investigation)
@@ -228,6 +229,7 @@ try:
     KAMITEKA_INDIVIDUAL_INSTALLATION_DETAIL_REVIEW_RESULT = load_kamiteka_individual_installation_detail_review()
     KAMITEKA_CZECH_PUBLIC_CONTRACTS_AND_BOCHU_RESULT = load_kamiteka_czech_public_contracts_and_bochu_lead()
     KAMITEKA_BOCHU_BALTIC_CHANNEL_CROSSCHECK_RESULT = load_kamiteka_bochu_baltic_channel_crosscheck()
+    KAMITEKA_BRAND_SCOPE_FOLLOWUP_RESULT = load_kamiteka_brand_scope_followup()
 except Exception:
     KAMITEKA_PARTNER_SEED_RESULT = {"status": "error"}
     KAMITEKA_CONTACT_SEED_RESULT = {"status": "error"}
@@ -253,6 +255,7 @@ except Exception:
     KAMITEKA_INDIVIDUAL_INSTALLATION_DETAIL_REVIEW_RESULT = {"status": "error"}
     KAMITEKA_CZECH_PUBLIC_CONTRACTS_AND_BOCHU_RESULT = {"status": "error"}
     KAMITEKA_BOCHU_BALTIC_CHANNEL_CROSSCHECK_RESULT = {"status": "error"}
+    KAMITEKA_BRAND_SCOPE_FOLLOWUP_RESULT = {"status": "error"}
     app.logger.exception("Не удалось сохранить публичные контакты и исследование KAMITEKA в SQLite")
 init_people_schema()
 try:
