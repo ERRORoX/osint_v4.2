@@ -140,6 +140,26 @@ def load_kamiteka_partner_network_completion():
                     "relationship_type": "company_claimed_brand_product_channel"
                 },
                 {
+                    "name": "TPS — KAMITEKA CZ product-brand listing",
+                    "entity_type": "company_published_product_brand_candidate",
+                    "role": "KAMITEKA CZ's current 'Our brands' section names TPS Digital Cutting Machine and describes digital cutting equipment for non-metallic materials. This is a company-published product-brand listing. The manufacturer identity, legal trademark owner and any current authorization or distribution agreement with KAMITEKA were not established in this pass.",
+                    "url": "https://kamiteka.cz/",
+                    "excerpt": "KAMITEKA CZ 'Our brands' section: 'TPS Digital Cutting Machine' and description of intelligent digital cutting equipment for non-metallic material.",
+                    "confidence": "medium",
+                    "verification_status": "company_published_brand_portfolio_manufacturer_and_authorization_unverified",
+                    "relationship_type": "company_claimed_product_brand_channel"
+                },
+                {
+                    "name": "CKLASER — KAMITEKA CZ product-brand listing",
+                    "entity_type": "company_published_product_brand_candidate",
+                    "role": "KAMITEKA CZ's current 'Our brands' section names CKLASER and describes laser marking/engraving equipment. This is a company-published product-brand listing. The manufacturer identity, legal trademark owner and any current authorization or distribution agreement with KAMITEKA were not established in this pass.",
+                    "url": "https://kamiteka.cz/",
+                    "excerpt": "KAMITEKA CZ 'Our brands' section identifies CKLASER as a laser marking/engraving brand.",
+                    "confidence": "medium",
+                    "verification_status": "company_published_brand_portfolio_manufacturer_and_authorization_unverified",
+                    "relationship_type": "company_claimed_product_brand_channel"
+                },
+                {
                     "name": "KAMITEKA CZ — Czech showroom at Zengrova 131",
                     "entity_type": "company_published_showroom_location",
                     "role": "KAMITEKA CZ's contact page lists Havelcova 70 as its contact address and separately states that its showroom is at Zengrova 131, 280 02 Kolín IV. VOLTER's official contact page lists its factory at the same Zengrova 131 address. The co-location is a lead for clarifying the operating arrangement, not proof of common ownership or an agency relationship.",
