@@ -2,7 +2,7 @@
 from .corporate_store import save_research_report
 from .database import get_db
 
-RUN_ID = "kamiteka_partner_network_completion_20261230-v1"
+RUN_ID = "kamiteka_partner_network_completion_20261230-v2"
 
 
 def load_kamiteka_partner_network_completion():
