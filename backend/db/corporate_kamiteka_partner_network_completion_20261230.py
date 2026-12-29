@@ -1,0 +1,206 @@
+"""Completion pass for the MB KAMITEKA partner-network dossier (2026-12-30)."""
+from .corporate_store import save_research_report
+from .database import get_db
+
+RUN_ID = "kamiteka_partner_network_completion_20261230-v1"
+
+
+def load_kamiteka_partner_network_completion():
+    with get_db() as conn:
+        exists = conn.execute("SELECT id FROM ci_research_runs WHERE id=?", (RUN_ID,)).fetchone()
+    if exists:
+        return {"run_id": RUN_ID, "status": "already_loaded", "findings_saved": 0}
+
+    sources = [
+        {
+            "name": "KAMITEKA — current official contacts and country coverage",
+            "ok": True,
+            "url": "https://kamiteka.eu/contacts",
+            "results": [
+                {
+                    "name": "KAMITEKA — regional sales, service and spare-parts operating model",
+                    "entity_type": "company_published_regional_channel_structure",
+                    "role": "KAMITEKA's current contacts page assigns sales managers to Lithuania, Latvia, Estonia and Czechia and separately publishes service and spare-parts contacts for the Baltic states and Czechia. This identifies KAMITEKA's own regional operating coverage, not external partner companies or registered branches in each country.",
+                    "url": "https://kamiteka.eu/contacts",
+                    "excerpt": "Contacts page lists sales managers by country (Latvia, Lithuania, Estonia, Czech Republic), service and spare-parts contacts for the Baltic states and Czechia, and the MB KAMITEKA Vilnius office at Savanorių pr. 151.",
+                    "confidence": "high",
+                    "verification_status": "current_company_published_regional_contact_directory",
+                    "relationship_type": "company_owned_sales_service_coverage"
+                }
+            ]
+        },
+        {
+            "name": "KAMITEKA — current public project register",
+            "ok": True,
+            "url": "https://kamiteka.eu/projects",
+            "results": [
+                {
+                    "name": "KAMITEKA project portfolio — 408 projects across four countries",
+                    "entity_type": "company_published_project_portfolio",
+                    "role": "KAMITEKA's project register currently states 408 projects across Lithuania, Latvia, Estonia and Czechia. Individual published project cards include Özgenç Makina OMRM 113 in Latvia (October 2024), KIMLA BPF2131 in Lithuania (October 2024), KIMLA BPF1216 in Lithuania (September 2024), Eckert Sapphire Plasma in Lithuania (December 2023), VOLTER and Hwacheon installations, and ZMM Bulgaria C400TM in Lithuania (November 2024). These are company-published delivery/installation claims. The visible register does not disclose end-customer identities or contracts and does not establish manufacturer authorization.",
+                    "url": "https://kamiteka.eu/projects",
+                    "excerpt": "Projects page: 408 projects; countries LT, LV, EE, CZ. Example cards: Özgenç Makina OMRM 113 — Latvia, Oct 2024; KIMLA BPF2131 — Lithuania, Oct 2024; KIMLA BPF1216 — Lithuania, Sep 2024; Eckert Sapphire Plasma — Lithuania, Dec 2023; Hwacheon VESTA1000+ — Lithuania, Dec 2024; ZMM Bulgaria C400TM — Lithuania, Nov 2024.",
+                    "confidence": "high",
+                    "verification_status": "company_published_project_records_not_independent_customer_confirmation",
+                    "relationship_type": "documented_company_claimed_equipment_deliveries"
+                }
+            ]
+        },
+        {
+            "name": "ECKERT — official distributor network and contact pages",
+            "ok": True,
+            "url": "https://eckert-cutting.com/about-us/distributors",
+            "results": [
+                {
+                    "name": "ECKERT — international distributor network; KAMITEKA appointment unresolved",
+                    "entity_type": "manufacturer_distributor_network_review",
+                    "role": "ECKERT's official site confirms an international distributor network and presence in more than 20 European countries, but the reviewed public distributor page does not expose a text-searchable list naming KAMITEKA or a Baltic territory assignment. KAMITEKA's 2025 exhibitor profile lists Eckert as a trademark and its project register includes an Eckert Sapphire Plasma installation in Lithuania. This supports a commercial/project connection, not proof of an authorized KAMITEKA dealership.",
+                    "url": "https://eckert-cutting.com/about-us/distributors",
+                    "excerpt": "ECKERT official page describes distributors worldwide and operations in more than 20 European countries; the accessible page text does not name KAMITEKA. KAMITEKA's TECH INDUSTRY 2025 exhibitor profile lists Eckert among trademarks; KAMITEKA project register lists Eckert Sapphire Plasma in Lithuania, Dec 2023.",
+                    "confidence": "medium",
+                    "verification_status": "manufacturer_network_confirmed_specific_kamiteka_appointment_not_publicly_established",
+                    "relationship_type": "commercial_project_connection_authorization_unverified"
+                }
+            ]
+        },
+        {
+            "name": "TRANSFLUID — official European sales directory",
+            "ok": True,
+            "url": "https://www.transfluid.net/the-company/sales/sales-germany-and-europe",
+            "results": [
+                {
+                    "name": "TRANSFLUID — European regional sales structure; KAMITEKA appointment not found",
+                    "entity_type": "manufacturer_sales_network_review",
+                    "role": "Transfluid's official sales directory identifies area sales managers for Eastern Europe and Northern Europe, but the reviewed public page does not name KAMITEKA as a dealer, distributor or local sales contact. KAMITEKA's TECH INDUSTRY 2025 exhibitor profile lists Transfluid among trademarks. The available evidence establishes a KAMITEKA-published brand association only; a formal sales or distribution relationship requires direct confirmation from Transfluid.",
+                    "url": "https://www.transfluid.net/the-company/sales/sales-germany-and-europe",
+                    "excerpt": "Transfluid official sales directory lists Sharif Osseiran-Bludau for Germany (East) & Eastern Europe and Felix Pritzel for Germany (North) & Northern Europe; KAMITEKA is not named in the reviewed page text. TECH INDUSTRY 2025 KAMITEKA profile lists Transfluid among trademarks.",
+                    "confidence": "medium",
+                    "verification_status": "manufacturer_sales_directory_reviewed_no_public_kamiteka_match_company_claim_exists",
+                    "relationship_type": "company_claimed_brand_relationship_authorization_unverified"
+                }
+            ]
+        },
+        {
+            "name": "VOLTER — official factory/contact and service pages",
+            "ok": True,
+            "url": "https://volter.com/contact",
+            "results": [
+                {
+                    "name": "VOLTER — Czech factory and direct sales contact; KAMITEKA relationship requires clarification",
+                    "entity_type": "manufacturer_contact_and_shared_address_lead",
+                    "role": "VOLTER's official contact page lists its factory at Zengrova 131, 280 02 Kolín IV and publishes direct international sales and service contacts. Earlier KAMITEKA CZ materials also used Zengrova 131 as a showroom address. The shared address is an association lead only: it does not prove common ownership, agency, a current distribution agreement or exclusivity. KAMITEKA's historical channel description separately claimed official VOLTER distribution in the Baltic region; current manufacturer confirmation remains outstanding.",
+                    "url": "https://volter.com/contact",
+                    "excerpt": "VOLTER official contact page: factory Zengrova 131, 280 02 Kolín IV; international sales +420 608 445 314 / +420 777 174 402; info@volter.com. KAMITEKA CZ historical showroom address was also Zengrova 131; this is a lead, not proof of corporate relationship.",
+                    "confidence": "medium",
+                    "verification_status": "shared_address_and_historical_company_distribution_claim_manufacturer_confirmation_pending",
+                    "relationship_type": "possible_regional_sales_channel_shared_address_lead"
+                }
+            ]
+        },
+        {
+            "name": "WARCOM — official manufacturer profile and historical independent reference",
+            "ok": True,
+            "url": "https://warcom.it/about/?lang=en",
+            "results": [
+                {
+                    "name": "WARCOM — historical KAMITEKA Baltic representation claim; current status unresolved",
+                    "entity_type": "historical_partner_reference_and_manufacturer_identity",
+                    "role": "An independent Lithuanian industry publication JUMSINFO (2019) described MB KAMITEKA as an authorized representative of KIMLA (Poland) and Warcom (Italy) in the Baltic States. WARCOM's current official profile confirms it is an Italian manufacturer with a worldwide sales network, but the reviewed official pages do not name KAMITEKA. Therefore the historical representation claim is documented, while current authorization, territory and validity period remain unverified.",
+                    "url": "https://warcom.it/about/?lang=en",
+                    "excerpt": "JUMSINFO 2019 article identifies MB KAMITEKA as authorized representative of KIMLA and Warcom in the Baltic States. WARCOM official profile describes its international sales network; its reviewed current contact/about pages do not name KAMITEKA.",
+                    "confidence": "medium",
+                    "verification_status": "independent_historical_reference_current_manufacturer_confirmation_pending",
+                    "relationship_type": "historical_authorized_representative_claim"
+                }
+            ]
+        },
+        {
+            "name": "LeMans — brand ownership and OEM sourcing distinction",
+            "ok": True,
+            "url": "https://www.linkedin.com/posts/ivan-savickij-53b66084_automated-sheet-processing-with-lemans-fiber-activity-7499405915482378240-pMYD",
+            "results": [
+                {
+                    "name": "LeMans — KAMITEKA own-brand/OEM model, not an ordinary independent partner",
+                    "entity_type": "company_own_brand_oem_relationship",
+                    "role": "KAMITEKA CEO Ivan Savickij publicly describes LeMans as KAMITEKA's own machinery brand and says the company selects products from specialized manufacturers, including manufacturers in China. LeMans's own website describes LeMans as a developer and manufacturer of equipment and tools. These statements can coexist as a brand/development and outsourced-production model, but the underlying OEM factories, legal owner of the LeMans trademark, product-by-product manufacturers and contractual structure are not disclosed in the reviewed sources. LeMans should therefore be classified as an own-brand/OEM relationship pending legal and manufacturing-chain verification, not simply counted as an external partner.",
+                    "url": "https://www.linkedin.com/posts/ivan-savickij-53b66084_automated-sheet-processing-with-lemans-fiber-activity-7499405915482378240-pMYD",
+                    "excerpt": "KAMITEKA CEO calls LeMans 'our own machinery brand at Kamiteka' and describes selecting products from specialized manufacturers in China. LeMans website says it is a developer and manufacturer. Specific OEM factories and trademark ownership are not identified in these sources.",
+                    "confidence": "high",
+                    "verification_status": "company_owner_statement_own_brand_oem_chain_unresolved",
+                    "relationship_type": "own_brand_and_oem_sourcing"
+                }
+            ]
+        },
+        {
+            "name": "Özgenç Makina — official manufacturer profile and dealer locator",
+            "ok": True,
+            "url": "https://ozgencmachine.com/about",
+            "results": [
+                {
+                    "name": "Özgenç Makina — manufacturer identity and dealer appointment not publicly confirmed",
+                    "entity_type": "manufacturer_identity_and_dealer_locator_review",
+                    "role": "Özgenç Makina's official profile describes the company as a Turkish manufacturer of PVC, aluminium and wooden window/door machinery, exporting to 86 countries. Its official contact page provides an 'Our Dealers' locator, but the accessible text does not expose a KAMITEKA listing. KAMITEKA's own project register records an Özgenç OMRM 113 installation in Latvia in October 2024. The installation supports a commercial delivery/project connection, not proof of current authorized dealership.",
+                    "url": "https://ozgencmachine.com/about",
+                    "excerpt": "Özgenç official profile: Turkish manufacturer, 40+ years, exports to 86 countries; official contact page includes 'Our Dealers' locator but accessible text does not name KAMITEKA. KAMITEKA project page records OMRM 113 in Latvia, October 2024.",
+                    "confidence": "medium",
+                    "verification_status": "manufacturer_identity_confirmed_dealer_locator_inconclusive_project_connection_documented",
+                    "relationship_type": "commercial_project_connection_authorization_unverified"
+                }
+            ]
+        },
+        {
+            "name": "KIMLA — official international sales contact review",
+            "entity_type": "manufacturer_contact_directory_review",
+            "role": "KIMLA's official contact page publishes international machine-sales, order-contract, logistics and technical-support contacts, but does not name KAMITEKA in the reviewed text. A 2019 JUMSINFO article independently described KAMITEKA as KIMLA's authorized representative in the Baltic States, while KAMITEKA's own historical channel description claimed official KIMLA distribution. The relationship is therefore historically corroborated but its current appointment and territory need confirmation from KIMLA.",
+            "url": "https://kimla.pl/en/contact",
+            "excerpt": "KIMLA official contact page lists international machine sales contact jjarzabek@kimla.pl and general sales kimla@kimla.pl; no KAMITEKA name appears in the reviewed page text. JUMSINFO 2019 separately names KAMITEKA as authorized representative of KIMLA in the Baltic States.",
+            "confidence": "medium",
+            "verification_status": "historical_independent_reference_current_manufacturer_confirmation_pending",
+            "relationship_type": "historical_authorized_representative_claim"
+        }
+    ]
+
+    report = {
+        "run_id": RUN_ID,
+        "company": "MB KAMITEKA",
+        "name_variants": ["MB KAMITEKA", "MAZOJI BENDRIJA KAMITEKA", "KAMITEKA", "KAMITEKA CZ"],
+        "identity": {
+            "legal_name": "MB KAMITEKA",
+            "brand_name": "KAMITEKA",
+            "registration_number": "304256548",
+            "tax_id": "LT100010424212",
+            "jurisdiction": "LT"
+        },
+        "discovered_domain": "kamiteka.eu",
+        "status": "completed",
+        "scope": "partners",
+        "selected_categories": ["partners", "products_brands", "projects", "manufacturer_relationships"],
+        "summary": {
+            "checked_at": "2026-12-30",
+            "research_scope": "completion_and_current_crosscheck_of_partner_network",
+            "key_findings": [
+                "Thunder Laser has a direct manufacturer-domain Lithuania listing for MB KAMITEKA.",
+                "LeMans publishes KAMITEKA contacts across several countries; KAMITEKA CEO describes LeMans as its own machinery brand using specialized OEM manufacturers. Treat it as an own-brand/OEM model, not a straightforward independent partner.",
+                "KIMLA and Warcom have historical independent 2019 references describing KAMITEKA as an authorized Baltic representative; current appointment is not established by reviewed manufacturer pages.",
+                "TIGEMMA, Özgenç Makina, Eckert and Transfluid have company-published product/brand/project connections, but current KAMITEKA authorization was not established in the reviewed manufacturer sources.",
+                "VOLTER has a historical KAMITEKA distribution claim and a shared-address lead in Kolín; neither alone proves a current distributor agreement or corporate ownership.",
+                "The current KAMITEKA contact page describes its own country sales/service coverage; it should not be confused with external partners.",
+                "The project register documents machine installations, not manufacturer appointment or independent customer confirmation."
+            ],
+            "verification_tasks": [
+                "Request written current status, legal counterparty, territory, product scope, start/end dates and exclusivity from KIMLA, Warcom, TIGEMMA, Özgenç Makina, Eckert, Transfluid and VOLTER.",
+                "Ask Thunder Laser to clarify the precise legal role and validity of its Lithuania listing and whether any broader territory applies.",
+                "Ask LeMans/KAMITEKA for LeMans trademark ownership, legal brand owner, named OEM factories, country of manufacture by product family and quality/warranty responsibility.",
+                "Inspect Özgenç and Eckert interactive dealer locators for Lithuania, Latvia, Estonia and Czechia; retain screenshots/dated evidence if KAMITEKA appears.",
+                "Identify the end customers and project evidence only where publicly disclosed by the project owner or customer; do not infer identities from machine photos.",
+                "Verify whether VOLTER and KAMITEKA CZ's historical shared Kolín address reflects a lease/showroom, group company, manufacturer-owned brand or another operational arrangement; do not infer ownership."
+            ],
+            "limitations": [
+                "A manufacturer page that does not name KAMITEKA in accessible text does not prove that no private dealer agreement exists.",
+                "Project and catalogue entries establish a published commercial/product connection, not authorization or exclusivity.",
+                "Current partner status and contract dates require written confirmation where no current manufacturer listing is public."
+            ]
+        },
+        "sources": sources
+    }
+    return save_research_report(report)
