@@ -2,7 +2,7 @@
 from .corporate_store import save_research_report
 from .database import get_db
 
-RUN_ID = "kamiteka_partner_network_completion_20261230-v2"
+RUN_ID = "kamiteka_partner_network_completion_20261230-v3"
 
 
 def load_kamiteka_partner_network_completion():
@@ -111,6 +111,46 @@ def load_kamiteka_partner_network_completion():
                     "confidence": "high",
                     "verification_status": "independent_historical_authorized_representative_reference_current_status_unverified",
                     "relationship_type": "historical_authorized_representative"
+                },
+                {
+                    "name": "BODOR — historical KAMITEKA product-channel reference (2019)",
+                    "entity_type": "historical_company_published_product_brand",
+                    "role": "The 2019 JUMSINFO profile of MB KAMITEKA lists Bodor among CNC milling and laser-cutting machine brands handled by the company. This is a historical third-party company profile describing KAMITEKA's commercial product range; it does not establish a current relationship or authorized dealership.",
+                    "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
+                    "excerpt": "JUMSINFO 2019 company profile lists VOLTER, ThunderLaser and Bodor under CNC milling and laser-cutting machines.",
+                    "confidence": "medium",
+                    "verification_status": "historical_company_published_product_portfolio_current_status_unverified",
+                    "relationship_type": "historical_product_channel_claim"
+                },
+                {
+                    "name": "HANDTOP — historical KAMITEKA product-channel reference (2019)",
+                    "entity_type": "historical_company_published_product_brand",
+                    "role": "The 2019 JUMSINFO profile lists HandTOP among UV printer brands in KAMITEKA's commercial product range. This is a historical portfolio reference, not proof of a current supply or authorized distribution agreement.",
+                    "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
+                    "excerpt": "JUMSINFO 2019 company profile lists HandTOP and Azon under UV printers.",
+                    "confidence": "medium",
+                    "verification_status": "historical_company_published_product_portfolio_current_status_unverified",
+                    "relationship_type": "historical_product_channel_claim"
+                },
+                {
+                    "name": "AZON — historical KAMITEKA product-channel reference (2019)",
+                    "entity_type": "historical_company_published_product_brand",
+                    "role": "The 2019 JUMSINFO profile lists Azon among UV printer brands in KAMITEKA's commercial product range. This is a historical portfolio reference, not proof of a current supply or authorized distribution agreement.",
+                    "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
+                    "excerpt": "JUMSINFO 2019 company profile lists HandTOP and Azon under UV printers.",
+                    "confidence": "medium",
+                    "verification_status": "historical_company_published_product_portfolio_current_status_unverified",
+                    "relationship_type": "historical_product_channel_claim"
+                },
+                {
+                    "name": "RMA — historical KAMITEKA product-channel reference (2019)",
+                    "entity_type": "historical_company_published_product_brand",
+                    "role": "The 2019 JUMSINFO profile lists RMA in connection with laser-welding equipment for mass production. This is a historical portfolio reference, not proof of a current supply or authorized distribution agreement.",
+                    "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
+                    "excerpt": "JUMSINFO 2019 company profile lists RMA in connection with laser-welding equipment for mass production.",
+                    "confidence": "medium",
+                    "verification_status": "historical_company_published_product_portfolio_current_status_unverified",
+                    "relationship_type": "historical_product_channel_claim"
                 },
                 {
                     "name": "WARCOM — historical authorized representative reference for MB KAMITEKA",
@@ -265,6 +305,7 @@ def load_kamiteka_partner_network_completion():
                 "Request written current status, legal counterparty, territory, product scope, start/end dates and exclusivity from KIMLA, Warcom, TIGEMMA, Özgenç Makina, Eckert, Transfluid and VOLTER.",
                 "Ask Thunder Laser to clarify the precise legal role and validity of its Lithuania listing and whether any broader territory applies.",
                 "Ask LeMans/KAMITEKA for LeMans trademark ownership, legal brand owner, named OEM factories, country of manufacture by product family and quality/warranty responsibility.",
+                "Recheck legacy product-channel references from 2019 for Bodor, HandTOP, Azon and RMA and establish whether any relationship remains active.",
                 "Inspect Özgenç and Eckert interactive dealer locators for Lithuania, Latvia, Estonia and Czechia; retain screenshots/dated evidence if KAMITEKA appears.",
                 "Identify the end customers and project evidence only where publicly disclosed by the project owner or customer; do not infer identities from machine photos.",
                 "Verify whether VOLTER and KAMITEKA CZ's historical shared Kolín address reflects a lease/showroom, group company, manufacturer-owned brand or another operational arrangement; do not infer ownership."
