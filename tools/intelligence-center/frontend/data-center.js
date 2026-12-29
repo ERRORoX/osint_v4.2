@@ -976,25 +976,15 @@
       };
       const statusLabel = (value) => {
         const key = String(value || "").toLowerCase();
-        const labels = {
-          verified:"Подтверждено", confirmed:"Подтверждено", manufacturer_listed:"Указано производителем",
-          manufacturer_verified:"Подтверждено производителем", registry_verified:"Подтверждено официальным реестром",
-          official_registry:"Официальный реестр", company_claim:"Заявление компании",
-          company_claimed:"Заявление компании", company_claimed_limited_territory:"Заявление · ограниченная территория",
-          company_claimed_unverified:"Заявление компании · не проверено", historical_claim:"Историческое заявление",
-          source_discrepancy:"Расхождение источников", disputed:"Есть расхождения", conflict:"Конфликт данных",
-          territorial_context_only:"Территориальный контекст", manufacturer_listed_territorial_context:"Производитель · территориальный контекст",
-          portfolio_listed:"В портфеле компании", official_catalog_listed:"Указано в официальном каталоге",
-          official_catalog_category:"Категория официального каталога", portfolio_or_exhibition_mention:"Портфель / выставочное упоминание",
-          project_delivery_evidence:"Проектная поставка / установка", component_in_product_spec:"Компонент в спецификации",
-          component_in_spec:"Компонент в спецификации", company_owned_brand:"Собственный бренд компании", own_brand:"Собственный бренд",
-          official_site_section_observed_names_pending:"Раздел партнёров найден · названия требуют проверки",
-          territorial_context:"Территориальный контекст", unverified_lead:"Непроверенная зацепка",
-          candidate_unverified:"Кандидат · не проверен", user_supplied_unverified:"Данные пользователя · не проверены",
-          user_supplied_multi_source_lead:"Многоисточниковая зацепка пользователя",
-          completed:"Завершено", open:"Открыта", in_progress:"В работе"
-        };
-        return labels[key] || String(value || "Статус не указан").replace(/[_-]+/g, " ");
+        if (["verified","confirmed","manufacturer_listed","manufacturer_verified","registry_verified","official_registry"].includes(key)) return "Подтверждено первоисточником";
+        if (key.includes("historical") || key.includes("legacy")) return "Историческое подтверждение";
+        if (key.includes("claim")) return "Заявление KAMITEKA";
+        if (["disputed","conflict","source_discrepancy"].includes(key) || key.includes("conflict")) return "Противоречие источников";
+        if (["portfolio_listed","official_catalog_listed","official_catalog_category","portfolio_or_exhibition_mention","project_delivery_evidence","component_in_product_spec","component_in_spec","territorial_context","territorial_context_only","manufacturer_listed_territorial_context","company_owned_brand","own_brand","official_site_section_observed_names_pending"].includes(key) || /portfolio|catalog|project|component|territorial|own_brand/.test(key)) return "Косвенное свидетельство";
+        if (key === "completed") return "Завершено";
+        if (key === "open") return "Открыта";
+        if (key === "in_progress") return "В работе";
+        return "Кандидат · не проверен";
       };
       const statusClass = (value) => {
         const key = String(value || "").toLowerCase();
@@ -1016,16 +1006,21 @@
         status.includes("historical") || status.includes("legacy")) ||
         /историческ|historical|2017|2019|2020|2021|2022|2023/.test(String(item.role || "").toLowerCase());
       const categoryLabels = {
-        partner:"Партнёр / альянс", partners:"Партнёр / альянс", partnership:"Партнёр / альянс", alliance:"Партнёр / альянс",
-        contacts:"Контакты и цифровые идентификаторы", contact:"Контакты и цифровые идентификаторы",
-        supplier:"Поставщик", suppliers:"Поставщик", customer:"Клиент / заказчик", customers:"Клиент / заказчик",
-        product_brand:"Продукт / бренд", products_brands:"Продукт / бренд", project:"Проект / внедрение", projects:"Проект / внедрение",
-        location:"Филиал / география", locations:"Филиал / география", ownership:"Владение / корпоративная структура",
-        reputation:"Публичное упоминание", news:"Публичное упоминание", certifications:"Сертификаты / лицензии",
-        procurement:"Закупки / контракты", risk_compliance:"Регуляторный / судебный контекст", digital_presence:"Цифровое присутствие",
-        management:"Публичная руководящая роль", organization:"Организация", domain:"Домен", confirmed:"Подтверждённая связь",
-        portfolio:"Портфель / каталог", own_brand:"Собственный бренд", components:"Компоненты в спецификациях",
-        territory:"Территориальный контекст", claims:"Заявление компании", other:"Прочее упоминание"
+        partner:"Партнёр / дилер / дистрибьютор",
+        supplier:"Поставщик оборудования",
+        customer_project:"Клиент / проектная поставка",
+        product_brand:"Бренд / продукт",
+        own_brand:"Собственный бренд / OEM",
+        portfolio:"Каталог / портфель",
+        territory:"Территория / представительство",
+        other:"Прочее упоминание",
+        components:"Бренд / продукт", contacts:"Прочее упоминание",
+        location:"Территория / представительство", ownership:"Прочее упоминание",
+        reputation:"Прочее упоминание", news:"Прочее упоминание",
+        certifications:"Прочее упоминание", procurement:"Прочее упоминание",
+        risk_compliance:"Прочее упоминание", digital_presence:"Прочее упоминание",
+        management:"Прочее упоминание", organization:"Прочее упоминание", domain:"Прочее упоминание",
+        confirmed:"Партнёр / дилер / дистрибьютор", claims:"Прочее упоминание"
       };
       const normalizeCategory = (value) => {
         const key = String(value || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
@@ -1040,20 +1035,36 @@
       const findingCategory = (item) => {
         const raw = normalizeCategory(item.entity_type || item.category || item.kind);
         const role = String(item.role || item.description || "").toLowerCase();
-        if (["contacts","contact","phone","telegram","telegram_id","telegram_account","email"].includes(raw)) return "contacts";
-        if (raw === "brand" || raw === "product_brand") {
-          if (/партн[её]р|partner|альянс|дилер|дистрибьютор|authorized/.test(role)) return "partner";
-          if (/компонент|component|servo|редуктор|лазерн.*источник|cutting head/.test(role)) return "components";
-          if (/собственн.*мар|own brand/.test(role)) return "own_brand";
-          if (/портфел|каталог|ассортимент|portfolio|catalog/.test(role)) return "portfolio";
-          return "product_brand";
-        }
-        if (raw === "organization" || raw === "other") {
-          if (/партн[её]р|partner|альянс|дилер|дистрибьютор|authorized/.test(role)) return "partner";
-          if (/поставщик|supplier/.test(role)) return "supplier";
-          if (/клиент|заказчик|customer/.test(role)) return "customer";
-        }
-        return raw || "other";
+        if (/партн[её]р|partner|альянс|дилер|дистрибьютор|authorized|представител/.test(role) || ["partner","partnership","alliance","confirmed"].includes(raw)) return "partner";
+        if (/поставщик|supplier/.test(role) || raw === "supplier") return "supplier";
+        if (/клиент|заказчик|customer|проектн.*поставк|installation|installed/.test(role) || ["customer","project","projects"].includes(raw)) return "customer_project";
+        if (/собственн.*мар|own brand|oem|private label/.test(role) || ["own_brand","company_owned_brand"].includes(raw)) return "own_brand";
+        if (/портфел|каталог|ассортимент|portfolio|catalog|выставочн/.test(role) || ["portfolio","catalog"].includes(raw)) return "portfolio";
+        if (/территор|регион|страна|балтийск|territor|region|country/.test(role) || ["territory","location","locations"].includes(raw)) return "territory";
+        if (/бренд|brand|оборудован|продукт|product|компонент|component|спецификац/.test(role) || ["brand","product_brand","products_brands","components"].includes(raw)) return "product_brand";
+        return "other";
+      };
+      const categoryBucket = (value, role = "") => {
+        const raw = normalizeCategory(value);
+        const text = String(role || "").toLowerCase();
+        if (/партн[её]р|partner|альянс|дилер|дистрибьютор|authorized|представител/.test(text) || ["partner","partnership","alliance","confirmed","partners"].includes(raw)) return "partner";
+        if (/поставщик|supplier/.test(text) || raw === "supplier") return "supplier";
+        if (/клиент|заказчик|customer|проектн.*поставк|installation|installed/.test(text) || ["customer","project","projects"].includes(raw)) return "customer_project";
+        if (/собственн.*мар|own brand|oem|private label/.test(text) || ["own_brand","company_owned_brand"].includes(raw)) return "own_brand";
+        if (/портфел|каталог|ассортимент|portfolio|catalog|выставочн/.test(text) || ["portfolio","catalog"].includes(raw)) return "portfolio";
+        if (/территор|регион|страна|балтийск|territor|region|country/.test(text) || ["territory","location","locations"].includes(raw)) return "territory";
+        if (/бренд|brand|оборудован|продукт|product|компонент|component|спецификац/.test(text) || ["brand","product_brand","products_brands","components"].includes(raw)) return "product_brand";
+        return "other";
+      };
+      const relationshipStatus = (item) => {
+        const values = statusValues(item);
+        if (isConflict(item)) return "conflicts";
+        if (isHistorical(item)) return "historical";
+        if (isVerified(item)) return "verified";
+        if (isCompanyClaim(item)) return "claims";
+        if (values.some((v) => /portfolio|catalog|project_delivery|component|territorial|own_brand|manufacturer_listed_territorial/.test(v)) ||
+            ["portfolio","customer_project","territory","own_brand"].includes(findingCategory(item))) return "indirect";
+        return "candidate";
       };
       const countryFlag = (value) => {
         const raw=String(value||"").trim().toLowerCase();
@@ -1168,16 +1179,9 @@
         const filtered = displayFindings.filter((item) => {
           const text = [item.name, item.role, item.entity_type, item.verification_status, ...(item.statuses || [])].join(" ").toLowerCase();
           if (needle && !text.includes(needle)) return false;
-          if (category !== "all" && !(item.categories || [findingCategory(item)]).includes(normalizeCategory(category))) return false;
-          if (filter === "verified") return isVerified(item) && !isConflict(item);
-          if (filter === "claims") return isCompanyClaim(item);
-          if (filter === "conflicts") return isConflict(item);
-          if (filter === "historical") return isHistorical(item);
-          if (filter === "portfolio") return statusValues(item).some((status) => status.includes("portfolio") || status.includes("catalog"));
-          if (filter === "components") return statusValues(item).some((status) => status.includes("component"));
-          if (filter === "own_brand") return statusValues(item).some((status) => status.includes("own_brand") || status.includes("owned_brand"));
-          if (filter === "territory") return statusValues(item).some((status) => status.includes("territorial"));
-          if (filter === "other") return !isVerified(item) && !isCompanyClaim(item) && !isConflict(item) && !isHistorical(item);
+          if (category !== "all" && !((item.categories || [findingCategory(item)]).some((value) => categoryBucket(value, item.role) === category) ||
+              categoryBucket(findingCategory(item), item.role) === category)) return false;
+          if (filter !== "all" && relationshipStatus(item) !== filter) return false;
           return true;
         });
         const target = host.querySelector("#dc-ci-findings-results");
@@ -1424,8 +1428,7 @@
             (profile.source_note ? '<div class="dc-company-note"><strong>Ограничения источника профиля</strong><p>' + esc(profile.source_note) + '</p></div>' : '') + '</section>' +
           '<section class="dc-company-section" data-ci-panel="graph" hidden><div class="dc-company-section-heading"><div><span>02 / ВИЗУАЛЬНЫЙ АНАЛИЗ</span><h3>Граф корпоративных связей</h3><p>Тот же графовый движок, что используется на главной странице.</p></div></div><div id="dc-ci-graph-full-slot"></div></section>' +
           '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>03 / КОРПОРАТИВНОЕ ОКРУЖЕНИЕ</span><h3>Организации и деловые связи</h3><p>Каждая связь имеет собственный статус и источники доказательств.</p></div></div>' +
-            '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории, статусу или источнику"><select id="dc-ci-findings-filter"><option value="all">Все статусы</option><option value="verified">Подтверждено первоисточником</option><option value="claims">Заявления компании</option><option value="conflicts">Противоречия и конфликты</option><option value="historical">Исторические связи</option><option value="portfolio">Каталог / портфель</option><option value="territory">Территориальный контекст</option><option value="components">Компоненты в спецификациях</option><option value="own_brand">Собственные бренды</option><option value="other">Кандидаты и прочие упоминания</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option>' +
-            [...new Set(displayFindings.flatMap((item) => item.categories || [findingCategory(item)]))].sort().map((key) => '<option value="' + esc(key) + '">' + esc(categoryLabels[key] || key.replace(/[_-]+/g," ")) + '</option>').join("") + '</select><span id="dc-ci-findings-count">' + uniqueEntityCount + ' уникальных сущностей · ' + findingsList.length + ' исходных записей</span></div>' +
+            '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории, статусу или источнику"><select id="dc-ci-findings-filter"><option value="all">Все статусы</option><option value="verified">Подтверждено первоисточником</option><option value="historical">Историческое подтверждение</option><option value="claims">Заявление KAMITEKA</option><option value="indirect">Косвенное свидетельство</option><option value="candidate">Кандидат · не проверен</option><option value="conflicts">Противоречие источников</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option><option value="partner">Партнёр / дилер / дистрибьютор</option><option value="supplier">Поставщик оборудования</option><option value="customer_project">Клиент / проектная поставка</option><option value="product_brand">Бренд / продукт</option><option value="own_brand">Собственный бренд / OEM</option><option value="portfolio">Каталог / портфель</option><option value="territory">Территория / представительство</option><option value="other">Прочее упоминание</option></select><span id="dc-ci-findings-count">' + uniqueEntityCount + ' уникальных сущностей · ' + findingsList.length + ' исходных записей</span></div>' +
             '<div class="dc-company-finding-list" id="dc-ci-findings-results">' + (findings || '<div class="dc-company-empty">Записей пока нет.</div>') + '</div></section>' +
           '<section class="dc-company-section" data-ci-panel="sources" hidden><div class="dc-company-section-heading"><div><span>04 / ПРОИСХОЖДЕНИЕ ДАННЫХ</span><h3>Источники и доказательства</h3><p>Ссылки ведут на страницы первоисточников; PDF-ссылки учитывают номер страницы, если он сохранён.</p></div></div><div class="dc-company-source-list">' +
             (sourceHtml || evidenceSourceHtml || '<div class="dc-company-empty">Источники ещё не сохранены.</div>') + '</div>' +
