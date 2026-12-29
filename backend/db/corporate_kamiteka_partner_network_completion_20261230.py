@@ -88,12 +88,66 @@ def load_kamiteka_partner_network_completion():
                 {
                     "name": "VOLTER — Czech factory and direct sales contact; KAMITEKA relationship requires clarification",
                     "entity_type": "manufacturer_contact_and_shared_address_lead",
-                    "role": "VOLTER's official contact page lists its factory at Zengrova 131, 280 02 Kolín IV and publishes direct international sales and service contacts. Earlier KAMITEKA CZ materials also used Zengrova 131 as a showroom address. The shared address is an association lead only: it does not prove common ownership, agency, a current distribution agreement or exclusivity. KAMITEKA's historical channel description separately claimed official VOLTER distribution in the Baltic region; current manufacturer confirmation remains outstanding.",
+                    "role": "VOLTER's official contact page lists its factory at Zengrova 131, 280 02 Kolín IV and publishes direct international sales and service contacts. KAMITEKA CZ's current contact page separately identifies Havelcova 70 as its contact address and Zengrova 131 as its showroom address. The shared showroom/factory address is an association lead only: it does not prove common ownership, agency, a current distribution agreement or exclusivity. KAMITEKA's historical channel description separately claimed official VOLTER distribution in the Baltic region; current manufacturer confirmation remains outstanding.",
                     "url": "https://volter.com/contact",
-                    "excerpt": "VOLTER official contact page: factory Zengrova 131, 280 02 Kolín IV; international sales +420 608 445 314 / +420 777 174 402; info@volter.com. KAMITEKA CZ historical showroom address was also Zengrova 131; this is a lead, not proof of corporate relationship.",
+                    "excerpt": "VOLTER official contact page lists factory Zengrova 131, 280 02 Kolín IV. KAMITEKA CZ's current contact page lists Havelcova 70 as contact address and Zengrova 131 as showroom address. The shared showroom/factory address is a lead, not proof of corporate relationship.",
                     "confidence": "medium",
                     "verification_status": "shared_address_and_historical_company_distribution_claim_manufacturer_confirmation_pending",
                     "relationship_type": "possible_regional_sales_channel_shared_address_lead"
+                }
+            ]
+        },
+        {
+            "name": "JUMSINFO — independent 2019 historical representative reference",
+            "ok": True,
+            "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
+            "results": [
+                {
+                    "name": "KIMLA — historical authorized representative reference for MB KAMITEKA",
+                    "entity_type": "independent_historical_partner_reference",
+                    "role": "JUMSINFO's 2019 Lithuanian industry article describes MB KAMITEKA as an authorized representative of KIMLA (Poland) in the Baltic States. This is an independent historical reference, but it does not establish that the appointment remains active in 2026 or disclose a contract term or exclusivity.",
+                    "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
+                    "excerpt": "JUMSINFO 2019 article identifies MB KAMITEKA as an authorized representative of KIMLA (Poland) in the Baltic States.",
+                    "confidence": "high",
+                    "verification_status": "independent_historical_authorized_representative_reference_current_status_unverified",
+                    "relationship_type": "historical_authorized_representative"
+                },
+                {
+                    "name": "WARCOM — historical authorized representative reference for MB KAMITEKA",
+                    "entity_type": "independent_historical_partner_reference",
+                    "role": "The same 2019 JUMSINFO industry article describes MB KAMITEKA as an authorized representative of Warcom (Italy) in the Baltic States. This is an independent historical reference, but it does not establish that the appointment remains active in 2026 or disclose a contract term or exclusivity.",
+                    "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
+                    "excerpt": "JUMSINFO 2019 article identifies MB KAMITEKA as an authorized representative of Warcom (Italy) in the Baltic States.",
+                    "confidence": "high",
+                    "verification_status": "independent_historical_authorized_representative_reference_current_status_unverified",
+                    "relationship_type": "historical_authorized_representative"
+                }
+            ]
+        },
+        {
+            "name": "KAMITEKA CZ — current brands and showroom information",
+            "ok": True,
+            "url": "https://kamiteka.cz/",
+            "results": [
+                {
+                    "name": "KAMITEKA CZ — current self-published product-brand list",
+                    "entity_type": "company_published_brand_portfolio",
+                    "role": "KAMITEKA CZ's current website has an 'Our brands' section naming LeMans, VOLTER, TPS, CKLASER and Thunder Laser. This is a company-published brand/product portfolio statement and evidence of commercial representation on KAMITEKA CZ's site, not independent proof of an authorized distributor appointment for each brand.",
+                    "url": "https://kamiteka.cz/",
+                    "excerpt": "KAMITEKA CZ 'Our brands' section names LeMans, VOLTER, TPS, CKLASER and Thunder Laser and presents related product descriptions.",
+                    "confidence": "high",
+                    "verification_status": "company_published_brand_portfolio_authorization_not_independently_verified",
+                    "relationship_type": "company_claimed_brand_product_channel"
+                },
+                {
+                    "name": "KAMITEKA CZ — Czech showroom at Zengrova 131",
+                    "entity_type": "company_published_showroom_location",
+                    "role": "KAMITEKA CZ's contact page lists Havelcova 70 as its contact address and separately states that its showroom is at Zengrova 131, 280 02 Kolín IV. VOLTER's official contact page lists its factory at the same Zengrova 131 address. The co-location is a lead for clarifying the operating arrangement, not proof of common ownership or an agency relationship.",
+                    "url": "https://kamiteka.cz/contact",
+                    "excerpt": "KAMITEKA CZ contact page: Havelcova 70, 280 02 Kolín III as contact address; 'Our address: Zengrova 131, 280 02 Kolín IV' for the showroom.",
+                    "confidence": "high",
+                    "verification_status": "company_published_showroom_address_shared_with_volter_factory_requires_context",
+                    "relationship_type": "shared_showroom_factory_address_lead"
                 }
             ]
         },
@@ -105,9 +159,9 @@ def load_kamiteka_partner_network_completion():
                 {
                     "name": "WARCOM — historical KAMITEKA Baltic representation claim; current status unresolved",
                     "entity_type": "historical_partner_reference_and_manufacturer_identity",
-                    "role": "An independent Lithuanian industry publication JUMSINFO (2019) described MB KAMITEKA as an authorized representative of KIMLA (Poland) and Warcom (Italy) in the Baltic States. WARCOM's current official profile confirms it is an Italian manufacturer with a worldwide sales network, but the reviewed official pages do not name KAMITEKA. Therefore the historical representation claim is documented, while current authorization, territory and validity period remain unverified.",
+                    "role": "WARCOM's current official profile confirms it is an Italian manufacturer with an international sales network. The reviewed official pages do not name KAMITEKA. The historical independent representation reference is recorded separately; current authorization, territory and validity period remain unverified.",
                     "url": "https://warcom.it/about/?lang=en",
-                    "excerpt": "JUMSINFO 2019 article identifies MB KAMITEKA as authorized representative of KIMLA and Warcom in the Baltic States. WARCOM official profile describes its international sales network; its reviewed current contact/about pages do not name KAMITEKA.",
+                    "excerpt": "WARCOM official profile describes its Italian manufacturing history and worldwide sales network; the reviewed current contact/about pages do not name KAMITEKA.",
                     "confidence": "medium",
                     "verification_status": "independent_historical_reference_current_manufacturer_confirmation_pending",
                     "relationship_type": "historical_authorized_representative_claim"
@@ -153,7 +207,7 @@ def load_kamiteka_partner_network_completion():
             "entity_type": "manufacturer_contact_directory_review",
             "role": "KIMLA's official contact page publishes international machine-sales, order-contract, logistics and technical-support contacts, but does not name KAMITEKA in the reviewed text. A 2019 JUMSINFO article independently described KAMITEKA as KIMLA's authorized representative in the Baltic States, while KAMITEKA's own historical channel description claimed official KIMLA distribution. The relationship is therefore historically corroborated but its current appointment and territory need confirmation from KIMLA.",
             "url": "https://kimla.pl/en/contact",
-            "excerpt": "KIMLA official contact page lists international machine sales contact jjarzabek@kimla.pl and general sales kimla@kimla.pl; no KAMITEKA name appears in the reviewed page text. JUMSINFO 2019 separately names KAMITEKA as authorized representative of KIMLA in the Baltic States.",
+            "excerpt": "KIMLA official contact page lists international machine sales contact jjarzabek@kimla.pl and general sales kimla@kimla.pl; no KAMITEKA name appears in the reviewed page text. The 2019 independent JUMSINFO reference is recorded separately.",
             "confidence": "medium",
             "verification_status": "historical_independent_reference_current_manufacturer_confirmation_pending",
             "relationship_type": "historical_authorized_representative_claim"
@@ -183,7 +237,7 @@ def load_kamiteka_partner_network_completion():
                 "LeMans publishes KAMITEKA contacts across several countries; KAMITEKA CEO describes LeMans as its own machinery brand using specialized OEM manufacturers. Treat it as an own-brand/OEM model, not a straightforward independent partner.",
                 "KIMLA and Warcom have historical independent 2019 references describing KAMITEKA as an authorized Baltic representative; current appointment is not established by reviewed manufacturer pages.",
                 "TIGEMMA, Özgenç Makina, Eckert and Transfluid have company-published product/brand/project connections, but current KAMITEKA authorization was not established in the reviewed manufacturer sources.",
-                "VOLTER has a historical KAMITEKA distribution claim and a shared-address lead in Kolín; neither alone proves a current distributor agreement or corporate ownership.",
+                "VOLTER has a historical KAMITEKA distribution claim and a shared showroom/factory address at Zengrova 131 in Kolín; neither alone proves a current distributor agreement or corporate ownership. KAMITEKA CZ's current 'Our brands' section also lists TPS and CKLASER as product brands, without manufacturer authorization evidence in this pass.",
                 "The current KAMITEKA contact page describes its own country sales/service coverage; it should not be confused with external partners.",
                 "The project register documents machine installations, not manufacturer appointment or independent customer confirmation."
             ],
