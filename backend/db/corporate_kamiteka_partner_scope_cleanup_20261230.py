@@ -59,8 +59,7 @@ def cleanup_kamiteka_partner_scope():
                     report = json.loads(run["report_json"] or "{}")
                 except (TypeError, ValueError):
                     report = {}
-                scope = str(report.get("scope") or "").strip().lower()
-                if run_id in KEEP_RUN_IDS or scope == "partners":
+                if run_id in KEEP_RUN_IDS:
                     keep.add(run_id)
 
             # Fail closed: never purge a dossier if the curated partner seed is absent.
