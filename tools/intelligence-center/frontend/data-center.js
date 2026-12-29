@@ -977,10 +977,10 @@
       const statusLabel = (value) => {
         const key = String(value || "").toLowerCase();
         if (["verified","confirmed","manufacturer_listed","manufacturer_verified","registry_verified","official_registry"].includes(key)) return "Подтверждено первоисточником";
-        if (key.includes("historical") || key.includes("legacy")) return "Историческое подтверждение";
-        if (key.includes("claim")) return "Заявление KAMITEKA";
-        if (["disputed","conflict","source_discrepancy"].includes(key) || key.includes("conflict")) return "Противоречие источников";
-        if (["portfolio_listed","official_catalog_listed","official_catalog_category","portfolio_or_exhibition_mention","project_delivery_evidence","component_in_product_spec","component_in_spec","territorial_context","territorial_context_only","manufacturer_listed_territorial_context","company_owned_brand","own_brand","official_site_section_observed_names_pending"].includes(key) || /portfolio|catalog|project|component|territorial|own_brand/.test(key)) return "Косвенное свидетельство";
+        if (key === "historical" || key.includes("historical") || key.includes("legacy")) return "Историческое подтверждение";
+        if (key === "claims" || key.includes("claim")) return "Заявление KAMITEKA";
+        if (key === "conflicts" || ["disputed","conflict","source_discrepancy"].includes(key) || key.includes("conflict")) return "Противоречие источников";
+        if (key === "indirect" || ["portfolio_listed","official_catalog_listed","official_catalog_category","portfolio_or_exhibition_mention","project_delivery_evidence","component_in_product_spec","component_in_spec","territorial_context","territorial_context_only","manufacturer_listed_territorial_context","company_owned_brand","own_brand","official_site_section_observed_names_pending"].includes(key) || /portfolio|catalog|project|component|territorial|own_brand/.test(key)) return "Косвенное свидетельство";
         if (key === "completed") return "Завершено";
         if (key === "open") return "Открыта";
         if (key === "in_progress") return "В работе";
@@ -988,10 +988,10 @@
       };
       const statusClass = (value) => {
         const key = String(value || "").toLowerCase();
-        if (["verified","confirmed","manufacturer_listed","official_registry","manufacturer_verified","registry_verified","completed"].includes(key)) return "is-good";
-        if (["disputed","conflict","source_discrepancy","error","rejected"].includes(key)) return "is-alert";
-        if (key.includes("claim") || key.includes("portfolio") || key.includes("territorial") ||
-            key.includes("component") || key.includes("own_brand") || key.includes("historical")) return "is-warn";
+        if (["verified","confirmed","manufacturer_listed","official_registry","manufacturer_verified","registry_verified"].includes(key)) return "is-good";
+        if (["conflicts","disputed","conflict","source_discrepancy","error","rejected"].includes(key)) return "is-alert";
+        if (["claims","historical","indirect"].includes(key) || key.includes("claim") || key.includes("portfolio") ||
+            key.includes("territorial") || key.includes("component") || key.includes("own_brand") || key.includes("historical")) return "is-warn";
         return "is-neutral";
       };
       const statusValues = (item) => Array.isArray(item.statuses) && item.statuses.length
@@ -1113,12 +1113,11 @@
         const primaryLink = primarySource ? link(evidenceUrl(primarySource), primarySource.source_page ? "Первоисточник · стр. " + primarySource.source_page + " ↗" : "Первоисточник ↗") : "";
         return '<article class="dc-company-finding ' + (compact ? "compact" : "") + '"><div class="dc-company-finding-main">' +
           '<div class="dc-company-finding-title"><strong>' + esc(item.name || "Связанная организация") + '</strong><span class="dc-company-status ' +
-          statusClass(item.verification_status) + '">' + esc(statusLabel(item.verification_status)) + '</span></div>' +
+          statusClass(relationshipStatus(item)) + '">' + esc(statusLabel(relationshipStatus(item))) + '</span></div>' +
           '<div class="dc-company-finding-meta"><span>' + esc(categoryLabels[findingCategory(item)] || item.entity_type || "Организация") + '</span><span>' +
           esc(item.role || "Роль не определена") + '</span>' + (item.confidence ? '<span>Оценка источника: ' + esc(item.confidence) + '</span>' : "") +
           '</div>' + (primaryLink || '<span class="dc-company-no-evidence">Нет прямой ссылки</span>') +
           '<div class="dc-company-finding-foot"><span>Объединено записей: ' + formatNumber(item.source_records || 1) + '</span><span>' + evidenceItems.length + ' источников</span>' +
-          ((item.statuses || []).length > 1 ? '<span>Все статусы: ' + esc(item.statuses.map(statusLabel).join(' · ')) + '</span>' : '') +
           (item.first_seen ? '<span>Первое упоминание: ' + esc(formatDate(item.first_seen)) + '</span>' : '') + '</div></div>' +
           (!compact && evidence ? '<details class="dc-company-evidence-toggle"><summary>Доказательства и первоисточники <span>' +
           evidenceItems.length + '</span></summary><div class="dc-company-evidence-list">' + evidence + '</div></details>' : "") + '</article>';
