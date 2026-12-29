@@ -105,4 +105,3 @@ def load_kamiteka_registry_sodra_procurement_refresh():
         ]
     }
     return save_research_report(report)
-}
