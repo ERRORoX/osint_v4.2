@@ -2,7 +2,7 @@
 from .corporate_store import save_research_report
 from .database import get_db
 
-RUN_ID = "kamiteka_partner_network_completion_20261230-v4"
+RUN_ID = "kamiteka_partner_network_completion_20261230-v5"
 
 
 def load_kamiteka_partner_network_completion():
@@ -43,6 +43,23 @@ def load_kamiteka_partner_network_completion():
                     "confidence": "high",
                     "verification_status": "company_published_project_records_not_independent_customer_confirmation",
                     "relationship_type": "documented_company_claimed_equipment_deliveries"
+                }
+            ]
+        },
+        {
+            "name": "KAMITEKA recruitment publication — LeMans own-brand manufacturing model",
+            "ok": True,
+            "url": "https://en.cvbankas.lt/serviso-inzinierius-e-serviso-technikas-e-cnc-iranga-vilniuje/1-14176646",
+            "results": [
+                {
+                    "name": "LeMans — KAMITEKA own-brand and China contract-manufacturing statement",
+                    "entity_type": "company_published_own_brand_oem_statement",
+                    "role": "A KAMITEKA recruitment advertisement published on CVbankas describes LeMans as KAMITEKA's own brand and states that its machines are manufactured in China according to KAMITEKA's technical specifications. This independently accessible publication reproduces company recruitment copy, so it is evidence of KAMITEKA's own representation, not an independent audit of the factories. It corroborates the CEO's statement that KAMITEKA selects specialized Chinese manufacturers. The OEM factories and product-by-product legal manufacturers remain unidentified.",
+                    "url": "https://en.cvbankas.lt/serviso-inzinierius-e-serviso-technikas-e-cnc-iranga-vilniuje/1-14176646",
+                    "excerpt": "KAMITEKA Group recruitment text: 'Turime savo prekės ženklą LeMans, kurio staklės gaminamos Kinijoje pagal mūsų technines specifikacijas' — KAMITEKA says it has its own LeMans brand and its machines are manufactured in China to its technical specifications.",
+                    "confidence": "high",
+                    "verification_status": "company_published_own_brand_oem_model_oem_factory_identity_unresolved",
+                    "relationship_type": "own_brand_and_china_oem_manufacturing"
                 }
             ]
         },
@@ -358,7 +375,7 @@ def load_kamiteka_partner_network_completion():
             "verification_tasks": [
                 "Request written current status, legal counterparty, territory, product scope, start/end dates and exclusivity from KIMLA, Warcom, TIGEMMA, Özgenç Makina, Eckert, Transfluid, VOLTER, TPS Technology and Guangzhou New CK Laser.",
                 "Ask Thunder Laser to clarify the precise legal role and validity of its Lithuania listing and whether any broader territory applies.",
-                "Ask LeMans/KAMITEKA for LeMans trademark ownership, legal brand owner, named OEM factories, country of manufacture by product family and quality/warranty responsibility.",
+                "Ask LeMans/KAMITEKA for LeMans trademark ownership, legal brand owner, named OEM factories, country of manufacture by product family and quality/warranty responsibility; the current company statements say production is sourced from specialized Chinese factories to KAMITEKA specifications but do not name them.",
                 "Recheck legacy product-channel references from 2019 for Bodor, HandTOP, Azon and RMA and establish whether any relationship remains active.",
                 "Inspect Özgenç and Eckert interactive dealer locators for Lithuania, Latvia, Estonia and Czechia; retain screenshots/dated evidence if KAMITEKA appears.",
                 "Identify the end customers and project evidence only where publicly disclosed by the project owner or customer; do not infer identities from machine photos.",
