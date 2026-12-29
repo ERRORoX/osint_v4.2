@@ -80,6 +80,7 @@ from db.corporate_kamiteka_bochu_baltic_channel_crosscheck_20261230 import load_
 from db.corporate_kamiteka_brand_scope_followup_20261230 import load_kamiteka_brand_scope_followup
 from db.corporate_kamiteka_partner_network_completion_20261230 import load_kamiteka_partner_network_completion
 from db.corporate_kamiteka_manufacturer_directory_and_brand_relationship_refresh_20261230 import load_kamiteka_manufacturer_directory_brand_relationship_refresh
+from db.corporate_kamiteka_homepage_partner_claims_20261230 import load_kamiteka_homepage_partner_claims
 from db.corporate_kamiteka_partner_scope_cleanup_20261230 import cleanup_kamiteka_partner_scope
 from modules.corporate_intelligence.profile_enrichment import enrich_company_profile
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
@@ -221,6 +222,7 @@ try:
     KAMITEKA_BRAND_SCOPE_FOLLOWUP_RESULT = load_kamiteka_brand_scope_followup()
     KAMITEKA_PARTNER_NETWORK_COMPLETION_RESULT = load_kamiteka_partner_network_completion()
     KAMITEKA_MANUFACTURER_DIRECTORY_REFRESH_RESULT = load_kamiteka_manufacturer_directory_brand_relationship_refresh()
+    KAMITEKA_HOMEPAGE_PARTNER_CLAIMS_RESULT = load_kamiteka_homepage_partner_claims()
 except Exception:
     KAMITEKA_PARTNER_SEED_RESULT = {"status": "error"}
     KAMITEKA_CONTACT_SEED_RESULT = {"status": "error"}
