@@ -82,6 +82,7 @@ from db.corporate_kamiteka_partner_network_completion_20261230 import load_kamit
 from db.corporate_kamiteka_manufacturer_directory_and_brand_relationship_refresh_20261230 import load_kamiteka_manufacturer_directory_brand_relationship_refresh
 from db.corporate_kamiteka_homepage_partner_claims_20261230 import load_kamiteka_homepage_partner_claims
 from db.corporate_kamiteka_independent_channel_expansion_20261230 import load_kamiteka_independent_channel_expansion
+from db.corporate_kamiteka_independent_media_and_channel_followup_20261230 import load_kamiteka_independent_media_and_channel_followup
 from db.corporate_kamiteka_partner_scope_cleanup_20261230 import cleanup_kamiteka_partner_scope
 from modules.corporate_intelligence.profile_enrichment import enrich_company_profile
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
@@ -225,6 +226,7 @@ try:
     KAMITEKA_MANUFACTURER_DIRECTORY_REFRESH_RESULT = load_kamiteka_manufacturer_directory_brand_relationship_refresh()
     KAMITEKA_HOMEPAGE_PARTNER_CLAIMS_RESULT = load_kamiteka_homepage_partner_claims()
     KAMITEKA_INDEPENDENT_CHANNEL_EXPANSION_RESULT = load_kamiteka_independent_channel_expansion()
+    KAMITEKA_INDEPENDENT_MEDIA_FOLLOWUP_RESULT = load_kamiteka_independent_media_and_channel_followup()
 except Exception:
     KAMITEKA_PARTNER_SEED_RESULT = {"status": "error"}
     KAMITEKA_CONTACT_SEED_RESULT = {"status": "error"}
