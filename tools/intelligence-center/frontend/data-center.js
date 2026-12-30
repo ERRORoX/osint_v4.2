@@ -1736,15 +1736,6 @@
       safeStorage.remove("dc-selected-corporate-company");
       return;
     }
-    const button = event.target.closest("[data-ci-section]");
-    if (!button) return;
-    const section = button.dataset.ciSection;
-    $("dc-company-detail").querySelectorAll(".dc-company-tabs [data-ci-section]").forEach((tab) => tab.classList.toggle("is-active", tab.dataset.ciSection === section));
-    $("dc-company-detail").querySelectorAll("[data-ci-panel]").forEach((panel) => { panel.hidden = panel.dataset.ciPanel !== section; });
-    if (section === "graph") {
-      const company = state.currentCorporateDossier;
-      if (company) window.setTimeout(() => mountPartnerGraph(company, company.findings || []), 120);
-    }
   });
   $("dc-health-check").addEventListener("click", () => {
     state.storageHealth = null;
