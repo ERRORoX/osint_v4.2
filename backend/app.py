@@ -39,7 +39,6 @@ _USERNAME_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "usernam
 _AI_AGENT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ai-agent", "frontend")
 _GOOGLE_OSINT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "google-osint", "frontend")
 _SPIDERFOOT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "spiderfoot", "frontend")
-_KAMITEKA_LAB_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "kamiteka-lab", "frontend")
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
@@ -396,18 +395,6 @@ def username_workspace_module_page():
 def username_workspace_module_assets(filename):
     """Serve static assets owned by the Username Workspace module."""
     return send_from_directory(_USERNAME_WORKSPACE_FRONTEND_DIR, filename)
-
-
-@app.route("/modules/kamiteka-lab/", methods=["GET"])
-def kamiteka_lab_module_page():
-    """Serve the KAMITEKA OSINT lab workspace."""
-    return send_from_directory(_KAMITEKA_LAB_FRONTEND_DIR, "index.html")
-
-
-@app.route("/modules/kamiteka-lab/<path:filename>", methods=["GET"])
-def kamiteka_lab_module_assets(filename):
-    """Serve assets owned by the KAMITEKA OSINT lab."""
-    return send_from_directory(_KAMITEKA_LAB_FRONTEND_DIR, filename)
 
 
 @app.route("/modules/ai-agent/", methods=["GET"])
