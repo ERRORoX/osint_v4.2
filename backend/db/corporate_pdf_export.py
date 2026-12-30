@@ -507,8 +507,9 @@ def build_kamiteka_executive_pdf(dossier):
         for ev in item.get("evidence") or []:
             if isinstance(ev, dict):
                 ev_key = (str(ev.get("source_url") or "").strip(), str(ev.get("source_name") or "").strip())
-                if ev_key not in {x[0] for x in entry["evidence_keys"]} if "evidence_keys" in entry else True:
-                    entry.setdefault("evidence_keys", set()).add(ev_key)
+                evidence_keys = entry.setdefault("evidence_keys", set())
+                if ev_key not in evidence_keys:
+                    evidence_keys.add(ev_key)
                     entry["evidence"].append(ev)
     if not grouped_findings:
         story.append(para("Дополнительных нормализованных находок, помимо четырёх приоритетных брендов, в текущем досье нет."))
