@@ -930,6 +930,13 @@
       state.corporateCompaniesLoaded = true;
       if (!state.corporateCompanies.some((item) => String(item.id) === String(state.selectedCorporateCompany))) state.selectedCorporateCompany = null;
       renderCorporateCompanies();
+      const requestedCompanyId = new URLSearchParams(window.location.search).get("company_id");
+      if (requestedCompanyId && state.corporateCompanies.some((item) => String(item.id) === requestedCompanyId)) {
+        setTab("companies");
+        state.selectedCorporateCompany = requestedCompanyId;
+        safeStorage.set("dc-selected-corporate-company", requestedCompanyId);
+        await openCorporateCompany(requestedCompanyId);
+      }
       setStatus("Реестр компаний загружен · " + formatNumber(state.corporateCompanies.length));
     } catch (error) {
       state.corporateCompaniesLoaded = false;
