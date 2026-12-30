@@ -1925,6 +1925,24 @@ def api_data_center_overview():
 
 
 
+@app.route("/api/history", methods=["GET"])
+def api_run_history():
+    """Return paginated tool execution history for the Data Center and legacy clients."""
+    try:
+        limit = int(request.args.get("limit", 50))
+        offset = int(request.args.get("offset", 0))
+        if limit < 1 or offset < 0:
+            return jsonify({"error": "Параметры limit и offset должны быть положительными."}), 400
+        limit = min(limit, 1000)
+        tool_id = str(request.args.get("tool_id") or "").strip() or None
+        return jsonify(get_run_history(tool_id=tool_id, limit=limit, offset=offset))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Некорректные параметры пагинации истории запусков."}), 400
+    except Exception:
+        app.logger.exception("Run history API failed")
+        return jsonify({"error": "Не удалось загрузить историю запусков."}), 500
+
+
 @app.route("/api/data-center/health", methods=["GET"])
 def api_data_center_health():
     """Local storage diagnostics for the Data Center UI."""
