@@ -282,8 +282,15 @@ def _manual_hints(company, domain, sources, result_count, selected_categories=No
             "procurement": "procurement", "risk_compliance": "risk_compliance",
             "digital_presence": "digital_presence", "management": "management",
         }
-        hints = [hint for hint in hints if hint.get("task_type") not in category_by_task or
-                 category_by_task[hint.get("task_type")] in selected]
+        if selected.issubset({"partners", "suppliers"}):
+            # Partner-network assignments do not need generic identity, registry,
+            # ownership, customer or profile follow-ups. Keep only relevant checks
+            # and retries for sources that actually failed.
+            hints = [hint for hint in hints
+                     if hint.get("task_type") in selected or hint.get("task_type") == "source_retry"]
+        else:
+            hints = [hint for hint in hints if hint.get("task_type") not in category_by_task or
+                     category_by_task[hint.get("task_type")] in selected]
     return hints
 
 
