@@ -36,6 +36,7 @@ KEEP_RUN_IDS = {
     "kamiteka_nanxing_channel_crosscheck_20261230-v1",
     "kamiteka_bochu_channel_status_refresh_20261230-v1",
     "kamiteka_davi_eurostamp_channel_crosscheck_20261230-v1",
+    "kamiteka_hidroliksan_wicam_channel_crosscheck_20261230-v1",
     "kamiteka_sherlock_email_info_query_20261230-v1",
     "kamiteka_brand_scope_followup_20261230-v1",
     "kamiteka_partner_network_completion_20261230-v1",
