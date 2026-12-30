@@ -293,6 +293,31 @@ def _kamiteka_classification(finding):
     return "Кандидат — требуется дополнительная проверка", "candidate"
 
 
+
+def _contains_cyrillic(value):
+    return any("\\u0400" <= char <= "\\u04ff" for char in str(value or ""))
+
+
+def _ru_confidence(value):
+    raw=str(value or "").strip().lower()
+    return {"high":"высокий","medium":"средний","low":"низкий","не оценена":"не оценён"}.get(raw, raw if _contains_cyrillic(raw) else "не оценён")
+
+
+def _ru_role(role, group):
+    # Не выводим в русскоязычный отчёт машинные англоязычные формулировки.
+    if _contains_cyrillic(role):
+        return role
+    defaults={
+        "verified":"Производитель указывает KAMITEKA как контакт или участника регионального канала. Точный объём полномочий ограничен формулировкой первоисточника.",
+        "historical":"Независимый источник подтверждает такую связь в прошлом. Её актуальность на дату отчёта отдельно не установлена.",
+        "own":"Связь относится к собственному бренду или модели производства по заказу. Это не равнозначно внешнему партнёрству.",
+        "claim":"Партнёрство заявлено самой KAMITEKA. Независимое подтверждение в проверенных материалах не установлено.",
+        "indirect":"Найдены каталог, продажа, поставка, установка или проектное упоминание. Авторизованный статус этим не доказывается.",
+        "candidate":"Обнаружено упоминание компании. Характер отношений требует дополнительной проверки."
+    }
+    return defaults.get(group,"Характер отношений требует дополнительной проверки.")
+
+
 def build_kamiteka_executive_pdf(dossier):
     """Create a concise client-ready partner intelligence report, not a raw database dump."""
     from reportlab.graphics.shapes import Drawing, Line, Circle, String
@@ -323,7 +348,7 @@ def build_kamiteka_executive_pdf(dossier):
     counts = dossier.get("counts") if isinstance(dossier.get("counts"), dict) else {}
     title = dossier.get("brand_name") or dossier.get("canonical_name") or "KAMITEKA"
     legal = dossier.get("legal_name") or dossier.get("canonical_name") or title
-    generated = datetime.now(timezone.utc).strftime("%d.%m.%Y %H:%M UTC")
+    generated = datetime.now(timezone.utc).strftime("%d.%m.%Y %H:%M") + " (всемирное координированное время)"
     classified = []
     for item in findings:
         label, group = _kamiteka_classification(item)
@@ -335,7 +360,7 @@ def build_kamiteka_executive_pdf(dossier):
         groups.setdefault(group, []).append(item)
 
     story = [Spacer(1, 17*mm), para(title, "KTitle"),
-        para("CORPORATE PARTNER INTELLIGENCE REPORT", "KSub"),
+        para("АНАЛИТИЧЕСКИЙ ОТЧЁТ О ПАРТНЁРСКИХ СВЯЗЯХ", "KSub"),
         para("Юридическое лицо: " + legal, "KSub"),
         para("Дата среза: " + generated, "KSub"), Spacer(1, 10*mm),
         para("ЦЕЛЬ ИССЛЕДОВАНИЯ", "KH1"),
@@ -351,36 +376,84 @@ def build_kamiteka_executive_pdf(dossier):
     tbl.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),HexColor("#dce7f2")),("GRID",(0,0),(-1,-1),0.35,HexColor("#c5d0dc")),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),5),("RIGHTPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]))
     story += [tbl, Spacer(1,5), para("ГРАФ СВЯЗЕЙ", "KH1")]
 
-    graph = Drawing(480, 300)
-    cx, cy = 240, 145
-    graph.add(Circle(cx,cy,35,fillColor=HexColor("#17365d"),strokeColor=HexColor("#17365d")))
-    graph.add(String(cx,cy-3,"KAMITEKA",fontName=font_bold,fontSize=9,textAnchor="middle",fillColor=colors.white))
-    nodes = classified[:12]
-    palette={"verified":HexColor("#25845b"),"historical":HexColor("#5479a8"),"own":HexColor("#8b63aa"),"claim":HexColor("#c28b32"),"indirect":HexColor("#7b8794"),"candidate":HexColor("#b75a5a")}
-    import math
-    for idx,(item,label,group) in enumerate(nodes):
-        angle=(-math.pi/2)+(2*math.pi*idx/max(1,len(nodes)))
-        x=cx+175*math.cos(angle); y=cy+105*math.sin(angle)
-        graph.add(Line(cx,cy,x,y,strokeColor=palette[group],strokeWidth=1.2))
-        graph.add(Circle(x,y,19,fillColor=palette[group],strokeColor=palette[group]))
-        name=str(item.get("name") or "Без названия")
-        short=name if len(name)<=19 else name[:17]+"…"
-        graph.add(String(x,y-31,short,fontName=font_regular,fontSize=6.5,textAnchor="middle",fillColor=HexColor("#24364b")))
-    story += [graph, para("Цвета узлов обозначают категорию доказательности; граф показывает связи, зафиксированные в досье, а не утверждает, что все узлы — официальные партнёры.", "KSmall"),
+    # Реальный граф отношений: узлы — компании, рёбра — только сохранённые в БД связи.
+    # Позиции рассчитываются силовой моделью (отталкивание узлов + притяжение по рёбрам),
+    # а не размещаются декоративным кругом.
+    graph = Drawing(480, 315)
+    palette={"verified":HexColor("#16845b"),"historical":HexColor("#4779b8"),"own":HexColor("#8655a6"),"claim":HexColor("#c18a2c"),"indirect":HexColor("#68798b"),"candidate":HexColor("#b94d58")}
+    graph_items = classified[:24]
+    graph_nodes = [{"id":"kamiteka","label":"KAMITEKA","group":"root"}]
+    graph_edges = []
+    for idx,(item,label,group) in enumerate(graph_items):
+        node_id = "n"+str(idx)
+        graph_nodes.append({"id":node_id,"label":str(item.get("name") or "Без названия")[:24],"group":group})
+        graph_edges.append(("kamiteka",node_id,label))
+    import math, random
+    rng = random.Random(20261230)
+    positions = {node["id"]:[rng.uniform(70,410),rng.uniform(55,260)] for node in graph_nodes}
+    positions["kamiteka"]=[240.0,157.0]
+    # Fruchterman-Reingold-подобная модель: отталкивание всех узлов,
+    # пружины по существующим рёбрам и ограничение области графа.
+    area_w,area_h=430.0,270.0
+    k=math.sqrt((area_w*area_h)/max(1,len(graph_nodes)))
+    for iteration in range(180):
+        disp={node["id"]:[0.0,0.0] for node in graph_nodes}
+        for i,left in enumerate(graph_nodes):
+            for right in graph_nodes[i+1:]:
+                dx=positions[left["id"]][0]-positions[right["id"]][0]
+                dy=positions[left["id"]][1]-positions[right["id"]][1]
+                dist=max(0.5,math.hypot(dx,dy))
+                force=(k*k)/dist
+                fx=dx/dist*force; fy=dy/dist*force
+                disp[left["id"]][0]+=fx; disp[left["id"]][1]+=fy
+                disp[right["id"]][0]-=fx; disp[right["id"]][1]-=fy
+        for source,target,_ in graph_edges:
+            dx=positions[source][0]-positions[target][0]
+            dy=positions[source][1]-positions[target][1]
+            dist=max(0.5,math.hypot(dx,dy))
+            force=(dist*dist)/max(1.0,k)
+            fx=dx/dist*force; fy=dy/dist*force
+            disp[source][0]-=fx; disp[source][1]-=fy
+            disp[target][0]+=fx; disp[target][1]+=fy
+        temperature=max(1.2,18.0*(1.0-iteration/180.0))
+        for node in graph_nodes:
+            nid=node["id"]
+            if nid=="kamiteka": continue
+            dx,dy=disp[nid]; dist=max(0.5,math.hypot(dx,dy))
+            step=min(dist,temperature)
+            positions[nid][0]=min(455,max(25,positions[nid][0]+dx/dist*step))
+            positions[nid][1]=min(285,max(25,positions[nid][1]+dy/dist*step))
+    by_id={node["id"]:node for node in graph_nodes}
+    for source,target,edge_label in graph_edges:
+        x1,y1=positions[source]; x2,y2=positions[target]
+        group=by_id[target]["group"]
+        graph.add(Line(x1,y1,x2,y2,strokeColor=palette[group],strokeWidth=1.5))
+        mx,my=(x1+x2)/2,(y1+y2)/2
+        graph.add(String(mx,my+4,edge_label[:24],fontName=font_regular,fontSize=5.2,textAnchor="middle",fillColor=HexColor("#526174")))
+    for node in graph_nodes:
+        x,y=positions[node["id"]]
+        is_root=node["id"]=="kamiteka"
+        radius=23 if is_root else 13
+        fill=HexColor("#17365d") if is_root else palette[node["group"]]
+        graph.add(Circle(x,y,radius,fillColor=fill,strokeColor=HexColor("#ffffff"),strokeWidth=0.7))
+        label=node["label"]
+        graph.add(String(x,y-radius-8,label[:20],fontName=font_bold if is_root else font_regular,
+            fontSize=6.5 if is_root else 5.8,textAnchor="middle",fillColor=HexColor("#24364b")))
+    story += [graph, para("Граф построен по фактическим связям, сохранённым в базе. Цвет рёбер показывает тип подтверждения. Если источник подтверждает только контакт, проект или заявление компании, граф не превращает это в дилерское назначение.", "KSmall"),
         para("ОСНОВНЫЕ РЕЗУЛЬТАТЫ", "KH1")]
     if not classified:
         story.append(para("В текущей локальной базе не обнаружено нормализованных связей. Перед передачей отчёта требуется синхронизировать исследовательские данные."))
     for item,label,group in classified:
         evs=item.get("evidence") if isinstance(item.get("evidence"),list) else []
         block=[para(str(item.get("name") or "Без названия"),"KH2"),
-            para("Классификация: "+label+" · Уверенность: "+str(item.get("confidence") or "не оценена"),"KSmall")]
-        if item.get("role"): block.append(para("Вывод: "+str(item.get("role"))))
+            para("Статус связи: "+label+" · Уровень уверенности: "+_ru_confidence(item.get("confidence")),"KSmall")]
+        if item.get("role"): block.append(para("Вывод: "+_ru_role(str(item.get("role")), group)))
         if not evs: block.append(para("Прямое доказательство в нормализованной базе не прикреплено.","KSmall"))
         for ev in evs[:2]:
-            if ev.get("evidence_text"): block.append(para("Доказательство: "+str(ev.get("evidence_text"))))
-            meta="Источник: "+str(ev.get("source_name") or "не указан")+" · Дата: "+str(ev.get("captured_at") or "не указана")
-            if ev.get("territory"): meta+=" · Территория: "+str(ev.get("territory"))
-            if ev.get("period"): meta+=" · Период: "+str(ev.get("period"))
+            if ev.get("evidence_text") and _contains_cyrillic(str(ev.get("evidence_text"))): block.append(para("Фрагмент доказательства: "+str(ev.get("evidence_text"))))
+            meta="Первоисточник: официальный или независимый материал · Дата фиксации: "+str(ev.get("captured_at") or "не указана")
+            if ev.get("territory") and _contains_cyrillic(str(ev.get("territory"))): meta+=" · Территория: "+str(ev.get("territory"))
+            if ev.get("period") and _contains_cyrillic(str(ev.get("period"))): meta+=" · Период: "+str(ev.get("period"))
             block.append(para(meta,"KSmall"))
             if ev.get("source_url"): block.append(Paragraph("Первоисточник: "+_link(ev.get("source_url")),styles["KSmall"]))
         story.extend(block)
@@ -393,10 +466,10 @@ def build_kamiteka_executive_pdf(dossier):
         canvas.saveState(); w,h=A4
         canvas.setStrokeColor(HexColor("#c8d3df")); canvas.line(18*mm,14*mm,w-18*mm,14*mm)
         canvas.setFont(font_regular,7); canvas.setFillColor(HexColor("#64748b"))
-        canvas.drawString(18*mm,9*mm,"OSINT Panel · KAMITEKA Partner Intelligence")
+        canvas.drawString(18*mm,9*mm,"OSINT Panel · Аналитическое досье KAMITEKA")
         canvas.drawRightString(w-18*mm,9*mm,f"Страница {doc.page}"); canvas.restoreState()
     doc=SimpleDocTemplate(output,pagesize=A4,rightMargin=18*mm,leftMargin=18*mm,topMargin=16*mm,bottomMargin=20*mm,
-        title="KAMITEKA — Partner Intelligence Report",author="OSINT Panel")
+        title="KAMITEKA — аналитический отчёт о партнёрских связях",author="OSINT Panel")
     doc.build(story,onFirstPage=footer,onLaterPages=footer); output.seek(0); return output
 
 
