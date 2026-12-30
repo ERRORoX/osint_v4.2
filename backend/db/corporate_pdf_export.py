@@ -297,8 +297,7 @@ def build_kamiteka_executive_pdf(dossier):
     """Create a concise client-ready partner intelligence report, not a raw database dump."""
     from reportlab.graphics.shapes import Drawing, Line, Circle, String
     from reportlab.lib.colors import HexColor
-    from reportlab.platypus import KeepTogether
-
+    
     if not isinstance(dossier, dict) or not dossier.get("id"):
         raise ValueError("Некорректное корпоративное досье.")
     output = BytesIO()
@@ -384,7 +383,7 @@ def build_kamiteka_executive_pdf(dossier):
             if ev.get("period"): meta+=" · Период: "+str(ev.get("period"))
             block.append(para(meta,"KSmall"))
             if ev.get("source_url"): block.append(Paragraph("Первоисточник: "+_link(ev.get("source_url")),styles["KSmall"]))
-        story.append(KeepTogether(block))
+        story.extend(block)
     story += [para("МЕТОДОЛОГИЯ И ОГРАНИЧЕНИЯ", "KH1"),
         para("Приоритет отдаётся официальным страницам производителей, официальным дилерским каталогам и независимым публикациям. Заявления KAMITEKA, каталоги, проекты и коммерческие предложения учитываются как отдельные типы свидетельств, но не повышаются автоматически до статуса авторизованного партнёрства."),
         para("Отчёт отражает только данные, фактически присутствующие в локальной SQLite на момент формирования. Отсутствие найденного подтверждения не доказывает отсутствия партнёрских отношений. Текущий статус считается установленным только при наличии актуального источника."),
