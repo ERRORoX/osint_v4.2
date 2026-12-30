@@ -53,7 +53,6 @@ def load_kamiteka_official_website_five_partners():
             "relationship_type": "указан в разделе «Our partners»",
             "source_type": "company_website_partner_section",
             "company_claim_status": "Указан на официальном сайте KAMITEKA в разделе «Our partners»",
-            "manufacturer_verification_status": "Не устанавливалось в рамках текущего перечня",
             "observation_method": "Проверка главной страницы официального сайта KAMITEKA",
         })
 
