@@ -1217,7 +1217,6 @@
           (status === "completed" || status === "dismissed" ? '<button type="button" data-ci-task-status="open" data-ci-task-id="' + esc(task.id) + '">Открыть снова</button>' : '') +
           '</div></article>';
       }).join("");
-      const relationPercent = uniqueEntityCount ? Math.round(relationCounts.verified / uniqueEntityCount * 100) : 0;
       const sourceResultCount = sourceCatalog.reduce((sum, source) => sum + (Array.isArray(source.results) ? source.results.length : 0), 0);
       const companyTitle = company.canonical_name || company.brand_name || company.legal_name || "Компания без названия";
       const country = profile.country || company.jurisdiction || "Страна не указана";
@@ -1316,7 +1315,7 @@
           (String(companyTitle).toUpperCase().includes("KAMITEKA") ? '<button type="button" class="dc-profile-refresh" data-ci-export-pdf>↓ Скачать итоговый PDF</button>' : '') + '</div>' +
         '<article class="dc-company-dossier dc-profile-dossier">' +
           '<header class="dc-company-hero dc-profile-hero"><div class="dc-profile-logo" aria-hidden="true">' + (logoUrl ? '<img class="dc-profile-logo-image" src="' + esc(logoUrl) + '" alt="Эмблема ' + esc(companyTitle) + '" onerror="this.hidden=true">' : '<span class="dc-profile-logo-fallback">M</span>') + '</div>' +
-            '<div class="dc-profile-company-heading"><h2>' + esc(companyTitle) + (relationPercent >= 75 && findingsList.length ? '<span class="dc-profile-check">✓</span>' : '') + '</h2>' +
+            '<div class="dc-profile-company-heading"><h2>' + esc(companyTitle) + '</h2>' +
               '<p>' + esc(company.legal_name || profile.legal_name || "Юридическое наименование не указано") + '</p>' +
               '<div class="dc-profile-meta">' + (flag ? '<span class="dc-profile-country"><b>' + flag + '</b>' + esc(country) + '</span>' : '<span>' + esc(country) + '</span>') + '<i>•</i><span>' + esc(industry) + '</span>' +
               (founded ? '<i>•</i><span>Основана: ' + esc(founded) + '</span>' : '') + '</div>' +
