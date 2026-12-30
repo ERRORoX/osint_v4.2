@@ -871,28 +871,11 @@
       if (profileOnlyMode) document.title = (company.brand_name || company.canonical_name || company.legal_name || "Профиль компании") + " — OSINT Panel";
       const counts = company.counts || {};
       const partnerBrandSeed = new Set(["thunder laser", "tigemma", "lemans", "özgenç makina", "ozgenc makina", "kimla"]);
-      const partnerSignal = /партн[её]р|partner|альянс|дилер|дистрибьютор|дистрибутор|представител|поставщик|supplier|reseller|dealer|sales channel|regional channel|authorized/i;
-      const isPartnerScopeFinding = (item) => {
-        const name = String(item.name || item.title || "").normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-        if (partnerBrandSeed.has(name)) return true;
-        const role = String(item.role || item.description || "");
-        const type = String(item.entity_type || item.category || item.kind || "");
-        if (partnerSignal.test(type + " " + role)) return true;
-        return (item.evidence || []).some((ev) => {
-          const metadata = [
-            ev.relationship_type, ev.role, ev.source_type, ev.company_claim_status,
-            ev.manufacturer_verification_status, ev.source_name, ev.evidence_text
-          ].join(" ");
-          const manufacturerLead = /manufacturer|производител/i.test(metadata) &&
-            /kamiteka|product|brand|catalog|каталог|оборудован|поставк|коммерческ/i.test(metadata);
-          return partnerSignal.test(metadata) || manufacturerLead ||
-            /our partners|партн[её]р/i.test(String(ev.source_name || ""));
-        });
-      };
-      // Keep the active queue focused on relationship leads. Customer projects,
-      // generic catalogue mentions, ownership, people, domain infrastructure and
-      // unrelated corporate facts remain in the source archive, not in this queue.
-      const findingsList = (company.findings || []).filter(isPartnerScopeFinding);
+      const normalizePartnerName = (value) => String(value || "").normalize("NFKC")
+        .toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+      const findingsList = (company.findings || []).filter((item) =>
+        partnerBrandSeed.has(normalizePartnerName(item.name || item.title))
+      );
       const runsList = company.runs || [];
       const tasksList = (company.manual_tasks || []).filter((task) => {
         const type = String(task.task_type || "").toLowerCase();
@@ -912,21 +895,15 @@
       const statusLabel = (value) => {
         const key = String(value || "").toLowerCase();
         if (["verified","confirmed","manufacturer_listed","manufacturer_verified","registry_verified","official_registry"].includes(key)) return "Подтверждено первоисточником";
-        if (key === "historical" || key.includes("historical") || key.includes("legacy")) return "Историческое подтверждение";
-        if (key === "claims" || key.includes("claim")) return "Заявление KAMITEKA";
+        if (key === "company_claim" || key === "claims" || key.includes("claim")) return "Указан в разделе «Our partners»";
         if (key === "conflicts" || ["disputed","conflict","source_discrepancy"].includes(key) || key.includes("conflict")) return "Противоречие источников";
-        if (key === "indirect" || ["portfolio_listed","official_catalog_listed","official_catalog_category","portfolio_or_exhibition_mention","project_delivery_evidence","component_in_product_spec","component_in_spec","territorial_context","territorial_context_only","manufacturer_listed_territorial_context","company_owned_brand","own_brand","official_site_section_observed_names_pending"].includes(key) || /portfolio|catalog|project|component|territorial|own_brand/.test(key)) return "Косвенное свидетельство";
-        if (key === "completed") return "Завершено";
-        if (key === "open") return "Открыта";
-        if (key === "in_progress") return "В работе";
-        return "Кандидат · не проверен";
+        return "Указан в разделе «Our partners»";
       };
       const statusClass = (value) => {
         const key = String(value || "").toLowerCase();
         if (["verified","confirmed","manufacturer_listed","official_registry","manufacturer_verified","registry_verified"].includes(key)) return "is-good";
         if (["conflicts","disputed","conflict","source_discrepancy","error","rejected"].includes(key)) return "is-alert";
-        if (["claims","historical","indirect"].includes(key) || key.includes("claim") || key.includes("portfolio") ||
-            key.includes("territorial") || key.includes("component") || key.includes("own_brand") || key.includes("historical")) return "is-warn";
+        if (key === "company_claim" || key === "claims" || key.includes("claim")) return "is-warn";
         return "is-neutral";
       };
       const statusValues = (item) => Array.isArray(item.statuses) && item.statuses.length
@@ -937,9 +914,6 @@
       const isCompanyClaim = (item) => statusValues(item).some((status) => status.includes("claim"));
       const isConflict = (item) => statusValues(item).some((status) =>
         ["disputed","conflict","source_discrepancy"].includes(status) || status.includes("conflict"));
-      const isHistorical = (item) => statusValues(item).some((status) =>
-        status.includes("historical") || status.includes("legacy")) ||
-        /историческ|historical|2017|2019|2020|2021|2022|2023/.test(String(item.role || "").toLowerCase());
       const categoryLabels = {
         partner:"Партнёр / дилер / дистрибьютор",
         supplier:"Поставщик оборудования",
@@ -992,14 +966,9 @@
         return "other";
       };
       const relationshipStatus = (item) => {
-        const values = statusValues(item);
         if (isConflict(item)) return "conflicts";
-        if (isHistorical(item)) return "historical";
         if (isVerified(item)) return "verified";
-        if (isCompanyClaim(item)) return "claims";
-        if (values.some((v) => /portfolio|catalog|project_delivery|component|territorial|own_brand|manufacturer_listed_territorial/.test(v)) ||
-            ["portfolio","customer_project","territory","own_brand"].includes(findingCategory(item))) return "indirect";
-        return "candidate";
+        return "claims";
       };
       const countryFlag = (value) => {
         const raw=String(value||"").trim().toLowerCase();
@@ -1356,9 +1325,9 @@
             '<section class="dc-profile-card"><h3>Краткая информация о компании</h3><p>' + esc(summaryText) + '</p><div class="dc-profile-info-list">' + identityMini + '</div>' +
               (profileHtml ? '<details class="dc-profile-more"><summary>Дополнительные регистрационные и справочные сведения</summary><div class="dc-company-identity-grid">' + profileHtml + '</div></details>' : '') +
               (safeUrl(website) ? '<a class="dc-profile-text-action" href="' + esc(safeUrl(website)) + '" target="_blank" rel="noopener noreferrer">Официальный сайт ↗</a>' : '') + '</section>' +
-            '<section class="dc-profile-card"><div class="dc-profile-card-heading"><h3>Партнёры, поставщики и коммерческие связи</h3><span>' + formatNumber(uniqueEntityCount) + '</span></div>' +
-              '<p>Главная часть исследования. Подтверждённые отношения не смешиваются с заявлениями компании, историческими сведениями и кандидатами. Наличие товара в каталоге само по себе не доказывает статус официального дилера.</p>' +
-              '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории, статусу или источнику"><select id="dc-ci-findings-filter"><option value="all">Все статусы</option><option value="verified">Подтверждено первоисточником</option><option value="historical">Историческое подтверждение</option><option value="claims">Заявление KAMITEKA</option><option value="indirect">Косвенное свидетельство</option><option value="candidate">Кандидат · не проверен</option><option value="conflicts">Противоречие источников</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option><option value="partner">Партнёр / дилер / дистрибьютор</option><option value="supplier">Поставщик оборудования</option><option value="customer_project">Клиент / проектная поставка</option><option value="product_brand">Бренд / продукт</option><option value="own_brand">Собственный бренд / OEM</option><option value="portfolio">Каталог / портфель</option><option value="territory">Территория / представительство</option><option value="other">Прочее упоминание</option></select><span id="dc-ci-findings-count">' + uniqueEntityCount + ' организаций и связей</span></div>' +
+            '<section class="dc-profile-card"><div class="dc-profile-card-heading"><h3>Пять партнёрских брендов</h3><span>' + formatNumber(uniqueEntityCount) + '</span></div>' +
+              '<p>Здесь оставлены только пять брендов, которые KAMITEKA показывает в разделе «Our partners» на своём официальном сайте. Это фиксация заявления самой компании.</p>' +
+              '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории, статусу или источнику"><select id="dc-ci-findings-filter"><option value="all">Все записи</option><option value="claims">Указан в разделе «Our partners»</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option><option value="partner">Партнёрские бренды</option></select><span id="dc-ci-findings-count">' + uniqueEntityCount + ' организаций и связей</span></div>' +
               '<div class="dc-company-finding-list" id="dc-ci-findings-results">' + (findings || '<div class="dc-company-empty">Сведения о партнёрах пока не сохранены.</div>') + '</div></section>' +
             '<section class="dc-profile-card"><h3>Что важно для оценки конкурентоспособности</h3><ul>' +
               '<li>Кто является производителем, официальным дилером, дистрибьютором или региональным представителем.</li>' +
