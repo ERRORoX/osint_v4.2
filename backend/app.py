@@ -5719,6 +5719,71 @@ def api_data_center_corporate_companies():
         return jsonify({"success": False, "error": "Не удалось загрузить корпоративные досье."}), 500
 
 
+@app.route("/api/data-center/kamiteka/export.pdf", methods=["GET"])
+def api_data_center_kamiteka_export_pdf():
+    """Idempotently load partner-scope research modules and export the complete KAMITEKA dossier."""
+    loaders = (
+        load_kamiteka_partner_seed,
+        load_kamiteka_contact_seed,
+        load_kamiteka_profile_seed,
+        load_kamiteka_partner_verification_seed,
+        load_kamiteka_partner_network_supplement,
+        load_kamiteka_manufacturer_side_confirmation,
+        load_kamiteka_volter_address_registry_refresh,
+        load_kamiteka_lemans_manufacturer_contacts_commercial_footprint,
+        load_kamiteka_volter_corporate_link_refresh,
+        load_kamiteka_tigemma_thunderlaser_refresh,
+        load_kamiteka_five_brand_partner_primary_source_crosscheck,
+        load_kamiteka_five_brand_secondary_source_followup,
+        load_kamiteka_five_brand_market_channel_refresh,
+        load_kamiteka_client_partner_assignment_refresh,
+        load_kamiteka_brand_project_claims_refresh,
+        load_kamiteka_individual_installation_detail_review,
+        load_kamiteka_bochu_baltic_channel_crosscheck,
+        load_kamiteka_brand_scope_followup,
+        load_kamiteka_partner_network_completion,
+        load_kamiteka_manufacturer_directory_brand_relationship_refresh,
+        load_kamiteka_homepage_partner_claims,
+        load_kamiteka_independent_channel_expansion,
+        load_kamiteka_independent_media_and_channel_followup,
+    )
+    module_results = []
+    for loader in loaders:
+        try:
+            module_results.append({"module": loader.__name__, **(loader() or {})})
+        except Exception as exc:
+            app.logger.exception("KAMITEKA dossier module failed: %s", loader.__name__)
+            module_results.append({"module": loader.__name__, "status": "error", "error": str(exc)[:300]})
+    try:
+        candidates = list_corporate_companies(query="KAMITEKA", limit=20)
+        if not candidates:
+            return jsonify({"success": False, "error": "В SQLite пока нет досье KAMITEKA.", "modules": module_results}), 404
+        company = next((item for item in candidates
+                        if "KAMITEKA" in str(item.get("canonical_name") or "").upper()
+                        or "KAMITEKA" in str(item.get("brand_name") or "").upper()), candidates[0])
+        dossier = get_corporate_company_dossier(company["id"])
+        if not dossier:
+            return jsonify({"success": False, "error": "Досье KAMITEKA не удалось прочитать из SQLite.", "modules": module_results}), 404
+        from db.corporate_pdf_export import build_corporate_dossier_pdf
+        pdf_stream = build_corporate_dossier_pdf(dossier)
+        response = send_file(
+            pdf_stream,
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name="KAMITEKA_full_OSINT_dossier.pdf",
+            max_age=0,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Dossier-Findings"] = str((dossier.get("counts") or {}).get("findings", 0))
+        response.headers["X-Dossier-Evidence"] = str((dossier.get("counts") or {}).get("evidence", 0))
+        response.headers["X-Dossier-Runs"] = str((dossier.get("counts") or {}).get("runs", 0))
+        response.headers["X-Dossier-Module-Errors"] = str(sum(1 for item in module_results if item.get("status") == "error"))
+        return response
+    except Exception:
+        app.logger.exception("KAMITEKA PDF export failed")
+        return jsonify({"success": False, "error": "Не удалось сформировать PDF из локальной SQLite-базы."}), 500
+
+
 @app.route("/api/data-center/corporate-companies/<company_id>", methods=["GET"])
 def api_data_center_corporate_company(company_id):
     """Read one corporate dossier from the same SQLite database."""
