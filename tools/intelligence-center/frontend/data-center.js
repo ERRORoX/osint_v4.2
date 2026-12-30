@@ -788,8 +788,6 @@
         '<span class="dc-company-list-meta">' + esc(item.legal_name || item.registration_number || "Юридические данные не указаны") + '</span>' +
         '<span class="dc-company-list-foot"><span>' + formatNumber(item.finding_count) + ' находок</span><span>' + formatNumber(item.run_count) + ' исследований</span></span></button>'
     ).join("");
-    state.selectedCorporateCompany = null;
-    safeStorage.remove("dc-selected-corporate-company");
     detail.hidden = true;
     if (catalog) catalog.hidden = false;
   }
@@ -1368,8 +1366,7 @@
               '<li>На какие страны и территории распространяется сотрудничество и за какой период.</li>' +
               '<li>Какие связи подтверждены самим производителем, а какие основаны только на заявлениях KAMITEKA или упоминаниях в каталоге.</li>' +
               '</ul><p>Эти сведения позволяют оценить ширину партнёрской сети, доступ к производителям и ассортименту, географический охват и положение компании относительно конкурентов.</p></section>' +
-          '</section>' +
-
+          '</section></article>';
 
       const filterSearch = host.querySelector("#dc-ci-findings-search");
       const filterSelect = host.querySelector("#dc-ci-findings-filter");
@@ -1538,7 +1535,7 @@
   $("dc-company-search").addEventListener("click", () => loadCorporateCompanies($("dc-company-query").value.trim()).catch((error) => setStatus(error.message, true)));
   $("dc-company-clear").addEventListener("click", () => { $("dc-company-query").value = ""; loadCorporateCompanies().catch((error) => setStatus(error.message, true)); });
   $("dc-company-query").addEventListener("keydown", (event) => { if (event.key === "Enter") loadCorporateCompanies($("dc-company-query").value.trim()).catch((error) => setStatus(error.message, true)); });
-  $("dc-company-list").addEventListener("click", (event) => { const button = event.target.closest("[data-open-ci-company]"); if (button) window.location.href = "/modules/corporate-intelligence/company/" + encodeURIComponent(button.dataset.openCiCompany); });
+  $("dc-company-list").addEventListener("click", (event) => { const button = event.target.closest("[data-open-ci-company]"); if (button) window.location.href = "/modules/intelligence-center/?company_id=" + encodeURIComponent(button.dataset.openCiCompany); });
   $("dc-company-detail").addEventListener("click", async (event) => {
     const exportPdf = event.target.closest("[data-ci-export-pdf]");
     if (exportPdf) {
