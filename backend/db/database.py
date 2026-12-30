@@ -74,8 +74,10 @@ def _ensure_data_dir():
 @contextmanager
 def get_db() -> Generator[sqlite3.Connection, None, None]:
     _ensure_data_dir()
-    conn = sqlite3.connect(DB_PATH)
+    # Keep concurrent Flask requests from failing immediately on transient SQLite locks.
+    conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 30000")
     try:
         yield conn
         conn.commit()
@@ -89,6 +91,9 @@ def get_db() -> Generator[sqlite3.Connection, None, None]:
 def init_db() -> None:
     """Создаёт таблицы, если их нет. Вызывать при старте приложения."""
     with get_db() as conn:
+        # WAL allows readers while a writer commits and is persistent for this DB file.
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = NORMAL")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS runs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
