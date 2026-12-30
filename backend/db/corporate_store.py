@@ -732,3 +732,45 @@ def update_manual_task_status(task_id, status):
             (status, _now(), int(task_id)),
         )
         return cur.rowcount > 0
+
+def delete_corporate_company_by_name(company_name):
+    """Permanently remove one corporate dossier and every dependent record."""
+    name = re.sub(r"^(?:MB|UAB|AB|AS|SIA|OÜ|OU|SA|BV|NV|GmbH|Ltd\.?|Limited|Inc\.?|LLC|PLC)\s+", "", str(company_name or ""), flags=re.IGNORECASE).strip()
+    normalized = _normal(name)
+    if not normalized:
+        raise ValueError("Название компании обязательно.")
+    company_id = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
+    deleted = {"company": 0, "runs": 0, "findings": 0, "evidence": 0, "source_results": 0, "tasks": 0}
+    with get_db() as conn:
+        run_ids = [row["id"] for row in conn.execute("SELECT id FROM ci_research_runs WHERE company_id=?", (company_id,)).fetchall()]
+        finding_ids = [row["id"] for row in conn.execute("SELECT id FROM ci_findings WHERE company_id=?", (company_id,)).fetchall()]
+        if run_ids:
+            marks = ",".join("?" for _ in run_ids)
+            deleted["source_results"] = conn.execute(f"DELETE FROM ci_source_results WHERE run_id IN ({marks})", run_ids).rowcount
+            deleted["tasks"] += conn.execute(f"DELETE FROM ci_manual_tasks WHERE run_id IN ({marks})", run_ids).rowcount
+            deleted["evidence"] = conn.execute(f"DELETE FROM ci_evidence WHERE run_id IN ({marks})", run_ids).rowcount
+        if finding_ids:
+            marks = ",".join("?" for _ in finding_ids)
+            deleted["evidence"] += conn.execute(f"DELETE FROM ci_evidence WHERE finding_id IN ({marks})", finding_ids).rowcount
+        deleted["tasks"] += conn.execute("DELETE FROM ci_manual_tasks WHERE company_id=?", (company_id,)).rowcount
+        deleted["findings"] = conn.execute("DELETE FROM ci_findings WHERE company_id=?", (company_id,)).rowcount
+        deleted["runs"] = conn.execute("DELETE FROM ci_research_runs WHERE company_id=?", (company_id,)).rowcount
+        deleted["company"] = conn.execute("DELETE FROM ci_companies WHERE id=?", (company_id,)).rowcount
+        state_row = conn.execute("SELECT state_json FROM corporate_intelligence_state WHERE id=1").fetchone()
+        if state_row:
+            try:
+                state = json.loads(state_row["state_json"] or "{}")
+            except (TypeError, ValueError):
+                state = {}
+            def mentions_company(value):
+                if isinstance(value, dict):
+                    return any(mentions_company(v) for v in value.values())
+                if isinstance(value, (list, tuple)):
+                    return any(mentions_company(v) for v in value)
+                return isinstance(value, str) and "kamiteka" in value.casefold()
+            if isinstance(state, dict):
+                for key in ("companies", "relations"):
+                    if isinstance(state.get(key), list):
+                        state[key] = [item for item in state[key] if not mentions_company(item)]
+                conn.execute("UPDATE corporate_intelligence_state SET state_json=?, updated_at=? WHERE id=1", (_json(state), _now()))
+    return {"status": "deleted" if deleted["company"] or any(deleted[k] for k in deleted if k != "company") else "not_found", "company_id": company_id, "deleted": deleted}
