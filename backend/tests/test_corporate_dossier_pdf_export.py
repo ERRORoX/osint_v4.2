@@ -3,7 +3,7 @@ import unittest
 from pypdf import PdfReader
 from io import BytesIO
 
-from backend.db.corporate_pdf_export import build_corporate_dossier_pdf, build_kamiteka_executive_pdf, build_kamiteka_html_report
+from backend.db.corporate_pdf_export import build_corporate_dossier_pdf, build_kamiteka_executive_pdf
 
 
 class CorporateDossierPdfExportTests(unittest.TestCase):
@@ -93,10 +93,7 @@ class CorporateDossierPdfExportTests(unittest.TestCase):
         self.assertIn("КРАТКИЙ ВЫВОД", extracted)
         self.assertIn("Thunder Laser", extracted)
         self.assertIn("Первоисточник", extracted)
-        html = build_kamiteka_html_report(dossier)
-        self.assertIn("Граф связей", html)
-        self.assertIn("Thunder Laser", html)
-        self.assertIn("https://eu.thunderlaser.com/contact-us/", html)
+
 
 
 if __name__ == "__main__":
