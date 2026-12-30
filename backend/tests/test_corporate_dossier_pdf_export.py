@@ -3,7 +3,7 @@ import unittest
 from pypdf import PdfReader
 from io import BytesIO
 
-from backend.db.corporate_pdf_export import build_corporate_dossier_pdf
+from backend.db.corporate_pdf_export import build_corporate_dossier_pdf, build_kamiteka_executive_pdf, build_kamiteka_html_report
 
 
 class CorporateDossierPdfExportTests(unittest.TestCase):
@@ -68,6 +68,35 @@ class CorporateDossierPdfExportTests(unittest.TestCase):
         self.assertIn("Проверка партнёрской сети", extracted)
         self.assertIn("Доказательство", extracted)
         self.assertIn("Thunder Laser", extracted)
+
+
+    def test_kamiteka_executive_report_is_compact_and_contains_graph_and_sources(self):
+        dossier = {
+            "id": "b" * 24, "brand_name": "KAMITEKA", "canonical_name": "MB KAMITEKA",
+            "legal_name": "MB KAMITEKA", "counts": {"runs": 2, "findings": 1, "evidence": 1},
+            "findings": [{
+                "name": "Thunder Laser", "entity_type": "partner_brand",
+                "role": "KAMITEKA is listed by the manufacturer as the Lithuania contact.",
+                "confidence": "high", "verification_status": "manufacturer_country_contact_listing",
+                "evidence": [{
+                    "source_name": "Thunder Laser Europe",
+                    "source_url": "https://eu.thunderlaser.com/contact-us/",
+                    "evidence_text": "The manufacturer lists MB KAMITEKA as Lithuania contact.",
+                    "captured_at": "2026-12-30", "verification_basis": "manufacturer",
+                    "relationship_type": "manufacturer_listed_lithuania_sales_contact"
+                }]
+            }]
+        }
+        pdf = build_kamiteka_executive_pdf(dossier).getvalue()
+        self.assertTrue(pdf.startswith(b"%PDF-"))
+        extracted = "\\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(pdf)).pages)
+        self.assertIn("КРАТКИЙ ВЫВОД", extracted)
+        self.assertIn("Thunder Laser", extracted)
+        self.assertIn("Первоисточник", extracted)
+        html = build_kamiteka_html_report(dossier)
+        self.assertIn("Граф связей", html)
+        self.assertIn("Thunder Laser", html)
+        self.assertIn("https://eu.thunderlaser.com/contact-us/", html)
 
 
 if __name__ == "__main__":
