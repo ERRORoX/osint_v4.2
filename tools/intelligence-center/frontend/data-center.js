@@ -1397,7 +1397,7 @@
       const overviewGraph = renderPartnerGraphFrame(company);
       host.innerHTML =
         '<div class="dc-profile-topbar"><button type="button" class="dc-company-back" data-ci-back>← Назад к реестру</button><span>● Последнее обновление: ' + esc(formatDate(company.updated_at || company.last_researched_at)) + '</span><button type="button" class="dc-profile-refresh" data-ci-enrich>✦ Дополнить профиль</button><button type="button" class="dc-profile-refresh" data-ci-refresh>⟳ Обновить</button>' +
-          (String(companyTitle).toUpperCase().includes("KAMITEKA") ? '<button type="button" class="dc-profile-refresh" data-ci-export-html>↗ Открыть HTML-отчёт</button><button type="button" class="dc-profile-refresh" data-ci-export-pdf>↓ Скачать итоговый PDF</button>' : '') + '</div>' +
+          (String(companyTitle).toUpperCase().includes("KAMITEKA") ? '<button type="button" class="dc-profile-refresh" data-ci-export-pdf>↓ Скачать итоговый PDF</button>' : '') + '</div>' +
         '<article class="dc-company-dossier dc-profile-dossier">' +
           '<header class="dc-company-hero dc-profile-hero"><div class="dc-profile-logo" aria-hidden="true">' + (logoUrl ? '<img class="dc-profile-logo-image" src="' + esc(logoUrl) + '" alt="Эмблема ' + esc(companyTitle) + '" onerror="this.hidden=true">' : '<span class="dc-profile-logo-fallback">M</span>') + '</div>' +
             '<div class="dc-profile-company-heading"><h2>' + esc(companyTitle) + (relationPercent >= 75 && findingsList.length ? '<span class="dc-profile-check">✓</span>' : '') + '</h2>' +
@@ -1622,12 +1622,6 @@
   $("dc-company-query").addEventListener("keydown", (event) => { if (event.key === "Enter") loadCorporateCompanies($("dc-company-query").value.trim()).catch((error) => setStatus(error.message, true)); });
   $("dc-company-list").addEventListener("click", (event) => { const button = event.target.closest("[data-open-ci-company]"); if (button) openCorporateCompany(button.dataset.openCiCompany); });
   $("dc-company-detail").addEventListener("click", async (event) => {
-    const exportHtml = event.target.closest("[data-ci-export-html]");
-    if (exportHtml) {
-      const reportWindow = window.open("/api/data-center/kamiteka/report.html", "_blank", "noopener");
-      if (!reportWindow) setStatus("Браузер заблокировал новое окно. Разреши всплывающие окна для OSINT Panel.", true);
-      return;
-    }
     const exportPdf = event.target.closest("[data-ci-export-pdf]");
     if (exportPdf) {
       exportPdf.disabled = true;
