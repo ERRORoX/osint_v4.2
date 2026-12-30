@@ -25,6 +25,7 @@ KEEP_RUN_IDS = {
     "kamiteka_brand_project_claims_refresh_20261230-v1",
     "kamiteka_individual_installation_detail_review_20261230-v1",
     "kamiteka_bochu_baltic_channel_crosscheck_20261230-v1",
+    "kamiteka_bochu_channel_market_context_20261230-v1",
     "kamiteka_brand_scope_followup_20261230-v1",
     "kamiteka_partner_network_completion_20261230-v1",
     "kamiteka_partner_network_completion_20261230-v2",
