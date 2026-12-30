@@ -873,7 +873,7 @@
       if (profileOnlyMode) document.title = (company.brand_name || company.canonical_name || company.legal_name || "Профиль компании") + " — OSINT Panel";
       const counts = company.counts || {};
       const partnerBrandSeed = new Set(["thunder laser", "tigemma", "lemans", "özgenç makina", "ozgenc makina", "kimla"]);
-      const partnerSignal = /партн[её]р|partner|альянс|дилер|дистрибьютор|дистрибутор|представител|поставщик|supplier|manufacturer|производител|reseller|dealer|sales channel|regional channel|authorized/i;
+      const partnerSignal = /партн[её]р|partner|альянс|дилер|дистрибьютор|дистрибутор|представител|поставщик|supplier|reseller|dealer|sales channel|regional channel|authorized/i;
       const isPartnerScopeFinding = (item) => {
         const name = String(item.name || item.title || "").normalize("NFKC").toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
         if (partnerBrandSeed.has(name)) return true;
@@ -885,7 +885,9 @@
             ev.relationship_type, ev.role, ev.source_type, ev.company_claim_status,
             ev.manufacturer_verification_status, ev.source_name, ev.evidence_text
           ].join(" ");
-          return partnerSignal.test(metadata) ||
+          const manufacturerLead = /manufacturer|производител/i.test(metadata) &&
+            /kamiteka|product|brand|catalog|каталог|оборудован|поставк|коммерческ/i.test(metadata);
+          return partnerSignal.test(metadata) || manufacturerLead ||
             /our partners|партн[её]р/i.test(String(ev.source_name || ""));
         });
       };
