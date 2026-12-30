@@ -62,7 +62,7 @@ _TOOL_ORDER = [
     "anonsms", "instagram-bruter", "photo-search", "google-osint",
     "theharvester", "domain-search", "photon-crawler", "gau", "amass", "sherlock", "maigret", "subfinder",
     "dnsx", "social-analyzer", "blackbird", "spiderfoot", "ip-rdap", "nmap", "phone-lookup",
-    "photo-ocr", "photo-qr", "kamiteka-lab",
+    "photo-ocr", "photo-qr",
 ]
 TOOLS: list[ToolBase] = [_TOOL_BY_ID[tool_id] for tool_id in _TOOL_ORDER if tool_id in _TOOL_BY_ID]
 
