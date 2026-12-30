@@ -261,6 +261,24 @@
 .dc-profile-dossier .dc-company-section-heading p{max-width:760px;color:#9eb4c9}
 @media(max-width:850px){.dc-profile-dossier [data-ci-panel="profile"] .dc-company-identity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.dc-profile-dossier [data-ci-panel="profile"] .dc-company-identity-grid{grid-template-columns:1fr}}
+
+/* Dedicated company-profile route: show one dossier as a standalone profile page. */
+body.dc-company-profile-mode .dc-header .dc-links{display:none}
+body.dc-company-profile-mode .dc-header{position:sticky;top:0;z-index:30}
+body.dc-company-profile-mode .dc-wrap{width:min(1500px,calc(100% - 32px));margin:22px auto 56px}
+body.dc-company-profile-mode .dc-wrap>.dc-hero,
+body.dc-company-profile-mode .dc-wrap>.dc-stats,
+body.dc-company-profile-mode .dc-wrap>.dc-toolbar,
+body.dc-company-profile-mode .dc-wrap>section[data-dc-panel]:not([data-dc-panel="companies"]){display:none!important}
+body.dc-company-profile-mode .dc-wrap>section[data-dc-panel="companies"]{display:block!important}
+body.dc-company-profile-mode [data-dc-panel="companies"]>.dc-panel{padding:0;border:0;background:transparent;box-shadow:none}
+body.dc-company-profile-mode [data-dc-panel="companies"]>.dc-panel>.dc-panel-head,
+body.dc-company-profile-mode [data-dc-panel="companies"]>.dc-panel>p,
+body.dc-company-profile-mode #dc-company-searchbar,
+body.dc-company-profile-mode #dc-company-catalog{display:none!important}
+body.dc-company-profile-mode #dc-company-detail{margin:0!important}
+body.dc-company-profile-mode .dc-company-back{margin-bottom:14px}
+@media(max-width:760px){body.dc-company-profile-mode .dc-wrap{width:calc(100% - 18px);margin:12px auto 36px}}
 </style>
 </head>
 <body>
