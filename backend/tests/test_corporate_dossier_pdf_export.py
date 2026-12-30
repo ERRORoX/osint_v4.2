@@ -100,6 +100,49 @@ class CorporateDossierPdfExportTests(unittest.TestCase):
         self.assertNotIn("UTC", extracted)
 
 
+    def test_kamiteka_report_is_strictly_scoped_and_deduplicates_partner_brands(self):
+        findings = []
+        for name in [
+            "Thunder Laser", "Thunder Laser manufacturer contact duplicate",
+            "TIGEMMA", "TIGEMMA TFD catalogue duplicate",
+            "Özgenç Makina", "Özgenç Makina OMRM 113 project",
+            "KIMLA", "KIMLA BPF project duplicate",
+            "LeMans", "SMC", "Schneider", "Raytools", "Other manufacturers"
+        ]:
+            findings.append({
+                "name": name, "entity_type": "partner_brand", "confidence": "high",
+                "verification_status": "manufacturer_confirmation",
+                "role": "fixture",
+                "evidence": [{
+                    "source_name": "fixture",
+                    "source_url": "https://example.test/",
+                    "evidence_text": "fixture",
+                    "verification_basis": "manufacturer",
+                    "relationship_type": "fixture"
+                }]
+            })
+        dossier = {
+            "id": "c" * 24, "brand_name": "KAMITEKA", "canonical_name": "MB KAMITEKA",
+            "legal_name": "MB KAMITEKA", "findings": findings,
+            "counts": {"runs": 99, "findings": len(findings), "evidence": 99}
+        }
+        pdf = build_kamiteka_executive_pdf(dossier).getvalue()
+        extracted = "\\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(pdf)).pages)
+        self.assertIn("Thunder Laser", extracted)
+        self.assertIn("TIGEMMA", extracted)
+        self.assertIn("Özgenç Makina", extracted)
+        self.assertIn("KIMLA", extracted)
+        self.assertIn("Собственная марка", extracted)
+        self.assertNotIn("SMC", extracted)
+        self.assertNotIn("Schneider", extracted)
+        self.assertNotIn("Raytools", extracted)
+        self.assertNotIn("Other manufacturers", extracted)
+        self.assertNotIn("99 нормализованных", extracted)
+        self.assertNotIn("manufacturer_confirmation", extracted)
+        self.assertNotIn("fixture", extracted)
+        self.assertNotIn("Corporate Partner Intelligence Report", extracted)
+
+
 
 if __name__ == "__main__":
     unittest.main()
