@@ -9,7 +9,7 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
-    PageBreak, KeepTogether
+    PageBreak
 )
 
 
@@ -18,7 +18,7 @@ def _text(value, limit=12000):
         return ""
     if isinstance(value, (dict, list)):
         value = str(value)
-    return escape(str(value)[:limit]).replace("\\n", "<br/>")
+    return escape(str(value)[:limit]).replace("\n", "<br/>")
 
 
 def _link(url):
@@ -150,7 +150,7 @@ def build_corporate_dossier_pdf(dossier):
                     block.append(Paragraph("URL: " + _link(ev.get("source_url")), styles["SmallX"]))
         else:
             block.append(p("Связанные записи доказательств в нормализованном представлении отсутствуют.", "SmallX"))
-        story.append(KeepTogether(block))
+        story.extend(block)
 
     story.append(PageBreak())
     story.append(Paragraph("3. Полный каталог исходных результатов источников", styles["H1X"]))
