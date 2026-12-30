@@ -1,5 +1,8 @@
 import unittest
 
+from pypdf import PdfReader
+from io import BytesIO
+
 from backend.db.corporate_pdf_export import build_corporate_dossier_pdf
 
 
@@ -16,7 +19,7 @@ class CorporateDossierPdfExportTests(unittest.TestCase):
             "aliases": ["KAMITEKA", "MB KAMITEKA"],
             "counts": {"runs": 1, "findings": 1, "evidence": 1, "manual_tasks": 1},
             "profile": {"legal_name": "MB KAMITEKA"},
-            "methodology": "Partner-focused open-source research.",
+            "methodology": "Проверка партнёрской сети и открытых источников.",
             "findings": [{
                 "name": "Thunder Laser",
                 "entity_type": "partner_brand",
@@ -61,6 +64,10 @@ class CorporateDossierPdfExportTests(unittest.TestCase):
         payload = pdf.getvalue()
         self.assertTrue(payload.startswith(b"%PDF-"))
         self.assertGreater(len(payload), 1500)
+        extracted = "\\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(payload)).pages)
+        self.assertIn("Проверка партнёрской сети", extracted)
+        self.assertIn("Доказательство", extracted)
+        self.assertIn("Thunder Laser", extracted)
 
 
 if __name__ == "__main__":
