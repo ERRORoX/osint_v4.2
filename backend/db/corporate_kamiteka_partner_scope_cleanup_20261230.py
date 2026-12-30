@@ -34,6 +34,7 @@ KEEP_RUN_IDS = {
     "kamiteka_transfluid_official_sales_network_crosscheck_20261230-v1",
     "kamiteka_transfluid_manufacturer_confirmation_route_20261230-v1",
     "kamiteka_nanxing_channel_crosscheck_20261230-v1",
+    "kamiteka_bochu_channel_status_refresh_20261230-v1",
     "kamiteka_sherlock_email_info_query_20261230-v1",
     "kamiteka_brand_scope_followup_20261230-v1",
     "kamiteka_partner_network_completion_20261230-v1",
