@@ -1350,47 +1350,26 @@
               '<div><b>⌕</b><strong>' + formatNumber(relationCounts.candidates + relationCounts.claims + relationCounts.conflicts) + '</strong><span>Требуют проверки</span><small>Кандидаты, заявления и исторические сведения</small></div>' +
               '<div><b>↗</b><strong>' + formatNumber(sourceResultCount || sourceCatalog.length) + '</strong><span>Материалы источников</span><small>Сохранено в досье</small></div></div>' +
           '</header>' +
-          '<nav class="dc-company-tabs dc-profile-tabs" aria-label="Разделы досье компании">' +
-            '<button type="button" class="is-active" data-ci-section="overview">Результаты</button>' +
-            '<button type="button" data-ci-section="relations">Партнёры и связи <span>' + formatNumber(uniqueEntityCount) + '</span></button>' +
-            '<button type="button" data-ci-section="sources">Источники и доказательства <span>' + formatNumber(sourceResultCount) + '</span></button>' +
-            '<button type="button" data-ci-section="profile">Данные компании</button>' +
-            '<button type="button" data-ci-section="research">История работы</button></nav>' +
           '<section class="dc-company-section dc-profile-overview" data-ci-panel="overview">' +
-            '<section class="dc-profile-brief"><div><span class="dc-profile-kicker">ЦЕЛЬ ИССЛЕДОВАНИЯ</span><h3>Партнёрская сеть и деловые связи</h3>' +
-              '<p>Определить, с какими производителями, поставщиками и коммерческими партнёрами работает компания, в каких направлениях и на каких территориях. Каждая связь оценивается по доступным доказательствам.</p></div>' +
-              '<div class="dc-profile-brief-status"><strong>' + (relationCounts.verified ? "Есть подтверждённые связи" : "Подтверждённые связи пока не установлены") + '</strong><span>' +
-              formatNumber(relationCounts.candidates + relationCounts.claims + relationCounts.conflicts) + ' сведений требуют оценки' + '</span></div></section>' +
-            '<div class="dc-profile-results-grid">' +
-              '<section class="dc-profile-card dc-profile-result-card"><div class="dc-profile-card-heading"><h3>Подтверждённые деловые связи</h3><span>' + formatNumber(relationCounts.verified) + '</span></div>' +
-                '<p>Связи, для которых в досье сохранены подтверждающие сведения. Статус не означает автоматически эксклюзивное партнёрство.</p>' +
-                '<div class="dc-profile-relations">' + (confirmedRelationCards || '<div class="dc-company-empty">Подтверждённых деловых связей пока нет.</div>') + '</div>' +
-                '<button type="button" class="dc-profile-text-action" data-ci-section="relations">Открыть все связи →</button></section>' +
-              '<section class="dc-profile-card dc-profile-result-card"><div class="dc-profile-card-heading"><h3>Кандидаты и сведения на проверке</h3><span>' + formatNumber(relationCounts.candidates + relationCounts.claims + relationCounts.conflicts) + '</span></div>' +
-                '<p>Не смешиваем заявления компании, исторические упоминания и неподтверждённые кандидаты с установленными партнёрствами.</p>' +
-                '<div class="dc-profile-relations">' + (candidateRelationCards + claimRelationCards || '<div class="dc-company-empty">Дополнительных зацепок пока нет.</div>') + '</div>' +
-                '<button type="button" class="dc-profile-text-action" data-ci-section="relations">Открыть реестр связей →</button></section>' +
-            '</div>' +
-            '<div class="dc-profile-bottom-grid dc-profile-client-bottom">' +
-              '<section class="dc-profile-card"><h3>Что известно о компании</h3><div class="dc-profile-info-list">' + identityMini + '</div>' +
-                (safeUrl(website) ? '<a class="dc-profile-text-action" href="' + esc(safeUrl(website)) + '" target="_blank" rel="noopener noreferrer">Официальный сайт ↗</a>' : '') + '</section>' +
-              '<section class="dc-profile-card"><h3>База доказательств</h3><p>Все выводы должны вести к первоисточникам. Записи без прямой ссылки не считаются достаточным подтверждением.</p>' +
-                '<strong class="dc-profile-large-count">' + formatNumber(sourceResultCount || sourceCatalog.length) + '</strong><span class="dc-profile-muted-label">материалов источников сохранено</span>' +
-                '<button type="button" class="dc-profile-text-action" data-ci-section="sources">Проверить источники →</button></section>' +
-            '</div></section>' +
-          '<section class="dc-company-section" data-ci-panel="profile" hidden><div class="dc-company-section-heading"><div><span>01 / ИДЕНТИФИКАЦИЯ</span><h3>Профиль компании</h3><p>Поля заполняются из сохранённых результатов; пустые значения не подменяются догадками.</p></div></div><div class="dc-company-identity-grid">' +
-            (profileHtml || '<div class="dc-company-empty">Юридические и профильные сведения ещё не получены.</div>') + '</div>' +
-            (aliases.length ? '<div class="dc-company-aliases"><span>Варианты названия и транслитерации</span><div>' + aliases.map((alias) => '<span>' + esc(alias) + '</span>').join("") + '</div></div>' : '') +
-            (profile.source_note ? '<div class="dc-company-note"><strong>Ограничения источника профиля</strong><p>' + esc(profile.source_note) + '</p></div>' : '') + '</section>' +
-          '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>РЕЕСТР РЕЗУЛЬТАТОВ</span><h3>Партнёры и деловые связи</h3><p>Подтверждённые отношения, заявления, исторические упоминания и кандидаты показаны раздельно. Само упоминание бренда не считается доказательством партнёрства.</p></div></div>' +
-            '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории, статусу или источнику"><select id="dc-ci-findings-filter"><option value="all">Все статусы</option><option value="verified">Подтверждено первоисточником</option><option value="historical">Историческое подтверждение</option><option value="claims">Заявление KAMITEKA</option><option value="indirect">Косвенное свидетельство</option><option value="candidate">Кандидат · не проверен</option><option value="conflicts">Противоречие источников</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option><option value="partner">Партнёр / дилер / дистрибьютор</option><option value="supplier">Поставщик оборудования</option><option value="customer_project">Клиент / проектная поставка</option><option value="product_brand">Бренд / продукт</option><option value="own_brand">Собственный бренд / OEM</option><option value="portfolio">Каталог / портфель</option><option value="territory">Территория / представительство</option><option value="other">Прочее упоминание</option></select><span id="dc-ci-findings-count">' + uniqueEntityCount + ' уникальных сущностей · ' + findingsList.length + ' исходных записей</span></div>' +
-            '<div class="dc-company-finding-list" id="dc-ci-findings-results">' + (findings || '<div class="dc-company-empty">Записей пока нет.</div>') + '</div></section>' +
-          '<section class="dc-company-section" data-ci-panel="sources" hidden><div class="dc-company-section-heading"><div><span>ПРОВЕРЯЕМОСТЬ ВЫВОДОВ</span><h3>Источники и доказательства</h3><p>Проверяй прямую ссылку, выдержку и контекст. Ссылка на каталог или упоминание бренда сама по себе не доказывает дилерские отношения.</p></div></div><div class="dc-company-source-list">' +
-            (sourceHtml || evidenceSourceHtml || '<div class="dc-company-empty">Источники ещё не сохранены.</div>') + '</div>' +
-            (sourceHtml && evidenceSourceHtml ? '<h3 class="dc-company-source-subtitle">Доказательства по отдельным находкам</h3><div class="dc-company-source-list">' + evidenceSourceHtml + '</div>' : '') + '</section>' +
-          '<section class="dc-company-section" data-ci-panel="research" hidden><div class="dc-company-section-heading"><div><span>ВНУТРЕННЯЯ ИСТОРИЯ</span><h3>История выполненных поисков</h3></div></div><div class="dc-company-activity-list">' +
-            (runs || '<div class="dc-company-empty">История исследований отсутствует.</div>') + '</div></section>' +
-        '</article>';
+            '<section class="dc-profile-brief"><div><span class="dc-profile-kicker">КОРПОРАТИВНОЕ ДОСЬЕ</span><h3>Компания, её деятельность и партнёрская сеть</h3>' +
+              '<p>Сводка открытых сведений о компании и её коммерческих связях. Для каждой организации отдельно показано, что именно подтверждено источниками: официальный канал продаж, заявление самой компании, историческое упоминание или только наличие товара в каталоге.</p></div>' +
+              '<div class="dc-profile-brief-status"><strong>' + (relationCounts.verified ? "Есть подтверждённые деловые связи" : "Независимые подтверждения уточняются") + '</strong><span>' +
+              formatNumber(relationCounts.verified) + ' подтверждено · ' + formatNumber(relationCounts.candidates + relationCounts.claims + relationCounts.conflicts) + ' требуют оценки</span></div></section>' +
+            '<section class="dc-profile-card"><h3>Краткая информация о компании</h3><p>' + esc(summaryText) + '</p><div class="dc-profile-info-list">' + identityMini + '</div>' +
+              (profileHtml ? '<details class="dc-profile-more"><summary>Дополнительные регистрационные и справочные сведения</summary><div class="dc-company-identity-grid">' + profileHtml + '</div></details>' : '') +
+              (safeUrl(website) ? '<a class="dc-profile-text-action" href="' + esc(safeUrl(website)) + '" target="_blank" rel="noopener noreferrer">Официальный сайт ↗</a>' : '') + '</section>' +
+            '<section class="dc-profile-card"><div class="dc-profile-card-heading"><h3>Партнёры, поставщики и коммерческие связи</h3><span>' + formatNumber(uniqueEntityCount) + '</span></div>' +
+              '<p>Главная часть исследования. Подтверждённые отношения не смешиваются с заявлениями компании, историческими сведениями и кандидатами. Наличие товара в каталоге само по себе не доказывает статус официального дилера.</p>' +
+              '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории, статусу или источнику"><select id="dc-ci-findings-filter"><option value="all">Все статусы</option><option value="verified">Подтверждено первоисточником</option><option value="historical">Историческое подтверждение</option><option value="claims">Заявление KAMITEKA</option><option value="indirect">Косвенное свидетельство</option><option value="candidate">Кандидат · не проверен</option><option value="conflicts">Противоречие источников</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option><option value="partner">Партнёр / дилер / дистрибьютор</option><option value="supplier">Поставщик оборудования</option><option value="customer_project">Клиент / проектная поставка</option><option value="product_brand">Бренд / продукт</option><option value="own_brand">Собственный бренд / OEM</option><option value="portfolio">Каталог / портфель</option><option value="territory">Территория / представительство</option><option value="other">Прочее упоминание</option></select><span id="dc-ci-findings-count">' + uniqueEntityCount + ' организаций и связей</span></div>' +
+              '<div class="dc-company-finding-list" id="dc-ci-findings-results">' + (findings || '<div class="dc-company-empty">Сведения о партнёрах пока не сохранены.</div>') + '</div></section>' +
+            '<section class="dc-profile-card"><h3>Что важно для оценки конкурентоспособности</h3><ul>' +
+              '<li>Кто является производителем, официальным дилером, дистрибьютором или региональным представителем.</li>' +
+              '<li>Какие группы оборудования и технологий поставляются через эти связи.</li>' +
+              '<li>На какие страны и территории распространяется сотрудничество и за какой период.</li>' +
+              '<li>Какие связи подтверждены самим производителем, а какие основаны только на заявлениях KAMITEKA или упоминаниях в каталоге.</li>' +
+              '</ul><p>Эти сведения позволяют оценить ширину партнёрской сети, доступ к производителям и ассортименту, географический охват и положение компании относительно конкурентов.</p></section>' +
+          '</section>' +
+
 
       const filterSearch = host.querySelector("#dc-ci-findings-search");
       const filterSelect = host.querySelector("#dc-ci-findings-filter");
