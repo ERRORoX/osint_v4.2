@@ -2,6 +2,8 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
+  const profileOnlyMode = new URLSearchParams(window.location.search).has("company_id");
+  if (profileOnlyMode) document.body.classList.add("dc-company-profile-mode");
   const safeStorage = {
     get(key, fallback = null) { try { return window.localStorage.getItem(key) ?? fallback; } catch (_) { return fallback; } },
     set(key, value) { try { window.localStorage.setItem(key, value); return true; } catch (_) { return false; } },
@@ -968,6 +970,7 @@
       const data = await api("/api/data-center/corporate-companies/" + encodeURIComponent(companyId));
       const company = data.company || {};
       state.currentCorporateDossier = company;
+      if (profileOnlyMode) document.title = (company.brand_name || company.canonical_name || company.legal_name || "Профиль компании") + " — OSINT Panel";
       const counts = company.counts || {};
       const findingsList = company.findings || [];
       const runsList = company.runs || [];
