@@ -463,12 +463,10 @@ def corporate_intelligence_module_page():
 
 @app.route("/modules/corporate-intelligence/company/<company_id>", methods=["GET"])
 def corporate_intelligence_company_profile_page(company_id):
-    """Serve the redesigned company dossier view backed by the shared SQLite API."""
+    """Compatibility route: all company dossiers use the single Data Center viewer."""
     if not re.fullmatch(r"[a-f0-9]{24}", str(company_id or "")):
         return "Некорректный идентификатор компании.", 400
-    response = send_from_directory(_CORPORATE_INTELLIGENCE_FRONTEND_DIR, "profile.html")
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    return response
+    return redirect("/modules/intelligence-center/?company_id=" + company_id, code=302)
 
 
 @app.route("/modules/corporate-intelligence/<path:filename>", methods=["GET"])
