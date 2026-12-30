@@ -497,6 +497,16 @@ def build_kamiteka_executive_pdf(dossier):
         name = str(item.get("name") or "").strip()
         if not name or any(key in name.casefold() for key in excluded_shortlist):
             continue
+        # Ignore test/fixture artefacts and generic catalogue noise; the
+        # appendix is for researched corporate relationship leads only.
+        if str(item.get("role") or "").casefold() == "fixture":
+            continue
+        evidence_rows = item.get("evidence") if isinstance(item.get("evidence"), list) else []
+        if evidence_rows and all(
+            str(ev.get("source_name") or "").casefold() == "fixture"
+            for ev in evidence_rows if isinstance(ev, dict)
+        ):
+            continue
         key = " ".join(name.casefold().split())
         entry = grouped_findings.setdefault(key, {
             "name": name, "types": set(), "items": [], "evidence": []
