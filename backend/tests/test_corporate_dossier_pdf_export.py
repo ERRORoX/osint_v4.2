@@ -93,6 +93,11 @@ class CorporateDossierPdfExportTests(unittest.TestCase):
         self.assertIn("КРАТКИЙ ВЫВОД", extracted)
         self.assertIn("Thunder Laser", extracted)
         self.assertIn("Первоисточник", extracted)
+        self.assertIn("ГРАФ СВЯЗЕЙ", extracted)
+        self.assertNotIn("Corporate Partner Intelligence Report", extracted)
+        self.assertNotIn("Confidence:", extracted)
+        self.assertNotIn("Evidence:", extracted)
+        self.assertNotIn("UTC", extracted)
 
 
 
