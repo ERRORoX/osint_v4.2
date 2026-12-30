@@ -57,7 +57,7 @@ from db.people_store import init_people_schema, list_people, get_person, create_
 from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
 from db.database import get_db, DB_PATH
-from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state, save_research_report, list_research_runs, get_research_run, update_manual_task_status, list_corporate_companies, get_corporate_company_dossier, verify_corporate_finding, get_verified_findings_for_run
+from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state, save_research_report, list_research_runs, get_research_run, update_manual_task_status, list_corporate_companies, get_corporate_company_dossier, verify_corporate_finding, get_verified_findings_for_run, delete_corporate_company_by_name
 from db.corporate_kamiteka_official_website_five_partners_20261230 import load_kamiteka_official_website_five_partners
 from db.corporate_partner_seed import (
     load_kamiteka_partner_seed, load_kamiteka_contact_seed,
@@ -228,50 +228,10 @@ def _run_kamiteka_startup_loader(result_name, loader):
         app.logger.exception("Не удалось выполнить загрузчик KAMITEKA: %s", result_name)
 
 
-for _result_name, _loader in (
-    ("KAMITEKA_PARTNER_SEED_RESULT", load_kamiteka_partner_seed),
-    ("KAMITEKA_CONTACT_SEED_RESULT", load_kamiteka_contact_seed),
-    ("KAMITEKA_PROFILE_SEED_RESULT", load_kamiteka_profile_seed),
-    ("KAMITEKA_PARTNER_VERIFICATION_RESULT", load_kamiteka_partner_verification_seed),
-    ("KAMITEKA_PARTNER_NETWORK_RESULT", load_kamiteka_partner_network_supplement),
-    ("KAMITEKA_MANUFACTURER_SIDE_CONFIRMATION_RESULT", load_kamiteka_manufacturer_side_confirmation),
-    ("KAMITEKA_VOLTER_ADDRESS_REGISTRY_REFRESH_RESULT", load_kamiteka_volter_address_registry_refresh),
-    ("KAMITEKA_LEMANS_FOOTPRINT_VERIFICATION_RESULT", load_kamiteka_lemans_manufacturer_contacts_commercial_footprint),
-    ("KAMITEKA_VOLTER_CORPORATE_LINK_REFRESH_RESULT", load_kamiteka_volter_corporate_link_refresh),
-    ("KAMITEKA_TIGEMMA_THUNDERLASER_REFRESH_RESULT", load_kamiteka_tigemma_thunderlaser_refresh),
-    ("KAMITEKA_FIVE_BRAND_PARTNER_CROSSCHECK_RESULT", load_kamiteka_five_brand_partner_primary_source_crosscheck),
-    ("KAMITEKA_FIVE_BRAND_SECONDARY_FOLLOWUP_RESULT", load_kamiteka_five_brand_secondary_source_followup),
-    ("KAMITEKA_FIVE_BRAND_MARKET_CHANNEL_RESULT", load_kamiteka_five_brand_market_channel_refresh),
-    ("KAMITEKA_CLIENT_PARTNER_ASSIGNMENT_REFRESH_RESULT", load_kamiteka_client_partner_assignment_refresh),
-    ("KAMITEKA_BRAND_PROJECT_CLAIMS_RESULT", load_kamiteka_brand_project_claims_refresh),
-    ("KAMITEKA_INDIVIDUAL_INSTALLATION_DETAIL_REVIEW_RESULT", load_kamiteka_individual_installation_detail_review),
-    ("KAMITEKA_BOCHU_BALTIC_CHANNEL_RESULT", load_kamiteka_bochu_baltic_channel_crosscheck),
-    ("KAMITEKA_BOCHU_CHANNEL_MARKET_CONTEXT_RESULT", load_kamiteka_bochu_channel_market_context),
-    ("KAMITEKA_BOCHU_OFFICIAL_CHANNEL_CHECK_RESULT", load_kamiteka_bochu_official_channel_check),
-    ("KAMITEKA_SHERLOCK_BOCHU_DOMAIN_QUERIES_RESULT", load_kamiteka_sherlock_bochu_domain_queries),
-    ("KAMITEKA_SHERLOCK_OZGENC_DOMAIN_QUERY_RESULT", load_kamiteka_sherlock_ozgenc_domain_query),
-    ("KAMITEKA_SHERLOCK_TIGEMMA_DOMAIN_QUERY_RESULT", load_kamiteka_sherlock_tigemma_domain_query),
-    ("KAMITEKA_SHERLOCK_TRANSFLUID_DOMAIN_QUERY_RESULT", load_kamiteka_sherlock_transfluid_domain_query),
-    ("KAMITEKA_TRANSFLUID_OFFICIAL_SALES_NETWORK_RESULT", load_kamiteka_transfluid_official_sales_network_crosscheck),
-    ("KAMITEKA_TRANSFLUID_MANUFACTURER_CONFIRMATION_ROUTE_RESULT", load_kamiteka_transfluid_manufacturer_confirmation_route),
-    ("KAMITEKA_NANXING_CHANNEL_CROSSCHECK_RESULT", load_kamiteka_nanxing_channel_crosscheck),
-    ("KAMITEKA_BOCHU_CHANNEL_STATUS_REFRESH_RESULT", load_kamiteka_bochu_channel_status_refresh),
-    ("KAMITEKA_DAVI_EUROSTAMP_CHANNEL_CROSSCHECK_RESULT", load_kamiteka_davi_eurostamp_channel_crosscheck),
-    ("KAMITEKA_HIDROLIKSAN_WICAM_CHANNEL_CROSSCHECK_RESULT", load_kamiteka_hidroliksan_wicam_channel_crosscheck),
-    ("KAMITEKA_SHERLOCK_QUERY_LOG_RESULT", load_kamiteka_sherlock_query_log),
-    ("KAMITEKA_BRAND_SCOPE_FOLLOWUP_RESULT", load_kamiteka_brand_scope_followup),
-    ("KAMITEKA_PARTNER_NETWORK_COMPLETION_RESULT", load_kamiteka_partner_network_completion),
-    ("KAMITEKA_MANUFACTURER_DIRECTORY_REFRESH_RESULT", load_kamiteka_manufacturer_directory_brand_relationship_refresh),
-    ("KAMITEKA_HOMEPAGE_PARTNER_CLAIMS_RESULT", load_kamiteka_homepage_partner_claims),
-    ("KAMITEKA_INDEPENDENT_CHANNEL_EXPANSION_RESULT", load_kamiteka_independent_channel_expansion),
-    ("KAMITEKA_INDEPENDENT_MEDIA_FOLLOWUP_RESULT", load_kamiteka_independent_media_and_channel_followup),
-    ("KAMITEKA_IP_DOMAIN_INFRASTRUCTURE_RESULT", load_kamiteka_ip_domain_infrastructure),
-    ("KAMITEKA_PRODUCT_BOM_SERVICE_CLAIMS_RESULT", load_kamiteka_product_bom_service_claims),
-    ("KAMITEKA_2025_PROJECTS_TRADE_SHOW_RESULT", load_kamiteka_2025_projects_and_trade_show),
-    ("KAMITEKA_OFFICIAL_WEBSITE_FIVE_PARTNERS_RESULT", load_kamiteka_official_website_five_partners),
-):
-    _run_kamiteka_startup_loader(_result_name, _loader)
-del _result_name, _loader
+# Профиль MB KAMITEKA и все связанные записи удаляются при запуске.
+# Загрузчики исследования отключены, чтобы профиль не создавался повторно.
+KAMITEKA_PROFILE_REMOVAL_RESULT = delete_corporate_company_by_name("MB KAMITEKA")
+
 
 # Автоматическое удаление записей KAMITEKA отключено.
 # До завершения аудита целостности БД все записи сохраняются; очистка выполняется
