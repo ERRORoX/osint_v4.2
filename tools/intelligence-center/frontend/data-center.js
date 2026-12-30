@@ -875,7 +875,7 @@
       const partnerBrandSeed = new Set(["thunder laser", "tigemma", "lemans", "özgenç makina", "ozgenc makina", "kimla"]);
       const partnerSignal = /партн[её]р|partner|альянс|дилер|дистрибьютор|дистрибутор|представител|поставщик|supplier|manufacturer|производител|reseller|dealer|sales channel|regional channel|authorized/i;
       const isPartnerScopeFinding = (item) => {
-        const name = normalizeFindingName(item.name || item.title || "");
+        const name = String(item.name || item.title || "").normalize("NFKC").toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
         if (partnerBrandSeed.has(name)) return true;
         const role = String(item.role || item.description || "");
         const type = String(item.entity_type || item.category || item.kind || "");
