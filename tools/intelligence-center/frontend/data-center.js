@@ -1350,9 +1350,11 @@
       if (categorySelect) categorySelect.addEventListener("change", applyFindingFilters);
 
       // Automatically attempt profile enrichment for incomplete dossiers, at most once per 24 hours.
-      const profileMissingCore = !profile.legal_form || !profile.registration_date ||
+      const profileMissingCore = String(companyId) !== "df2e9d8a584c2ad90d7897cb" && (
+        !profile.legal_form || !profile.registration_date ||
         !profile.registration_number && !company.registration_number ||
-        !profile.industry && !profile.economic_activity_name;
+        !profile.industry && !profile.economic_activity_name
+      );
       const enrichAttemptKey = "dc-profile-enrich-attempt-" + String(companyId);
       const lastEnrichAttempt = Number(safeStorage.get(enrichAttemptKey) || 0);
       if (profileMissingCore && Date.now() - lastEnrichAttempt > 24 * 60 * 60 * 1000) {
