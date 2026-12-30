@@ -320,7 +320,7 @@ def _ru_role(role, group):
 
 def build_kamiteka_executive_pdf(dossier):
     """Build a strict, Russian, client-facing KAMITEKA partner report."""
-    from reportlab.graphics.shapes import Drawing, Line, Circle, String
+    from reportlab.graphics.shapes import Drawing, Line, Circle, String, Rect
     from reportlab.lib.colors import HexColor
 
     if not isinstance(dossier, dict) or not dossier.get("id"):
@@ -437,15 +437,21 @@ def build_kamiteka_executive_pdf(dossier):
     drawing.add(Circle(center[0], center[1], 28, fillColor=HexColor("#17365d"), strokeColor=HexColor("#ffffff")))
     drawing.add(String(center[0], center[1]-3, "KAMITEKA", fontName=font_bold, fontSize=8,
         textAnchor="middle", fillColor=HexColor("#ffffff")))
-    coords = [(115, 190), (385, 190), (115, 48), (385, 48)]
+    coords = [(125, 190), (375, 190), (125, 48), (375, 48)]
+    short_status = {
+        "manufacturer": "Контакт производителя",
+        "historical": "Историческая связь",
+        "claim": "Заявление компании",
+    }
     for brand, (x, y) in zip(brands, coords):
         color = palette[brand["kind"]]
         drawing.add(Line(center[0], center[1], x, y, strokeColor=color, strokeWidth=2))
-        drawing.add(Circle(x, y, 23, fillColor=color, strokeColor=HexColor("#ffffff"), strokeWidth=1))
-        drawing.add(String(x, y-2, brand["name"][:17], fontName=font_regular, fontSize=6.4,
+        drawing.add(Rect(x-58, y-17, 116, 34, rx=5, ry=5,
+            fillColor=color, strokeColor=HexColor("#ffffff"), strokeWidth=1))
+        drawing.add(String(x, y+2, brand["name"], fontName=font_bold, fontSize=7.4,
             textAnchor="middle", fillColor=HexColor("#ffffff")))
-        drawing.add(String(x, y-34, brand["status"][:39], fontName=font_regular, fontSize=5.8,
-            textAnchor="middle", fillColor=HexColor("#26384b")))
+        drawing.add(String(x, y-9, short_status[brand["kind"]], fontName=font_regular, fontSize=6.1,
+            textAnchor="middle", fillColor=HexColor("#ffffff")))
     story.append(drawing)
     story.append(para("Легенда: зелёный — официальный ресурс производителя; синий — историческое независимое свидетельство; охристый — заявление KAMITEKA без подтверждённого назначения производителя.", "KSmall"))
     story.append(para("Граф показывает только четыре связи, относящиеся к заявленному на главной странице списку. Он не утверждает, что все четыре компании являются авторизованными дилерами.", "KSmall"))
