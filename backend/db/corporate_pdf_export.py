@@ -351,8 +351,8 @@ def build_kamiteka_executive_pdf(dossier):
     tbl.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),HexColor("#dce7f2")),("GRID",(0,0),(-1,-1),0.35,HexColor("#c5d0dc")),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),5),("RIGHTPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]))
     story += [tbl, Spacer(1,5), para("ГРАФ СВЯЗЕЙ", "KH1")]
 
-    graph = Drawing(500, 300)
-    cx, cy = 250, 145
+    graph = Drawing(480, 300)
+    cx, cy = 240, 145
     graph.add(Circle(cx,cy,35,fillColor=HexColor("#17365d"),strokeColor=HexColor("#17365d")))
     graph.add(String(cx,cy-3,"KAMITEKA",fontName=font_bold,fontSize=9,textAnchor="middle",fillColor=colors.white))
     nodes = classified[:12]
