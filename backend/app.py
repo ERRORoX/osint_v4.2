@@ -96,6 +96,7 @@ from db.corporate_kamiteka_independent_channel_expansion_20261230 import load_ka
 from db.corporate_kamiteka_independent_media_and_channel_followup_20261230 import load_kamiteka_independent_media_and_channel_followup
 from db.corporate_kamiteka_ip_domain_infrastructure_20261230 import load_kamiteka_ip_domain_infrastructure
 from db.corporate_kamiteka_product_bom_service_claims_20261230 import load_kamiteka_product_bom_service_claims
+from db.corporate_kamiteka_2025_projects_and_trade_show_20261230 import load_kamiteka_2025_projects_and_trade_show
 from db.corporate_kamiteka_partner_scope_cleanup_20261230 import cleanup_kamiteka_partner_scope
 from modules.corporate_intelligence.profile_enrichment import enrich_company_profile
 from db.storage_paths import (UPLOADS_DIR, BACKUPS_DIR, LEGACY_EVIDENCE_DIRS, LEGACY_PEOPLE_UPLOADS_DIR, ensure_storage_dirs)
@@ -265,6 +266,7 @@ for _result_name, _loader in (
     ("KAMITEKA_INDEPENDENT_MEDIA_FOLLOWUP_RESULT", load_kamiteka_independent_media_and_channel_followup),
     ("KAMITEKA_IP_DOMAIN_INFRASTRUCTURE_RESULT", load_kamiteka_ip_domain_infrastructure),
     ("KAMITEKA_PRODUCT_BOM_SERVICE_CLAIMS_RESULT", load_kamiteka_product_bom_service_claims),
+    ("KAMITEKA_2025_PROJECTS_TRADE_SHOW_RESULT", load_kamiteka_2025_projects_and_trade_show),
 ):
     _run_kamiteka_startup_loader(_result_name, _loader)
 del _result_name, _loader
@@ -5753,6 +5755,7 @@ def api_data_center_kamiteka_export_pdf():
         load_kamiteka_independent_channel_expansion,
         load_kamiteka_independent_media_and_channel_followup,
         load_kamiteka_ip_domain_infrastructure,
+        load_kamiteka_2025_projects_and_trade_show,
     )
     module_results = []
     for loader in loaders:
