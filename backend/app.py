@@ -5764,13 +5764,13 @@ def api_data_center_kamiteka_export_pdf():
         dossier = get_corporate_company_dossier(company["id"])
         if not dossier:
             return jsonify({"success": False, "error": "Досье KAMITEKA не удалось прочитать из SQLite.", "modules": module_results}), 404
-        from db.corporate_pdf_export import build_corporate_dossier_pdf
-        pdf_stream = build_corporate_dossier_pdf(dossier)
+        from db.corporate_pdf_export import build_kamiteka_executive_pdf
+        pdf_stream = build_kamiteka_executive_pdf(dossier)
         response = send_file(
             pdf_stream,
             mimetype="application/pdf",
             as_attachment=True,
-            download_name="KAMITEKA_full_OSINT_dossier.pdf",
+            download_name="KAMITEKA_Partner_Intelligence_Report.pdf",
             max_age=0,
         )
         response.headers["Cache-Control"] = "no-store"
@@ -5782,6 +5782,30 @@ def api_data_center_kamiteka_export_pdf():
     except Exception:
         app.logger.exception("KAMITEKA PDF export failed")
         return jsonify({"success": False, "error": "Не удалось сформировать PDF из локальной SQLite-базы."}), 500
+
+
+@app.route("/api/data-center/kamiteka/report.html", methods=["GET"])
+def api_data_center_kamiteka_report_html():
+    """Serve the concise interactive partner intelligence report from local SQLite."""
+    try:
+        candidates = list_corporate_companies(query="KAMITEKA", limit=20)
+        if not candidates:
+            return jsonify({"success": False, "error": "В SQLite пока нет досье KAMITEKA."}), 404
+        company = next((item for item in candidates
+                        if "KAMITEKA" in str(item.get("canonical_name") or "").upper()
+                        or "KAMITEKA" in str(item.get("brand_name") or "").upper()), candidates[0])
+        dossier = get_corporate_company_dossier(company["id"])
+        if not dossier:
+            return jsonify({"success": False, "error": "Досье KAMITEKA не найдено."}), 404
+        from db.corporate_pdf_export import build_kamiteka_html_report
+        html = build_kamiteka_html_report(dossier)
+        response = Response(html, mimetype="text/html; charset=utf-8")
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';"
+        return response
+    except Exception:
+        app.logger.exception("KAMITEKA HTML report failed")
+        return jsonify({"success": False, "error": "Не удалось сформировать HTML-досье из локальной SQLite."}), 500
 
 
 @app.route("/api/data-center/corporate-companies/<company_id>", methods=["GET"])
