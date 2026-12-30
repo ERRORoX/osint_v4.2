@@ -480,6 +480,84 @@ def build_kamiteka_executive_pdf(dossier):
         para("Подтверждённый вывод ограничен тем, что Thunder Laser публикует KAMITEKA как контакт по Литве, KIMLA имеет независимое историческое подтверждение представительства в 2019 году, а TIGEMMA и Özgenç Makina присутствуют в заявлении KAMITEKA без найденного в проверенных материалах независимого подтверждения дилерского назначения. LeMans рассматривается отдельно как собственная марка."),
     ]
 
+    # Live database appendix: the four headline brands above are a curated
+    # executive shortlist, not the complete company dossier. Include all other
+    # normalized findings from the current SQLite dossier so the PDF cannot
+    # silently omit newer discoveries.
+    story.append(para("9. ДОПОЛНИТЕЛЬНЫЕ НАХОДКИ ИЗ АКТУАЛЬНОЙ БАЗЫ", "KH1"))
+    story.append(para(
+        "Следующий раздел формируется из текущих записей корпоративного досье при экспорте. "
+        "Он дополняет краткий обзор четырёх приоритетных брендов и не означает, что каждая "
+        "упомянутая организация является партнёром или авторизованным дилером.",
+        "KSmall"
+    ))
+    excluded_shortlist = ("thunder laser", "tigemma", "özgenç", "kimla")
+    grouped_findings = {}
+    for item in raw_findings:
+        name = str(item.get("name") or "").strip()
+        if not name or any(key in name.casefold() for key in excluded_shortlist):
+            continue
+        key = " ".join(name.casefold().split())
+        entry = grouped_findings.setdefault(key, {
+            "name": name, "types": set(), "items": [], "evidence": []
+        })
+        if item.get("entity_type"):
+            entry["types"].add(str(item.get("entity_type")))
+        entry["items"].append(item)
+        for ev in item.get("evidence") or []:
+            if isinstance(ev, dict):
+                ev_key = (str(ev.get("source_url") or "").strip(), str(ev.get("source_name") or "").strip())
+                if ev_key not in {x[0] for x in entry["evidence_keys"]} if "evidence_keys" in entry else True:
+                    entry.setdefault("evidence_keys", set()).add(ev_key)
+                    entry["evidence"].append(ev)
+    if not grouped_findings:
+        story.append(para("Дополнительных нормализованных находок, помимо четырёх приоритетных брендов, в текущем досье нет."))
+    else:
+        story.append(para(
+            "Уникальных дополнительных наименований: " + str(len(grouped_findings)) +
+            ". Повторяющиеся записи с одинаковым названием объединены только для отображения; "
+            "исходные записи и доказательства в базе не изменяются.",
+            "KSmall"
+        ))
+        for index, entry in enumerate(sorted(grouped_findings.values(), key=lambda x: x["name"].casefold()), 1):
+            items = entry["items"]
+            representative = max(items, key=lambda x: len(x.get("evidence") or []))
+            status_label, status_group = _kamiteka_classification(representative)
+            story.append(para(str(index) + ". " + entry["name"], "KH2"))
+            story.append(para(
+                "Классификация: " + status_label +
+                " · Типы записей: " + ", ".join(sorted(entry["types"])) +
+                " · Уверенность: " + _ru_confidence(representative.get("confidence")),
+                "KSmall"
+            ))
+            role_text = _ru_role(representative.get("role"), status_group)
+            if role_text:
+                story.append(para("Содержание: " + role_text))
+            evidence_items = entry["evidence"][:3]
+            if not evidence_items:
+                story.append(para("Источник/доказательство в нормализованной карточке не привязаны; запись требует проверки.", "KSmall"))
+            for ev in evidence_items:
+                excerpt = str(ev.get("evidence_text") or "").strip()
+                if excerpt:
+                    story.append(para("Доказательство: " + excerpt[:900], "KSmall"))
+                source_label = str(ev.get("source_name") or "Источник не указан")
+                captured = str(ev.get("captured_at") or "дата фиксации не указана")
+                story.append(para("Источник: " + source_label + " · Зафиксировано: " + captured, "KSmall"))
+                if ev.get("source_url"):
+                    story.append(Paragraph("Ссылка: " + _link(ev.get("source_url")), styles["KSmall"]))
+
+    story += [
+        para("10. ПОЛНОТА И ОГРАНИЧЕНИЯ БАЗЫ", "KH1"),
+        para(
+            "Отчёт отражает содержимое корпоративного досье на момент экспорта. "
+            "Число записей не равно числу уникальных партнёров: одна организация может "
+            "иметь несколько типов упоминаний и несколько источников. Статус «не подтверждено» "
+            "означает отсутствие достаточного подтверждения в проверенных материалах, а не "
+            "доказанное отсутствие отношений. Перед коммерческим использованием проверяйте "
+            "дату источника, территорию, продуктовый охват и срок действия полномочий."
+        ),
+    ]
+
     def footer(canvas, doc):
         canvas.saveState()
         width, height = A4
