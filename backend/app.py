@@ -271,12 +271,10 @@ for _result_name, _loader in (
     _run_kamiteka_startup_loader(_result_name, _loader)
 del _result_name, _loader
 
-# Очистка выполняется отдельно, чтобы ошибка одного источника не пропустила её.
-try:
-    KAMITEKA_PARTNER_SCOPE_CLEANUP_RESULT = cleanup_kamiteka_partner_scope()
-except Exception:
-    KAMITEKA_PARTNER_SCOPE_CLEANUP_RESULT = {"status": "error"}
-    app.logger.exception("Не удалось очистить досье KAMITEKA от данных вне задачи о партнёрах")
+# Автоматическое удаление записей KAMITEKA отключено.
+# До завершения аудита целостности БД все записи сохраняются; очистка выполняется
+# только после формирования отчёта о дубликатах/ошибках и явного подтверждения.
+KAMITEKA_PARTNER_SCOPE_CLEANUP_RESULT = {"status": "disabled_pending_database_audit"}
 
 init_people_schema()
 try:
