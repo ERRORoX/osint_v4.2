@@ -872,7 +872,27 @@
       state.currentCorporateDossier = company;
       if (profileOnlyMode) document.title = (company.brand_name || company.canonical_name || company.legal_name || "Профиль компании") + " — OSINT Panel";
       const counts = company.counts || {};
-      const findingsList = company.findings || [];
+      const partnerBrandSeed = new Set(["thunder laser", "tigemma", "lemans", "özgenç makina", "ozgenc makina", "kimla"]);
+      const partnerSignal = /партн[её]р|partner|альянс|дилер|дистрибьютор|дистрибутор|представител|поставщик|supplier|manufacturer|производител|reseller|dealer|sales channel|regional channel|authorized/i;
+      const isPartnerScopeFinding = (item) => {
+        const name = normalizeFindingName(item.name || item.title || "");
+        if (partnerBrandSeed.has(name)) return true;
+        const role = String(item.role || item.description || "");
+        const type = String(item.entity_type || item.category || item.kind || "");
+        if (partnerSignal.test(type + " " + role)) return true;
+        return (item.evidence || []).some((ev) => {
+          const metadata = [
+            ev.relationship_type, ev.role, ev.source_type, ev.company_claim_status,
+            ev.manufacturer_verification_status, ev.source_name, ev.evidence_text
+          ].join(" ");
+          return partnerSignal.test(metadata) ||
+            /our partners|партн[её]р/i.test(String(ev.source_name || ""));
+        });
+      };
+      // Keep the active queue focused on relationship leads. Customer projects,
+      // generic catalogue mentions, ownership, people, domain infrastructure and
+      // unrelated corporate facts remain in the source archive, not in this queue.
+      const findingsList = (company.findings || []).filter(isPartnerScopeFinding);
       const runsList = company.runs || [];
       const tasksList = (company.manual_tasks || []).filter((task) => {
         const type = String(task.task_type || "").toLowerCase();
