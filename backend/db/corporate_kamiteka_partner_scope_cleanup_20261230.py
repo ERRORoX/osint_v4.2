@@ -49,6 +49,7 @@ KEEP_RUN_IDS = {
     "kamiteka_independent_channel_expansion_20261230-v1",
     "kamiteka_independent_media_and_channel_followup_20261230-v1",
     "kamiteka-ip-domain-lemans-infrastructure-20261230-v1",
+    "kamiteka_product_bom_service_claims_20261230-v1",
 }
 
 
