@@ -1877,10 +1877,34 @@
     URL.revokeObjectURL(url);
   });
 
+  const requestedCompanyId = new URLSearchParams(window.location.search).get("company_id");
   const savedTab = safeStorage.get("dc-active-tab");
   const migratedTab = savedTab === "partner-network" ? "companies" : savedTab;
   const initialTab = migratedTab && document.querySelector('[data-dc-tab="' + migratedTab + '"]') ? migratedTab : "overview";
-  setTab(initialTab);
-  load();
-  loadAssistantImports().catch((error) => { const node = $("dc-assistant-import-status"); if (node) node.textContent = error.message || "Не удалось загрузить историю импортов."; });
+
+  if (profileOnlyMode) {
+    setTab("companies");
+    if (!/^[a-f0-9]{24}$/.test(String(requestedCompanyId || ""))) {
+      const host = $("dc-company-detail");
+      if (host) {
+        host.hidden = false;
+        host.innerHTML = '<div class="dc-empty">В ссылке отсутствует корректный идентификатор компании.</div><a class="dc-company-back" href="/modules/intelligence-center/?tab=companies">← К реестру компаний</a>';
+      }
+      setStatus("Не удалось определить компанию по ссылке.", true);
+      load();
+    } else {
+      load().then(() => openCorporateCompany(requestedCompanyId)).catch((error) => {
+        const host = $("dc-company-detail");
+        if (host) {
+          host.hidden = false;
+          host.innerHTML = '<div class="dc-empty">Не удалось загрузить профиль компании: ' + esc(error.message || "ошибка") + '</div><a class="dc-company-back" href="/modules/intelligence-center/?tab=companies">← К реестру компаний</a>';
+        }
+        setStatus(error.message || "Не удалось загрузить профиль компании.", true);
+      });
+    }
+  } else {
+    setTab(initialTab);
+    load();
+    loadAssistantImports().catch((error) => { const node = $("dc-assistant-import-status"); if (node) node.textContent = error.message || "Не удалось загрузить историю импортов."; });
+  }
 })();
