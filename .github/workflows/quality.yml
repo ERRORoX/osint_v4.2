@@ -244,6 +244,12 @@ jobs:
       - name: Test Social Analyzer module
         run: python tools/social-analyzer/tests/test_tool.py -v
 
+      - name: Compile KAMITEKA OSINT lab backend
+        run: python -m py_compile tools/kamiteka-lab/backend/tool.py
+
+      - name: Check KAMITEKA OSINT lab JavaScript syntax
+        run: node --check tools/kamiteka-lab/frontend/js/lab.js
+
       - name: Validate integrated runtime modules
         run: python backend/module_cli.py runtime-check
 
