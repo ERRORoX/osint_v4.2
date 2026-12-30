@@ -874,7 +874,12 @@
       const counts = company.counts || {};
       const findingsList = company.findings || [];
       const runsList = company.runs || [];
-      const tasksList = company.manual_tasks || [];
+      const tasksList = (company.manual_tasks || []).filter((task) => {
+        const type = String(task.task_type || "").toLowerCase();
+        const title = String(task.title || "").toLowerCase();
+        return type === "partner_verification" || type === "partners" ||
+          /партн|partner|дилер|дистрибьютор|представител/.test(title);
+      });
       const safeUrl = (value) => {
         try { const url = new URL(String(value || "")); return ["http:", "https:"].includes(url.protocol) ? url.href : ""; }
         catch (_) { return ""; }
