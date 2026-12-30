@@ -295,7 +295,7 @@ def _kamiteka_classification(finding):
 
 
 def _contains_cyrillic(value):
-    return any("\\u0400" <= char <= "\\u04ff" for char in str(value or ""))
+    return any(0x0400 <= ord(char) <= 0x04ff for char in str(value or ""))
 
 
 def _ru_confidence(value):
