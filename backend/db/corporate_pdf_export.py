@@ -1,16 +1,60 @@
 """PDF export for normalized Corporate Intelligence dossiers."""
 from io import BytesIO
 from datetime import datetime, timezone
+from pathlib import Path
+import os
 from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.units import mm
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
     PageBreak
 )
+
+
+def _register_unicode_fonts():
+    """Register an embedded Unicode font with Cyrillic coverage."""
+    regular_candidates = [
+        os.environ.get("OSINT_PDF_FONT"),
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+    ]
+    bold_candidates = [
+        os.environ.get("OSINT_PDF_FONT_BOLD"),
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "C:/Windows/Fonts/arialbd.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    ]
+    regular = next((Path(p) for p in regular_candidates if p and Path(p).is_file()), None)
+    if regular is None:
+        raise RuntimeError(
+            "Не найден Unicode-шрифт с поддержкой кириллицы. "
+            "Установите fonts-dejavu-core или задайте OSINT_PDF_FONT."
+        )
+    bold = next((Path(p) for p in bold_candidates if p and Path(p).is_file()), None)
+    regular_name, bold_name = "OSINTUnicode", "OSINTUnicode-Bold"
+    pdfmetrics.registerFont(TTFont(regular_name, str(regular)))
+    if bold:
+        pdfmetrics.registerFont(TTFont(bold_name, str(bold)))
+    else:
+        bold_name = regular_name
+    pdfmetrics.registerFontFamily(
+        "OSINTUnicode", normal=regular_name, bold=bold_name,
+        italic=regular_name, boldItalic=bold_name
+    )
+    return regular_name, bold_name
 
 
 def _text(value, limit=12000):
@@ -39,9 +83,12 @@ def build_corporate_dossier_pdf(dossier):
         raise ValueError("Некорректное корпоративное досье.")
 
     output = BytesIO()
+    font_regular, font_bold = _register_unicode_fonts()
     styles = getSampleStyleSheet()
+    for style in styles.byName.values():
+        style.fontName = font_regular
     styles.add(ParagraphStyle(
-        name="CoverTitleX", parent=styles["Title"], fontName="Helvetica-Bold",
+        name="CoverTitleX", parent=styles["Title"], fontName=font_bold,
         fontSize=21, leading=26, textColor=colors.HexColor("#15365b"),
         alignment=TA_CENTER, spaceAfter=8
     ))
@@ -208,7 +255,7 @@ def build_corporate_dossier_pdf(dossier):
         width, height = A4
         canvas.setStrokeColor(colors.HexColor("#c8d3df"))
         canvas.line(18 * mm, 14 * mm, width - 18 * mm, 14 * mm)
-        canvas.setFont("Helvetica", 7)
+        canvas.setFont(font_regular, 7)
         canvas.setFillColor(colors.HexColor("#64748b"))
         canvas.drawString(18 * mm, 9 * mm, "OSINT Panel · " + str(title)[:70])
         canvas.drawRightString(width - 18 * mm, 9 * mm, f"Страница {doc.page}")
