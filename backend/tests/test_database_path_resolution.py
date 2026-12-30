@@ -81,5 +81,17 @@ class DatabasePathResolutionTests(unittest.TestCase):
             self.assertFalse(custom.exists())
 
 
+    def test_connections_use_busy_timeout_and_wal_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = str(Path(directory) / "panel.sqlite")
+            with patch.object(database, "DB_PATH", database_path):
+                database.init_db()
+                with database.get_db() as conn:
+                    busy_timeout = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+                    journal_mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
+                self.assertEqual(busy_timeout, 30000)
+                self.assertEqual(str(journal_mode).lower(), "wal")
+
+
 if __name__ == "__main__":
     unittest.main()
