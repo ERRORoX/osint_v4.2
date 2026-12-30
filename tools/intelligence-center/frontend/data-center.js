@@ -1231,15 +1231,22 @@
       const summaryText = profile.description || profile.summary || company.description ||
         (industry !== "Отрасль не определена" ? companyTitle + " — компания, работающая в сфере «" + industry + "». Профиль объединяет регистрационные сведения, публичные упоминания и обнаруженные деловые связи с отдельной оценкой подтверждения." :
         "Профиль компании собран из открытых источников. Регистрационные сведения, деловые связи и публичные упоминания показаны отдельно с источниками и статусами проверки.");
-      const relationRows = displayFindings.slice().sort((a,b) => Number(isVerified(b))-Number(isVerified(a))).slice(0,5);
-      const relationCards = relationRows.map((item) => {
-        const good = isVerified(item);
-        const label = item.name || "Связанная организация";
-        const role = item.role || categoryLabels[item.entity_type] || "Упоминание";
+      const renderPartnerPreview = (item) => {
         const source = (item.evidence || []).find((ev) => safeUrl(ev.source_url));
-        return '<article class="dc-profile-relation"><span class="dc-profile-state ' + (good ? "verified" : "pending") + '">' + (good ? "✓" : "•") + '</span><div><strong>' + esc(label) + '</strong><small>' + esc(role) + ' · ' + esc(statusLabel(item.verification_status)) + '</small></div>' +
-          (source ? '<a href="' + esc(evidenceUrl(source)) + '" target="_blank" rel="noopener noreferrer">Подробнее ↗</a>' : '<span class="dc-profile-no-link">Без ссылки</span>') + '</article>';
-      }).join("");
+        const role = item.role || categoryLabels[item.entity_type] || "Тип связи уточняется";
+        const confirmed = isVerified(item) && !isConflict(item);
+        return '<article class="dc-profile-relation"><span class="dc-profile-state ' + (confirmed ? "verified" : "pending") + '">' +
+          (confirmed ? "✓" : "•") + '</span><div><strong>' + esc(item.name || "Организация не указана") +
+          '</strong><small>' + esc(role) + ' · ' + esc(statusLabel(item.verification_status)) + '</small></div>' +
+          (source ? '<a href="' + esc(evidenceUrl(source)) + '" target="_blank" rel="noopener noreferrer">Доказательство ↗</a>' :
+          '<span class="dc-profile-no-link">Нет ссылки</span>') + '</article>';
+      };
+      const confirmedRelationRows = displayFindings.filter((item) => isVerified(item) && !isConflict(item)).slice(0,5);
+      const candidateRelationRows = displayFindings.filter((item) => !isVerified(item) && !isCompanyClaim(item) && !isConflict(item) && !isHistorical(item)).slice(0,5);
+      const claimRelationRows = displayFindings.filter((item) => isCompanyClaim(item) || isHistorical(item) || isConflict(item)).slice(0,5);
+      const confirmedRelationCards = confirmedRelationRows.map(renderPartnerPreview).join("");
+      const candidateRelationCards = candidateRelationRows.map(renderPartnerPreview).join("");
+      const claimRelationCards = claimRelationRows.map(renderPartnerPreview).join("");
       const factItems = [
         isVerified({verification_status:"verified"}) && relationCounts.verified ? "Есть независимые подтверждения: " + relationCounts.verified : "",
         profile.legal_form ? "Правовая форма: " + profile.legal_form : "",
@@ -1315,45 +1322,54 @@
               (founded ? '<i>•</i><span>Основана: ' + esc(founded) + '</span>' : '') + '</div>' +
               '<p class="dc-profile-tagline">' + esc(summaryText).slice(0,230) + '</p>' +
               (safeUrl(website) ? '<a class="dc-profile-site" href="' + esc(safeUrl(website)) + '" target="_blank" rel="noopener noreferrer"><span>↗</span>' + esc(websiteHost) + '</a>' : '') + '</div>' +
-            '<div class="dc-profile-hero-stats"><div><b>⌘</b><strong>' + formatNumber(uniqueEntityCount) + '</strong><span>Уникальных сущностей</span><small>' + formatNumber(findingsList.length) + ' исходных записей после объединения</small></div>' +
-              '<div><b>✓</b><strong>' + relationPercent + '%</strong><span>Подтверждено</span><small>' + formatNumber(relationCounts.verified) + ' из ' + formatNumber(uniqueEntityCount) + ' уникальных сущностей</small></div>' +
-              '<div><b>▤</b><strong>' + formatNumber(sourceResultCount || sourceCatalog.length) + '</strong><span>Источников</span><small>сохранено в досье</small></div></div>' +
+            '<div class="dc-profile-hero-stats"><div><b>✓</b><strong>' + formatNumber(relationCounts.verified) + '</strong><span>Подтверждённые связи</span><small>Есть подтверждающие сведения</small></div>' +
+              '<div><b>⌕</b><strong>' + formatNumber(relationCounts.candidates + relationCounts.claims + relationCounts.conflicts + relationCounts.historical) + '</strong><span>Требуют проверки</span><small>Кандидаты, заявления и исторические сведения</small></div>' +
+              '<div><b>↗</b><strong>' + formatNumber(sourceResultCount || sourceCatalog.length) + '</strong><span>Материалы источников</span><small>Сохранено в досье</small></div></div>' +
           '</header>' +
-          '<nav class="dc-company-tabs dc-profile-tabs" aria-label="Разделы профиля компании">' +
-            '<button type="button" class="is-active" data-ci-section="overview">⌂ Обзор</button>' +
-            '<button type="button" data-ci-section="profile">▤ Профиль</button>' +
-            '<button type="button" data-ci-section="relations">♧ Организации и связи <span>' + formatNumber(uniqueEntityCount) + '</span></button>' +
-            '<button type="button" data-ci-section="sources">↗ Источники <span>' + formatNumber(sourceResultCount) + '</span></button>' +
-            '<button type="button" data-ci-section="research">⌕ Исследования</button>' +
-            '<button type="button" data-ci-section="tasks">☑ Проверка зацепок <span>' + formatNumber(openTasks) + '</span></button></nav>' +
+          '<nav class="dc-company-tabs dc-profile-tabs" aria-label="Разделы досье компании">' +
+            '<button type="button" class="is-active" data-ci-section="overview">Результаты</button>' +
+            '<button type="button" data-ci-section="relations">Партнёры и связи <span>' + formatNumber(uniqueEntityCount) + '</span></button>' +
+            '<button type="button" data-ci-section="sources">Источники и доказательства <span>' + formatNumber(sourceResultCount) + '</span></button>' +
+            '<button type="button" data-ci-section="tasks">План проверки <span>' + formatNumber(openTasks) + '</span></button>' +
+            '<button type="button" data-ci-section="profile">Данные компании</button>' +
+            '<button type="button" data-ci-section="research">История работы</button></nav>' +
           '<section class="dc-company-section dc-profile-overview" data-ci-panel="overview">' +
-            '<div class="dc-profile-top-grid">' +
-              '<section class="dc-profile-card dc-profile-identity"><h3>ⓘ Краткая информация</h3><p>' + esc(summaryText).slice(0,420) + '</p><div class="dc-profile-info-list">' + identityMini + '</div>' +
-                (profileSourceHtml ? '<div class="dc-profile-source-list"><h4>Источники регистрационных и отраслевых сведений</h4>' + profileSourceHtml + '</div>' : '') +
-                '<div class="dc-profile-confirmation ' + (relationCounts.verified ? "has-confirmed" : "") + '"><b>✓</b><div><strong>' + (relationCounts.verified ? "Есть подтверждённые сведения" : "Профиль требует проверки") + '</strong><small>' +
-                  (relationCounts.verified ? "Подтверждённые записи отделены от заявлений и кандидатов." : "Недостаточно независимых подтверждений для общего статуса.") + '</small></div></div></section>' +
-              '<aside class="dc-profile-side"><section class="dc-profile-card"><h3>♧ Основные связи</h3><div class="dc-profile-relations">' +
-                (relationCards || '<div class="dc-company-empty">Связи пока не найдены.</div>') + '</div></section>' +
-                '<section class="dc-profile-card dc-profile-facts"><h3>▥ Ключевые факты</h3>' + (factItems.length ? factItems.map((fact) => '<p><i>✓</i>' + esc(fact) + '</p>').join("") : '<p>Публичные факты появятся после сохранения результатов исследования.</p>') + '</section></aside>' +
+            '<section class="dc-profile-brief"><div><span class="dc-profile-kicker">ЦЕЛЬ ИССЛЕДОВАНИЯ</span><h3>Партнёрская сеть и деловые связи</h3>' +
+              '<p>Определить, с какими производителями, поставщиками и коммерческими партнёрами работает компания, в каких направлениях и на каких территориях. Каждая связь оценивается по доступным доказательствам.</p></div>' +
+              '<div class="dc-profile-brief-status"><strong>' + (relationCounts.verified ? "Есть подтверждённые связи" : "Подтверждённые связи пока не установлены") + '</strong><span>' +
+              (openTasks ? formatNumber(openTasks) + ' открытых проверок' : 'Открытых проверок нет') + '</span></div></section>' +
+            '<div class="dc-profile-results-grid">' +
+              '<section class="dc-profile-card dc-profile-result-card"><div class="dc-profile-card-heading"><h3>Подтверждённые деловые связи</h3><span>' + formatNumber(relationCounts.verified) + '</span></div>' +
+                '<p>Связи, для которых в досье сохранены подтверждающие сведения. Статус не означает автоматически эксклюзивное партнёрство.</p>' +
+                '<div class="dc-profile-relations">' + (confirmedRelationCards || '<div class="dc-company-empty">Подтверждённых деловых связей пока нет.</div>') + '</div>' +
+                '<button type="button" class="dc-profile-text-action" data-ci-section="relations">Открыть все связи →</button></section>' +
+              '<section class="dc-profile-card dc-profile-result-card"><div class="dc-profile-card-heading"><h3>Кандидаты и сведения на проверке</h3><span>' + formatNumber(relationCounts.candidates + relationCounts.claims + relationCounts.conflicts + relationCounts.historical) + '</span></div>' +
+                '<p>Не смешиваем заявления компании, исторические упоминания и неподтверждённые кандидаты с установленными партнёрствами.</p>' +
+                '<div class="dc-profile-relations">' + (candidateRelationCards + claimRelationCards || '<div class="dc-company-empty">Дополнительных зацепок пока нет.</div>') + '</div>' +
+                '<button type="button" class="dc-profile-text-action" data-ci-section="tasks">Перейти к плану проверки →</button></section>' +
             '</div>' +
-            '<div class="dc-profile-bottom-grid">' +
-              '<section class="dc-profile-card"><div class="dc-profile-card-heading"><h3>ϟ Последние упоминания</h3><button type="button" data-ci-section="relations">Все публикации →</button></div>' + (recentHtml || '<div class="dc-company-empty">Упоминаний пока нет.</div>') + '</section>' +
-              '<section class="dc-profile-card"><div class="dc-profile-card-heading"><h3>✓ Проверки и задачи</h3><button type="button" data-ci-section="tasks">Все задачи →</button></div>' + (taskHtml || '<div class="dc-company-empty">Открытых задач нет.</div>') + '</section>' +
-              '<section class="dc-profile-card"><div class="dc-profile-card-heading"><h3>▤ Источники и доказательства</h3><button type="button" data-ci-section="sources">Все источники →</button></div>' + (sourceMiniHtml || '<div class="dc-company-empty">Источники ещё не сохранены.</div>') + '</section>' +
+            '<div class="dc-profile-bottom-grid dc-profile-client-bottom">' +
+              '<section class="dc-profile-card"><h3>Что известно о компании</h3><div class="dc-profile-info-list">' + identityMini + '</div>' +
+                (safeUrl(website) ? '<a class="dc-profile-text-action" href="' + esc(safeUrl(website)) + '" target="_blank" rel="noopener noreferrer">Официальный сайт ↗</a>' : '') + '</section>' +
+              '<section class="dc-profile-card"><h3>База доказательств</h3><p>Все выводы должны вести к первоисточникам. Записи без прямой ссылки не считаются достаточным подтверждением.</p>' +
+                '<strong class="dc-profile-large-count">' + formatNumber(sourceResultCount || sourceCatalog.length) + '</strong><span class="dc-profile-muted-label">материалов источников сохранено</span>' +
+                '<button type="button" class="dc-profile-text-action" data-ci-section="sources">Проверить источники →</button></section>' +
+              '<section class="dc-profile-card"><h3>Следующие действия</h3>' + (taskHtml || '<p>Открытых задач нет. При появлении новых кандидатов они будут добавлены в план проверки.</p>') +
+                '<button type="button" class="dc-profile-text-action" data-ci-section="tasks">Открыть план проверки →</button></section>' +
             '</div></section>' +
           '<section class="dc-company-section" data-ci-panel="profile" hidden><div class="dc-company-section-heading"><div><span>01 / ИДЕНТИФИКАЦИЯ</span><h3>Профиль компании</h3><p>Поля заполняются из сохранённых результатов; пустые значения не подменяются догадками.</p></div></div><div class="dc-company-identity-grid">' +
             (profileHtml || '<div class="dc-company-empty">Юридические и профильные сведения ещё не получены.</div>') + '</div>' +
             (aliases.length ? '<div class="dc-company-aliases"><span>Варианты названия и транслитерации</span><div>' + aliases.map((alias) => '<span>' + esc(alias) + '</span>').join("") + '</div></div>' : '') +
             (profile.source_note ? '<div class="dc-company-note"><strong>Ограничения источника профиля</strong><p>' + esc(profile.source_note) + '</p></div>' : '') + '</section>' +
-          '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>03 / КОРПОРАТИВНОЕ ОКРУЖЕНИЕ</span><h3>Организации и деловые связи</h3><p>Каждая связь имеет собственный статус и источники доказательств.</p></div></div>' +
+          '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>РЕЕСТР РЕЗУЛЬТАТОВ</span><h3>Партнёры и деловые связи</h3><p>Подтверждённые отношения, заявления, исторические упоминания и кандидаты показаны раздельно. Само упоминание бренда не считается доказательством партнёрства.</p></div></div>' +
             '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории, статусу или источнику"><select id="dc-ci-findings-filter"><option value="all">Все статусы</option><option value="verified">Подтверждено первоисточником</option><option value="historical">Историческое подтверждение</option><option value="claims">Заявление KAMITEKA</option><option value="indirect">Косвенное свидетельство</option><option value="candidate">Кандидат · не проверен</option><option value="conflicts">Противоречие источников</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option><option value="partner">Партнёр / дилер / дистрибьютор</option><option value="supplier">Поставщик оборудования</option><option value="customer_project">Клиент / проектная поставка</option><option value="product_brand">Бренд / продукт</option><option value="own_brand">Собственный бренд / OEM</option><option value="portfolio">Каталог / портфель</option><option value="territory">Территория / представительство</option><option value="other">Прочее упоминание</option></select><span id="dc-ci-findings-count">' + uniqueEntityCount + ' уникальных сущностей · ' + findingsList.length + ' исходных записей</span></div>' +
             '<div class="dc-company-finding-list" id="dc-ci-findings-results">' + (findings || '<div class="dc-company-empty">Записей пока нет.</div>') + '</div></section>' +
-          '<section class="dc-company-section" data-ci-panel="sources" hidden><div class="dc-company-section-heading"><div><span>04 / ПРОИСХОЖДЕНИЕ ДАННЫХ</span><h3>Источники и доказательства</h3><p>Ссылки ведут на страницы первоисточников; PDF-ссылки учитывают номер страницы, если он сохранён.</p></div></div><div class="dc-company-source-list">' +
+          '<section class="dc-company-section" data-ci-panel="sources" hidden><div class="dc-company-section-heading"><div><span>ПРОВЕРЯЕМОСТЬ ВЫВОДОВ</span><h3>Источники и доказательства</h3><p>Проверяй прямую ссылку, выдержку и контекст. Ссылка на каталог или упоминание бренда сама по себе не доказывает дилерские отношения.</p></div></div><div class="dc-company-source-list">' +
             (sourceHtml || evidenceSourceHtml || '<div class="dc-company-empty">Источники ещё не сохранены.</div>') + '</div>' +
             (sourceHtml && evidenceSourceHtml ? '<h3 class="dc-company-source-subtitle">Доказательства по отдельным находкам</h3><div class="dc-company-source-list">' + evidenceSourceHtml + '</div>' : '') + '</section>' +
-          '<section class="dc-company-section" data-ci-panel="research" hidden><div class="dc-company-section-heading"><div><span>05 / ЖУРНАЛ</span><h3>История исследований</h3></div></div><div class="dc-company-activity-list">' +
+          '<section class="dc-company-section" data-ci-panel="research" hidden><div class="dc-company-section-heading"><div><span>ВНУТРЕННЯЯ ИСТОРИЯ</span><h3>История выполненных поисков</h3></div></div><div class="dc-company-activity-list">' +
             (runs || '<div class="dc-company-empty">История исследований отсутствует.</div>') + '</div></section>' +
-          '<section class="dc-company-section" data-ci-panel="tasks" hidden><div class="dc-company-section-heading"><div><span>06 / СЛЕДУЮЩИЕ ШАГИ</span><h3>Проверка найденных зацепок</h3></div></div><div class="dc-company-task-list">' +
+          '<section class="dc-company-section" data-ci-panel="tasks" hidden><div class="dc-company-section-heading"><div><span>ПЛАН РАБОТЫ</span><h3>Что ещё необходимо проверить</h3></div></div><div class="dc-company-task-list">' +
             (tasks || '<div class="dc-company-empty">Открытых задач нет.</div>') + '</div></section>' +
         '</article>';
 
