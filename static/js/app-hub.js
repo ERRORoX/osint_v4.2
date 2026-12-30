@@ -95,7 +95,7 @@ function applyNavigationModules(items){
  const categoryMap={domain:"recon",network:"recon",identity:"identity",photo:"media",education:"media",utility:"analysis",workspace:"workspace"};
  items.forEach(module=>{
   // People Database is intentionally hidden from homepage navigation.
-  if(["intelligence-center","people-database","people-database-ui"].includes(module.id))return;
+  if(["intelligence-center","people-database","people-database-ui","corporate-intelligence","corporation-intelligence"].includes(String(module.id||"").toLowerCase()))return;
   // AI Agent is available from the Admin menu, not as a homepage tool card.
   if(["history","settings","admin","ai-agent"].includes(module.id))return;
   const cardId=cardIdMap[module.id]||module.id;
@@ -162,7 +162,7 @@ function renderHubCards(){
  const query=(document.getElementById("hub-search")?.value||"").trim().toLocaleLowerCase("ru");
  const favorites=getFavorites();
  const categoryLabels={recon:"РАЗВЕДКА",identity:"ИДЕНТИФИКАТОРЫ",media:"МЕДИА",analysis:"АНАЛИЗ",workspace:"РАБОЧЕЕ МЕСТО",laboratory:"СОЦИАЛЬНАЯ ИНЖЕНЕРИЯ"};
- const catalogIds=new Set(["domain-tools","ip-rdap","nmap","spiderfoot","username-tools","google-osint","phone-lookup","anonsms","person-intelligence","photo-workspace","grabcam","link-inspector","corporate-intelligence"]);
+ const catalogIds=new Set(["domain-tools","ip-rdap","nmap","spiderfoot","username-tools","google-osint","phone-lookup","anonsms","person-intelligence","photo-workspace","grabcam","link-inspector"]);
  const catalog=HUB_CARDS.filter(card=>catalogIds.has(card.id));
  const matches=card=>{
   const text=[card.title,card.desc,card.id,card.category,categoryLabels[card.category]||"",card.badge||""].join(" ").toLocaleLowerCase("ru");
