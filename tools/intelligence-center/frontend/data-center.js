@@ -933,11 +933,19 @@
       if (!state.corporateCompanies.some((item) => String(item.id) === String(state.selectedCorporateCompany))) state.selectedCorporateCompany = null;
       renderCorporateCompanies();
       const requestedCompanyId = new URLSearchParams(window.location.search).get("company_id");
-      if (requestedCompanyId && state.corporateCompanies.some((item) => String(item.id) === requestedCompanyId)) {
+      if (requestedCompanyId) {
         setTab("companies");
         state.selectedCorporateCompany = requestedCompanyId;
         safeStorage.set("dc-selected-corporate-company", requestedCompanyId);
-        await openCorporateCompany(requestedCompanyId);
+        if (state.corporateCompanies.some((item) => String(item.id) === String(requestedCompanyId))) {
+          await openCorporateCompany(requestedCompanyId);
+        } else {
+          const detail = $("dc-company-detail");
+          if (detail) {
+            detail.hidden = false;
+            detail.innerHTML = '<div class="dc-empty">Профиль компании не найден в локальной базе данных. Проверьте ссылку.</div><a class="dc-company-back" href="/modules/intelligence-center/">← К реестру компаний</a>';
+          }
+        }
       }
       setStatus("Реестр компаний загружен · " + formatNumber(state.corporateCompanies.length));
     } catch (error) {
