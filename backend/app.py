@@ -47,7 +47,7 @@ from flask import Flask, request, jsonify, send_from_directory, send_file, Respo
 
 from datetime import datetime, timezone, timedelta
 
-from db import init_db, save_run, get_run_history, get_last_successful_run, delete_run, clear_runs
+from db import init_db, save_run, get_run_history, get_last_successful_run
 from db.graph_store import (get_graph_data, merge_graph_data, replace_graph_data, clear_graph_data, list_investigations, create_investigation, activate_investigation, rename_investigation, delete_investigation, list_investigation_notes, create_investigation_note, delete_investigation_note, get_graph_changes, get_graph_timeline, get_graph_replay, get_cross_investigation_entities)
 from db.intelligence_store import list_findings, list_all_findings, save_finding, delete_finding
 from db.source_report_store import create_source_report, list_source_reports
