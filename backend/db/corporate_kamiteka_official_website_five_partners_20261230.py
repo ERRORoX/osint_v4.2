@@ -22,10 +22,13 @@ def load_kamiteka_official_website_five_partners():
             "SELECT id FROM ci_research_runs WHERE id=?", (RUN_ID,)
         ).fetchone()
         if exists:
-            count = conn.execute(
-                "SELECT COUNT(*) FROM ci_findings WHERE company_id=?", (company_id,)
-            ).fetchone()[0]
-            return {"run_id": RUN_ID, "status": "already_loaded", "findings_saved": count}
+            rows = conn.execute(
+                "SELECT name FROM ci_findings WHERE company_id=?", (company_id,)
+            ).fetchall()
+            current_names = {str(row["name"]).casefold() for row in rows}
+            expected_names = {brand.casefold() for brand in BRANDS}
+            if len(rows) == len(BRANDS) and current_names == expected_names:
+                return {"run_id": RUN_ID, "status": "already_loaded", "findings_saved": len(rows)}
 
         # Старые расширенные исследования удаляются из активного корпоративного
         # досье KAMITEKA. Связанные источники, доказательства и задачи удаляются
