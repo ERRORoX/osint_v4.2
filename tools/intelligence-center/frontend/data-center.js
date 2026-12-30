@@ -1186,7 +1186,6 @@
         candidates: displayFindings.filter((item) => !isVerified(item) && !isCompanyClaim(item) && !isConflict(item)).length,
         claims: displayFindings.filter(isCompanyClaim).length,
         conflicts: displayFindings.filter(isConflict).length,
-        historical: displayFindings.filter(isHistorical).length,
         sources: sourceCatalog.length,
         openTasks
       };
@@ -1235,8 +1234,8 @@
           '<span class="dc-profile-no-link">Нет ссылки</span>') + '</article>';
       };
       const confirmedRelationRows = displayFindings.filter((item) => isVerified(item) && !isConflict(item)).slice(0,5);
-      const candidateRelationRows = displayFindings.filter((item) => !isVerified(item) && !isCompanyClaim(item) && !isConflict(item) && !isHistorical(item)).slice(0,5);
-      const claimRelationRows = displayFindings.filter((item) => isCompanyClaim(item) || isHistorical(item) || isConflict(item)).slice(0,5);
+      const candidateRelationRows = displayFindings.filter((item) => !isVerified(item) && !isCompanyClaim(item) && !isConflict(item)).slice(0,5);
+      const claimRelationRows = displayFindings.filter((item) => isCompanyClaim(item) || isConflict(item)).slice(0,5);
       const confirmedRelationCards = confirmedRelationRows.map(renderPartnerPreview).join("");
       const candidateRelationCards = candidateRelationRows.map(renderPartnerPreview).join("");
       const claimRelationCards = claimRelationRows.map(renderPartnerPreview).join("");
