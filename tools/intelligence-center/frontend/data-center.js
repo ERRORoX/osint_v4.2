@@ -872,7 +872,7 @@
       const counts = company.counts || {};
       const partnerBrandSeed = new Set(["thunder laser", "tigemma", "lemans", "özgenç makina", "ozgenc makina", "kimla"]);
       const normalizePartnerName = (value) => String(value || "").normalize("NFKC")
-        .toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+        .toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       const findingsList = (company.findings || []).filter((item) =>
         partnerBrandSeed.has(normalizePartnerName(item.name || item.title))
       );
