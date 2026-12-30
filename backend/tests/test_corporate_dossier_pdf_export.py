@@ -1,0 +1,67 @@
+import unittest
+
+from db.corporate_pdf_export import build_corporate_dossier_pdf
+
+
+class CorporateDossierPdfExportTests(unittest.TestCase):
+    def test_builds_pdf_with_findings_evidence_sources_and_history(self):
+        dossier = {
+            "id": "a" * 24,
+            "canonical_name": "MB KAMITEKA",
+            "brand_name": "KAMITEKA",
+            "legal_name": "MB KAMITEKA",
+            "registration_number": "304256548",
+            "jurisdiction": "LT",
+            "website": "https://kamiteka.eu/",
+            "aliases": ["KAMITEKA", "MB KAMITEKA"],
+            "counts": {"runs": 1, "findings": 1, "evidence": 1, "manual_tasks": 1},
+            "profile": {"legal_name": "MB KAMITEKA"},
+            "methodology": "Partner-focused open-source research.",
+            "findings": [{
+                "name": "Thunder Laser",
+                "entity_type": "partner_brand",
+                "role": "Manufacturer-listed Lithuania contact.",
+                "confidence": "high",
+                "verification_status": "manufacturer_country_contact_listing",
+                "evidence": [{
+                    "source_name": "Thunder Laser Europe",
+                    "source_url": "https://eu.thunderlaser.com/contact-us/",
+                    "evidence_text": "The manufacturer lists MB KAMITEKA as Lithuania contact.",
+                    "captured_at": "2026-12-30T00:00:00+00:00",
+                    "verification_basis": "manufacturer",
+                    "relationship_type": "manufacturer_listed_lithuania_sales_contact",
+                }],
+            }],
+            "source_catalog": [{
+                "run_id": "kamiteka-test-run",
+                "name": "Official manufacturer source",
+                "ok": True,
+                "results": [{
+                    "title": "Thunder Laser contact directory",
+                    "url": "https://eu.thunderlaser.com/contact-us/",
+                    "excerpt": "Lithuania — MB KAMITEKA",
+                }],
+            }],
+            "runs": [{
+                "run_id": "kamiteka-test-run",
+                "query": "MB KAMITEKA partner network",
+                "status": "completed",
+                "completed_at": "2026-12-30T00:00:00+00:00",
+                "summary": {"research_scope": "partners"},
+            }],
+            "manual_tasks": [{
+                "title": "Check current authorization",
+                "task_type": "partners",
+                "status": "open",
+                "instructions": "Check current manufacturer dealer locator.",
+                "queries": ['"MB KAMITEKA" authorized distributor'],
+            }],
+        }
+        pdf = build_corporate_dossier_pdf(dossier)
+        payload = pdf.getvalue()
+        self.assertTrue(payload.startswith(b"%PDF-"))
+        self.assertGreater(len(payload), 1500)
+
+
+if __name__ == "__main__":
+    unittest.main()
