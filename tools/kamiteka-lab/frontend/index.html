@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070e1a">
+  <title>KAMITEKA OSINT — лаборатория</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/proba-theme.css">
+  <link rel="stylesheet" href="./css/lab.css?v=1.0.0">
+</head>
+<body class="kamiteka-lab">
+  <header class="lab-header">
+    <a class="lab-home" href="/" aria-label="На главную">⌂</a>
+    <div><strong>KAMITEKA OSINT</strong><small>Лаборатория локального сбора</small></div>
+    <span class="lab-header-tag">ЛОКАЛЬНЫЕ ЗАДАНИЯ</span>
+  </header>
+  <main class="lab-main">
+    <section class="lab-intro">
+      <div class="eyebrow">OSINT WORKSPACE</div>
+      <h1>Лаборатория исследования</h1>
+      <p>Каждое задание запускается отдельно. Команды заранее определены и ограничены безопасным списком действий — произвольный ввод команд не выполняется.</p>
+    </section>
+
+    <section class="lab-grid" aria-label="Задания">
+      <article class="lab-card">
+        <div class="lab-card-top"><span class="lab-index">01</span><span class="lab-state" id="state-check">ГОТОВО К ЗАПУСКУ</span></div>
+        <h2>Проверить Kali и подготовить папки</h2>
+        <p>Проверяет доступность Amass, theHarvester, SpiderFoot, ExifTool и утилит для PDF. Создаёт рабочие папки в домашнем каталоге.</p>
+        <button class="lab-run" data-action="check_and_prepare">Запустить проверку</button>
+      </article>
+      <article class="lab-card">
+        <div class="lab-card-top"><span class="lab-index">02</span><span class="lab-state" id="state-amass">ОЖИДАЕТ ПРОВЕРКИ</span></div>
+        <h2>Пассивный поиск поддоменов</h2>
+        <p>Запускает Amass в пассивном режиме только для kamiteka.eu. Результаты и журнал сохраняются в рабочей папке.</p>
+        <button class="lab-run secondary" data-action="amass_passive">Запустить Amass</button>
+      </article>
+    </section>
+
+    <section class="lab-output-card">
+      <div class="lab-output-head"><h2>Результат выполнения</h2><span id="lab-status">Ожидание запуска</span></div>
+      <pre id="lab-output">Нажми кнопку задания. Здесь появится вывод программы, статус и путь к сохранённому отчёту.</pre>
+    </section>
+    <p class="lab-footnote">Задания выполняются на компьютере, где запущен backend OSINT Panel. Для текущей конфигурации это должна быть твоя Kali-машина, а не телефон или удалённый сервер.</p>
+  </main>
+  <script src="./js/lab.js?v=1.0.0" defer></script>
+</body>
+</html>
