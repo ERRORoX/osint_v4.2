@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "kamiteka-lab",
+  "name": "KAMITEKA OSINT — лаборатория",
+  "version": "1.0.0",
+  "category": "workspace",
+  "description": "Управляемые кнопками локальные задания для пассивного OSINT-исследования KAMITEKA.",
+  "status": "integrated",
+  "enabled": true,
+  "show_in_navigation": true,
+  "entrypoints": {
+    "page_url": "/modules/kamiteka-lab/",
+    "frontend": "tools/kamiteka-lab/frontend/index.html",
+    "backend_adapter": "tools/kamiteka-lab/backend/tool.py",
+    "tool_class": "ToolKamitekaLab",
+    "manifest_readme": "tools/kamiteka-lab/README.md"
+  },
+  "dependencies": {
+    "python": [],
+    "system": [],
+    "optional": ["Amass для пассивного поиска поддоменов"]
+  },
+  "capabilities": [
+    "safe-allowlisted-task-runner",
+    "kali-environment-check",
+    "passive-domain-enumeration",
+    "kamiteka-osint-workspace"
+  ],
+  "legacy_paths": [],
+  "notes": [
+    "Выполняются только заранее определённые действия; произвольные shell-команды через интерфейс не принимаются.",
+    "Задания запускаются на компьютере, где работает локальный backend OSINT Panel.",
+    "Пассивный Amass ограничен доменом kamiteka.eu."
+  ]
+}
