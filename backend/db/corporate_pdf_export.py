@@ -265,7 +265,7 @@ def build_corporate_dossier_pdf(dossier):
         output, pagesize=A4, rightMargin=18 * mm, leftMargin=18 * mm,
         topMargin=17 * mm, bottomMargin=20 * mm,
         title=str(title) + " — полное корпоративное досье",
-        author="OSINT Panel"
+        author="Система аналитики"
     )
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     output.seek(0)
@@ -281,7 +281,7 @@ def _kamiteka_classification(finding):
     types = " ".join(str(item.get("relationship_type") or "") for item in evidence).lower()
     haystack = " ".join((status, role, bases, types))
     if any(token in haystack for token in ("own_brand", "own brand", "oem")):
-        return "Собственный бренд / OEM", "own"
+        return "Собственная марка / контрактное производство", "own"
     if any(token in haystack for token in ("historical", "historical_authorized", "истор")):
         return "Исторически подтверждённая связь", "historical"
     if "manufacturer" in bases or "manufacturer_listed" in types or "manufacturer_verified" in status:
@@ -370,7 +370,7 @@ def build_kamiteka_executive_pdf(dossier):
         para(f"В локальном досье: {len(findings)} нормализованных сущностей/связей, {counts.get('evidence', 0)} записей доказательств, {counts.get('runs', 0)} исследовательских запусков. В этот краткий отчёт включены выводы и релевантные доказательства; сырые результаты поиска и история запусков остаются в интерактивном досье и базе."),
         para("СТАТУСЫ В ЭТОМ ОТЧЁТЕ", "KH1")]
     status_rows = [[para("Категория","KSmall"),para("Количество","KSmall")]]
-    for key,label in [("verified","Подтверждение производителя"),("historical","Историческая связь"),("own","Собственный бренд / OEM"),("claim","Заявление KAMITEKA"),("indirect","Каталог / проект / продажа"),("candidate","Кандидат / требует проверки")]:
+    for key,label in [("verified","Подтверждение производителя"),("historical","Историческая связь"),("own","Собственная марка / контрактное производство"),("claim","Заявление KAMITEKA"),("indirect","Каталог / проект / продажа"),("candidate","Кандидат / требует проверки")]:
         status_rows.append([para(label,"KSmall"),para(str(len(groups.get(key,[]))),"KSmall")])
     tbl=Table(status_rows,colWidths=[135*mm,35*mm],repeatRows=1)
     tbl.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),HexColor("#dce7f2")),("GRID",(0,0),(-1,-1),0.35,HexColor("#c5d0dc")),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),5),("RIGHTPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]))
@@ -451,6 +451,7 @@ def build_kamiteka_executive_pdf(dossier):
         if not evs: block.append(para("Прямое доказательство в нормализованной базе не прикреплено.","KSmall"))
         for ev in evs[:2]:
             if ev.get("evidence_text") and _contains_cyrillic(str(ev.get("evidence_text"))): block.append(para("Фрагмент доказательства: "+str(ev.get("evidence_text"))))
+            elif ev.get("evidence_text"): block.append(para("Содержание первоисточника учтено при классификации; оригинальная формулировка доступна по ссылке.","KSmall"))
             meta="Первоисточник: официальный или независимый материал · Дата фиксации: "+str(ev.get("captured_at") or "не указана")
             if ev.get("territory") and _contains_cyrillic(str(ev.get("territory"))): meta+=" · Территория: "+str(ev.get("territory"))
             if ev.get("period") and _contains_cyrillic(str(ev.get("period"))): meta+=" · Период: "+str(ev.get("period"))
@@ -466,7 +467,7 @@ def build_kamiteka_executive_pdf(dossier):
         canvas.saveState(); w,h=A4
         canvas.setStrokeColor(HexColor("#c8d3df")); canvas.line(18*mm,14*mm,w-18*mm,14*mm)
         canvas.setFont(font_regular,7); canvas.setFillColor(HexColor("#64748b"))
-        canvas.drawString(18*mm,9*mm,"OSINT Panel · Аналитическое досье KAMITEKA")
+        canvas.drawString(18*mm,9*mm,"Панель аналитики · Досье KAMITEKA")
         canvas.drawRightString(w-18*mm,9*mm,f"Страница {doc.page}"); canvas.restoreState()
     doc=SimpleDocTemplate(output,pagesize=A4,rightMargin=18*mm,leftMargin=18*mm,topMargin=16*mm,bottomMargin=20*mm,
         title="KAMITEKA — аналитический отчёт о партнёрских связях",author="OSINT Panel")
