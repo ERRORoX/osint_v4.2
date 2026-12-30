@@ -268,6 +268,7 @@ for _result_name, _loader in (
     ("KAMITEKA_IP_DOMAIN_INFRASTRUCTURE_RESULT", load_kamiteka_ip_domain_infrastructure),
     ("KAMITEKA_PRODUCT_BOM_SERVICE_CLAIMS_RESULT", load_kamiteka_product_bom_service_claims),
     ("KAMITEKA_2025_PROJECTS_TRADE_SHOW_RESULT", load_kamiteka_2025_projects_and_trade_show),
+    ("KAMITEKA_OFFICIAL_WEBSITE_FIVE_PARTNERS_RESULT", load_kamiteka_official_website_five_partners),
 ):
     _run_kamiteka_startup_loader(_result_name, _loader)
 del _result_name, _loader
@@ -5817,10 +5818,6 @@ def api_data_center_corporate_company(company_id):
     if not re.fullmatch(r"[a-f0-9]{24}", str(company_id or "")):
         return jsonify({"success": False, "error": "Некорректный идентификатор компании."}), 400
     try:
-        # Keep the KAMITEKA dossier canonical: five brands from its official
-        # "Our partners" page are the only active partner records.
-        if str(company_id) == "df2e9d8a584c2ad90d7897cb":
-            load_kamiteka_official_website_five_partners()
         dossier = get_corporate_company_dossier(company_id)
         if dossier is None:
             return jsonify({"success": False, "error": "Корпоративное досье не найдено."}), 404
