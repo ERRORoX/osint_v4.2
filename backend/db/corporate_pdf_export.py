@@ -319,156 +319,175 @@ def _ru_role(role, group):
 
 
 def build_kamiteka_executive_pdf(dossier):
-    """Create a concise client-ready partner intelligence report, not a raw database dump."""
+    """Build a strict, Russian, client-facing KAMITEKA partner report."""
     from reportlab.graphics.shapes import Drawing, Line, Circle, String
     from reportlab.lib.colors import HexColor
-    
+
     if not isinstance(dossier, dict) or not dossier.get("id"):
         raise ValueError("Некорректное корпоративное досье.")
+
     output = BytesIO()
     font_regular, font_bold = _register_unicode_fonts()
     styles = getSampleStyleSheet()
     for style in styles.byName.values():
         style.fontName = font_regular
     styles.add(ParagraphStyle(name="KTitle", parent=styles["Title"], fontName=font_bold,
-        fontSize=22, leading=27, textColor=HexColor("#17365d"), alignment=TA_CENTER, spaceAfter=8))
+        fontSize=21, leading=26, textColor=HexColor("#17365d"), alignment=TA_CENTER, spaceAfter=8))
     styles.add(ParagraphStyle(name="KSub", parent=styles["Normal"], fontSize=9, leading=13,
         textColor=HexColor("#526174"), alignment=TA_CENTER, spaceAfter=4))
     styles.add(ParagraphStyle(name="KH1", parent=styles["Heading1"], fontName=font_bold,
-        fontSize=14, leading=18, textColor=HexColor("#17365d"), spaceBefore=9, spaceAfter=6))
+        fontSize=13, leading=17, textColor=HexColor("#17365d"), spaceBefore=8, spaceAfter=5))
     styles.add(ParagraphStyle(name="KH2", parent=styles["Heading2"], fontName=font_bold,
-        fontSize=10.5, leading=14, textColor=HexColor("#24527a"), spaceBefore=7, spaceAfter=3))
-    styles.add(ParagraphStyle(name="KBody", parent=styles["BodyText"], fontSize=8.5, leading=12, spaceAfter=4, wordWrap="CJK"))
-    styles.add(ParagraphStyle(name="KSmall", parent=styles["BodyText"], fontSize=7.1, leading=9.5,
+        fontSize=10, leading=13, textColor=HexColor("#24527a"), spaceBefore=6, spaceAfter=3))
+    styles.add(ParagraphStyle(name="KBody", parent=styles["BodyText"], fontSize=8.5, leading=12,
+        spaceAfter=4, wordWrap="CJK"))
+    styles.add(ParagraphStyle(name="KSmall", parent=styles["BodyText"], fontSize=7.2, leading=9.5,
         textColor=HexColor("#46576b"), spaceAfter=3, wordWrap="CJK"))
+
     def para(value, style="KBody"):
-        return Paragraph(_text(value, 4000), styles[style])
+        return Paragraph(_text(value, 3500), styles[style])
 
-    findings = dossier.get("findings") if isinstance(dossier.get("findings"), list) else []
-    counts = dossier.get("counts") if isinstance(dossier.get("counts"), dict) else {}
-    title = dossier.get("brand_name") or dossier.get("canonical_name") or "KAMITEKA"
-    legal = dossier.get("legal_name") or dossier.get("canonical_name") or title
-    generated = datetime.now(timezone.utc).strftime("%d.%m.%Y %H:%M") + " (всемирное координированное время)"
-    classified = []
-    for item in findings:
-        label, group = _kamiteka_classification(item)
-        classified.append((item, label, group))
-    priority = {"verified": 0, "historical": 1, "own": 2, "claim": 3, "indirect": 4, "candidate": 5}
-    classified.sort(key=lambda row: (priority[row[2]], str(row[0].get("name") or "").casefold()))
-    groups = {}
-    for item, label, group in classified:
-        groups.setdefault(group, []).append(item)
+    raw_findings = dossier.get("findings") if isinstance(dossier.get("findings"), list) else []
+    # Strict allow-list: only the four brands visibly presented by KAMITEKA as external partners.
+    brands = [
+        {
+            "key": "thunder laser", "name": "Thunder Laser", "status": "Канал производителя подтверждён",
+            "detail": "Официальная европейская страница Thunder Laser указывает MB KAMITEKA как контакт по Литве. Это подтверждает региональный контакт/канал производителя, но само по себе не доказывает эксклюзивность, срок договора или статус авторизованного дилера за пределами Литвы.",
+            "kind": "manufacturer", "url": "https://eu.thunderlaser.com/contact-us/",
+            "source": "Thunder Laser Europe — официальный список контактов",
+            "evidence": "На официальной странице производителя в разделе Литвы указана MB KAMITEKA. Вывод ограничен опубликованным статусом контакта по Литве."
+        },
+        {
+            "key": "tigemma", "name": "TIGEMMA", "status": "Заявление KAMITEKA; назначение не подтверждено",
+            "detail": "TIGEMMA показана в блоке партнёров KAMITEKA; каталог KAMITEKA содержит оборудование TIGEMMA. В проверенных открытых материалах производителя не найдено прямого подтверждения назначения KAMITEKA. Каталог подтверждает коммерческое предложение продукции, а не авторизованное дилерство.",
+            "kind": "claim", "url": "https://kamiteka.eu/filters/tigemma-tfd-filtration-units",
+            "source": "Каталог KAMITEKA; официальный сайт производителя",
+            "evidence": "В каталоге KAMITEKA представлены фильтрационные установки TIGEMMA. Публичное назначение KAMITEKA дилером в проверенных материалах производителя не установлено."
+        },
+        {
+            "key": "özgenç", "name": "Özgenç Makina", "status": "Заявление KAMITEKA; дилерский статус не установлен",
+            "detail": "Özgenç Makina показана в блоке партнёров KAMITEKA. Реестр проектов KAMITEKA содержит упоминание оборудования/установки Özgenç. Официальная страница производителя содержит карту дилеров, однако доступные данные не позволяют подтвердить, что KAMITEKA указана в ней.",
+            "kind": "claim", "url": "https://ozgencmachine.com/contact",
+            "source": "Официальная страница Özgenç Makina; реестр проектов KAMITEKA",
+            "evidence": "У производителя опубликован раздел поиска дилеров. В доступном для проверки содержимом совпадение с KAMITEKA не установлено; это не доказывает отсутствия назначения."
+        },
+        {
+            "key": "kimla", "name": "KIMLA", "status": "Историческое подтверждение; текущий статус неизвестен",
+            "detail": "Независимая публикация JUMSINFO за 2019 год называла MB KAMITEKA уполномоченным представителем KIMLA в странах Балтии. Публичного подтверждения, что назначение продолжает действовать на дату отчёта, не установлено.",
+            "kind": "historical", "url": "https://jumsinfo.lt/lt/straipsniai/didziausios_2019_m_naujoves_metalo_apdirbimo_pramoneje",
+            "source": "JUMSINFO — независимая публикация, 2019 год",
+            "evidence": "Публикация 2019 года прямо описывает MB KAMITEKA как уполномоченного представителя KIMLA (Польша) в странах Балтии. Это историческое, а не актуальное подтверждение."
+        },
+    ]
 
-    story = [Spacer(1, 17*mm), para(title, "KTitle"),
-        para("АНАЛИТИЧЕСКИЙ ОТЧЁТ О ПАРТНЁРСКИХ СВЯЗЯХ", "KSub"),
-        para("Юридическое лицо: " + legal, "KSub"),
-        para("Дата среза: " + generated, "KSub"), Spacer(1, 10*mm),
-        para("ЦЕЛЬ ИССЛЕДОВАНИЯ", "KH1"),
-        para("Установить публично подтверждаемую партнёрскую сеть MB KAMITEKA, определить характер каждой коммерческой или представительской связи и отделить подтверждения производителей от заявлений самой компании, исторических сведений и обычных продаж оборудования."),
-        para("КРАТКИЙ ВЫВОД", "KH1"),
-        para("Отчёт не считает логотип, позицию в каталоге, поставку, установку или сервисное обслуживание достаточным доказательством авторизованного дилерства. Каждая связь классифицируется отдельно; неизвестный текущий статус прямо обозначается как неизвестный."),
-        para(f"В локальном досье: {len(findings)} нормализованных сущностей/связей, {counts.get('evidence', 0)} записей доказательств, {counts.get('runs', 0)} исследовательских запусков. В этот краткий отчёт включены выводы и релевантные доказательства; сырые результаты поиска и история запусков остаются в интерактивном досье и базе."),
-        para("СТАТУСЫ В ЭТОМ ОТЧЁТЕ", "KH1")]
-    status_rows = [[para("Категория","KSmall"),para("Количество","KSmall")]]
-    for key,label in [("verified","Подтверждение производителя"),("historical","Историческая связь"),("own","Собственная марка / контрактное производство"),("claim","Заявление KAMITEKA"),("indirect","Каталог / проект / продажа"),("candidate","Кандидат / требует проверки")]:
-        status_rows.append([para(label,"KSmall"),para(str(len(groups.get(key,[]))),"KSmall")])
-    tbl=Table(status_rows,colWidths=[135*mm,35*mm],repeatRows=1)
-    tbl.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),HexColor("#dce7f2")),("GRID",(0,0),(-1,-1),0.35,HexColor("#c5d0dc")),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),5),("RIGHTPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]))
-    story += [tbl, Spacer(1,5), para("ГРАФ СВЯЗЕЙ", "KH1")]
+    # Keep only matching records as supporting context; never count repeated rows as separate partners.
+    for brand in brands:
+        brand["matched"] = [
+            item for item in raw_findings
+            if brand["key"] in str(item.get("name") or "").casefold()
+        ]
 
-    # Реальный граф отношений: узлы — компании, рёбра — только сохранённые в БД связи.
-    # Позиции рассчитываются силовой моделью (отталкивание узлов + притяжение по рёбрам),
-    # а не размещаются декоративным кругом.
-    graph = Drawing(480, 315)
-    palette={"verified":HexColor("#16845b"),"historical":HexColor("#4779b8"),"own":HexColor("#8655a6"),"claim":HexColor("#c18a2c"),"indirect":HexColor("#68798b"),"candidate":HexColor("#b94d58")}
-    graph_items = classified[:24]
-    graph_nodes = [{"id":"kamiteka","label":"KAMITEKA","group":"root"}]
-    graph_edges = []
-    for idx,(item,label,group) in enumerate(graph_items):
-        node_id = "n"+str(idx)
-        graph_nodes.append({"id":node_id,"label":str(item.get("name") or "Без названия")[:24],"group":group})
-        graph_edges.append(("kamiteka",node_id,label))
-    import math, random
-    rng = random.Random(20261230)
-    positions = {node["id"]:[rng.uniform(70,410),rng.uniform(55,260)] for node in graph_nodes}
-    positions["kamiteka"]=[240.0,157.0]
-    # Fruchterman-Reingold-подобная модель: отталкивание всех узлов,
-    # пружины по существующим рёбрам и ограничение области графа.
-    area_w,area_h=430.0,270.0
-    k=math.sqrt((area_w*area_h)/max(1,len(graph_nodes)))
-    for iteration in range(180):
-        disp={node["id"]:[0.0,0.0] for node in graph_nodes}
-        for i,left in enumerate(graph_nodes):
-            for right in graph_nodes[i+1:]:
-                dx=positions[left["id"]][0]-positions[right["id"]][0]
-                dy=positions[left["id"]][1]-positions[right["id"]][1]
-                dist=max(0.5,math.hypot(dx,dy))
-                force=(k*k)/dist
-                fx=dx/dist*force; fy=dy/dist*force
-                disp[left["id"]][0]+=fx; disp[left["id"]][1]+=fy
-                disp[right["id"]][0]-=fx; disp[right["id"]][1]-=fy
-        for source,target,_ in graph_edges:
-            dx=positions[source][0]-positions[target][0]
-            dy=positions[source][1]-positions[target][1]
-            dist=max(0.5,math.hypot(dx,dy))
-            force=(dist*dist)/max(1.0,k)
-            fx=dx/dist*force; fy=dy/dist*force
-            disp[source][0]-=fx; disp[source][1]-=fy
-            disp[target][0]+=fx; disp[target][1]+=fy
-        temperature=max(1.2,18.0*(1.0-iteration/180.0))
-        for node in graph_nodes:
-            nid=node["id"]
-            if nid=="kamiteka": continue
-            dx,dy=disp[nid]; dist=max(0.5,math.hypot(dx,dy))
-            step=min(dist,temperature)
-            positions[nid][0]=min(455,max(25,positions[nid][0]+dx/dist*step))
-            positions[nid][1]=min(285,max(25,positions[nid][1]+dy/dist*step))
-    by_id={node["id"]:node for node in graph_nodes}
-    for source,target,edge_label in graph_edges:
-        x1,y1=positions[source]; x2,y2=positions[target]
-        group=by_id[target]["group"]
-        graph.add(Line(x1,y1,x2,y2,strokeColor=palette[group],strokeWidth=1.5))
-        mx,my=(x1+x2)/2,(y1+y2)/2
-        graph.add(String(mx,my+4,edge_label[:24],fontName=font_regular,fontSize=5.2,textAnchor="middle",fillColor=HexColor("#526174")))
-    for node in graph_nodes:
-        x,y=positions[node["id"]]
-        is_root=node["id"]=="kamiteka"
-        radius=23 if is_root else 13
-        fill=HexColor("#17365d") if is_root else palette[node["group"]]
-        graph.add(Circle(x,y,radius,fillColor=fill,strokeColor=HexColor("#ffffff"),strokeWidth=0.7))
-        label=node["label"]
-        graph.add(String(x,y-radius-8,label[:20],fontName=font_bold if is_root else font_regular,
-            fontSize=6.5 if is_root else 5.8,textAnchor="middle",fillColor=HexColor("#24364b")))
-    story += [graph, para("Граф построен по фактическим связям, сохранённым в базе. Цвет рёбер показывает тип подтверждения. Если источник подтверждает только контакт, проект или заявление компании, граф не превращает это в дилерское назначение.", "KSmall"),
-        para("ОСНОВНЫЕ РЕЗУЛЬТАТЫ", "KH1")]
-    if not classified:
-        story.append(para("В текущей локальной базе не обнаружено нормализованных связей. Перед передачей отчёта требуется синхронизировать исследовательские данные."))
-    for item,label,group in classified:
-        evs=item.get("evidence") if isinstance(item.get("evidence"),list) else []
-        block=[para(str(item.get("name") or "Без названия"),"KH2"),
-            para("Статус связи: "+label+" · Уровень уверенности: "+_ru_confidence(item.get("confidence")),"KSmall")]
-        if item.get("role"): block.append(para("Вывод: "+_ru_role(str(item.get("role")), group)))
-        if not evs: block.append(para("Прямое доказательство в нормализованной базе не прикреплено.","KSmall"))
-        for ev in evs[:2]:
-            if ev.get("evidence_text") and _contains_cyrillic(str(ev.get("evidence_text"))): block.append(para("Фрагмент доказательства: "+str(ev.get("evidence_text"))))
-            elif ev.get("evidence_text"): block.append(para("Содержание первоисточника учтено при классификации; оригинальная формулировка доступна по ссылке.","KSmall"))
-            meta="Первоисточник: официальный или независимый материал · Дата фиксации: "+str(ev.get("captured_at") or "не указана")
-            if ev.get("territory") and _contains_cyrillic(str(ev.get("territory"))): meta+=" · Территория: "+str(ev.get("territory"))
-            if ev.get("period") and _contains_cyrillic(str(ev.get("period"))): meta+=" · Период: "+str(ev.get("period"))
-            block.append(para(meta,"KSmall"))
-            if ev.get("source_url"): block.append(Paragraph("Первоисточник: "+_link(ev.get("source_url")),styles["KSmall"]))
-        story.extend(block)
-    story += [para("МЕТОДОЛОГИЯ И ОГРАНИЧЕНИЯ", "KH1"),
-        para("Приоритет отдаётся официальным страницам производителей, официальным дилерским каталогам и независимым публикациям. Заявления KAMITEKA, каталоги, проекты и коммерческие предложения учитываются как отдельные типы свидетельств, но не повышаются автоматически до статуса авторизованного партнёрства."),
-        para("Отчёт отражает только данные, фактически присутствующие в локальной SQLite на момент формирования. Отсутствие найденного подтверждения не доказывает отсутствия партнёрских отношений. Текущий статус считается установленным только при наличии актуального источника."),
-        para("ПОЛНЫЕ МАТЕРИАЛЫ", "KH1"),
-        para("Подробные результаты поиска, все исходные выдержки, история запусков и открытые задачи доступны в интерактивном HTML-досье и в корпоративной базе OSINT Panel. Они намеренно не дублируются в этом кратком отчёте.")]
+    # LeMans is deliberately excluded from the external partner list.
+    own_brand_present = any("lemans" in str(item.get("name") or "").casefold() for item in raw_findings)
+    title = "MB KAMITEKA"
+    generated = datetime.now(timezone.utc).strftime("%d.%m.%Y")
+    palette = {
+        "manufacturer": HexColor("#16845b"),
+        "historical": HexColor("#4779b8"),
+        "claim": HexColor("#bd8427"),
+    }
+    status_counts = {
+        "manufacturer": sum(1 for b in brands if b["kind"] == "manufacturer"),
+        "historical": sum(1 for b in brands if b["kind"] == "historical"),
+        "claim": sum(1 for b in brands if b["kind"] == "claim"),
+    }
+
+    story = [
+        Spacer(1, 12*mm),
+        para("MB KAMITEKA", "KTitle"),
+        para("АНАЛИТИЧЕСКИЙ ОТЧЁТ О ВНЕШНИХ ПАРТНЁРСКИХ СВЯЗЯХ", "KSub"),
+        para("Литва · Дата среза: " + generated, "KSub"),
+        Spacer(1, 6*mm),
+        para("1. ЦЕЛЬ ИССЛЕДОВАНИЯ", "KH1"),
+        para("Установить, какие внешние компании связаны с MB KAMITEKA как партнёры, определить характер каждой связи и проверить публичные заявления компании по независимым источникам."),
+        para("2. КРАТКИЙ ВЫВОД", "KH1"),
+        para("На главной странице KAMITEKA заявлены четыре внешних бренда: Thunder Laser, TIGEMMA, Özgenç Makina и KIMLA. По имеющимся материалам только Thunder Laser непосредственно указывает KAMITEKA на официальном ресурсе производителя — как контакт по Литве. Для KIMLA найдено независимое историческое подтверждение 2019 года. Для TIGEMMA и Özgenç Makina подтверждено заявление KAMITEKA и коммерческое/проектное упоминание, но не авторизованное дилерское назначение."),
+        para("Важно: контакт производителя, историческое представительство, заявление самой компании и продажа оборудования — разные виды отношений. В отчёте они не объединяются в одну категорию «подтверждённый партнёр»."),
+        para("3. СТРУКТУРА ДОКАЗАТЕЛЬСТВ", "KH1"),
+    ]
+
+    rows = [[para("Категория", "KSmall"), para("Компаний", "KSmall"), para("Что означает", "KSmall")],
+        [para("Официальный источник производителя", "KSmall"), para(str(status_counts["manufacturer"]), "KSmall"), para("Производитель сам указывает KAMITEKA как контакт по конкретной территории.", "KSmall")],
+        [para("Независимое историческое свидетельство", "KSmall"), para(str(status_counts["historical"]), "KSmall"), para("Подтверждение относится к прошлому; текущая действительность не установлена.", "KSmall")],
+        [para("Заявление KAMITEKA", "KSmall"), para(str(status_counts["claim"]), "KSmall"), para("Заявление компании и коммерческие/проектные следы без доказанного назначения производителем.", "KSmall")]]
+    table = Table(rows, colWidths=[52*mm, 20*mm, 98*mm], repeatRows=1)
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0,0), (-1,0), HexColor("#dce7f2")),
+        ("GRID", (0,0), (-1,-1), 0.35, HexColor("#c5d0dc")),
+        ("VALIGN", (0,0), (-1,-1), "TOP"),
+        ("LEFTPADDING", (0,0), (-1,-1), 5), ("RIGHTPADDING", (0,0), (-1,-1), 5),
+        ("TOPPADDING", (0,0), (-1,-1), 4), ("BOTTOMPADDING", (0,0), (-1,-1), 4),
+    ]))
+    story.append(table)
+
+    story.append(para("4. ГРАФ ПАРТНЁРСКИХ ЗАЯВЛЕНИЙ И ДОКАЗАТЕЛЬСТВ", "KH1"))
+    # Four clearly labelled, actual KAMITEKA-to-brand edges. No inferred links between manufacturers.
+    drawing = Drawing(500, 245)
+    center = (250, 122)
+    drawing.add(Circle(center[0], center[1], 28, fillColor=HexColor("#17365d"), strokeColor=HexColor("#ffffff")))
+    drawing.add(String(center[0], center[1]-3, "KAMITEKA", fontName=font_bold, fontSize=8,
+        textAnchor="middle", fillColor=HexColor("#ffffff")))
+    coords = [(115, 190), (385, 190), (115, 48), (385, 48)]
+    for brand, (x, y) in zip(brands, coords):
+        color = palette[brand["kind"]]
+        drawing.add(Line(center[0], center[1], x, y, strokeColor=color, strokeWidth=2))
+        drawing.add(Circle(x, y, 23, fillColor=color, strokeColor=HexColor("#ffffff"), strokeWidth=1))
+        drawing.add(String(x, y-2, brand["name"][:17], fontName=font_regular, fontSize=6.4,
+            textAnchor="middle", fillColor=HexColor("#ffffff")))
+        drawing.add(String(x, y-34, brand["status"][:39], fontName=font_regular, fontSize=5.8,
+            textAnchor="middle", fillColor=HexColor("#26384b")))
+    story.append(drawing)
+    story.append(para("Легенда: зелёный — официальный ресурс производителя; синий — историческое независимое свидетельство; охристый — заявление KAMITEKA без подтверждённого назначения производителя.", "KSmall"))
+    story.append(para("Граф показывает только четыре связи, относящиеся к заявленному на главной странице списку. Он не утверждает, что все четыре компании являются авторизованными дилерами.", "KSmall"))
+
+    story.append(para("5. КАРТОЧКИ ВНЕШНИХ КОМПАНИЙ", "KH1"))
+    for number, brand in enumerate(brands, 1):
+        story.append(para(str(number) + ". " + brand["name"], "KH2"))
+        story.append(para("Оценка связи: " + brand["status"], "KSmall"))
+        story.append(para(brand["detail"]))
+        story.append(para("Что подтверждает источник: " + brand["evidence"], "KSmall"))
+        story.append(para("Источник: " + brand["source"], "KSmall"))
+        story.append(Paragraph("Первоисточник: " + _link(brand["url"]), styles["KSmall"]))
+
+    story.append(para("6. ОТДЕЛЬНО: СОБСТВЕННАЯ МАРКА", "KH1"))
+    if own_brand_present:
+        story.append(para("LeMans не включён в перечень внешних партнёров. По материалам KAMITEKA это собственная марка компании; опубликованные контакты LeMans показывают региональный коммерческий канал KAMITEKA, но не превращают LeMans во внешнего производителя-партнёра."))
+        story.append(Paragraph("Материал: " + _link("https://lemans-cnc.com/contact/"), styles["KSmall"]))
+    else:
+        story.append(para("LeMans исключён из списка внешних партнёров как собственная марка KAMITEKA."))
+
+    story += [
+        para("7. ГРАНИЦЫ ИССЛЕДОВАНИЯ", "KH1"),
+        para("В отчёт не включаются комплектующие и компоненты, обнаруженные в технических спецификациях (в том числе SMC, Schneider, Raytools и аналогичные позиции), общая категория «Other manufacturers», а также сведения об IP-адресах, идентификаторах мессенджеров, частных контактных данных, предполагаемых владельцах адресов электронной почты, финансах и долях участия. Эти сведения не отвечают поставленной задаче об установлении партнёрской сети."),
+        para("Не найденное в открытых источниках подтверждение не доказывает отсутствия договора. Для TIGEMMA и Özgenç Makina текущий статус остаётся неустановленным; для KIMLA требуется подтвердить, действует ли историческое назначение сейчас."),
+        para("8. ИТОГ", "KH1"),
+        para("Подтверждённый вывод ограничен тем, что Thunder Laser публикует KAMITEKA как контакт по Литве, KIMLA имеет независимое историческое подтверждение представительства в 2019 году, а TIGEMMA и Özgenç Makina присутствуют в заявлении KAMITEKA без найденного в проверенных материалах независимого подтверждения дилерского назначения. LeMans рассматривается отдельно как собственная марка."),
+    ]
+
     def footer(canvas, doc):
-        canvas.saveState(); w,h=A4
-        canvas.setStrokeColor(HexColor("#c8d3df")); canvas.line(18*mm,14*mm,w-18*mm,14*mm)
-        canvas.setFont(font_regular,7); canvas.setFillColor(HexColor("#64748b"))
-        canvas.drawString(18*mm,9*mm,"Панель аналитики · Досье KAMITEKA")
-        canvas.drawRightString(w-18*mm,9*mm,f"Страница {doc.page}"); canvas.restoreState()
-    doc=SimpleDocTemplate(output,pagesize=A4,rightMargin=18*mm,leftMargin=18*mm,topMargin=16*mm,bottomMargin=20*mm,
-        title="KAMITEKA — аналитический отчёт о партнёрских связях",author="OSINT Panel")
-    doc.build(story,onFirstPage=footer,onLaterPages=footer); output.seek(0); return output
+        canvas.saveState()
+        width, height = A4
+        canvas.setStrokeColor(HexColor("#c8d3df"))
+        canvas.line(18*mm, 14*mm, width-18*mm, 14*mm)
+        canvas.setFont(font_regular, 7)
+        canvas.setFillColor(HexColor("#64748b"))
+        canvas.drawString(18*mm, 9*mm, "MB KAMITEKA · Аналитический отчёт")
+        canvas.drawRightString(width-18*mm, 9*mm, "Страница " + str(doc.page))
+        canvas.restoreState()
+
+    doc = SimpleDocTemplate(output, pagesize=A4, rightMargin=18*mm, leftMargin=18*mm,
+        topMargin=15*mm, bottomMargin=20*mm,
+        title="MB KAMITEKA — отчёт о партнёрских связях", author="OSINT Panel")
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    output.seek(0)
+    return output
