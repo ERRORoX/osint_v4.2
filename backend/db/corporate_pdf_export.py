@@ -472,26 +472,3 @@ def build_kamiteka_executive_pdf(dossier):
     doc=SimpleDocTemplate(output,pagesize=A4,rightMargin=18*mm,leftMargin=18*mm,topMargin=16*mm,bottomMargin=20*mm,
         title="KAMITEKA — аналитический отчёт о партнёрских связях",author="OSINT Panel")
     doc.build(story,onFirstPage=footer,onLaterPages=footer); output.seek(0); return output
-
-
-def build_kamiteka_html_report(dossier):
-    """Render a compact, searchable HTML intelligence report from the same SQLite dossier."""
-    import json
-    from html import escape as html_escape
-    findings=dossier.get("findings") if isinstance(dossier.get("findings"),list) else []
-    title=html_escape(str(dossier.get("brand_name") or dossier.get("canonical_name") or "KAMITEKA"))
-    rows=[]
-    nodes=[]
-    for item in findings:
-        label,group=_kamiteka_classification(item)
-        name=str(item.get("name") or "Без названия")
-        evs=item.get("evidence") if isinstance(item.get("evidence"),list) else []
-        links="".join('<li><a href="'+html_escape(str(e.get("source_url") or ""),quote=True)+'" target="_blank" rel="noopener">'+html_escape(str(e.get("source_name") or "Источник"))+'</a><p>'+html_escape(str(e.get("evidence_text") or ""))+'</p></li>' for e in evs[:3] if e.get("source_url"))
-        rows.append('<article class="item" data-status="'+group+'"><h3>'+html_escape(name)+'</h3><b>'+html_escape(label)+'</b><p>'+html_escape(str(item.get("role") or ""))+'</p><ul>'+links+'</ul></article>')
-        nodes.append({"name":name,"status":group,"label":label})
-    node_json=json.dumps(nodes,ensure_ascii=False).replace("</","<\\/")
-    return """<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>"""+title+""" — Partner Intelligence</title><style>
-body{font:15px/1.55 system-ui,sans-serif;background:#f3f6fa;color:#17283d;margin:0}main{max-width:1100px;margin:auto;padding:28px}header,.item{background:white;border:1px solid #dce4ee;border-radius:12px;padding:20px;margin:14px 0}h1{margin:0;color:#17365d}.muted{color:#607086}.tools{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}button,input{padding:10px;border:1px solid #b9c7d8;border-radius:8px;background:white}button{cursor:pointer}.item h3{margin:0 0 5px}.item a{color:#145b9a;overflow-wrap:anywhere}svg{width:100%;height:auto;background:white;border-radius:12px;border:1px solid #dce4ee}.legend{display:flex;gap:12px;flex-wrap:wrap}.dot{display:inline-block;width:10px;height:10px;border-radius:50%}
-</style><main><header><h1>"""+title+"""</h1><b>Corporate Partner Intelligence Report</b><p class="muted">Цель: установить партнёрскую сеть, характер отношений и доказательность каждой связи. Коммерческая поставка или логотип сами по себе не доказывают авторизованное партнёрство.</p></header><h2>Граф связей</h2><svg id="graph" viewBox="0 0 900 440" role="img" aria-label="Граф отношений KAMITEKA"></svg><div class="legend"><span>🟢 Производитель</span><span>🔵 Историческая связь</span><span>🟣 Собственный бренд/OEM</span><span>🟠 Заявление компании</span><span>⚪ Косвенная связь</span><span>🔴 Кандидат</span></div><div class="tools"><input id="q" placeholder="Поиск компании"><select id="filter"><option value="">Все статусы</option><option value="verified">Подтверждение производителя</option><option value="historical">Историческая связь</option><option value="own">Собственный бренд / OEM</option><option value="claim">Заявление KAMITEKA</option><option value="indirect">Косвенная связь</option><option value="candidate">Кандидат</option></select><button onclick="window.print()">Печать / сохранить PDF</button></div><h2>Компании и доказательства</h2>"""+ "".join(rows)+"""</main><script>
-const nodes="""+node_json+""";const colors={verified:'#25845b',historical:'#5479a8',own:'#8b63aa',claim:'#c28b32',indirect:'#7b8794',candidate:'#b75a5a'};const svg=document.getElementById('graph'),ns='http://www.w3.org/2000/svg';function el(tag,attrs,text){const e=document.createElementNS(ns,tag);Object.entries(attrs||{}).forEach(([k,v])=>e.setAttribute(k,v));if(text)e.textContent=text;svg.appendChild(e);return e}const cx=450,cy=210;nodes.slice(0,18).forEach((n,i)=>{const a=-Math.PI/2+2*Math.PI*i/Math.min(nodes.length,18),x=cx+330*Math.cos(a),y=cy+160*Math.sin(a);el('line',{x1:cx,y1:cy,x2:x,y2:y,stroke:colors[n.status]||'#888','stroke-width':2});el('circle',{cx:x,cy:y,r:27,fill:colors[n.status]||'#888'});el('text',{x,y:y+4,'text-anchor':'middle',fill:'#fff','font-size':n.name.length>12?8:10},n.name.slice(0,15));});el('circle',{cx,cy,r:43,fill:'#17365d'});el('text',{x:cx,y:cy+4,'text-anchor':'middle',fill:'#fff','font-weight':'bold','font-size':15},'KAMITEKA');const q=document.getElementById('q'),f=document.getElementById('filter');function apply(){document.querySelectorAll('.item').forEach(e=>{e.hidden=!(e.textContent.toLowerCase().includes(q.value.toLowerCase())&&(!f.value||e.dataset.status===f.value))})}q.addEventListener('input',apply);f.addEventListener('change',apply);
-</script></html>"""
