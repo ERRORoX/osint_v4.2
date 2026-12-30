@@ -173,7 +173,7 @@ class ModuleFrontendTests(unittest.TestCase):
         import re
 
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-        stylesheets = re.findall(r'<link[^>]+rel=["\\']stylesheet["\\'][^>]+href=["\\']([^"\\']+)', page)
+        stylesheets = re.findall(r"<link[^>]+rel=['\"]stylesheet['\"][^>]+href=['\"]([^'\"]+)", page)
         for href in stylesheets:
             with self.subTest(stylesheet=href):
                 asset_path = href.split("?", 1)[0].lstrip("/")
