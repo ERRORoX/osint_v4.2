@@ -151,7 +151,7 @@
     (function () {
       var h = (location.hash || "").replace(/^#/, "");
       if (h) {
-        var legacy = { reports: "history", dashboard: "domain-tools", page: "domain-tools" };
+        var legacy = { dashboard: "domain-tools", page: "domain-tools" };
         location.replace("/p/" + encodeURIComponent(legacy[h] || h) + "/");
       }
       var input = document.getElementById("hub-search");
