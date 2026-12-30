@@ -29,7 +29,7 @@ jobs:
           node-version: "22"
 
       - name: Install required test dependency
-        run: python -m pip install Pillow requests packaging
+        run: python -m pip install Pillow requests packaging reportlab
 
       - name: Check settings JavaScript syntax
         run: node --input-type=module --check < static/js/settings.js
@@ -78,6 +78,12 @@ jobs:
 
       - name: Check Data Center search JavaScript syntax
         run: node --check tools/intelligence-center/frontend/data-center.js
+      - name: Compile corporate dossier PDF export
+        run: python -m py_compile backend/db/corporate_pdf_export.py backend/app.py
+
+      - name: Test corporate dossier PDF export
+        run: python -m unittest discover -s backend/tests -p "test_corporate_dossier_pdf_export.py" -v
+
 
       - name: Check Username Search JavaScript syntax
         run: |
