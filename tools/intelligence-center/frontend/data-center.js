@@ -812,110 +812,6 @@
     return "other";
   }
 
-  function renderPartnerGraphFrame(company) {
-    const title = String(company.canonical_name || company.brand_name || company.legal_name || "Компания");
-    return '<section class="dc-partner-map-panel"><div class="dc-partner-map-heading"><div><strong>Общая интерактивная карта связей</strong>' +
-      '<span>Используется тот же графовый движок, что и на главной странице: масштабирование, перемещение, выбор узлов, контекстные действия и просмотр доказательств.</span></div>' +
-      '<span>Отдельный набор досье · без записи в общую карту</span></div>' +
-      '<iframe id="dc-partner-shared-graph" class="dc-partner-shared-graph" title="Интерактивный граф корпоративного досье: ' + esc(title) +
-      '" src="/?graph_embed=1&amp;company_id=' + encodeURIComponent(String(company.id || title)) + '" loading="eager" referrerpolicy="same-origin"></iframe></section>';
-  }
-
-  function buildPartnerGraph(company, items) {
-    const centerName = String(company.canonical_name || company.brand_name || company.legal_name || "Целевая компания");
-    const safeId = (value) => String(value || "item").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 58) || "item";
-    const centerId = "ci-company-" + safeId(company.id || centerName);
-    const nodes = [{
-      id: centerId, type: "organization", label: centerName,
-      details: "Центральная компания корпоративного досье. Узлы и связи ниже сформированы из сохранённых результатов исследования.",
-      provenance: { source: "Corporate Intelligence", tool_id: "corporate-intelligence-dossier",
-        evidence: "Целевая компания исследования; связи отображаются отдельно с собственными статусами и источниками.", confidence: 1 },
-      x: 520, y: 390
-    }];
-    const edges = [];
-    const byName = new Map();
-    const categoryLabels = {
-      confirmed: "Официально подтверждённая связь", partners: "Партнёрство — кандидат",
-      supplier: "Поставщик", customer: "Клиент / заказчик", product_brand: "Продукт / бренд",
-      project: "Проект / внедрение", location: "Филиал / география", ownership: "Владение / корпоративная структура",
-      reputation: "Публичное упоминание", claims: "Заявление компании", projects: "Проектная поставка",
-      portfolio: "Портфель / каталог", own_brand: "Собственный бренд", territory: "Территориальный контекст",
-      components: "Компонент в спецификации", other: "Прочее упоминание"
-    };
-    const orderedItems = (Array.isArray(items) ? items : []).slice().sort((a, b) => Number(partnerKind(a) !== "confirmed") - Number(partnerKind(b) !== "confirmed"));
-    orderedItems.slice(0, 999).forEach((item, index) => {
-      const label = String(item.name || item.value || item.entity_name || item.title || "").trim();
-      if (!label) return;
-      const normalized = label.toLocaleLowerCase().replace(/\s+/g, " ");
-      let nodeId = byName.get(normalized);
-      const kind = partnerKind(item);
-      const confidence = kind === "confirmed" ? 0.96 : kind === "claims" ? 0.35 : 0.55;
-      const evidence = Array.isArray(item.evidence) ? item.evidence : [];
-      const primary = evidence.find((entry) => entry && (entry.source_url || entry.evidence_text)) || evidence[0] || {};
-      const sourceName = String(primary.source_name || item.source_name || "Corporate Intelligence");
-      const sourceUrl = String(primary.source_url || item.source_url || "");
-      const evidenceText = String(primary.evidence_text || item.evidence_text || item.role || "Запись сохранена в корпоративном досье; независимое подтверждение оценивается отдельно.");
-      const observedAt = primary.observed_at || item.observed_at || item.created_at || null;
-      if (!nodeId) {
-        nodeId = "ci-node-" + safeId(item.id || (index + "-" + label));
-        byName.set(normalized, nodeId);
-        const angle = index * 2.399963229728653;
-        const radius = 190 + Math.floor(index / 18) * 105;
-        nodes.push({
-          id: nodeId, type: "organization", label,
-          details: "Категория: " + (categoryLabels[kind] || kind) + "\nРоль: " + String(item.role || item.entity_type || "Не указана") +
-            "\nСтатус проверки: " + String(item.verification_status || kind) +
-            (item.description ? "\nОписание: " + String(item.description) : ""),
-          provenance: { source: sourceName, source_url: sourceUrl, evidence: evidenceText,
-            tool_id: "corporate-intelligence", observed_at: observedAt, confidence },
-          x: 520 + Math.cos(angle) * radius, y: 390 + Math.sin(angle) * radius
-        });
-      }
-      edges.push({
-        source: centerId, target: nodeId,
-        label: String(item.role || categoryLabels[kind] || "Корпоративная связь").slice(0, 100),
-        directed: true,
-        provenance: {
-          source: sourceName, source_url: sourceUrl, evidence: evidenceText,
-          tool_id: "corporate-intelligence", observed_at: observedAt, confidence,
-          relation_labels: [categoryLabels[kind] || kind, String(item.role || "").trim()].filter(Boolean),
-          finding_id: item.id == null ? null : String(item.id),
-          verification_status: String(item.verification_status || kind)
-        }
-      });
-    });
-    return { nodes: nodes.slice(0, 1000), edges: edges.slice(0, 3000) };
-  }
-
-  function mountPartnerGraph(company, items) {
-    const frame = $("dc-partner-shared-graph");
-    if (!frame) return;
-    const graph = buildPartnerGraph(company, items);
-    let sent = false;
-    const send = () => {
-      if (sent || !frame.contentWindow) return;
-      sent = true;
-      const layoutKey = "osint-panel-company-graph-layout-v1:" + String(company.id || company.canonical_name || "unknown");
-      const layoutMode = safeStorage.get(layoutKey, "semantic") || "semantic";
-      frame.contentWindow.postMessage({ type: "osint-panel:mount-company-graph", graph, layoutMode }, window.location.origin);
-      window.removeEventListener("message", onReady);
-    };
-    const onReady = (event) => {
-      if (event.origin !== window.location.origin || event.source !== frame.contentWindow ||
-          event.data?.type !== "osint-panel:graph-embed-ready") return;
-      send();
-    };
-    window.addEventListener("message", onReady);
-    frame.addEventListener("load", () => {
-      window.setTimeout(() => {
-        if (!sent) {
-          window.removeEventListener("message", onReady);
-          send();
-        }
-      }, 4500);
-    }, { once: true });
-  }
-
   async function loadCorporateCompanies(query = "") {
     if (state.corporateCompaniesLoading) return;
     state.corporateCompaniesLoading = true;
@@ -1408,7 +1304,6 @@
           (label === "Сайт" && safeUrl(value) ? '<a href="' + esc(safeUrl(value)) + '" target="_blank" rel="noopener noreferrer">' + esc(value) + ' ↗</a>' : esc(value)) +
           evidenceHtml + '</strong></div>';
       }).join("");
-      const overviewGraph = renderPartnerGraphFrame(company);
       host.innerHTML =
         '<div class="dc-profile-topbar"><button type="button" class="dc-company-back" data-ci-back>← Назад к реестру</button><span>● Последнее обновление: ' + esc(formatDate(company.updated_at || company.last_researched_at)) + '</span><button type="button" class="dc-profile-refresh" data-ci-enrich>✦ Дополнить профиль</button><button type="button" class="dc-profile-refresh" data-ci-refresh>⟳ Обновить</button>' +
           (String(companyTitle).toUpperCase().includes("KAMITEKA") ? '<button type="button" class="dc-profile-refresh" data-ci-export-pdf>↓ Скачать итоговый PDF</button>' : '') + '</div>' +
@@ -1427,7 +1322,6 @@
           '<nav class="dc-company-tabs dc-profile-tabs" aria-label="Разделы профиля компании">' +
             '<button type="button" class="is-active" data-ci-section="overview">⌂ Обзор</button>' +
             '<button type="button" data-ci-section="profile">▤ Профиль</button>' +
-            '<button type="button" data-ci-section="graph">⌘ Граф связей</button>' +
             '<button type="button" data-ci-section="relations">♧ Организации и связи <span>' + formatNumber(uniqueEntityCount) + '</span></button>' +
             '<button type="button" data-ci-section="sources">↗ Источники <span>' + formatNumber(sourceResultCount) + '</span></button>' +
             '<button type="button" data-ci-section="research">⌕ Исследования</button>' +
@@ -1438,8 +1332,6 @@
                 (profileSourceHtml ? '<div class="dc-profile-source-list"><h4>Источники регистрационных и отраслевых сведений</h4>' + profileSourceHtml + '</div>' : '') +
                 '<div class="dc-profile-confirmation ' + (relationCounts.verified ? "has-confirmed" : "") + '"><b>✓</b><div><strong>' + (relationCounts.verified ? "Есть подтверждённые сведения" : "Профиль требует проверки") + '</strong><small>' +
                   (relationCounts.verified ? "Подтверждённые записи отделены от заявлений и кандидатов." : "Недостаточно независимых подтверждений для общего статуса.") + '</small></div></div></section>' +
-              '<section class="dc-profile-card dc-profile-graph"><div class="dc-profile-card-heading"><h3>⌘ Граф связей компании</h3><button type="button" data-ci-section="graph" aria-label="Открыть граф">⛶</button></div><div id="dc-ci-graph-overview-slot">' + overviewGraph + '</div>' +
-                '<div class="dc-profile-legend"><span><i class="confirmed"></i>Подтверждено</span><span><i class="claim"></i>Заявлено</span><span><i class="candidate"></i>Кандидат</span><span><i class="stale"></i>Устарело</span></div></section>' +
               '<aside class="dc-profile-side"><section class="dc-profile-card"><h3>♧ Основные связи</h3><div class="dc-profile-relations">' +
                 (relationCards || '<div class="dc-company-empty">Связи пока не найдены.</div>') + '</div></section>' +
                 '<section class="dc-profile-card dc-profile-facts"><h3>▥ Ключевые факты</h3>' + (factItems.length ? factItems.map((fact) => '<p><i>✓</i>' + esc(fact) + '</p>').join("") : '<p>Публичные факты появятся после сохранения результатов исследования.</p>') + '</section></aside>' +
@@ -1453,7 +1345,6 @@
             (profileHtml || '<div class="dc-company-empty">Юридические и профильные сведения ещё не получены.</div>') + '</div>' +
             (aliases.length ? '<div class="dc-company-aliases"><span>Варианты названия и транслитерации</span><div>' + aliases.map((alias) => '<span>' + esc(alias) + '</span>').join("") + '</div></div>' : '') +
             (profile.source_note ? '<div class="dc-company-note"><strong>Ограничения источника профиля</strong><p>' + esc(profile.source_note) + '</p></div>' : '') + '</section>' +
-          '<section class="dc-company-section" data-ci-panel="graph" hidden><div class="dc-company-section-heading"><div><span>02 / ВИЗУАЛЬНЫЙ АНАЛИЗ</span><h3>Граф корпоративных связей</h3><p>Тот же графовый движок, что используется на главной странице.</p></div></div><div id="dc-ci-graph-full-slot"></div></section>' +
           '<section class="dc-company-section" data-ci-panel="relations" hidden><div class="dc-company-section-heading"><div><span>03 / КОРПОРАТИВНОЕ ОКРУЖЕНИЕ</span><h3>Организации и деловые связи</h3><p>Каждая связь имеет собственный статус и источники доказательств.</p></div></div>' +
             '<div class="dc-company-filterbar"><input id="dc-ci-findings-search" type="search" placeholder="Поиск по названию, категории, статусу или источнику"><select id="dc-ci-findings-filter"><option value="all">Все статусы</option><option value="verified">Подтверждено первоисточником</option><option value="historical">Историческое подтверждение</option><option value="claims">Заявление KAMITEKA</option><option value="indirect">Косвенное свидетельство</option><option value="candidate">Кандидат · не проверен</option><option value="conflicts">Противоречие источников</option></select><select id="dc-ci-findings-category"><option value="all">Все категории</option><option value="partner">Партнёр / дилер / дистрибьютор</option><option value="supplier">Поставщик оборудования</option><option value="customer_project">Клиент / проектная поставка</option><option value="product_brand">Бренд / продукт</option><option value="own_brand">Собственный бренд / OEM</option><option value="portfolio">Каталог / портфель</option><option value="territory">Территория / представительство</option><option value="other">Прочее упоминание</option></select><span id="dc-ci-findings-count">' + uniqueEntityCount + ' уникальных сущностей · ' + findingsList.length + ' исходных записей</span></div>' +
             '<div class="dc-company-finding-list" id="dc-ci-findings-results">' + (findings || '<div class="dc-company-empty">Записей пока нет.</div>') + '</div></section>' +
@@ -1465,7 +1356,6 @@
           '<section class="dc-company-section" data-ci-panel="tasks" hidden><div class="dc-company-section-heading"><div><span>06 / СЛЕДУЮЩИЕ ШАГИ</span><h3>Проверка найденных зацепок</h3></div></div><div class="dc-company-task-list">' +
             (tasks || '<div class="dc-company-empty">Открытых задач нет.</div>') + '</div></section>' +
         '</article>';
-      mountPartnerGraph(company, findingsList);
 
       const filterSearch = host.querySelector("#dc-ci-findings-search");
       const filterSelect = host.querySelector("#dc-ci-findings-filter");
@@ -1702,21 +1592,11 @@
     if (sectionButton) {
       const sectionName = sectionButton.dataset.ciSection;
       const dossier = $("dc-company-detail");
-      const graphFrame = dossier.querySelector("#dc-partner-shared-graph");
-      if (graphFrame) {
-        const graphSection = graphFrame.closest(".dc-partner-map-panel");
-        const target = sectionName === "graph" ? dossier.querySelector("#dc-ci-graph-full-slot") : dossier.querySelector("#dc-ci-graph-overview-slot");
-        if (target && graphSection && graphSection.parentElement !== target) target.append(graphSection);
-      }
       dossier.querySelectorAll("[data-ci-section]").forEach((button) => {
         if (button.tagName === "BUTTON" && button.closest(".dc-company-tabs")) button.classList.toggle("is-active", button.dataset.ciSection === sectionName);
       });
       dossier.querySelectorAll("[data-ci-panel]").forEach((panel) => { panel.hidden = panel.dataset.ciPanel !== sectionName; });
       if (sectionButton.closest(".dc-company-tabs")) return;
-      if (sectionName === "graph") {
-        dossier.querySelectorAll(".dc-company-tabs [data-ci-section]").forEach((button) => button.classList.toggle("is-active", button.dataset.ciSection === "graph"));
-        dossier.querySelectorAll("[data-ci-panel]").forEach((panel) => { panel.hidden = panel.dataset.ciPanel !== "graph"; });
-      }
       return;
     }
     const copyQuery = event.target.closest("[data-ci-copy-query]");
