@@ -1322,7 +1322,7 @@
               '<p class="dc-profile-tagline">' + esc(summaryText).slice(0,230) + '</p>' +
               (safeUrl(website) ? '<a class="dc-profile-site" href="' + esc(safeUrl(website)) + '" target="_blank" rel="noopener noreferrer"><span>↗</span>' + esc(websiteHost) + '</a>' : '') + '</div>' +
             '<div class="dc-profile-hero-stats"><div><b>✓</b><strong>' + formatNumber(relationCounts.verified) + '</strong><span>Подтверждённые связи</span><small>Есть подтверждающие сведения</small></div>' +
-              '<div><b>⌕</b><strong>' + formatNumber(relationCounts.candidates + relationCounts.claims + relationCounts.conflicts + relationCounts.historical) + '</strong><span>Требуют проверки</span><small>Кандидаты, заявления и исторические сведения</small></div>' +
+              '<div><b>⌕</b><strong>' + formatNumber(relationCounts.candidates + relationCounts.claims + relationCounts.conflicts) + '</strong><span>Требуют проверки</span><small>Кандидаты, заявления и исторические сведения</small></div>' +
               '<div><b>↗</b><strong>' + formatNumber(sourceResultCount || sourceCatalog.length) + '</strong><span>Материалы источников</span><small>Сохранено в досье</small></div></div>' +
           '</header>' +
           '<nav class="dc-company-tabs dc-profile-tabs" aria-label="Разделы досье компании">' +
@@ -1342,7 +1342,7 @@
                 '<p>Связи, для которых в досье сохранены подтверждающие сведения. Статус не означает автоматически эксклюзивное партнёрство.</p>' +
                 '<div class="dc-profile-relations">' + (confirmedRelationCards || '<div class="dc-company-empty">Подтверждённых деловых связей пока нет.</div>') + '</div>' +
                 '<button type="button" class="dc-profile-text-action" data-ci-section="relations">Открыть все связи →</button></section>' +
-              '<section class="dc-profile-card dc-profile-result-card"><div class="dc-profile-card-heading"><h3>Кандидаты и сведения на проверке</h3><span>' + formatNumber(relationCounts.candidates + relationCounts.claims + relationCounts.conflicts + relationCounts.historical) + '</span></div>' +
+              '<section class="dc-profile-card dc-profile-result-card"><div class="dc-profile-card-heading"><h3>Кандидаты и сведения на проверке</h3><span>' + formatNumber(relationCounts.candidates + relationCounts.claims + relationCounts.conflicts) + '</span></div>' +
                 '<p>Не смешиваем заявления компании, исторические упоминания и неподтверждённые кандидаты с установленными партнёрствами.</p>' +
                 '<div class="dc-profile-relations">' + (candidateRelationCards + claimRelationCards || '<div class="dc-company-empty">Дополнительных зацепок пока нет.</div>') + '</div>' +
                 '<button type="button" class="dc-profile-text-action" data-ci-section="tasks">Перейти к плану проверки →</button></section>' +
