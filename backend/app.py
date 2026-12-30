@@ -58,6 +58,7 @@ from db.private_people_seed import load_private_people_seed
 from db.people_migration import (migrate_legacy_people_db, find_legacy_person_media_file, inspect_legacy_person_media_source, find_unique_person_media_file, find_person_media_backup_file)
 from db.database import get_db, DB_PATH
 from db.corporate_store import init_corporate_store, get_corporate_state, save_corporate_state, save_research_report, list_research_runs, get_research_run, update_manual_task_status, list_corporate_companies, get_corporate_company_dossier, verify_corporate_finding, get_verified_findings_for_run
+from db.corporate_kamiteka_official_website_five_partners_20261230 import load_kamiteka_official_website_five_partners
 from db.corporate_partner_seed import (
     load_kamiteka_partner_seed, load_kamiteka_contact_seed,
     load_kamiteka_profile_seed, load_kamiteka_partner_verification_seed,
@@ -5890,8 +5891,8 @@ def api_corporate_intelligence_enrich_profile(company_id):
 def api_corporate_intelligence_seed_kamiteka_partners():
     """Ensure the curated KAMITEKA partner dossier exists in the active SQLite DB."""
     try:
-        seed_result = load_kamiteka_partner_seed()
-        report = get_research_run("kamiteka-partners-20261227")
+        seed_result = load_kamiteka_official_website_five_partners()
+        report = get_research_run("kamiteka_official_website_five_partners_20261230-v1")
         if report is None:
             return jsonify({"success": False, "error": "Seed-запуск не найден после сохранения.", "seed": seed_result}), 500
         return jsonify({"success": True, "seed": seed_result, "report": report})
