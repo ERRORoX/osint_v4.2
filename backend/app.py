@@ -79,6 +79,7 @@ from db.corporate_kamiteka_brand_project_claims_refresh_20261230 import load_kam
 from db.corporate_kamiteka_individual_installation_detail_review_20261230 import load_kamiteka_individual_installation_detail_review
 from db.corporate_kamiteka_bochu_baltic_channel_crosscheck_20261230 import load_kamiteka_bochu_baltic_channel_crosscheck
 from db.corporate_kamiteka_bochu_channel_market_context_20261230 import load_kamiteka_bochu_channel_market_context
+from db.corporate_kamiteka_sherlock_query_log_20261230 import load_kamiteka_sherlock_query_log
 from db.corporate_kamiteka_brand_scope_followup_20261230 import load_kamiteka_brand_scope_followup
 from db.corporate_kamiteka_partner_network_completion_20261230 import load_kamiteka_partner_network_completion
 from db.corporate_kamiteka_manufacturer_directory_and_brand_relationship_refresh_20261230 import load_kamiteka_manufacturer_directory_brand_relationship_refresh
@@ -225,6 +226,7 @@ try:
     KAMITEKA_INDIVIDUAL_INSTALLATION_DETAIL_REVIEW_RESULT = load_kamiteka_individual_installation_detail_review()
     KAMITEKA_BOCHU_BALTIC_CHANNEL_RESULT = load_kamiteka_bochu_baltic_channel_crosscheck()
     KAMITEKA_BOCHU_CHANNEL_MARKET_CONTEXT_RESULT = load_kamiteka_bochu_channel_market_context()
+    KAMITEKA_SHERLOCK_QUERY_LOG_RESULT = load_kamiteka_sherlock_query_log()
     KAMITEKA_BRAND_SCOPE_FOLLOWUP_RESULT = load_kamiteka_brand_scope_followup()
     KAMITEKA_PARTNER_NETWORK_COMPLETION_RESULT = load_kamiteka_partner_network_completion()
     KAMITEKA_MANUFACTURER_DIRECTORY_REFRESH_RESULT = load_kamiteka_manufacturer_directory_brand_relationship_refresh()
@@ -5758,6 +5760,7 @@ def api_data_center_kamiteka_export_pdf():
         load_kamiteka_individual_installation_detail_review,
         load_kamiteka_bochu_baltic_channel_crosscheck,
         load_kamiteka_bochu_channel_market_context,
+        load_kamiteka_sherlock_query_log,
         load_kamiteka_brand_scope_followup,
         load_kamiteka_partner_network_completion,
         load_kamiteka_manufacturer_directory_brand_relationship_refresh,
