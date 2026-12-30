@@ -30,6 +30,7 @@ KEEP_RUN_IDS = {
     "kamiteka_sherlock_bochu_domain_queries_20261230-v1",
     "kamiteka_sherlock_ozgenc_domain_query_20261230-v1",
     "kamiteka_sherlock_tigemma_domain_query_20261230-v1",
+    "kamiteka_sherlock_transfluid_domain_query_20261230-v1",
     "kamiteka_sherlock_email_info_query_20261230-v1",
     "kamiteka_brand_scope_followup_20261230-v1",
     "kamiteka_partner_network_completion_20261230-v1",
