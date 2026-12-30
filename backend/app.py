@@ -45,7 +45,6 @@ if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
 from flask import Flask, request, jsonify, send_from_directory, send_file, Response, redirect
-from flask_cors import CORS
 
 from datetime import datetime, timezone, timedelta
 
@@ -208,7 +207,7 @@ import requests
 from bs4 import BeautifulSoup
 
 app = Flask(__name__, static_folder="../static", static_url_path="")
-CORS(app)
+# API and frontend are served from one origin; do not enable wildcard CORS.
 
 # Публичный доступ без встроенной Basic Auth.
 
@@ -4657,6 +4656,8 @@ def api_settings_keys_get():
 @app.route("/api/settings/keys", methods=["POST"])
 def api_settings_keys_post():
     """Сохранить ключи в .env. Body: { "TEXTBELT_API_KEY": "xxx", ... }."""
+    if not _corporate_same_origin_write_allowed():
+        return jsonify({"success": False, "error": "Запрос отклонён: требуется same-origin запрос из интерфейса панели."}), 403
     data = request.get_json(silent=True) or {}
     save_keys_from_api(data)
     load_env_into_os()
