@@ -17,7 +17,7 @@ class CentralRegistryTests(unittest.TestCase):
             "anonsms", "instagram-bruter", "photo-search", "google-osint",
             "theharvester", "domain-search", "photon-crawler", "gau", "amass", "sherlock", "maigret", "subfinder",
             "dnsx", "social-analyzer", "blackbird", "ip-rdap", "phone-lookup",
-            "photo-ocr", "photo-qr", "spiderfoot", "nmap",
+            "photo-ocr", "photo-qr", "spiderfoot", "nmap", "kamiteka-lab",
         }
         actual = {tool.tool_id for tool in TOOLS}
         self.assertEqual(actual, expected, f"Runtime issues: {get_runtime_module_issues()}")
