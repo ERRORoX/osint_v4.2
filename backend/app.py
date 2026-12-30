@@ -240,7 +240,7 @@ for _result_name, _loader in (
     ("KAMITEKA_VOLTER_CORPORATE_LINK_REFRESH_RESULT", load_kamiteka_volter_corporate_link_refresh),
     ("KAMITEKA_TIGEMMA_THUNDERLASER_REFRESH_RESULT", load_kamiteka_tigemma_thunderlaser_refresh),
     ("KAMITEKA_FIVE_BRAND_PARTNER_CROSSCHECK_RESULT", load_kamiteka_five_brand_partner_primary_source_crosscheck),
-    ("KAMITEKA_FIVE_BRAND_SECONDARY_FOLLOWUP_RESULT", load_kamiteka_five_brand_secondary_followup),
+    ("KAMITEKA_FIVE_BRAND_SECONDARY_FOLLOWUP_RESULT", load_kamiteka_five_brand_secondary_source_followup),
     ("KAMITEKA_FIVE_BRAND_MARKET_CHANNEL_RESULT", load_kamiteka_five_brand_market_channel_refresh),
     ("KAMITEKA_CLIENT_PARTNER_ASSIGNMENT_REFRESH_RESULT", load_kamiteka_client_partner_assignment_refresh),
     ("KAMITEKA_BRAND_PROJECT_CLAIMS_RESULT", load_kamiteka_brand_project_claims_refresh),
