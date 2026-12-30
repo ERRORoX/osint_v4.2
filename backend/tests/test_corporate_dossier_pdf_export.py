@@ -1,6 +1,6 @@
 import unittest
 
-from db.corporate_pdf_export import build_corporate_dossier_pdf
+from backend.db.corporate_pdf_export import build_corporate_dossier_pdf
 
 
 class CorporateDossierPdfExportTests(unittest.TestCase):
