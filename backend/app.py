@@ -37,7 +37,6 @@ _DOMAIN_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "domain-wo
 _CORPORATE_INTELLIGENCE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "corporate-intelligence", "frontend")
 _USERNAME_WORKSPACE_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "username-workspace", "frontend")
 _AI_AGENT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "ai-agent", "frontend")
-_HISTORY_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "history", "frontend")
 _GOOGLE_OSINT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "google-osint", "frontend")
 _SPIDERFOOT_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "spiderfoot", "frontend")
 _KAMITEKA_LAB_FRONTEND_DIR = os.path.join(_PROJECT_ROOT, "tools", "kamiteka-lab", "frontend")
@@ -419,16 +418,6 @@ def ai_agent_module_page():
 @app.route("/modules/ai-agent/<path:filename>", methods=["GET"])
 def ai_agent_module_assets(filename):
     return send_from_directory(_AI_AGENT_FRONTEND_DIR, filename)
-
-
-@app.route("/modules/history/", methods=["GET"])
-def history_module_page():
-    return send_from_directory(_HISTORY_FRONTEND_DIR, "index.html")
-
-
-@app.route("/modules/history/<path:filename>", methods=["GET"])
-def history_module_assets(filename):
-    return send_from_directory(_HISTORY_FRONTEND_DIR, filename)
 
 
 @app.route("/modules/google-osint/", methods=["GET"])
@@ -4091,34 +4080,6 @@ def api_verify_links():
     except Exception:
         app.logger.exception("Could not persist link verification")
     return jsonify(response_data)
-
-
-@app.route("/api/history", methods=["GET"])
-def api_history():
-    """История запусков. Query: ?tool_id=anonsms (опционально), ?limit=50."""
-    tool_id = request.args.get("tool_id")
-    try:
-        limit = max(1, min(int(request.args.get("limit", 50) or 50), 200))
-        offset = max(0, int(request.args.get("offset", 0) or 0))
-    except (TypeError, ValueError):
-        return jsonify({"error": "Параметры limit и offset должны быть целыми числами."}), 400
-    return jsonify(get_run_history(tool_id=tool_id, limit=limit, offset=offset))
-
-
-@app.route("/api/history/<int:run_id>", methods=["DELETE"])
-def api_history_delete(run_id: int):
-    """Удалить один элемент истории."""
-    ok = delete_run(run_id)
-    return jsonify({"success": ok})
-
-
-@app.route("/api/history/clear", methods=["POST"])
-def api_history_clear():
-    """Очистить историю. Body: { tool_id?: "..." }."""
-    data = request.get_json(silent=True) or {}
-    tool_id = (data.get("tool_id") or "").strip() or None
-    deleted = clear_runs(tool_id=tool_id)
-    return jsonify({"success": True, "deleted": deleted})
 
 
 @app.route("/api/tools/anonsms/status", methods=["GET"])
